@@ -12,6 +12,9 @@ struct State {
   bool active = false;
   bool hasTarget = false;
   int lastTarget = 0;
+  bool hasOutput = false;
+  bool transitionUp = true;
+  double lastOutput = 0.0;
   double bend = 0.0;
   double bendSign = 1.0;
 };
@@ -42,7 +45,7 @@ void bounds(double pitch, int mask, int& lo, int& hi) {
   if (haveLower && haveUpper) { lo = lower; hi = upper; }
 }
 
-double fretted(double pitch, int mask, double stick, int& lower, int& upper) {
+double fretted(double pitch, int mask, double stick, double feel, bool upward, int& lower, int& upper) {
   if (!mask) { lower = upper = static_cast<int>(pitch + (pitch < 0.0 ? -0.5 : 0.5)); return pitch; }
   bounds(pitch, mask, lower, upper);
   if (lower == upper) return pitch;
@@ -53,7 +56,18 @@ double fretted(double pitch, int mask, double stick, int& lower, int& upper) {
   const double amount = stick;
   const double k = 10.0 * amount / (1.0 - amount);
   const double norm = dsp_tanh(k);
-  const double shaped = 0.5 + 0.5 * dsp_tanh(k * (2.0 * t - 1.0)) / norm;
+  double shaped = 0.5 + 0.5 * dsp_tanh(k * (2.0 * t - 1.0)) / norm;
+  if (feel != 0.0) {
+    // Shape travel toward the selected fret, then map progress back onto pitch.
+    // Zero bypasses the easing entirely and preserves the original Stick curve.
+    const double magnitude = feel < 0.0 ? -feel : feel;
+    double progress = upward ? shaped : 1.0 - shaped;
+    const double eased = feel < 0.0
+      ? progress * progress * (3.0 - 2.0 * progress) // Smooth: ease into the target.
+      : 1.0 - (1.0 - progress) * (1.0 - progress) * (1.0 - progress); // Plucky: arrive quickly, settle softly.
+    progress += magnitude * (eased - progress);
+    shaped = upward ? progress : 1.0 - progress;
+  }
   return lower + gap * shaped;
 }
 
@@ -70,17 +84,33 @@ extern "C" int soemdsp_fret_quantizer_create() {
   return 0;
 }
 extern "C" void soemdsp_fret_quantizer_destroy(int h) { if (h > 0 && h <= kMaxInstances) pool[h - 1].active = false; }
-extern "C" double soemdsp_fret_quantizer_sample(int h, double pitch, int mask, double stick, double overshoot, double settleMs, double sampleRate, double* distance, double* offset) {
+extern "C" double soemdsp_fret_quantizer_sample(int h, double pitch, int mask, double stick, double overshoot, double settleMs, double upFeel, double downFeel, double sampleRate, double* distance, double* offset) {
   if (h <= 0 || h > kMaxInstances) return pitch;
   State& s = pool[h - 1];
   if (!__builtin_isfinite(pitch)) pitch = 0.0;
   mask &= 0xFFF;
   stick = maximum(0.0, minimum(1.0, stick));
   overshoot = maximum(0.0, minimum(1.0, overshoot));
-  int lo = 0, hi = 0;
-  const double base = fretted(pitch, mask, stick, lo, hi);
-  if (!mask) { if (distance) *distance = 0.0; if (offset) *offset = 0.0; return base; }
+  upFeel = maximum(-1.0, minimum(1.0, upFeel));
+  downFeel = maximum(-1.0, minimum(1.0, downFeel));
   const int target = static_cast<int>(nearestFret(pitch, mask));
+  const bool hadTarget = s.hasTarget;
+  if (stick > 0.0 && s.hasTarget && target != s.lastTarget) {
+    s.transitionUp = target > s.lastOutput;
+  }
+  if (!s.hasOutput) {
+    s.lastOutput = pitch;
+    s.hasOutput = true;
+  }
+  int lo = 0, hi = 0;
+  const double feel = hadTarget ? (s.transitionUp ? upFeel : downFeel) : 0.0;
+  const double base = fretted(pitch, mask, stick, feel, s.transitionUp, lo, hi);
+  if (!mask) {
+    if (distance) *distance = 0.0;
+    if (offset) *offset = 0.0;
+    s.lastOutput = base;
+    return base;
+  }
   if (stick > 0.0 && s.hasTarget && target != s.lastTarget && overshoot > 0.0) {
     int a, b; bounds(pitch, mask, a, b);
     const double span = b - a > 1 ? b - a : 1;
@@ -93,6 +123,7 @@ extern "C" double soemdsp_fret_quantizer_sample(int h, double pitch, int mask, d
   const double tau = maximum(0.001, settleMs) * 0.001;
   s.bend *= soemdsp_maths::dsp_exp(-1.0 / (sr * tau));
   const double out = base + s.bendSign * s.bend;
+  s.lastOutput = out;
   int dl = 0, du = 0;
   bounds(out, mask, dl, du);
   const double below = maximum(0.0, out - dl);
@@ -102,4 +133,4 @@ extern "C" double soemdsp_fret_quantizer_sample(int h, double pitch, int mask, d
   if (offset) *offset = maximum(-1.0, minimum(1.0, (out - (below <= above ? dl : du)) / half));
   return out;
 }
-extern "C" int soemdsp_fret_quantizer_version() { return 1; }
+extern "C" int soemdsp_fret_quantizer_version() { return 2; }

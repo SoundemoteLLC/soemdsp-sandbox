@@ -588,6 +588,8 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphParamId = function mapNativeGraph
   if (t === "fretQuantizer") {
     if (k === "scaleMask") return P.NATIVE_GRAPH_PARAM_SEED;
     if (k === "stick") return P.NATIVE_GRAPH_PARAM_AMPLITUDE;
+    if (k === "upFeel") return P.NATIVE_GRAPH_PARAM_RESONANCE;
+    if (k === "downFeel") return P.NATIVE_GRAPH_PARAM_CENTER;
     if (k === "overshoot") return P.NATIVE_GRAPH_PARAM_SHAPE;
     if (k === "settle") return P.NATIVE_GRAPH_PARAM_OFFSET_MS;
   }
@@ -7874,6 +7876,8 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
     if (type === "fretQuantizer") {
       push("scaleMask", P.NATIVE_GRAPH_PARAM_SEED, disc("scaleMask", 2741));
       push("stick", P.NATIVE_GRAPH_PARAM_AMPLITUDE, cont("stick", 0));
+      push("upFeel", P.NATIVE_GRAPH_PARAM_RESONANCE, cont("upFeel", 0));
+      push("downFeel", P.NATIVE_GRAPH_PARAM_CENTER, cont("downFeel", 0));
       push("overshoot", P.NATIVE_GRAPH_PARAM_SHAPE, cont("overshoot", 0));
       push("settle", P.NATIVE_GRAPH_PARAM_OFFSET_MS, cont("settle", 80));
       continue;

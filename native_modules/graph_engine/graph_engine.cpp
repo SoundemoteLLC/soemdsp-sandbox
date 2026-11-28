@@ -1964,7 +1964,7 @@ extern "C" void soemdsp_pitch_quantizer_destroy(int handle);
 extern "C" double soemdsp_pitch_quantizer_sample(int handle, double pitch, int scaleMask, double fretting);
 extern "C" int soemdsp_fret_quantizer_create();
 extern "C" void soemdsp_fret_quantizer_destroy(int handle);
-extern "C" double soemdsp_fret_quantizer_sample(int handle, double pitch, int scaleMask, double stick, double overshoot, double settleMs, double sampleRate, double* distance, double* offset);
+extern "C" double soemdsp_fret_quantizer_sample(int handle, double pitch, int scaleMask, double stick, double overshoot, double settleMs, double upFeel, double downFeel, double sampleRate, double* distance, double* offset);
 
 extern "C" int soemdsp_turing_machine_create();
 extern "C" void soemdsp_turing_machine_destroy(int handle);
@@ -4249,6 +4249,7 @@ static void init_node_defaults(Node& n, int typeId) {
   );
   init_control(
     n.resonance,
+    (typeId == kTypeFretQuantizer) ? 0.0 : // Up Feel
     (typeId == kTypeConvolutionResonator) ? 0.0 : // Vocoder blend; body-only remains default
     (typeId == kTypePurr) ? 2.5 : // Softness (Purr)
     (typeId == kTypeDsfMorphingOsc) ? 0.0 : // Rotate (DSF Morphing Osc)
@@ -4431,6 +4432,7 @@ static void init_node_defaults(Node& n, int typeId) {
   );
   init_control(
     n.center,
+    (typeId == kTypeFretQuantizer) ? 0.0 : // Down Feel
     (typeId == kTypeConvolutionResonator) ? 0.25 : // Crunch
     (typeId == kTypeCombPluck) ? 0.3 : // exciter Soft (Comb Pluck)
     (typeId == kTypeModeResonator) ? 0.5 : // exciter Soft (Mode Ping)
@@ -14018,7 +14020,8 @@ static void process_fret_quantizer(Circuit& g, Node& node, int frames) {
     double distance = 0.0, offset = 0.0;
     const double out = soemdsp_fret_quantizer_sample(
       node.nativeHandle, pitch, mask, control_effective(node.amplitude),
-      control_effective(node.shape), control_effective(node.offsetMs), sr, &distance, &offset);
+      control_effective(node.shape), control_effective(node.offsetMs),
+      control_effective(node.resonance), control_effective(node.center), sr, &distance, &offset);
     node.buf[kPortMono][f] = out;
     node.buf[kPortLeft][f] = distance;
     node.buf[kPortRight][f] = offset;

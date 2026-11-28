@@ -7,11 +7,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const bytes = fs.readFileSync(path.join(root, "native_modules/fret_quantizer/fret_quantizer.wasm"));
 const { instance } = await WebAssembly.instantiate(bytes, {});
 const api = instance.exports;
-assert.equal(api.soemdsp_fret_quantizer_version(), 1);
+assert.equal(api.soemdsp_fret_quantizer_version(), 2);
 const memory = new DataView(api.memory.buffer);
 const distPtr = 4096, offsetPtr = 4104, scale = 2741;
-function run(handle, pitch, stick, overshoot = 0, settle = 80) {
-  const out = api.soemdsp_fret_quantizer_sample(handle, pitch, scale, stick, overshoot, settle, 48000, distPtr, offsetPtr);
+function run(handle, pitch, stick, overshoot = 0, settle = 80, upFeel = 0, downFeel = 0) {
+  const out = api.soemdsp_fret_quantizer_sample(handle, pitch, scale, stick, overshoot, settle, upFeel, downFeel, 48000, distPtr, offsetPtr);
   return { out, distance: memory.getFloat64(distPtr, true), offset: memory.getFloat64(offsetPtr, true) };
 }
 const h = api.soemdsp_fret_quantizer_create();
@@ -38,4 +38,33 @@ const settled = run(h, 61.8, 1, 0.5, 80).out;
 assert.ok(landed > 62, "Overshoot passes the target fret");
 assert.ok(settled > 62 && settled < landed, "overshoot settles smoothly toward its fret");
 api.soemdsp_fret_quantizer_destroy(h);
-console.log("Fret Quantizer native: straight-through, exact frets, monotonic Stick, normalized fret outputs, and settling overshoot pass.");
+
+// The added direction feels leave the existing Stick curve intact at zero.
+function trace(start, end, upFeel, downFeel) {
+  const handle = api.soemdsp_fret_quantizer_create();
+  run(handle, start, 0.45, 0, 80, upFeel, downFeel);
+  const values = [];
+  for (let step = 1; step <= 100; step++) {
+    const pitch = start + (end - start) * step / 100;
+    values.push(run(handle, pitch, 0.45, 0, 80, upFeel, downFeel).out);
+  }
+  api.soemdsp_fret_quantizer_destroy(handle);
+  return values;
+}
+const baseStick = 0.45;
+const t = 0.25;
+const k = 10 * baseStick / (1 - baseStick);
+const oldCurveAtQuarter = 60 + 2 * (0.5 + 0.5 * Math.tanh(k * (2 * t - 1)) / Math.tanh(k));
+const defaultHandle = api.soemdsp_fret_quantizer_create();
+run(defaultHandle, 60, baseStick);
+const defaultQuarter = run(defaultHandle, 60.5, baseStick).out;
+assert.ok(Math.abs(defaultQuarter - oldCurveAtQuarter) < 1e-12, "zero Up Feel and Down Feel preserve the current Stick curve");
+api.soemdsp_fret_quantizer_destroy(defaultHandle);
+
+const upPlucky = trace(60, 62, 1, 0);
+const upSmooth = trace(60, 62, -1, 0);
+const downSmooth = trace(62, 60, 0, -1);
+const downPlucky = trace(62, 60, 0, 1);
+assert.ok(upPlucky[74] > upSmooth[74], "Up Feel = Plucky advances farther toward the upper fret");
+assert.ok(downSmooth[74] > downPlucky[74], "Down Feel = Smooth eases into the lower fret");
+console.log("Fret Quantizer native: zero feels preserve the existing curve, and Up/Down Feel independently swap smooth/plucky transitions.");

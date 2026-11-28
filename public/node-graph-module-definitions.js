@@ -4526,6 +4526,8 @@ const nodeGraphModuleDefinitions = (
     parameters: [
       { key: "scaleMask", label: "Scale Mask", defaultValue: "2741", min: "0", mid: "2048", max: "4095", hidden: true, linearSmoothing: false, step: "1" },
       { key: "stick", label: "Stick", defaultValue: "0", min: "0", mid: "0.5", max: "1", step: "0.01", tooltip: "0 = straight line between frets; 1 = hard steps. The curve always lands exactly on each fret." },
+      { key: "upFeel", label: "Up Feel", defaultValue: "0", min: "-1", mid: "0", max: "1", step: "0.01", tooltip: "Smooth eases into an upward target fret; Plucky arrives quickly and settles. 0 keeps the current Stick curve." },
+      { key: "downFeel", label: "Down Feel", defaultValue: "0", min: "-1", mid: "0", max: "1", step: "0.01", tooltip: "Smooth eases into a downward target fret; Plucky arrives quickly and settles. 0 keeps the current Stick curve." },
       { key: "overshoot", label: "Overshoot", defaultValue: "0", min: "0", mid: "0.1", max: "1", step: "0.01", tooltip: "How far the pitch springs past a new fret before settling back." },
       { key: "settle", label: "Settle", defaultValue: "80", min: "1", mid: "80", max: "1000", unit: "ms", step: "1", tooltip: "Time for the pitch overshoot to settle." },
     ],
