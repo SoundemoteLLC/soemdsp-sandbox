@@ -5160,7 +5160,12 @@ function nodeGraphGlGraphPresentOnce(options = {}) {
       const layer = nodeGraphGlLinesLayer(contactBatch);
       if (layer) {
         if (straight) layer.quadBlend = "straight";
-        for (let d = 0; d < cursorEnds.length; d += 1) nodeGraphGlGraphDrawWireEnd(layer, cursorEnds[d], wireFeather);
+        for (let d = 0; d < cursorEnds.length; d += 1) {
+          const end = cursorEnds[d];
+          // Free endpoints are round even when the source jack is square.
+          // Use the shared SSAA distance-field dot with its soft screen-space edge.
+          nodeGraphGlLinesDot(layer, end.x, end.y, end.reach, wireFeather, nodeGraphGlGraphWireDotRgba(end.rgba));
+        }
       }
     }
   } finally {
