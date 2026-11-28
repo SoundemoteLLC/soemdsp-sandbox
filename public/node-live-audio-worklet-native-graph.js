@@ -3075,7 +3075,12 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphWireChangeInPlace =
       this.pushNativeGraphScopeTaps(native, connections, prevIds, typesNow, hashById);
     }
     // New nodes need their parameters pushed (forces a full push for them only).
-    if (addedIds.size) this.forgetNativeGraphParamCache(addedIds);
+    if (addedIds.size) {
+      this.forgetNativeGraphParamCache(addedIds);
+      // This hot path handles ordinary rewires. A removed-and-readded player
+      // gets a fresh native handle even though its node id and sample match.
+      this.invalidateNativeAudioPlayerPcmCache?.(addedIds);
+    }
     this._nativeGraphParamCacheCold = false;
     this._planConnectionsByDst = null;
     this._nativeGraphTopologyKey = key;

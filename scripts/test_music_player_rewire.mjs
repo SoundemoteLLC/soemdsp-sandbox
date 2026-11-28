@@ -11,6 +11,12 @@ function assert(ok, message) { if (!ok) throw new Error(message); }
 
 assert(src.includes("this.invalidateNativeAudioPlayerPcmCache?.(addedIds)"),
   "surgical native-node re-add must invalidate the player's PCM cache");
+const wireChangeStart = src.indexOf("function syncNativeGraphWireChangeInPlace(key)");
+const wireChangeEnd = src.indexOf("/**\n * Why the engine refused to compile", wireChangeStart);
+assert(wireChangeStart >= 0 && wireChangeEnd > wireChangeStart, "in-place wire-change method not found");
+const wireChange = src.slice(wireChangeStart, wireChangeEnd);
+assert(wireChange.includes("invalidateNativeAudioPlayerPcmCache"),
+  "reproduced: the fast in-place rewire path re-adds nodes without invalidating Music Player PCM");
 const match = src.match(/NodeLiveAudioProcessor\.prototype\.invalidateNativeAudioPlayerPcmCache\s*=\s*function[\s\S]*?\n\};/);
 assert(match, "PCM cache invalidation method not found");
 
