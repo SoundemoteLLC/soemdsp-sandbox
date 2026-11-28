@@ -7,6 +7,8 @@ const start = graph.indexOf("if (cursorEnds.length)");
 const end = graph.indexOf("} finally {", start);
 assert(start >= 0 && end > start, "wire drag endpoint present block not found");
 const freeEndDraw = graph.slice(start, end);
+assert(freeEndDraw.includes("nodeGraphGlLinesLayer(veilBatch)"), "free wire end must avoid max-blend contact canvas");
+assert(freeEndDraw.includes('layer.quadBlend = "straight"'), "free wire end must preserve soft coverage over the transparent overlay");
 assert(freeEndDraw.includes("nodeGraphGlLinesDot(layer"), "free wire end must use shared smooth dot drawing");
 assert(!freeEndDraw.includes("nodeGraphGlGraphDrawWireEnd"), "free wire end must not take the hard square-jack path");
 

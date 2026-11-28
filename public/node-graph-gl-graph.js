@@ -5156,14 +5156,16 @@ function nodeGraphGlGraphPresentOnce(options = {}) {
       });
     }
     if (cursorEnds.length) {
-      const straight = typeof nodeGraphWireDotShadows === "function" && !nodeGraphWireDotShadows();
-      const layer = nodeGraphGlLinesLayer(contactBatch);
+      // The contact canvas uses max blending to merge jack dots. That keeps
+      // its antialiased coverage from being composited as a soft edge, so the
+      // moving endpoint belongs on the normal alpha overlay instead.
+      const layer = nodeGraphGlLinesLayer(veilBatch);
       if (layer) {
-        if (straight) layer.quadBlend = "straight";
+        layer.quadBlend = "straight";
         for (let d = 0; d < cursorEnds.length; d += 1) {
           const end = cursorEnds[d];
           // Free endpoints are round even when the source jack is square.
-          // Use the shared SSAA distance-field dot with its soft screen-space edge.
+          // Use the shared SSAA distance-field dot with a soft screen-space edge.
           nodeGraphGlLinesDot(layer, end.x, end.y, end.reach, wireFeather, nodeGraphGlGraphWireDotRgba(end.rgba));
         }
       }
