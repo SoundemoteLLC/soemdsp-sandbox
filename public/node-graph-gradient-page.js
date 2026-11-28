@@ -267,6 +267,84 @@ function nodeGraphGradientPageOffsetAt(gradient, nodeId, key) {
   return off(a) + (off(b) - off(a)) * shaped;
 }
 
+/** Paste module settings into the active Edit gradient at Blend, preserving the sound at every earlier stop. */
+function nodeGraphGradientPagePasteSettings(node, values) {
+  const gradient = nodeGraphGradientPageGradients().find((item) => item.id === nodeGraphGradientPageState.editGradientId);
+  if (!gradient || !node || !values || typeof values !== "object") return false;
+  const entries = Object.entries(values).filter(([key, value]) => (
+    typeof value === "number" && Number.isFinite(value)
+    && typeof node.params?.[key] === "number"
+    && NodeGraphGradients.metaFor(node, key)
+  ));
+  if (!entries.length) return false;
+
+  const next = JSON.parse(JSON.stringify(gradient));
+  const nodeId = node.id;
+  const position = Math.max(0, Math.min(1, Number(next.position) || 0));
+  let stop = next.stops.find((item) => item.id === nodeGraphGradientPageState.snappedStops.get(next.id));
+  if (!stop) {
+    const offsets = {};
+    for (const item of next.params) {
+      (offsets[item.nodeId] ||= {})[item.key] = nodeGraphGradientPageOffsetAt(next, item.nodeId, item.key);
+    }
+    const used = new Set(next.stops.map((item) => item.id));
+    let suffix = 1;
+    while (used.has(`s${suffix}`)) suffix += 1;
+    stop = {
+      id: `s${suffix}`,
+      pos: position,
+      offsets,
+      color: nodeGraphGradientPageRandomDistinctHueColor(
+        nodeGraphGradientPageColorInputDefault(next.stops.length),
+        next.stops.map((item) => item.color),
+      ),
+    };
+    next.stops.push(stop);
+    next.stops.sort((a, b) => a.pos - b.pos);
+  }
+  stop.offsets ||= {};
+  for (const [key, value] of entries) {
+    const meta = NodeGraphGradients.metaFor(node, key);
+    const tracked = next.params.some((item) => item.nodeId === nodeId && item.key === key);
+    if (!tracked) {
+      const origin = NodeGraphGradients.toSlider(meta, node.params[key]);
+      next.origin[nodeId] ||= {};
+      next.origin[nodeId][key] = origin;
+      next.params.push({ nodeId, key });
+      next.paramColors ||= {};
+      next.paramColors[nodeId] ||= {};
+      const colors = Object.values(next.paramColors).flatMap((row) => Object.values(row || {}));
+      next.paramColors[nodeId][key] = nodeGraphGradientPageRandomDistinctHueColor(
+        nodeGraphGradientPageParamColor(nodeId, key, null), colors,
+      );
+      for (const earlier of next.stops) {
+        if (earlier.id === stop.id) continue;
+        (earlier.offsets[nodeId] ||= {})[key] = 0;
+      }
+    }
+    const origin = Number(next.origin?.[nodeId]?.[key]);
+    if (!Number.isFinite(origin)) continue;
+    (stop.offsets[nodeId] ||= {})[key] = NodeGraphGradients.toSlider(meta, value) - origin;
+    if (NodeGraphGradients.isDiscrete(meta)) {
+      for (const segment of next.stops) {
+        segment.curves ||= {};
+        segment.curves[nodeId] ||= {};
+        segment.curves[nodeId][key] = { shape: "hold", skew: 0 };
+      }
+    }
+  }
+
+  nodeGraphGradientPageState.activeGradientId = next.id;
+  nodeGraphGradientPageState.selectedStop.set(next.id, stop.id);
+  nodeGraphGradientPageState.snappedStops.set(next.id, stop.id);
+  nodeGraphGradientPageCommit(
+    nodeGraphGradientPageReplace(next.id, () => next),
+    `${next.name} pasted stop`,
+  );
+  nodeGraphGradientEditSyncOutlines();
+  return true;
+}
+
 function nodeGraphGradientPageCurveControls(gradient, nodeId, key) {
   const stops = [...(gradient.stops || [])].sort((a, b) => a.pos - b.pos);
   const rows = document.createElement("div");

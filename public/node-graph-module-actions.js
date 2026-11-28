@@ -1977,6 +1977,11 @@ async function pasteNodeGraphModuleSettingsFromContext() {
   if (!targetNode) {
     return;
   }
+  if (typeof nodeGraphGradientPagePasteSettings === "function"
+    && nodeGraphGradientPagePasteSettings(sourceNode, clipboard.params)) {
+    configureNodeSceneContextMenu("module");
+    return;
+  }
   targetNode.params = { ...(targetNode.params || {}), ...nodeGraphDeepCloneModuleField(clipboard.params) };
   commitNodeGraphPatch(patch, { status: "module settings pasted" });
   configureNodeSceneContextMenu("module");
@@ -2006,6 +2011,8 @@ async function pasteNodeGraphModuleClipboardFromKeyboard() {
     const patch = cloneNodeGraphPatch(nodeGraphMvp.patch);
     const targetNode = patch.nodes.find((node) => node.id === target.id);
     if (!targetNode) return;
+    if (typeof nodeGraphGradientPagePasteSettings === "function"
+      && nodeGraphGradientPagePasteSettings(target, clipboard.params)) return;
     targetNode.params = { ...(targetNode.params || {}), ...nodeGraphDeepCloneModuleField(clipboard.params) };
     commitNodeGraphPatch(patch, { status: "module settings pasted" });
     return;
