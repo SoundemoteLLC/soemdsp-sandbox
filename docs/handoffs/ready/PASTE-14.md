@@ -1,4 +1,4 @@
-## SCOPE TONIGHT (overrides the rest of this plan)
+## SCOPE (basic copy/paste + gradient paste) (overrides the rest of this plan)
 
 Do ONLY basic module copy/paste between browser tabs:
 
@@ -8,7 +8,9 @@ Do ONLY basic module copy/paste between browser tabs:
 4. A wrong-type paste logs to the Bug window. No popup.
 5. Update the Hotkeys page.
 
-SKIP for now: everything about Gradient Edit-mode paste, paste-morph and stepped switch curves. Leave those sections for a later pass.
+6. ALSO DO gradient paste: with a Gradient in Edit mode, pasting settings onto a module creates ONE stop at the current Blend with all pasted params (switches join as stepped curves). Headline flow: set A, New Gradient, paste B, sweep the Blend to morph A to B.
+
+This is the last feature before release; keep it lean.
 
 # PASTE-14: Module copy/paste across tabs + Gradient paste-morph
 
