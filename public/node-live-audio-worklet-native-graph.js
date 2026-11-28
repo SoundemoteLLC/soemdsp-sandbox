@@ -264,6 +264,7 @@ NodeLiveAudioProcessor.NATIVE_GRAPH_TYPE_IDS = Object.freeze({
   chordMemory: 83,
   chordSequencer: 84,
   pitchQuantizer: 85,
+  fretQuantizer: 287,
   turingMachine: 86,
   fractalBrownianNoise: 87,
   fbmField: 211,
@@ -583,6 +584,12 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphParamId = function mapNativeGraph
     if (k === "scaleMask") return P.NATIVE_GRAPH_PARAM_SEED;
     if (k === "octave" || k === "octaveOffset") return P.NATIVE_GRAPH_PARAM_ATT_OFFSET;
     if (k === "semitones" || k === "semitoneOffset") return P.NATIVE_GRAPH_PARAM_CENTER;
+  }
+  if (t === "fretQuantizer") {
+    if (k === "scaleMask") return P.NATIVE_GRAPH_PARAM_SEED;
+    if (k === "stick") return P.NATIVE_GRAPH_PARAM_AMPLITUDE;
+    if (k === "overshoot") return P.NATIVE_GRAPH_PARAM_SHAPE;
+    if (k === "settle") return P.NATIVE_GRAPH_PARAM_OFFSET_MS;
   }
   if (t === "pulseTrain") {
     // Frequency lives on Time Denominator. Generic KEY_IDS.frequency
@@ -1041,6 +1048,11 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphSrcPortId = function mapNativeGra
   const raw = String(port || "").trim();
   const p = raw.toLowerCase();
   const t = String(type || "").trim();
+  if (t === "fretQuantizer") {
+    if (p === "pitch" || p === "♯/♭") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_MONO;
+    if (p === "fret distance") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_LEFT;
+    if (p === "fret offset") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_RIGHT;
+  }
   if (t === "pitchMutator") {
     if (p === "gate") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_LEFT;
     if (p === "f" || p === "\u0192" || p === "frequency") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_MONO;
@@ -1585,6 +1597,11 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphSrcPortId = function mapNativeGra
     if (p === "scale") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_LEFT;
     if (p === "f" || p === "\u0192") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_SAW;
   }
+  if (t === "fretQuantizer") {
+    if (p === "pitch" || p === "fretted pitch" || p === "out") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_MONO;
+    if (p === "fret distance" || p === "distance") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_LEFT;
+    if (p === "fret offset" || p === "offset") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_RIGHT;
+  }
   if (t === "chordSequencer" || t === "chordPad") {
     if (p === "scale") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_MONO;
     if (p === "root") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_LEFT;
@@ -1744,6 +1761,9 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphDstPortId = function mapNativeGra
   const raw = String(port || "").trim();
   const p = raw.toLowerCase();
   const tDst = String(type || "").trim();
+  if (tDst === "fretQuantizer" && (p === "pitch" || p === "♯/♭" || p === "0.1v/oct")) {
+    return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_PITCH_CV;
+  }
   if (tDst === "pitchMutator") {
     if (p === "gate") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_TRIGGER;
     if (p === "pitch") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_F; // Pitch In: MIDI-note units, added to the Playhead knob
@@ -1890,7 +1910,7 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphDstPortId = function mapNativeGra
   if (
     p === "scale"
     && (
-      type === "pitchQuantizer" || type === "turingMachine"
+      type === "pitchQuantizer" || type === "fretQuantizer" || type === "turingMachine"
       || type === "degreeTuring" || type === "degreePhrase"
     )
   ) {
@@ -7829,6 +7849,13 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       push("fretting", P.NATIVE_GRAPH_PARAM_AMPLITUDE, cont("fretting", 0));
       continue;
     }
+    if (type === "fretQuantizer") {
+      push("scaleMask", P.NATIVE_GRAPH_PARAM_SEED, disc("scaleMask", 2741));
+      push("stick", P.NATIVE_GRAPH_PARAM_AMPLITUDE, cont("stick", 0));
+      push("overshoot", P.NATIVE_GRAPH_PARAM_SHAPE, cont("overshoot", 0));
+      push("settle", P.NATIVE_GRAPH_PARAM_OFFSET_MS, cont("settle", 80));
+      continue;
+    }
     if (type === "turingMachine") {
       push("length", P.NATIVE_GRAPH_PARAM_STAGES, disc("length", 8));
       push("probability", P.NATIVE_GRAPH_PARAM_SHAPE, cont("probability", 0.25));
@@ -11371,6 +11398,7 @@ NodeLiveAudioProcessor.prototype.nativeGraphPortNames = function nativeGraphPort
     return ["isIdle", "Idle"];
   }
   if (portId === P.NATIVE_GRAPH_PORT_MONO) {
+    if (type === "fretQuantizer") return ["Pitch", "Fretted Pitch", "Out", "Mono"];
     if (type === "pulseTrain") return ["Shape", "Out", "Mono"];
     if (type === "resonantCompressor") return ["Out L"];
     if (type === "rmsMeter") return ["RMS"];
@@ -11463,6 +11491,7 @@ NodeLiveAudioProcessor.prototype.nativeGraphPortNames = function nativeGraphPort
     return ["Out", "Mono", "In"];
   }
   if (portId === P.NATIVE_GRAPH_PORT_LEFT) {
+    if (type === "fretQuantizer") return ["Fret Distance", "Distance", "Left"];
     if (type === "pulseTrain") return ["End"];
     if (type === "acidSequencer") return ["Trigger"];
     if (type === "robinSinepulse") return ["f", "ƒ"];
@@ -11540,6 +11569,7 @@ NodeLiveAudioProcessor.prototype.nativeGraphPortNames = function nativeGraphPort
     return ["Left"];
   }
   if (portId === P.NATIVE_GRAPH_PORT_RIGHT) {
+    if (type === "fretQuantizer") return ["Fret Offset", "Offset", "Right"];
     if (type === "hostBpm") return ["Beat"];
     if (type === "pulseTrain") return ["Trigger"];
     if (type === "resonantCompressor") return ["Out R"];

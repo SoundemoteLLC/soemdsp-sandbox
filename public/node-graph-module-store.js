@@ -895,6 +895,12 @@ const nodeGraphModuleStoreCatalog = Object.freeze({
     label: "Pitch Quantizer",
     notes: ["quantizer", "scale keyboard", "0.1v/oct", "pitch class mask", "melody from chaos"],
   },
+  fretQuantizer: {
+    category: "musical",
+    description: "Fret-scale pitch shaping with a continuous Stick curve, spring overshoot, and normalized fret-distance outputs.",
+    label: "Fret Quantizer",
+    notes: ["pitch", "fret", "scale", "stick", "overshoot", "pitch shaper"],
+  },
   surgeOscillator: {
     category: "oscillator",
     description: "Hard-sync multi-wave oscillator for aggressive locked-tone leads and bass.",
@@ -4119,6 +4125,10 @@ const nodeGraphJsSourceEntriesByType = Object.freeze({
   pitchQuantizer: {
     source: "public/modules/pitchQuantizer/pitch-quantizer-worklet-evaluator.js",
     sourceUrl: "https://github.com/SoundemoteLLC/soemdsp-sandbox/blob/master/public/modules/pitchQuantizer/pitch-quantizer-worklet-evaluator.js",
+  },
+  fretQuantizer: {
+    source: "native_modules/fret_quantizer/fret_quantizer.cpp",
+    sourceUrl: "https://github.com/SoundemoteLLC/soemdsp-sandbox/blob/master/native_modules/fret_quantizer/fret_quantizer.cpp",
   },
   pll: {
     source: "public/modules/pll/pll-worklet-evaluator.js",

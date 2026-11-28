@@ -448,6 +448,7 @@ function nodeGraphModuleLayoutClassNames(type, definition, layout) {
     keyboard: "keyboard-layout",
     gridKeyboard: "grid-keyboard-layout",
     pitchQuantizer: "pitch-quantizer-layout",
+    fretQuantizer: "pitch-quantizer-layout",
     chordPad: "chord-pad-layout",
     acidSequencer: "acid-sequencer-layout",
     asciiscope: "asciiscope-layout",

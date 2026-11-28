@@ -1962,6 +1962,9 @@ extern "C" int soemdsp_chord_sequencer_step(int handle);
 extern "C" int soemdsp_pitch_quantizer_create();
 extern "C" void soemdsp_pitch_quantizer_destroy(int handle);
 extern "C" double soemdsp_pitch_quantizer_sample(int handle, double pitch, int scaleMask, double fretting);
+extern "C" int soemdsp_fret_quantizer_create();
+extern "C" void soemdsp_fret_quantizer_destroy(int handle);
+extern "C" double soemdsp_fret_quantizer_sample(int handle, double pitch, int scaleMask, double stick, double overshoot, double settleMs, double sampleRate, double* distance, double* offset);
 
 extern "C" int soemdsp_turing_machine_create();
 extern "C" void soemdsp_turing_machine_destroy(int handle);
@@ -2530,6 +2533,7 @@ static const int kTypeRayBouncer = 82;
 static const int kTypeChordMemory = 83;
 static const int kTypeChordSequencer = 84;
 static const int kTypePitchQuantizer = 85;
+static const int kTypeFretQuantizer = 287;
 static const int kTypeTuringMachine = 86;
 static const int kTypeFractalBrownianNoise = 87;
 static const int kTypeFormulaNoise = 88;
@@ -3626,6 +3630,8 @@ static void destroy_native_kind_handle(int kind, int handle) {
     soemdsp_chord_sequencer_destroy(handle);
   } else if (kind == kTypePitchQuantizer) {
     soemdsp_pitch_quantizer_destroy(handle);
+  } else if (kind == kTypeFretQuantizer) {
+    soemdsp_fret_quantizer_destroy(handle);
   } else if (kind == kTypeTuringMachine) {
     soemdsp_turing_machine_destroy(handle);
   } else if (kind == kTypeFractalBrownianNoise) {
@@ -4699,7 +4705,7 @@ static void init_node_defaults(Node& n, int typeId) {
     (typeId == kTypeNoiseGenerator || typeId == kTypeRandomClock || typeId == kTypeFluvNoise || typeId == kTypeVelvetNoise || typeId == kTypeVelvetReverb || typeId == kTypeNoiseConvReverb) ? 1.0
       : (typeId == kTypeLutCell) ? 27030.0 // default truth table
       : (typeId == kTypeSoemReverb) ? 500.0
-      : (typeId == kTypePitchQuantizer) ? 2741.0 // major scale mask
+      : (typeId == kTypePitchQuantizer || typeId == kTypeFretQuantizer) ? 2741.0 // major scale mask
       : (typeId == kTypeGravityWalker) ? 1.0 // RNG seed (host sends saved Seed)
       : (typeId == kTypeArp) ? 1.0 // RNG seed
       : (typeId == kTypeFractalBrownianNoise || typeId == kTypeFbmField || typeId == kTypeRandomWalk || typeId == kTypeCheapWalk
@@ -6230,6 +6236,7 @@ static int create_native_for_type(int typeId, float sampleRate) {
   if (typeId == kTypeChordMemory) return soemdsp_chord_memory_create();
   if (typeId == kTypeChordSequencer) return soemdsp_chord_sequencer_create();
   if (typeId == kTypePitchQuantizer) return soemdsp_pitch_quantizer_create();
+  if (typeId == kTypeFretQuantizer) return soemdsp_fret_quantizer_create();
   if (typeId == kTypeTuringMachine) return soemdsp_turing_machine_create();
   if (typeId == kTypeFractalBrownianNoise) return soemdsp_fbm_create();
   if (typeId == kTypeFbmField) return soemdsp_fbm_field_create();
@@ -13993,6 +14000,29 @@ static void process_pitch_quantizer(Circuit& g, Node& node, int frames) {
   }
 }
 
+// Fret Quantizer: MIDI pitch in, scale-fret pitch out. The module's own
+// display taps the same output that leaves the Pitch jack.
+static void process_fret_quantizer(Circuit& g, Node& node, int frames) {
+  if (node.nativeHandle <= 0) return;
+  const bool hasPitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
+  const bool hasScale = mix_live_port(g, node, kPortMono, frames, g.mixMono);
+  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  for (int f = 0; f < frames; f++) {
+    control_frame(g, node, f);
+    const double pitch = hasPitch ? g.mixPitch[f] : 0.0;
+    const int keyboardMask = (int)(control_effective(node.seed) + 0.5) & 0xFFF;
+    int mask = keyboardMask;
+    if (hasScale) mask = (int)(g.mixMono[f] + (g.mixMono[f] >= 0.0 ? 0.5 : -0.5)) & 0xFFF;
+    double distance = 0.0, offset = 0.0;
+    const double out = soemdsp_fret_quantizer_sample(
+      node.nativeHandle, pitch, mask, control_effective(node.amplitude),
+      control_effective(node.shape), control_effective(node.offsetMs), sr, &distance, &offset);
+    node.buf[kPortMono][f] = out;
+    node.buf[kPortLeft][f] = distance;
+    node.buf[kPortRight][f] = offset;
+  }
+}
+
 // Turing machine: Clock→Trigger, Reset→Reset.
 // stages=length, shape=probability, level=amplitude. CV→Mono, Scale→Left, Gate→Right.
 static void process_turing_machine(Circuit& g, Node& node, int frames) {
@@ -18293,6 +18323,7 @@ static bool type_needs_native(int typeId) {
     || typeId == kTypeChordMemory
     || typeId == kTypeChordSequencer
     || typeId == kTypePitchQuantizer
+    || typeId == kTypeFretQuantizer
     || typeId == kTypeTuringMachine
     || typeId == kTypeFractalBrownianNoise
     || typeId == kTypeFbmField
@@ -20546,6 +20577,10 @@ static void dispatch_process_node(Circuit& g, Node& node, int frames) {
     }
     if (node.typeId == kTypePitchQuantizer) {
       process_pitch_quantizer(g, node, frames);
+      return;
+    }
+    if (node.typeId == kTypeFretQuantizer) {
+      process_fret_quantizer(g, node, frames);
       return;
     }
     if (node.typeId == kTypeTuringMachine) {

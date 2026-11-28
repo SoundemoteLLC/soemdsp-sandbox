@@ -1316,6 +1316,24 @@
       "noticeUrl": "https://github.com/SoundemoteLLC/soemdsp-sandbox/blob/master/docs/THIRD_PARTY.md"
     },
     {
+      "name": "fret_quantizer",
+      "label": "Fret Quantizer",
+      "targetType": "fretQuantizer",
+      "kind": "pitch",
+      "source": "native_modules/fret_quantizer/fret_quantizer.cpp",
+      "sourceUrl": "https://github.com/SoundemoteLLC/soemdsp-sandbox/blob/master/native_modules/fret_quantizer/fret_quantizer.cpp",
+      "localSourceUrl": "/native_modules/fret_quantizer/fret_quantizer.cpp",
+      "libUrl": "",
+      "wasm": "native_modules/fret_quantizer/fret_quantizer.wasm",
+      "wasmUrl": "native_modules/fret_quantizer/fret_quantizer.wasm",
+      "wasmAvailable": true,
+      "license": "Soundemote Noncommercial",
+      "licenseUrl": "https://github.com/SoundemoteLLC/soemdsp-sandbox/blob/master/LICENSE",
+      "upstreamLicense": "",
+      "upstreamLicenseUrl": "",
+      "noticeUrl": "https://github.com/SoundemoteLLC/soemdsp-sandbox/blob/master/docs/THIRD_PARTY.md"
+    },
+    {
       "name": "gain",
       "label": "Gain",
       "targetType": "gain",
