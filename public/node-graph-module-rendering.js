@@ -1475,7 +1475,7 @@ function createNodeGraphModuleElement(type, node) {
       outputPorts,
     );
   } else if (definition.layout === "sampleWaveform") {
-    if (typeof createNodeGraphSampleModuleBody === "function") {
+    if (type !== "samplePlayer" && typeof createNodeGraphSampleModuleBody === "function") {
       const sampleBody = createNodeGraphSampleModuleBody(node);
       if (sampleBody) {
         article.append(sampleBody);
@@ -1602,7 +1602,7 @@ function createNodeGraphModuleElement(type, node) {
       scopeSection = createNodeGraphModuleScopeSection(node, type);
       article.append(scopeSection);
     }
-    if ((type === "samplePlayer" || type === "sampleLooper" || type === "audioPlayer") && typeof createNodeGraphSampleModuleBody === "function") {
+    if ((type === "sampleLooper" || type === "audioPlayer") && typeof createNodeGraphSampleModuleBody === "function") {
       const sampleBody = createNodeGraphSampleModuleBody(node);
       if (sampleBody) {
         article.append(sampleBody);

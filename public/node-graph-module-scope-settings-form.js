@@ -3276,7 +3276,7 @@ function buildNodeGraphDisplaySettingsBodyHtml(formType, node = null) {
     return buildNodeGraphPluginButtonDisplaySettingsBodyHtml(type);
   }
   if (type === "sampleWaveform" && typeof buildNodeGraphSampleWaveformDisplaySettingsBodyHtml === "function") {
-    return buildNodeGraphSampleWaveformDisplaySettingsBodyHtml();
+    return buildNodeGraphSampleWaveformDisplaySettingsBodyHtml(node);
   }
   if (type === "arpKeysFace" && typeof buildNodeGraphArpKeysDisplaySettingsBodyHtml === "function") {
     return buildNodeGraphArpKeysDisplaySettingsBodyHtml();

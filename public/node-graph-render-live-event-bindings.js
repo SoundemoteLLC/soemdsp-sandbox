@@ -57,7 +57,7 @@ function nodeGraphBlobToDataUrl(blob) {
   });
 }
 
-async function spawnNodeGraphSamplePlayerFromRendered(clientX, clientY) {
+async function spawnNodeGraphSamplePlayerFromRendered(clientX, clientY, targetNodeId = "") {
   if (!nodeGraphMvp?.rendered?.samples?.length || typeof renderedNodeGraphWavBlob !== "function") {
     if (typeof setNodeInteractionHelp === "function") {
       setNodeInteractionHelp("Render a sample first.");
@@ -91,9 +91,9 @@ async function spawnNodeGraphSamplePlayerFromRendered(clientX, clientY) {
   const point = typeof nodeGraphClientPoint === "function"
     ? nodeGraphClientPoint({ clientX, clientY })
     : null;
-  const nodeId = typeof showNodeGraphModule === "function"
+  const nodeId = targetNodeId || (typeof showNodeGraphModule === "function"
     ? showNodeGraphModule("samplePlayer", point, { status: "sample player added" })
-    : "";
+    : "");
   if (!nodeId) {
     return "";
   }
@@ -110,11 +110,66 @@ async function spawnNodeGraphSamplePlayerFromRendered(clientX, clientY) {
     node.sample = { id: sampleId };
     node.params = { ...(node.params || {}), sample: String(patch.samples.length) };
   }
-  commitNodeGraphPatch(patch, { status: "sample player loaded" });
+  commitNodeGraphPatch(patch, { status: targetNodeId ? "sample loaded into player" : "sample player loaded" });
   if (typeof setNodeGraphNodeSelection === "function") {
     setNodeGraphNodeSelection([nodeId]);
   }
   return nodeId;
+}
+
+let nodeGraphRenderedSampleDropMenu = null;
+
+function closeNodeGraphRenderedSampleDropMenu() {
+  const state = nodeGraphRenderedSampleDropMenu;
+  if (!state) return;
+  document.removeEventListener("pointerdown", state.outside, true);
+  document.removeEventListener("keydown", state.escape, true);
+  state.menu.remove();
+  nodeGraphRenderedSampleDropMenu = null;
+}
+
+function openNodeGraphRenderedSampleDropMenu(clientX, clientY) {
+  closeNodeGraphRenderedSampleDropMenu();
+  const menu = document.createElement("div");
+  menu.className = "node-rendered-sample-drop-menu";
+  menu.setAttribute("role", "menu");
+  const choices = [
+    { label: "Sample", disabled: false, action: () => spawnNodeGraphSamplePlayerFromRendered(clientX, clientY) },
+    { label: "Spectral — under construction", disabled: true },
+    { label: "Additive — under construction", disabled: true },
+  ];
+  for (const choice of choices) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = choice.label;
+    button.disabled = choice.disabled;
+    button.setAttribute("role", "menuitem");
+    if (choice.action) {
+      button.addEventListener("click", () => {
+        closeNodeGraphRenderedSampleDropMenu();
+        choice.action();
+      });
+    }
+    menu.append(button);
+  }
+  document.body.append(menu);
+  const rect = menu.getBoundingClientRect();
+  menu.style.left = `${Math.max(4, Math.min(clientX, window.innerWidth - rect.width - 4))}px`;
+  menu.style.top = `${Math.max(4, Math.min(clientY, window.innerHeight - rect.height - 4))}px`;
+  const outside = (event) => {
+    if (!menu.contains(event.target)) closeNodeGraphRenderedSampleDropMenu();
+  };
+  const escape = (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeNodeGraphRenderedSampleDropMenu();
+    }
+  };
+  nodeGraphRenderedSampleDropMenu = { menu, outside, escape };
+  document.addEventListener("pointerdown", outside, true);
+  document.addEventListener("keydown", escape, true);
+  menu.querySelector("button:not(:disabled)")?.focus({ preventScroll: true });
 }
 
 function bindNodeGraphRenderedSampleDownloadDrag() {
@@ -136,7 +191,7 @@ function bindNodeGraphRenderedSampleDownloadDrag() {
     event.dataTransfer.setData("text/plain", nodeGraphRenderedSampleDownloadName());
     const ghost = document.createElement("div");
     ghost.className = "node-sample-drag-ghost";
-    ghost.textContent = "You are dragging around the sample";
+    ghost.textContent = "Sample";
     document.body.append(ghost);
     event.dataTransfer.setDragImage(ghost, 16, 16);
     window.setTimeout(() => ghost.remove(), 0);
@@ -162,7 +217,14 @@ function bindNodeGraphRenderedSampleDownloadDrag() {
       return;
     }
     event.preventDefault();
-    spawnNodeGraphSamplePlayerFromRendered(event.clientX, event.clientY);
+    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest?.("[data-node][data-node-type]");
+    if (target) {
+      if (target.dataset.nodeType === "samplePlayer") {
+        spawnNodeGraphSamplePlayerFromRendered(event.clientX, event.clientY, target.dataset.node);
+      }
+      return;
+    }
+    openNodeGraphRenderedSampleDropMenu(event.clientX, event.clientY);
   });
 }
 

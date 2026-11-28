@@ -1610,6 +1610,7 @@ function createNodeGraphSamplePathLoader(nodeId, { instance = "" } = {}) {
   if (input) {
     input.id = inputId;
     input.className = "node-sample-file-input";
+    input.dataset.nodeSampleFileFor = nodeId;
     input.type = "file";
     input.accept = "audio/*,.wav,.wave,.mp3,.ogg,.oga,.opus,.flac,.m4a,.aac";
     input.title = "Load sample file";

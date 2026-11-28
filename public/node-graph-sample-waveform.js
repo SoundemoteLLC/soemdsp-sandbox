@@ -332,7 +332,9 @@ function renderNodeGraphSampleWaveformSampleLoader(nodeId) {
   if (loader.fileInput) {
     slot.append(loader.fileInput);
   }
-  slot.append(loader.pathShell);
+  if (nodeGraphPatchNode(nodeId)?.type !== "samplePlayer") {
+    slot.append(loader.pathShell);
+  }
 }
 
 function syncNodeGraphSampleWaveformPlaylistSettingsControls(nodeId) {
@@ -825,11 +827,31 @@ function buildNodeGraphSampleWaveformCornerChromeHtml(options = {}) {
       </label>` : ""}`;
 }
 
-function buildNodeGraphSampleWaveformDisplaySettingsBodyHtml() {
+function buildNodeGraphSampleWaveformDisplaySettingsBodyHtml(node = null) {
+  const samplePlayer = node?.type === "samplePlayer";
   const section = (title) => `
       <div class="metadata-section-title node-sample-waveform-section-title" style="align-self:stretch;width:auto;margin:6px 0 2px">${title}</div>`;
   const row = "node-led-settings-row node-sample-waveform-settings-row";
   const tune = `${row} node-sample-waveform-tune-row`;
+  const playlistSettings = samplePlayer ? "" : `
+      <div class="${row} node-sample-waveform-formats-row" role="group" aria-label="Audio formats">
+        <div id="nodeSampleWaveformFormatChecks" class="node-sample-waveform-format-checks"></div>
+      </div>
+      <label class="${row}"><span>Search subfolders</span><input id="nodeSampleWaveformRecursiveSearch" type="checkbox"></label>
+      ${section("Playlist")}
+      <label class="${row}"><span>Remove after play</span><input id="nodeSampleWaveformRemoveAfterPlay" type="checkbox" checked></label>
+      <div class="${row} node-sample-waveform-playlist-actions" role="group" aria-label="Playlist">
+        <button id="nodeSampleWaveformShufflePlaylist" type="button">Shuffle</button>
+        <button id="nodeSampleWaveformClearPlaylist" type="button">Clear</button>
+      </div>
+      <div class="${row} node-sample-waveform-playlist-actions node-sample-waveform-history-reset" role="group" aria-label="Play history"><button id="nodeSampleWaveformResetHistory" type="button">Reset play history</button></div>
+      <div class="${tune}" role="group" aria-label="Rows shown"><span>Rows shown</span><span class="node-sample-waveform-control-widgets"><input id="nodeSampleWaveformPlaylistVisibleCountInput" data-phosphor-number-drag="playlistVisibleCount" type="number" inputmode="numeric" step="1" min="1" max="10" autocomplete="off" readonly></span></div>
+      <label class="${tune}"><span>Row fade</span><span class="node-sample-waveform-control-widgets"><input id="nodeSampleWaveformPlaylistFadeInput" type="range" min="0" max="1" step="0.01" value="0.25" aria-label="Row fade"></span></label>`;
+  const musicCacheSettings = samplePlayer ? "" : `
+      ${section("Music cache (whole app)")}
+      <div class="${tune}" role="group" aria-label="Music cache size"><span>Cache size</span><span class="node-sample-waveform-control-widgets" id="nodeMusicCacheChoices"></span></div>
+      <div class="${row}" role="group" aria-label="Music cache usage"><span id="nodeMusicCacheUsage">Cache: —</span></div>
+      <div class="${row} node-sample-waveform-playlist-actions node-sample-waveform-load-actions" role="group" aria-label="Clear music cache"><button id="nodeMusicCacheClearButton" type="button">Clear cache</button></div>`;
   // Same row as the other line drawers' Line thickness / Line blur
   // (nodeGraphDisplaySettingsBuildStepperRowHtml): - value +, drag the value,
   // shared step / clamp / persist through data-trace-display-field.
@@ -847,42 +869,10 @@ function buildNodeGraphSampleWaveformDisplaySettingsBodyHtml() {
       ${section("Source")}
       <div class="${row} node-sample-waveform-load-row" role="group" aria-label="Folder or file path">
         <div id="nodeSampleWaveformSampleLoaderSlot" class="node-sample-waveform-loader-slot"></div>
-      </div>
-      <div class="${row} node-sample-waveform-playlist-actions node-sample-waveform-load-actions" role="group" aria-label="Load">
         <button id="nodeSampleWaveformLoadFile" type="button">Load File</button>
-        <button id="nodeSampleWaveformLoadPlaylist" type="button">Load Folder</button>
+        ${samplePlayer ? "" : '<button id="nodeSampleWaveformLoadPlaylist" type="button">Load Folder</button>'}
       </div>
-      <div class="${row} node-sample-waveform-formats-row" role="group" aria-label="Audio formats">
-        <div id="nodeSampleWaveformFormatChecks" class="node-sample-waveform-format-checks"></div>
-      </div>
-      <label class="${row}">
-        <span>Search subfolders</span>
-        <input id="nodeSampleWaveformRecursiveSearch" type="checkbox">
-      </label>
-      ${section("Playlist")}
-      <label class="${row}">
-        <span>Remove after play</span>
-        <input id="nodeSampleWaveformRemoveAfterPlay" type="checkbox" checked>
-      </label>
-      <div class="${row} node-sample-waveform-playlist-actions" role="group" aria-label="Playlist">
-        <button id="nodeSampleWaveformShufflePlaylist" type="button">Shuffle</button>
-        <button id="nodeSampleWaveformClearPlaylist" type="button">Clear</button>
-      </div>
-      <div class="${row} node-sample-waveform-playlist-actions node-sample-waveform-history-reset" role="group" aria-label="Play history">
-        <button id="nodeSampleWaveformResetHistory" type="button">Reset play history</button>
-      </div>
-      <div class="${tune}" role="group" aria-label="Rows shown">
-        <span>Rows shown</span>
-        <span class="node-sample-waveform-control-widgets">
-          <input id="nodeSampleWaveformPlaylistVisibleCountInput" data-phosphor-number-drag="playlistVisibleCount" type="number" inputmode="numeric" step="1" min="1" max="10" autocomplete="off" readonly>
-        </span>
-      </div>
-      <label class="${tune}">
-        <span>Row fade</span>
-        <span class="node-sample-waveform-control-widgets">
-          <input id="nodeSampleWaveformPlaylistFadeInput" type="range" min="0" max="1" step="0.01" value="0.25" aria-label="Row fade">
-        </span>
-      </label>
+      ${playlistSettings}
       ${section("View")}
       <div class="${row} node-sample-waveform-phase-row" role="group" aria-label="Current phase">
         <span>Phase</span>
@@ -957,17 +947,7 @@ function buildNodeGraphSampleWaveformDisplaySettingsBodyHtml() {
           <input id="nodeSampleWaveformFontSizeInput" type="range" min="6" max="48" step="0.5" aria-label="Font size">
         </span>
       </label>
-      ${section("Music cache (whole app)")}
-      <div class="${tune}" role="group" aria-label="Music cache size">
-        <span>Cache size</span>
-        <span class="node-sample-waveform-control-widgets" id="nodeMusicCacheChoices"></span>
-      </div>
-      <div class="${row}" role="group" aria-label="Music cache usage">
-        <span id="nodeMusicCacheUsage">Cache: —</span>
-      </div>
-      <div class="${row} node-sample-waveform-playlist-actions node-sample-waveform-load-actions" role="group" aria-label="Clear music cache">
-        <button id="nodeMusicCacheClearButton" type="button">Clear cache</button>
-      </div>
+      ${musicCacheSettings}
     </div>`;
 }
 
@@ -1080,6 +1060,11 @@ function bindNodeGraphSampleWaveformDisplaySettingsBody(host) {
       } else if (button.id === "nodeSampleWaveformLoadFile") {
         event.preventDefault();
         const id = nodeGraphSampleWaveformSettingsTargetNodeId();
+        if (nodeGraphPatchNode(id)?.type === "samplePlayer") {
+          const input = document.querySelector(`.node-sample-file-input[data-node-sample-file-for="${CSS.escape(String(id))}"]`);
+          input?.click();
+          return;
+        }
         nodeGraphSampleWaveformCommitPlaylistOptions();
         if (typeof nodeGraphAudioPlayerLibraryLoadFile === "function") {
           nodeGraphAudioPlayerLibraryLoadFile(id).catch((error) => {
