@@ -22,3 +22,5 @@ Cause: FQ-3 made each slider RELATIVE (0 = that direction's current shape). Beca
 - Build. Commit, report, stop. Argi does his own flow testing. No REAPER.
 ## Clue (Argi, 2026-11-28)
 The different up/down feel only happens when the setting is -1..+1. With 0..1 everything is smooth both ways. So the asymmetry likely comes from the bipolar range mapping: the negative half mirrors/reverses the curve. Fix it at that source so feel never depends on the range or the sign; the Up/Down Feel sliders alone decide smooth vs sharp. Add a -1..+1 case and a 0..1 case to the focused test.
+## Also include: display changes (Argi, 2026-11-28)
+Implement FRET-QUANTIZER-2.md (same folder) in this pass too, if it isn't already done: horizontal one-octave fretboard spanning the full display width, one vertical line per scale-note fret, no horizontal lines, live Input and Output dots (no history) that wrap across sides, with Input/Output/Fret colors plus alpha at the bottom of settings below the sliders. WebGL only. Add one check that the display spans the full width.
