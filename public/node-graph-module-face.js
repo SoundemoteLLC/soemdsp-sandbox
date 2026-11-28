@@ -563,7 +563,9 @@ function mountNodeGraphModuleFace(article, type) {
   layoutNodeGraphModuleFace(article);
   face.addEventListener("pointerdown", (event) => beginNodeGraphModuleFaceGesture(article, face, nodeGraphModuleFaceSpecForElement(article), event));
   face.addEventListener("pointermove", (event) => nodeGraphModuleFaceHoverCursor(article, face, event));
-  face.addEventListener("pointerleave", () => { face.style.cursor = ""; });
+  face.addEventListener("pointerleave", (event) => {
+    if (!face.hasPointerCapture?.(event.pointerId)) face.style.cursor = "";
+  });
   face.addEventListener("contextmenu", (event) => openNodeGraphModuleFaceParamOptions(article, face, event));
   if (typeof mountSabrinaPresetBrowser === "function") mountSabrinaPresetBrowser(article, type);
   if (typeof mountPulseTrainPresetBrowser === "function") mountPulseTrainPresetBrowser(article, type);
@@ -826,22 +828,32 @@ function nodeGraphModuleFaceBandBarX(wd, t) {
 }
 
 /**
- * Mouse hover over a range (band) widget: |- over the min handle, -| over the max handle, nothing special
- * between them (that keeps the face's own cursor). Touch has no cursor. Kept while a drag holds the button.
+ * Mouse hover over band/span endpoints: |- at the minimum, -| at the maximum, nothing special between.
+ * Touch has no cursor. Keep the selected cursor while the pointer holds a captured drag.
  */
 function nodeGraphModuleFaceHoverCursor(article, face, event) {
   if (event.pointerType !== "mouse" || event.buttons) return;
   const spec = nodeGraphModuleFaceSpecForElement(article);
   const p = spec ? nodeGraphModuleFaceLocalPoint(face, event) : null;
   const wd = p ? nodeGraphModuleFaceWidgetAt(spec, face, p.x, p.y) : null;
+  const cursor = wd ? nodeGraphModuleFaceRangeCursorAt(article, wd, p.x) : "";
+  if (face.style.cursor !== cursor) face.style.cursor = cursor;
+}
+
+function nodeGraphModuleFaceRangeCursorAt(article, wd, x) {
   let cursor = "";
   if (wd && wd.type === "band") {
     const { tl, th } = nodeGraphModuleFaceBandEnds(article, wd);
-    const mode = nodeGraphModuleFaceBandMode((p.x - wd.x) / Math.max(1, wd.w), tl, th, wd.w);
+    const mode = nodeGraphModuleFaceBandMode((x - wd.x) / Math.max(1, wd.w), tl, th, wd.w);
     if (mode === "lo") cursor = "var(--node-range-min-cursor)";
     else if (mode === "hi") cursor = "var(--node-range-max-cursor)";
+  } else if (wd && wd.type === "span") {
+    const { t } = nodeGraphModuleFaceSpanStops(article, wd);
+    const grab = nodeGraphModuleFaceSpanGrab(nodeGraphModuleFaceSpanU(wd, x), t, wd.w);
+    if (grab.single === 0) cursor = "var(--node-range-min-cursor)";
+    else if (grab.single === wd.handles.length - 1) cursor = "var(--node-range-max-cursor)";
   }
-  if (face.style.cursor !== cursor) face.style.cursor = cursor;
+  return cursor;
 }
 
 /** Which end a band press at u (0..1) grabs: inside the span moves both. */
@@ -871,6 +883,9 @@ function beginNodeGraphModuleFaceGesture(article, face, spec, event) {
   const p = nodeGraphModuleFaceLocalPoint(face, event);
   const wd = nodeGraphModuleFaceWidgetAt(spec, face, p.x, p.y);
   if (!wd) return;
+  if (event.pointerType === "mouse") {
+    face.style.cursor = nodeGraphModuleFaceRangeCursorAt(article, wd, p.x);
+  }
   // Seed codes are text (e.g. fuckmoth). Open type-in on mouse double-click
   // or touch double-tap before preventDefault so a phone keyboard can appear.
   if (wd.type === "seedNumber") {

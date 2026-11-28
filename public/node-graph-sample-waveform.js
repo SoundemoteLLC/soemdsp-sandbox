@@ -1936,7 +1936,21 @@ function beginNodeGraphSampleWaveformZoomDrag(event, section, canvas) {
   surface.addEventListener("pointercancel", endDrag);
 }
 
-const nodeGraphSampleWaveformHandleHitPx = 10;
+const nodeGraphSampleWaveformHandleHitWidthPx = 3;
+
+function nodeGraphSampleWaveformHandleCursor(which) {
+  if (which === "start") return "var(--node-range-min-cursor)";
+  if (which === "end") return "var(--node-range-max-cursor)";
+  return "";
+}
+
+function nodeGraphSampleWaveformHandleHitHalfWidthPx() {
+  const raw = typeof nodeGraphZoom === "function"
+    ? Number(nodeGraphZoom())
+    : Number(nodeGraphMvp?.zoom);
+  const zoom = Number.isFinite(raw) && raw > 0 ? raw : 1;
+  return nodeGraphSampleWaveformHandleHitWidthPx * zoom * 0.5;
+}
 
 function nodeGraphSampleWaveformRegionHandleHit(section, canvas, clientX) {
   const nodeId = section?.dataset?.node;
@@ -1960,7 +1974,7 @@ function nodeGraphSampleWaveformRegionHandleHit(section, canvas, clientX) {
   const x0 = ((Math.min(loopStart, loopEnd) - viewStart) / viewSpan) * rect.width;
   const x1 = ((Math.max(loopStart, loopEnd) - viewStart) / viewSpan) * rect.width;
   const localX = clientX - rect.left;
-  const hit = nodeGraphSampleWaveformHandleHitPx;
+  const hit = nodeGraphSampleWaveformHandleHitHalfWidthPx();
   const d0 = Math.abs(localX - x0);
   const d1 = Math.abs(localX - x1);
   if (d0 <= hit && d0 <= d1) {
@@ -2045,7 +2059,10 @@ function bindNodeGraphSampleWaveformInteractions(section, canvas) {
   };
   // On the section: the canvas is hidden under the GPU graph (see below).
   section.addEventListener("pointermove", onHudMove);
-  section.addEventListener("pointerleave", () => setHudHover(""));
+  section.addEventListener("pointerleave", () => {
+    if (dragPointerId !== null && (dragMode === "start" || dragMode === "end")) return;
+    setHudHover("");
+  });
 
   // Input goes on the section, not the canvas. Under the GPU graph (and on the
   // empty plate) the canvas is visibility:hidden, which takes it out of hit
@@ -2099,6 +2116,7 @@ function bindNodeGraphSampleWaveformInteractions(section, canvas) {
       : nodeGraphSampleWaveformRegionHandleHit(section, canvas, event.clientX);
     if (handle) {
       dragMode = handle;
+      if (event.pointerType === "mouse") section.style.cursor = nodeGraphSampleWaveformHandleCursor(handle);
       nodeGraphSampleWaveformSetRegionFromClientX(section, canvas, event.clientX, handle);
     } else {
       dragMode = event.shiftKey ? "phase" : "pan";
@@ -2121,10 +2139,15 @@ function bindNodeGraphSampleWaveformInteractions(section, canvas) {
       }
       const hud = onPlate(event) ? nodeGraphSampleWaveformHudHit(section, canvas, event.clientX, event.clientY) : null;
       const handle = onPlate(event) ? nodeGraphSampleWaveformRegionHandleHit(section, canvas, event.clientX) : null;
-      section.style.cursor = handle || hud === "zoom"
-        ? nodeGraphAdjustCursor()
+      section.style.cursor = event.pointerType === "mouse" && handle
+        ? nodeGraphSampleWaveformHandleCursor(handle)
+        : hud === "zoom"
+          ? nodeGraphAdjustCursor()
         : (hud === "playlist" ? "pointer" : "");
       return;
+    }
+    if (event.pointerType === "mouse" && (dragMode === "start" || dragMode === "end")) {
+      section.style.cursor = nodeGraphSampleWaveformHandleCursor(dragMode);
     }
     const nodeId = section.dataset.node;
     const canvasW = canvas.clientWidth || canvas.width;
