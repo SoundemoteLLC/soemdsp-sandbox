@@ -26419,6 +26419,11 @@ output[id^="nodeUiDev"][for] { cursor: copy; }
 .dsp-node:is(.chrome-layout-b, .solid-module-layout) > .node-solid-module-shell > .node-io-column.output { right: 0; }
 .dsp-node:is(.chrome-layout-b, .solid-module-layout) > .node-solid-module-shell > .node-solid-module-custom-ui { grid-column: 1 / -1; }
 
+/* In full IO view, the visible jack hit targets stay above the display face. */
+body[data-io-view="B"] .dsp-node:is(.chrome-layout-b, .solid-module-layout) > .node-solid-module-shell > .node-io-column {
+  z-index: 30;
+}
+
 /* The IO strip: one jack row tall between the title and the display (the shell track is one row taller, see sizing, so
    the display keeps its height). */
 body[data-io-strip="1"] .dsp-node:is(.chrome-layout-b, .solid-module-layout) > .node-solid-module-shell {

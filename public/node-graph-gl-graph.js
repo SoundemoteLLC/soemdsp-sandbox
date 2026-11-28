@@ -5941,7 +5941,27 @@ function nodeGraphGlHitExpandedJack(x, y) {
   return null;
 }
 
-/** The Music Player's waveform owns its rectangle, including a neighboring jack's expanded hit area. */
+function nodeGraphGlHitJack(x, y) {
+  const jacks = nodeGraphGlGraphState.chrome?.jacks || [];
+  const jackRadius = typeof nodeGraphJackHitRadiusPx === "function" ? nodeGraphJackHitRadiusPx() : 8;
+  let best = null;
+  let bestDist = Infinity;
+  for (let i = 0; i < jacks.length; i += 1) {
+    const jack = jacks[i];
+    if (jack.pill) continue;
+    const reach = Math.max(jack.r || 0, jackRadius);
+    const dx = jack.x - x;
+    const dy = jack.y - y;
+    // B-099: square hit box over every jack (nearest center still wins).
+    const dist = Math.max(Math.abs(dx), Math.abs(dy));
+    if (dist > reach || dist >= bestDist || nodeGraphGlHitCovered(jack.id, x, y)) continue;
+    bestDist = dist;
+    best = jack;
+  }
+  return best ? { kind: "jack", x: best.x, y: best.y, jack: best } : null;
+}
+
+/** Outside full IO view, the Music Player's waveform owns its rectangle and seek gesture. */
 function nodeGraphGlHitMusicPlayerWaveform(x, y) {
   const sections = document.querySelectorAll('.node-sample-waveform-display[data-node-type="audioPlayer"]');
   for (let i = sections.length - 1; i >= 0; i -= 1) {
@@ -5957,30 +5977,16 @@ function nodeGraphGlHitMusicPlayerWaveform(x, y) {
 }
 
 function nodeGraphGlHitTest(x, y) {
-  const chrome = nodeGraphGlGraphState.chrome || {};
-  const jacks = chrome.jacks || [];
-  const waveformHit = nodeGraphGlHitMusicPlayerWaveform(x, y);
-  if (waveformHit) return waveformHit;
   const expandedHit = nodeGraphGlHitExpandedJack(x, y);
   if (expandedHit) return expandedHit;
-  let jackHit = null;
-  let jackDist = Infinity;
-  const jackRadius = typeof nodeGraphJackHitRadiusPx === "function"
-    ? nodeGraphJackHitRadiusPx()
-    : 8;
-  for (let i = 0; i < jacks.length; i += 1) {
-    const jack = jacks[i];
-    if (jack.pill) continue;
-    const reach = Math.max(jack.r || 0, jackRadius);
-    const dx = jack.x - x;
-    const dy = jack.y - y;
-    // B-099: square hit box over every jack (nearest center still wins).
-    const dist = Math.max(Math.abs(dx), Math.abs(dy));
-    if (dist > reach || dist >= jackDist || nodeGraphGlHitCovered(jack.id, x, y)) continue;
-    jackDist = dist;
-    jackHit = jack;
-  }
-  if (jackHit) return { kind: "jack", x: jackHit.x, y: jackHit.y, jack: jackHit };
+  const jackHit = nodeGraphGlHitJack(x, y);
+  // In IO View B the visible ports sit over the display, so resolve them before
+  // display-specific hits (notably the Music Player seek surface).
+  if (typeof nodeGraphIoViewConfig === "function" && nodeGraphIoViewConfig()?.jacks && jackHit) return jackHit;
+  const waveformHit = nodeGraphGlHitMusicPlayerWaveform(x, y);
+  if (waveformHit) return waveformHit;
+  if (jackHit) return jackHit;
+  const chrome = nodeGraphGlGraphState.chrome || {};
   const labels = chrome.labels || [];
   for (let i = labels.length - 1; i >= 0; i -= 1) {
     const label = labels[i];
@@ -6159,13 +6165,17 @@ function nodeGraphFinishArmedWireOnParamRow(row, event) {
 
 function nodeGraphGlHitPointerDown(event) {
   if (event.button !== 0 && event.button !== 2) return;
-  if (nodeGraphGlHitIsLiveHtml(event.target) || nodeGraphGlHitKeepsNativeTarget(event.target)) return;
+  if (nodeGraphGlHitIsLiveHtml(event.target)) return;
+  const keepNativeTarget = nodeGraphGlHitKeepsNativeTarget(event.target);
   if (event.target instanceof Element && event.target.closest(".node-text-box-body, .node-text-box-input")) return;
   const point = nodeGraphGlHitPoint(event);
   if (!point) return;
-  if (event.button === 0 && typeof nodeGraphGridKeyboardGlPointerDown === "function"
-    && nodeGraphGridKeyboardGlPointerDown(event, point)) return;
   const hit = nodeGraphGlHitTest(point.x, point.y);
+  const visibleIoHit = hit?.kind === "jack"
+    && typeof nodeGraphIoViewConfig === "function" && nodeGraphIoViewConfig()?.jacks;
+  if (keepNativeTarget && !visibleIoHit) return;
+  if (!visibleIoHit && event.button === 0 && typeof nodeGraphGridKeyboardGlPointerDown === "function"
+    && nodeGraphGridKeyboardGlPointerDown(event, point)) return;
   if (!hit) {
     const wire = nodeGraphGlHitWireAt(point.x, point.y);
     if (wire && typeof selectNodeGraphWire === "function") {
