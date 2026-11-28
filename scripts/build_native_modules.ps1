@@ -193,7 +193,7 @@ $modules = @(
     "soemdsp_graph_yellow_phase_ptr",
     "soemdsp_graph_yellow_amplitude_ptr",
     "soemdsp_graph_yellow_pan_ptr",
-    "soemdsp_graph_set_mutator_freq_lut", "soemdsp_graph_mutator_freq_lut_ptr",
+    "soemdsp_graph_set_mutator_freq_lut", "soemdsp_graph_set_mutator_gate", "soemdsp_graph_mutator_freq_lut_ptr",
     "soemdsp_graph_set_mutator_lane", "soemdsp_graph_mutator_lane_add_target", "soemdsp_graph_mutator_lane_lut_ptr", "soemdsp_graph_mutator_playhead_hz",
     "soemdsp_graph_set_yellow_cutoff_strip",
     "soemdsp_graph_yellow_cutoff_strip_ptr",

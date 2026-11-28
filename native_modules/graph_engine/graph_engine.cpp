@@ -3087,6 +3087,7 @@ struct Node {
   // Pitch Mutator (type 280): Frequency-lane table is log2(Hz), one entry per MIDI note.
   float mutatorFreqLut[128];
   unsigned char mutatorFreqLutValid;
+  unsigned char mutatorKeyboardGate;
   double mutatorLutLastX;
   double mutatorLutLastY;
   // Knob lane (HP-09e): one signed slider-unit offset per MIDI note. process_pitch_mutator reads the playhead (the smoothed playhead
@@ -3919,6 +3920,7 @@ static inline double phase_offset_cycles(
 static void init_node_defaults(Node& n, int typeId) {
   n.typeId = typeId;
   n.mutatorFreqLutValid = 0;
+  n.mutatorKeyboardGate = 0;
   n.mutatorLutLastX = -1.0e9;
   n.mutatorLutLastY = 0.0;
   for (int mutI = 0; mutI < 128; mutI++) n.mutatorFreqLut[mutI] = 0.0f;
@@ -7508,7 +7510,7 @@ static void process_pitch_mutator(Circuit& g, Node& node, int frames) {
   double lastOff = 0.0;
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
-    const double gate = liveGate ? g.mixTrigger[f] : 0.0;
+    const double gate = (liveGate && g.mixTrigger[f] > 0.0) || node.mutatorKeyboardGate ? 1.0 : 0.0;
     const double vel = liveVel ? g.mixMorph[f] : 0.0;
     // Playhead in keyboard units: Pitch In (MIDI notes, summed cables) + the Playhead knob. The knob is smoothed on its own; cables and
     // modulation land after that smoother (control_audio), so a signal is never smoothed by the parameter. Clamped to the keyboard.
@@ -14020,6 +14022,7 @@ static void process_fret_quantizer(Circuit& g, Node& node, int frames) {
     node.buf[kPortMono][f] = out;
     node.buf[kPortLeft][f] = distance;
     node.buf[kPortRight][f] = offset;
+    node.buf[kPortSaw][f] = soemdsp::math::midi_to_hz(out);
   }
 }
 
@@ -21181,6 +21184,17 @@ extern "C" int soemdsp_graph_set_mutator_freq_lut(int handle, unsigned int nodeH
   if (node.typeId != kTypePitchMutator) return 0;
   node.mutatorFreqLutValid = valid ? 1 : 0;
   node.mutatorLutLastX = -1.0e9;
+  return 1;
+}
+
+extern "C" int soemdsp_graph_set_mutator_gate(int handle, unsigned int nodeHash, int gate) {
+  Circuit* g = get(handle);
+  if (!g) return 0;
+  const int idx = find_node(*g, nodeHash);
+  if (idx < 0) return 0;
+  Node& node = g->nodes[idx];
+  if (node.typeId != kTypePitchMutator) return 0;
+  node.mutatorKeyboardGate = gate ? 1 : 0;
   return 1;
 }
 

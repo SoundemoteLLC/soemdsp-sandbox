@@ -1050,6 +1050,7 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphSrcPortId = function mapNativeGra
   const t = String(type || "").trim();
   if (t === "fretQuantizer") {
     if (p === "pitch" || p === "♯/♭") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_MONO;
+    if (p === "f" || p === "ƒ" || p === "frequency") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_SAW;
     if (p === "fret distance") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_LEFT;
     if (p === "fret offset") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_RIGHT;
   }
@@ -9002,6 +9003,9 @@ NodeLiveAudioProcessor.prototype.syncNativeMutatorLanes = function syncNativeMut
   for (const node of nodes.values()) {
     if (!node || node.type !== "pitchMutator") continue;
     const mutHash = this.fnv1aHash32(node.id);
+    try {
+      native.soemdsp_graph_set_mutator_gate?.(handle, mutHash, this.mutatorKeyboardGates?.get?.(String(node.id)) || 0);
+    } catch (_e) { /* retry on plan sync */ }
     const lane = node._mutatorLane;
     const target = lane && lane.valid && lane.table && lane.table.length >= 128 ? lane.target : null;
     const targetNode = target ? this.nodes.get(String(target.nodeId)) : null;
@@ -11646,6 +11650,7 @@ NodeLiveAudioProcessor.prototype.nativeGraphPortNames = function nativeGraphPort
     if (type === "rmsMeter") return ["dB"];
     if (type === "acidSequencer") return ["f", "\u0192"];
     if (type === "pitchQuantizer") return ["f", "\u0192"];
+    if (type === "fretQuantizer") return ["f", "\u0192", "Frequency"];
     if (type === "helmholtzPitch") return ["Gate", "g"];
     if (type === "edgeDetector") return ["Gate", "g"];
     if (type === "xyPad") return ["Spike", "T", "Saw"];

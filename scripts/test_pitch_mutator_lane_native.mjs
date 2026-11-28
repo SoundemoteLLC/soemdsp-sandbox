@@ -146,6 +146,25 @@ assert.ok(near(before, 600), `0.1 flat gives base + 100, got ${before}`);
   }
 }
 
+// The Mutator keyboard's mouse gate is combined with wired Gate and leaves through its existing Gate port.
+assert.equal(typeof ex.soemdsp_graph_set_mutator_gate, "function", "the combined wasm exports the Mutator keyboard gate setter");
+assert.equal(ex.soemdsp_graph_set_mutator_gate(h, M, 1), 1, "manual gate can be opened");
+run(1);
+let gateOut = new Float64Array(ex.memory.buffer, ex.soemdsp_graph_node_port_ptr(h, M, 1), BLOCK)[BLOCK - 1];
+assert.equal(gateOut, 1, "Mutator Gate output is high while its keyboard gate is held");
+assert.equal(ex.soemdsp_graph_set_mutator_gate(h, M, 0), 1, "manual gate can be closed");
+run(1);
+gateOut = new Float64Array(ex.memory.buffer, ex.soemdsp_graph_node_port_ptr(h, M, 1), BLOCK)[BLOCK - 1];
+assert.equal(gateOut, 0, "Mutator Gate output closes after release");
+
+// The Fret Quantizer's `f` port is a second signal derived from its quantized pitch.
+const FQ = 0x1004;
+assert.ok(ex.soemdsp_graph_add_node(h, FQ, 287) >= 0, "Fret Quantizer node");
+assert.ok(ex.soemdsp_graph_compile(h) >= 0, "compile Fret Quantizer node");
+run(1);
+const fretHz = new Float64Array(ex.memory.buffer, ex.soemdsp_graph_node_port_ptr(h, FQ, 3), BLOCK)[BLOCK - 1];
+assert.ok(Math.abs(fretHz - noteHz(0)) < 1e-8, `Fret Quantizer f output is MIDI 0 in Hz (${fretHz})`);
+
 // removing the Mutator releases the target
 assert.ok(ex.soemdsp_graph_remove_node(h, M) >= 0, "remove Mutator");
 tuning = run(3);

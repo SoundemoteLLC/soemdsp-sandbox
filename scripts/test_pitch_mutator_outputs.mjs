@@ -19,4 +19,8 @@ assert.equal(src("unit"), P.NATIVE_GRAPH_PORT_PHASE01, "0-1 = Phase01");
 assert.equal(src("0–1"), P.NATIVE_GRAPH_PORT_PHASE01, "0-1 by its label too");
 assert.equal(src("Gate"), P.NATIVE_GRAPH_PORT_LEFT, "Gate unchanged");
 assert.equal(src("Velocity"), P.NATIVE_GRAPH_PORT_RIGHT, "Velocity unchanged");
+const fretPitch = (port) => P.prototype.mapNativeGraphSrcPortId.call({}, port, "fretQuantizer", "fq");
+assert.equal(fretPitch("f"), P.NATIVE_GRAPH_PORT_SAW, "Fret Quantizer f uses Saw (Hz)");
+assert.equal(fretPitch("ƒ"), P.NATIVE_GRAPH_PORT_SAW, "Fret Quantizer ƒ alias uses Saw (Hz)");
+assert.ok(P.prototype.nativeGraphPortNames.call({}, "fretQuantizer", P.NATIVE_GRAPH_PORT_SAW).includes("f"), "Fret Quantizer publishes f on its Saw buffer");
 console.log("test_pitch_mutator_outputs: ok");

@@ -4520,9 +4520,9 @@ const nodeGraphModuleDefinitions = (
     digitalInputs: ["Scale"],
     digitalOutputs: [],
     inputChannels: { Scale: "red" },
-    outputs: ["Pitch", "Fret Distance", "Fret Offset"],
-    outputAliases: { Out: "Pitch", "0.1V/Oct": "Pitch", "0.1v/Oct": "Pitch" },
-    outputLabels: { Pitch: "♯/♭" },
+    outputs: ["Pitch", "f", "Fret Distance", "Fret Offset"],
+    outputAliases: { Out: "Pitch", "0.1V/Oct": "Pitch", "0.1v/Oct": "Pitch", "ƒ": "f", Frequency: "f" },
+    outputLabels: { Pitch: "♯/♭", f: "ƒ" },
     parameters: [
       { key: "scaleMask", label: "Scale Mask", defaultValue: "2741", min: "0", mid: "2048", max: "4095", hidden: true, linearSmoothing: false, step: "1" },
       { key: "stick", label: "Stick", defaultValue: "0", min: "0", mid: "0.5", max: "1", step: "0.01", tooltip: "0 = straight line between frets; 1 = hard steps. The curve always lands exactly on each fret." },

@@ -259,6 +259,7 @@
 }
 
 .pm-key {
+  position: relative;
   flex: 1 1 0;
   min-width: 0;
   /* Labeled keys stack the octave number over the letter. The label never overflows its key: the font follows the key width. */
@@ -308,6 +309,19 @@
 .pm-key.audition {
   background: var(--pitch-mutator-color, #c45a7a);
   color: #111;
+}
+
+.pm-key.latched::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 2px);
+  bottom: 2px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px #111;
+  pointer-events: none;
 }
 
 .pm-side label {

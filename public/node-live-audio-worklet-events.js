@@ -673,6 +673,18 @@ NodeLiveAudioProcessor.prototype.setKeyboardModuleSignal = function setKeyboardM
   this.queueKeyboardEvent(id, previous, next, signal, atFrame);
 };
 
+NodeLiveAudioProcessor.prototype.setMutatorKeyboardGate = function setMutatorKeyboardGate(nodeId, gate) {
+  const id = String(nodeId || "");
+  if (!id) return;
+  if (!this.mutatorKeyboardGates) this.mutatorKeyboardGates = new Map();
+  const value = gate ? 1 : 0;
+  this.mutatorKeyboardGates.set(id, value);
+  const native = this.nativeGraph;
+  if (!this.efficientProduct || !this.nativeGraphCompiled || !this.nativeGraphHandle
+    || typeof native?.soemdsp_graph_set_mutator_gate !== "function") return;
+  try { native.soemdsp_graph_set_mutator_gate(this.nativeGraphHandle, this.fnv1aHash32(id), value); } catch (_e) { /* retry on plan sync */ }
+};
+
 /** Clip-audition note mixed into this sequencer's Play Keys / pitch / Gate / Trigger outs. midi < 0 clears. */
 NodeLiveAudioProcessor.prototype.setSequencerAudition = function setSequencerAudition(nodeId, midi, velocity) {
   const id = String(nodeId || "");

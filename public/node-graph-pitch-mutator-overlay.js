@@ -24,6 +24,7 @@
     // A pin being dragged: { pointerId, laneId, x, startX, startY, moved, timer }.
     pinDrag: null,
     keyDrag: null,
+    gateLatchByNode: new Map(),
     pinMsg: "",
     // Last frequency each possible Pitch In source (keyboard / MIDI module) was heard at, from the signals it sends. Not a poll: set by the send hooks.
     sourceHz: new Map(),
@@ -292,6 +293,9 @@
     if (key) key.classList.add("audition");
     const wireEl = wireKey >= 0 ? el.querySelector('.pm-key[data-note="' + wireKey + '"]') : null;
     if (wireEl) wireEl.classList.add("wire");
+    const latched = ui.gateLatchByNode.get(String(node.id));
+    el.querySelectorAll(".pm-key.latched").forEach((k) => k.classList.remove("latched"));
+    if (Number.isFinite(latched)) el.querySelector('.pm-key[data-note="' + latched + '"]')?.classList.add("latched");
     const readout = el.querySelector("[data-pm=playhead]");
     if (readout) readout.textContent = playheadText(node, x);
     const state = ensureState(node);
@@ -415,6 +419,42 @@
     paintBoundKnobs();
     refreshPlayhead();
     refreshRings();
+  }
+
+  function setKeyboardGate(node, on) {
+    if (!node || typeof root.sendNodeGraphLiveMutatorGate !== "function") return;
+    root.sendNodeGraphLiveMutatorGate(String(node.id), on);
+  }
+
+  function updateKeyboardGateOnPress(node, note, shiftKey) {
+    if (!node) return false;
+    const id = String(node.id);
+    const latched = ui.gateLatchByNode.get(id);
+    if (shiftKey) {
+      if (latched === note) {
+        ui.gateLatchByNode.delete(id);
+        setKeyboardGate(node, false);
+        refreshPlayhead();
+        return false;
+      }
+      ui.gateLatchByNode.set(id, note);
+      setKeyboardGate(node, true);
+      refreshPlayhead();
+      return true;
+    }
+    if (Number.isFinite(latched)) {
+      if (knobKeyOf(node) === note) {
+        ui.gateLatchByNode.delete(id);
+        setKeyboardGate(node, false);
+        refreshPlayhead();
+        return false;
+      }
+      ui.gateLatchByNode.set(id, note);
+      refreshPlayhead();
+      return true;
+    }
+    setKeyboardGate(node, true);
+    return false;
   }
 
   function recordChange(status) {
@@ -646,6 +686,13 @@
     el.addEventListener("pointermove", onAxisPointerMove);
     el.addEventListener("pointerup", onAxisPointerUp);
     el.addEventListener("pointercancel", onAxisPointerUp);
+    el.addEventListener("pointerleave", (event) => {
+      const axis = event.target?.closest?.("[data-pm=axis]");
+      if (!axis || axis !== event.target || !ui.keyDrag || ui.keyDrag.pointerId !== event.pointerId) return;
+      const node = selectedNode();
+      if (node && !Number.isFinite(ui.gateLatchByNode.get(String(node.id)))) setKeyboardGate(node, false);
+      ui.keyDrag = null;
+    }, true);
     el.addEventListener("contextmenu", onOverlayContextMenu);
     el.addEventListener("dblclick", onOverlayDoubleClick);
     el.addEventListener("focusout", (event) => {
@@ -971,8 +1018,10 @@
       // It never scrolls the view (the wheel and the view buttons do that; touch drags the view).
       if (event.button !== 0 && event.button !== undefined) return;
       const pressed = Number(keyEl.getAttribute("data-note"));
-      const was = knobKeyOf(selectedNode());
-      ui.keyDrag = { pointerId: event.pointerId, startNote: pressed, startSelected: was === pressed, moved: false, lastNote: pressed };
+      const node = selectedNode();
+      const was = knobKeyOf(node);
+      const latched = updateKeyboardGateOnPress(node, pressed, !!event.shiftKey);
+      ui.keyDrag = { pointerId: event.pointerId, startNote: pressed, startSelected: was === pressed, moved: false, lastNote: pressed, latched };
       try { axis.setPointerCapture(event.pointerId); } catch (err) {}
       if (was !== pressed) setAuditionNote(pressed);
       return;
@@ -980,8 +1029,11 @@
     if (mouse) return; // mouse does not pan; double-click adds a point on the curve plot
     if (keyEl) {
       const pressed = Number(keyEl.getAttribute("data-note"));
-      const was = knobKeyOf(selectedNode());
+      const node = selectedNode();
+      const was = knobKeyOf(node);
+      const latched = updateKeyboardGateOnPress(node, pressed, false);
       ui.pan = { kind: "maybe-key", pointerId: event.pointerId, x: event.clientX, scroll0: axis.scrollLeft, axis: axis, startNote: pressed, startSelected: was === pressed };
+      ui.pan.gateLatched = latched;
       // The note changes now, on pointerdown; a drag past the threshold below still turns into a pan.
       if (was !== pressed) setAuditionNote(pressed);
       return;
@@ -1003,6 +1055,11 @@
           ui.keyDrag.lastNote = note;
           ui.keyDrag.moved = true; // the last key dragged to wins; no toggling during a drag
           setAuditionNote(note);
+          const node = selectedNode();
+          if (node && Number.isFinite(ui.gateLatchByNode.get(String(node.id)))) {
+            ui.gateLatchByNode.set(String(node.id), note);
+            refreshPlayhead();
+          }
         }
       }
       return;
@@ -1043,10 +1100,12 @@
     if (ui.keyDrag && ui.keyDrag.pointerId === event.pointerId) {
       const drag = ui.keyDrag;
       ui.keyDrag = null;
+      const node = selectedNode();
       const under = document.elementFromPoint(event.clientX, event.clientY);
       const upKey = under && under.closest && under.closest("[data-pm=key]");
       // A key toggles off only on mouse up, and only if the press began on the key that was already selected and the pointer stayed on it.
       if (drag.startSelected && !drag.moved && upKey && Number(upKey.getAttribute("data-note")) === drag.startNote) setAuditionNote(0);
+      if (node && !Number.isFinite(ui.gateLatchByNode.get(String(node.id)))) setKeyboardGate(node, false);
     }
     ui.pointers.delete(event.pointerId);
     if (ui.pan && ui.pan.kind === "pinch") {
@@ -1058,6 +1117,8 @@
     }
     if (ui.pan && ui.pan.pointerId === event.pointerId) {
       if (ui.pan.kind === "maybe-key" && ui.pan.startSelected) setAuditionNote(0); // a tap on the selected key, released: toggle off
+      const node = selectedNode();
+      if (node && !Number.isFinite(ui.gateLatchByNode.get(String(node.id)))) setKeyboardGate(node, false);
       if (ui.pan.kind === "pan") persistViewSoon();
       ui.pan = null;
     }

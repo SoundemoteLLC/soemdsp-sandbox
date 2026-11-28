@@ -82,6 +82,10 @@ NodeLiveAudioProcessor.prototype.handleMessage = function handleMessage(message)
       this.setKeyboardModuleSignal(message.nodeId, message.signal, message.atFrame);
       return;
     }
+    if (message.type === "setMutatorKeyboardGate") {
+      this.setMutatorKeyboardGate(message.nodeId, message.gate);
+      return;
+    }
     if (message.type === "setSequencerAudition") {
       this.setSequencerAudition?.(message.nodeId, message.midi, message.velocity);
       return;
