@@ -1,14 +1,8 @@
-## SCOPE (basic copy/paste + gradient paste) (overrides the rest of this plan)
+## SCOPE (gradient paste only; overrides the rest of this plan)
 
-Do ONLY basic module copy/paste between browser tabs:
+Basic copy/paste (Ctrl+C/V/D, cross-tab, Copy Settings vs Copy Module, Bug-window errors, Hotkeys page) is ALREADY DONE and tested. Do not redo it.
 
-1. Ctrl+C copies the selected module's settings to the system clipboard as tagged JSON (see the clipboard format below). Ctrl+D is Duplicate. Ctrl+V pastes.
-2. Fix the bug where Paste is greyed out in a different tab. Paste must read the system clipboard, not in-tab state.
-3. Copy Settings copies params only. Copy Module copies the whole module (params, display settings, ui, widthGu) and pastes a new copy.
-4. A wrong-type paste logs to the Bug window. No popup.
-5. Update the Hotkeys page.
-
-6. ALSO DO gradient paste: with a Gradient in Edit mode, pasting settings onto a module creates ONE stop at the current Blend with all pasted params (switches join as stepped curves). Headline flow: set A, New Gradient, paste B, sweep the Blend to morph A to B.
+1. gradient paste: with a Gradient in Edit mode, pasting settings onto a module creates ONE stop at the current Blend with all pasted params (switches join as stepped curves). Headline flow: set A, New Gradient, paste B, sweep the Blend to morph A to B.
 
 This is the last feature before release; keep it lean.
 
