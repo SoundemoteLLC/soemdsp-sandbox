@@ -843,7 +843,16 @@ function nodeGraphGradientPageAction(action, gradientId, button) {
     nodeGraphGradientPageClearPending();
     nodeGraphGradientPageClearEditHolds();
     nodeGraphGradientEditSyncOutlines();
-    renderNodeGraphGradientPage();
+    // Edit only changes paint and button availability. Keep the existing card
+    // nodes in place so toggling it cannot reflow the page or move its title.
+    const card = [...document.querySelectorAll("#nodeGradientsBody .node-gradient-card")]
+      .find((item) => item.dataset.gradientId === targetId);
+    const editing = nodeGraphGradientPageIsEditing(targetId);
+    const editButton = card?.querySelector(".node-gradient-edit-toggle");
+    editButton?.setAttribute("aria-pressed", String(editing));
+    const snapshotButton = card?.querySelector(".node-gradient-snapshot");
+    if (snapshotButton) snapshotButton.disabled = editing;
+    nodeGraphGradientPageSyncNavHighlight();
     if (typeof nodeGraphGradientModuleSyncActions === "function") nodeGraphGradientModuleSyncActions();
     return;
   }

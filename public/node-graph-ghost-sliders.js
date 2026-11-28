@@ -515,6 +515,7 @@ function nodeGraphParameterGhostSignal(node, key, sliderHint = null) {
     ? applyNodeGraphParamOffsetsToBase(patchNode, key, nodeGraphFiniteNumber(knobDomain), metadata)
     : knobDomain;
   const offsetMoved = Number.isFinite(Number(baseDomain)) && Number(baseDomain) !== nodeGraphFiniteNumber(knobDomain);
+  const offsetTargeted = nodeGraphGhostSliderOffsetKeys.has(nodeGraphGhostSliderMapKey(patchNode.id, key));
   const sources = [];
   const sourcesLo = [];
   const sourcesHi = [];
@@ -547,7 +548,7 @@ function nodeGraphParameterGhostSignal(node, key, sliderHint = null) {
     addSource(sourcesHi, span.hi);
   }
   if (!sources.length) {
-    if (!offsetMoved) {
+    if (!offsetMoved && !offsetTargeted) {
       return null;
     }
     const effectiveDomain = Number(baseDomain);
