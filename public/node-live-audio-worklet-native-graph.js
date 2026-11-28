@@ -3583,7 +3583,12 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphFromPlanSurgical =
         this.snapNativeHostCvFeederSmoothing(native, hostFeeders);
       }
       // Keep param cache warm for survivors; only force push for newly added.
-      if (addedIds.length) this.forgetNativeGraphParamCache(addedIds);
+      if (addedIds.length) {
+        this.forgetNativeGraphParamCache(addedIds);
+        // The new native player instance has no PCM even if its node id and
+        // sample match an earlier instance removed while disconnected.
+        this.invalidateNativeAudioPlayerPcmCache?.(addedIds);
+      }
       this._nativeGraphParamCacheCold = false;
       // Same as the in-place path: a node re-added under an old id must not
       // read the removed node's cached port memory (scopes, MOD ghosts).
@@ -10121,6 +10126,12 @@ NodeLiveAudioProcessor.prototype.updateNativeAudioPlayerMeters = function update
       this.audioPlayerMeterSampleId = sampleId;
     }
   }
+};
+
+NodeLiveAudioProcessor.prototype.invalidateNativeAudioPlayerPcmCache = function invalidateNativeAudioPlayerPcmCache(nodeIds = []) {
+  const cache = this._nativeAudioPlayerPcmCache;
+  if (!cache || typeof cache.delete !== "function") return;
+  for (const id of nodeIds || []) cache.delete(String(id || ""));
 };
 
 /**
