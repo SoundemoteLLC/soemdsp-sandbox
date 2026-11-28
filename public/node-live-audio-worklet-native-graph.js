@@ -2057,6 +2057,27 @@ NodeLiveAudioProcessor.prototype.pushNativeGraphParam = function pushNativeGraph
   } catch (_e) { /* ignore */ }
 };
 
+// A Mutator keyboard key is one event: write and snap its Playhead before applying gate-on,
+// so the first open-gate sample cannot contain the previous note.
+NodeLiveAudioProcessor.prototype.setMutatorKeyboardKey = function setMutatorKeyboardKey(nodeId, note, gate) {
+  const id = String(nodeId || "");
+  const value = Number(note);
+  if (!id || !Number.isFinite(value)) return;
+  const key = Math.max(0, Math.min(127, value));
+  const native = this.nativeGraph;
+  if (this.efficientProduct && this.nativeGraphCompiled && this.nativeGraphHandle && native) {
+    const hash = this.fnv1aHash32(id);
+    const paramId = this.lookupNativeParamId("pitchMutator", "playhead");
+    if (Number.isFinite(paramId)) {
+      this.pushNativeGraphParam(native, hash, paramId, key);
+      this.snapNativeGraphParam(native, hash, paramId);
+    }
+  }
+  if (gate === true || gate === false || gate === 1 || gate === 0) {
+    this.setMutatorKeyboardGate(id, gate ? 1 : 0);
+  }
+};
+
 /** MOD accumulators only — applied in native after Control.out. */
 NodeLiveAudioProcessor.prototype.pushNativeGraphParamMod = function pushNativeGraphParamMod(
   native,

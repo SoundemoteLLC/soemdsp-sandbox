@@ -535,7 +535,7 @@ async function sendNodeGraphLiveNativeModule(liveNode, entry) {
 // Chrome caps wasm memories per process (~100); many standalone instances
 // hit that cap. Slim is for small used-sets when per-module files exist;
 // huge patches / site deploys should use combined.
-const nodeGraphLiveCombinedNativeModuleUrl = "native_modules/combined/soemdsp_combined.wasm?v=paste13-fretting1-mutator-gate1-fret-f1";
+const nodeGraphLiveCombinedNativeModuleUrl = "native_modules/combined/soemdsp_combined.wasm?v=paste13-fretting1-mutator-gate2-fret-f1";
 
 /** @type {null|"slim"|"combined"} */
 let nodeGraphLiveNativeWasmLoadModeResolved = null;
@@ -3122,6 +3122,15 @@ function sendNodeGraphLiveMutatorGate(nodeId, gate) {
   }
 }
 
+function sendNodeGraphLiveMutatorKey(nodeId, note, gate) {
+  const message = { type: "setMutatorKeyboardKey", nodeId: String(nodeId || ""), note: Number(note) };
+  if (gate === true || gate === false) message.gate = gate ? 1 : 0;
+  if (nodeGraphMvp.live.runtime?.handleMessage) nodeGraphMvp.live.runtime.handleMessage(message);
+  if (nodeGraphMvp.live.usesWorklet && nodeGraphMvp.live.node?.port) {
+    nodeGraphMvp.live.node.port.postMessage(message);
+  }
+}
+
 /** One keyboard's gold Arp Keys latch { mask, velocities } â†’ worklet. null = keyboard gone. */
 /** Sequencer clip audition: mix a note into this sequencer's Play Keys / CV outs (cables), not VoiceManager. */
 function sendNodeGraphLiveSequencerAudition(nodeId, midi, velocity127 = 100) {
@@ -3644,11 +3653,11 @@ const nodeGraphLiveWorkletSourceFilesEfficient = [
   "./public/node-live-audio-worklet-scope-io.js?v=clap-1-modmean1",
   "./public/node-live-audio-worklet-native-load.js?v=emo-shader-1",
   "./public/node-live-audio-worklet-native-exports.js?v=logic-ng-1-limits-print-2-budget-specosc1-hp23",
-  "./public/node-live-audio-worklet-native-graph.js?v=paste13-fretting1-music-rewire1-music2-inplace1-fret-quantizer-1-fret-output-1-mutator-gate1",
+  "./public/node-live-audio-worklet-native-graph.js?v=paste13-fretting1-music-rewire1-music2-inplace1-fret-quantizer-1-fret-output-1-mutator-gate2",
   "./public/node-live-audio-worklet-meta-view.js?v=voice-preview-1",
   "./public/node-live-audio-worklet-set-plan.js?v=step-register-1-limits-1-specosc1-mod-taps1",
   "./public/node-live-audio-worklet-clear-plan.js?v=kbd-trig-1samp-20261013",
-  "./public/node-live-audio-worklet-handle-message.js?v=2026.11.16.3-levels-hp23-mutator-gate1",
+  "./public/node-live-audio-worklet-handle-message.js?v=2026.11.16.3-levels-hp23-mutator-gate2",
   "./public/node-live-audio-worklet-scope-snapshot.js?v=multi-f-20261015-lvl-beats-1-vtaps1-hp09e2c-sw4-stack1-hp23",
   "./public/lib/spectral-analysis.js?v=spectral-core-1-fcurve1",
   "./public/modules/spectrogram/spectrogram-worklet-evaluator.js?v=spectro-db-1-spectral-core1-specvis2",

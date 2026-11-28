@@ -413,6 +413,9 @@
     // Selecting only: clearing is a separate gesture (mouse up on the key that was already selected, see onAxisPointerUp).
     const node = selectedNode();
     if (node) setBias(node, Number(note));
+    if (node && typeof root.sendNodeGraphLiveMutatorKey === "function") {
+      root.sendNodeGraphLiveMutatorKey(String(node.id), Number(note));
+    }
     dropPendingIfMoved();
     refreshNav();
     if (typeof root.scheduleNodeGraphLiveParameterSync === "function") root.scheduleNodeGraphLiveParameterSync();
@@ -421,8 +424,12 @@
     refreshRings();
   }
 
-  function setKeyboardGate(node, on) {
+  function setKeyboardGate(node, on, note) {
     if (!node || typeof root.sendNodeGraphLiveMutatorGate !== "function") return;
+    if (Number.isFinite(Number(note)) && typeof root.sendNodeGraphLiveMutatorKey === "function") {
+      root.sendNodeGraphLiveMutatorKey(String(node.id), Number(note), Boolean(on));
+      return;
+    }
     root.sendNodeGraphLiveMutatorGate(String(node.id), on);
   }
 
@@ -433,19 +440,19 @@
     if (shiftKey) {
       if (latched === note) {
         ui.gateLatchByNode.delete(id);
-        setKeyboardGate(node, false);
+        setKeyboardGate(node, false, note);
         refreshPlayhead();
         return false;
       }
       ui.gateLatchByNode.set(id, note);
-      setKeyboardGate(node, true);
+      setKeyboardGate(node, true, note);
       refreshPlayhead();
       return true;
     }
     if (Number.isFinite(latched)) {
       if (knobKeyOf(node) === note) {
         ui.gateLatchByNode.delete(id);
-        setKeyboardGate(node, false);
+        setKeyboardGate(node, false, note);
         refreshPlayhead();
         return false;
       }
@@ -453,7 +460,7 @@
       refreshPlayhead();
       return true;
     }
-    setKeyboardGate(node, true);
+    setKeyboardGate(node, true, note);
     return false;
   }
 
