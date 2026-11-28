@@ -3158,7 +3158,7 @@ function nodeGraphAudioPlayerPlaylistBindWaveSeek(section, nodeId) {
     }
   };
 
-  section.addEventListener("pointerdown", (event) => {
+  const down = (event) => {
     const surface = surfaceFor(event.target);
     if (!surface || event.button > 0 || event.detail > 1 || drag) {
       return;
@@ -3219,7 +3219,11 @@ function nodeGraphAudioPlayerPlaylistBindWaveSeek(section, nodeId) {
     }
     event.preventDefault();
     event.stopPropagation();
-  }, true);
+  };
+  // The WebGL graph hit-test forwards a display-area press here when a nearby
+  // outlet's enlarged jack hitbox would otherwise win over the waveform.
+  section._musicPlayerWaveSeekPointerDown = down;
+  section.addEventListener("pointerdown", down, true);
   // Capture phase: runs before the canvas's own handlers, which would pan.
   section.addEventListener("pointermove", move, true);
   section.addEventListener("pointerup", end, true);

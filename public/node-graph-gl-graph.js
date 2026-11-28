@@ -5934,9 +5934,26 @@ function nodeGraphGlHitExpandedJack(x, y) {
   return null;
 }
 
+/** The Music Player's waveform owns its rectangle, including a neighboring jack's expanded hit area. */
+function nodeGraphGlHitMusicPlayerWaveform(x, y) {
+  const sections = document.querySelectorAll('.node-sample-waveform-display[data-node-type="audioPlayer"]');
+  for (let i = sections.length - 1; i >= 0; i -= 1) {
+    const section = sections[i];
+    const id = String(section.dataset?.node || "");
+    const surface = section.querySelector?.(".node-music-player-page-wave, .node-music-player-waveplay-wave");
+    const target = surface?.querySelector?.(".node-sample-waveform-canvas") || surface;
+    if (!id || !target || nodeGraphGlHitCovered(id, x, y)
+      || !nodeGraphGlHitInside(x, y, nodeGraphGlGraphWorldBox(target))) continue;
+    return { kind: "music-player-waveform", id, section, target };
+  }
+  return null;
+}
+
 function nodeGraphGlHitTest(x, y) {
   const chrome = nodeGraphGlGraphState.chrome || {};
   const jacks = chrome.jacks || [];
+  const waveformHit = nodeGraphGlHitMusicPlayerWaveform(x, y);
+  if (waveformHit) return waveformHit;
   const expandedHit = nodeGraphGlHitExpandedJack(x, y);
   if (expandedHit) return expandedHit;
   let jackHit = null;
@@ -6148,6 +6165,14 @@ function nodeGraphGlHitPointerDown(event) {
       event.preventDefault();
       event.stopPropagation();
       selectNodeGraphWire(event, wire.index, wire.kind);
+    }
+    return;
+  }
+  if (hit.kind === "music-player-waveform") {
+    if (event.button === 0) {
+      event.preventDefault();
+      event.stopPropagation();
+      hit.section._musicPlayerWaveSeekPointerDown?.(nodeGraphGlHitRetarget(event, hit.target));
     }
     return;
   }
