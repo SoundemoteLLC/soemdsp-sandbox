@@ -176,8 +176,8 @@ function nodeGraphBindMultiTouchGestures(element, handlers = {}) {
   element.addEventListener("pointercancel", forget);
 }
 
-// PH-2: the first touch resumes the AudioContext on the gesture stack.
-// One call site. Start/stop paths keep their own resume when they already own the context.
+// PH-2: an explicit player gesture can create/resume the AudioContext on the
+// gesture stack. Start/stop paths keep their own resume when they own it.
 function nodeGraphTouchGestureUnlockAudio() {
   if (typeof nodeGraphLiveEnsureContextFromGesture === "function") {
     return nodeGraphLiveEnsureContextFromGesture();
@@ -186,10 +186,14 @@ function nodeGraphTouchGestureUnlockAudio() {
 }
 
 if (typeof document !== "undefined") {
-  document.addEventListener("pointerdown", (event) => {
-    if (!nodeGraphTouchGestureIsTouch(event)) {
-      return;
-    }
-    nodeGraphTouchGestureUnlockAudio();
-  }, true);
+  // A refresh may restore a running circuit into a browser-suspended context.
+  // The first mouse/touch press or keypress anywhere resumes that existing
+  // context; do not create an idle AudioContext just for unrelated input.
+  const resumeSuspendedNodeGraphAudio = () => {
+    const live = nodeGraphMvp?.live;
+    const context = live?.context || live?.gestureContext;
+    if (context?.state === "suspended") nodeGraphTouchGestureUnlockAudio();
+  };
+  document.addEventListener("pointerdown", resumeSuspendedNodeGraphAudio, true);
+  document.addEventListener("keydown", resumeSuspendedNodeGraphAudio, true);
 }
