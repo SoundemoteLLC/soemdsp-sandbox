@@ -21851,11 +21851,15 @@ const nodeGraphModuleDefinitions = (
     inputs: [], outputs: [], parameters: [],
   },
   samplePlayer: {
-    // Hand-written face (node-graph-module-face.js): Mode, start / end span, Speed.
+    // Hand-written controls + WebGL waveform. Display behavior is driven by
+    // the module params so it can be patched/automated like audio controls.
     face: [
       { kind: "cells", params: [["mode", "Mode"]], horizontal: true, h: 30 },
-      { kind: "span", handles: ["start", "end"], h: 40 },
+      { kind: "span", handles: ["start", "loopStart", "end"], h: 40 },
       { kind: "cells", params: [["speed", "Speed", "bipolar"]], h: 40 },
+      { kind: "cells", params: [["amplitude", "Amplitude"], ["zoom", "Zoom"]], h: 40 },
+      { kind: "choices", param: "scrollMode", labels: ["Smooth", "Snap", "Off"], h: 26 },
+      { kind: "cells", params: [["viewPhase", "View Phase"]], h: 40 },
     ],
     planRole: "source",
     layout: "sampleWaveform",
@@ -21892,14 +21896,25 @@ const nodeGraphModuleDefinitions = (
       {
         defaultValue: "0",
         key: "start",
-        label: "Start Time",
+        label: "Start",
         linearSmoothing: false,
         max: "1",
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Region start as 0…1 of the loaded sample. Drag the left handle on the waveform." },
+        tooltip: "Playback begins here. In Loop mode, the loop wraps back to Loop Start." },
+      {
+        defaultValue: "0",
+        key: "loopStart",
+        label: "Loop Start",
+        linearSmoothing: false,
+        max: "1",
+        mid: "0.5",
+        min: "0",
+        nonlinearSlider: false,
+        step: "any",
+        tooltip: "Loop mode returns here after reaching End. This is independent of playback Start." },
       {
         defaultValue: "1",
         key: "end",
@@ -21910,7 +21925,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Region end as 0…1 of the loaded sample. Drag the right handle on the waveform." },
+        tooltip: "One-shot / Hold endpoint and Loop endpoint as 0…1 of the loaded sample." },
       {
         defaultValue: "1",
         key: "speed",
@@ -21924,6 +21939,10 @@ const nodeGraphModuleDefinitions = (
         step: "any",
         unit: "x",
         tooltip: "Playback rate. 1 = original, negative = reverse." },
+      { defaultValue: "1", key: "amplitude", label: "Amplitude", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
+      { defaultValue: "1", key: "zoom", label: "Zoom", max: "64", mid: "8", min: "1", nonlinearSlider: false, step: "any", unit: "×", tooltip: "Waveform view magnification. 1× shows the whole sample." },
+      { choices: ["Smooth", "Snap", "Off"], defaultValue: "0", displayChoices: true, divideChoicesVisibly: true, key: "scrollMode", label: "Scroll", linearSmoothing: false, max: "2", mid: "1", min: "0", nonlinearSlider: false, step: "1" },
+      { defaultValue: "0", key: "viewPhase", label: "View Phase", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any", tooltip: "Positions the view when Scroll is Off." },
     ] },
   sampleLooper: {
     // Hand-written face (node-graph-module-face.js): Start / Loop Start / Loop End / End span, Sample | Level | Pitch | XFade, mode.

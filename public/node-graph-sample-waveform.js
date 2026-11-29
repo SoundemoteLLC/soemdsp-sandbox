@@ -878,20 +878,20 @@ function buildNodeGraphSampleWaveformDisplaySettingsBodyHtml(node = null) {
         <span>Phase</span>
         <div id="nodeSampleWaveformPhaseSlot" class="node-sample-waveform-phase-slot"></div>
       </div>
-      <div class="${tune}" role="group" aria-label="Time window">
+      ${samplePlayer ? "" : `<div class="${tune}" role="group" aria-label="Time window">
         <span>Time window</span>
         <span class="node-sample-waveform-control-widgets">
           <input id="nodeSampleWaveformTimeWindowInput" data-phosphor-number-drag="timeWindowSeconds" type="number" inputmode="decimal" step="0.05" min="0" max="60" autocomplete="off" readonly>
           <span>s</span>
         </span>
-      </div>
-      <div class="${tune}" role="group" aria-label="Scroll mode">
+      </div>`}
+      ${samplePlayer ? "" : `<div class="${tune}" role="group" aria-label="Scroll mode">
         <span>Scroll</span>
         <span class="node-sample-waveform-control-widgets">
           <button id="nodeSampleWaveformScrollSmoothButton" type="button" data-scroll-mode="smooth" aria-pressed="true">Smooth</button>
           <button id="nodeSampleWaveformScrollSnapButton" type="button" data-scroll-mode="snap" aria-pressed="false">Snap</button>
         </span>
-      </div>
+      </div>`}
       <label class="${tune}">
         <span>Sample grid</span>
         <span class="node-sample-waveform-control-widgets">
@@ -933,8 +933,7 @@ function buildNodeGraphSampleWaveformDisplaySettingsBodyHtml(node = null) {
         <div class="node-trace-display-hsl-lamp node-trace-display-color-widget-host" data-sample-waveform-color="foreground" data-label="Line" role="group" aria-label="Line color"></div>
         <div class="node-trace-display-hsl-lamp node-trace-display-color-widget-host" data-sample-waveform-color="playhead" data-label="Playhead" role="group" aria-label="Playhead color"></div>
       </div>
-      ${section("Panel and text")}
-      ${buildNodeGraphSampleWaveformCornerChromeHtml()}
+      ${samplePlayer ? "" : `${section("Panel and text")}${buildNodeGraphSampleWaveformCornerChromeHtml()}`}
       <label class="${tune}">
         <span>Label inset</span>
         <span class="node-sample-waveform-control-widgets">
@@ -1135,20 +1134,21 @@ function applyNodeGraphSampleWaveformDisplaySettingsToFace(node) {
 // whole pixels. cellWidth/Height MUST be the section padding-box (inset does
 // not change it — measuring the canvas would feedback-loop Edge Spacing).
 function applyNodeGraphSampleWaveformPanelShape(section, settings, cellWidth, cellHeight, powered = true) {
+  const samplePlayer = section?.dataset?.nodeType === "samplePlayer";
   const outerWidth = cellWidth;
   const outerHeight = cellHeight;
   const faceMin = faceMinSide(outerWidth, outerHeight);
   const maxInset = Math.max(0, Math.floor(faceMin / 2));
-  const inset = Math.round(settings.edgeSpacing * maxInset);
+  const inset = samplePlayer ? 0 : Math.round(settings.edgeSpacing * maxInset);
   const panelWidth = Math.max(0, outerWidth - inset * 2);
   const panelHeight = Math.max(0, outerHeight - inset * 2);
   const maxRadius = Math.max(0, Math.min(panelWidth, panelHeight) / 2);
-  const radius = Math.round(settings.cornerRadius * maxRadius);
-  const shape = settings.cornerShape === "squircle" ? "squircle" : "round";
-  const borderColor = powered
+  const radius = samplePlayer ? 0 : Math.round(settings.cornerRadius * maxRadius);
+  const shape = !samplePlayer && settings.cornerShape === "squircle" ? "squircle" : "round";
+  const borderColor = !samplePlayer && powered
     ? `hsl(${Math.round(settings.backgroundHue)} 100% 68% / 0.16)`
     : "transparent";
-  const labelInset = Math.round(faceFracPx(settings.labelInset, faceMin));
+  const labelInset = samplePlayer ? 0 : Math.round(faceFracPx(settings.labelInset, faceMin));
   const next = `${inset}|${radius}|${shape}|${borderColor}|${powered ? 1 : 0}|${labelInset}`;
   if (section.dataset.panelShape === next) {
     return false;
@@ -1724,6 +1724,14 @@ function nodeGraphSampleWaveformZoomAt(section, canvas, clientX, factor) {
   if (!entry) {
     return;
   }
+  const node = typeof nodeGraphPatchNode === "function" ? nodeGraphPatchNode(nodeId) : null;
+  if (node?.type === "samplePlayer") {
+    const zoom = Math.max(1, Math.min(64, nodeGraphFiniteNumber(node.params?.zoom, 1) / Math.max(0.01, factor)));
+    nodeGraphSampleWaveformWriteModuleParam(nodeId, "zoom", zoom);
+    nodeGraphSampleWaveformMarkInteraction(nodeId);
+    drawNodeGraphSampleWaveformDisplay(section);
+    return;
+  }
   const state = nodeGraphSampleWaveformViewState(nodeId, entry.frames, section);
   // Smooth-scroll mode continuously re-centers the view on the playhead
   // every auto-scroll frame -- if a manual zoom anchored to the mouse
@@ -1770,6 +1778,18 @@ function nodeGraphSampleWaveformPanBy(section, deltaPixels, canvasWidth) {
   if (!entry || canvasWidth <= 0) {
     return;
   }
+  const node = typeof nodeGraphPatchNode === "function" ? nodeGraphPatchNode(nodeId) : null;
+  if (node?.type === "samplePlayer" && nodeGraphSamplePlayerScrollMode(node) === "off") {
+    const zoom = nodeGraphSamplePlayerZoom(node);
+    const viewSpan = entry.frames / zoom;
+    const movable = Math.max(1, entry.frames - viewSpan);
+    const delta = -(deltaPixels / canvasWidth) * viewSpan / movable;
+    const phase = Math.max(0, Math.min(1, nodeGraphFiniteNumber(node.params?.viewPhase) + delta));
+    nodeGraphSampleWaveformWriteModuleParam(nodeId, "viewPhase", phase);
+    nodeGraphSampleWaveformMarkInteraction(nodeId);
+    drawNodeGraphSampleWaveformDisplay(section);
+    return;
+  }
   const state = nodeGraphSampleWaveformViewState(nodeId, entry.frames, section);
   const framesPerPixel = (state.endFrame - state.startFrame) / canvasWidth;
   state.startFrame -= deltaPixels * framesPerPixel;
@@ -1784,6 +1804,16 @@ function nodeGraphSampleWaveformResetZoom(section) {
   const nodeId = section.dataset.node;
   const entry = nodeGraphSampleWaveformSampleEntry(nodeId);
   if (!entry) {
+    return;
+  }
+  const node = typeof nodeGraphPatchNode === "function" ? nodeGraphPatchNode(nodeId) : null;
+  if (node?.type === "samplePlayer") {
+    nodeGraphSampleWaveformWriteModuleParam(nodeId, "zoom", 1);
+    if (nodeGraphSamplePlayerScrollMode(node) === "off") {
+      nodeGraphSampleWaveformWriteModuleParam(nodeId, "viewPhase", 0);
+    }
+    nodeGraphSampleWaveformMarkInteraction(nodeId);
+    drawNodeGraphSampleWaveformDisplay(section);
     return;
   }
   nodeGraphSampleWaveformViewStates.set(nodeGraphSampleWaveformViewKey(nodeId, section), {
@@ -1941,6 +1971,7 @@ const nodeGraphSampleWaveformHandleHitWidthPx = 3;
 function nodeGraphSampleWaveformHandleCursor(which) {
   if (which === "start") return "var(--node-range-min-cursor)";
   if (which === "end") return "var(--node-range-max-cursor)";
+  if (which === "loopStart") return typeof nodeGraphAdjustCursor === "function" ? nodeGraphAdjustCursor() : "crosshair";
   return "";
 }
 
@@ -1950,6 +1981,35 @@ function nodeGraphSampleWaveformHandleHitHalfWidthPx() {
     : Number(nodeGraphMvp?.zoom);
   const zoom = Number.isFinite(raw) && raw > 0 ? raw : 1;
   return nodeGraphSampleWaveformHandleHitWidthPx * zoom * 0.5;
+}
+
+function nodeGraphSamplePlayerZoom(node) {
+  return Math.max(1, Math.min(64, nodeGraphFiniteNumber(node?.params?.zoom, 1)));
+}
+
+function nodeGraphSamplePlayerScrollMode(node) {
+  const value = Math.max(0, Math.min(2, Math.round(nodeGraphFiniteNumber(node?.params?.scrollMode, 0))));
+  return value === 1 ? "snap" : value === 2 ? "off" : "smooth";
+}
+
+function nodeGraphSampleWaveformWriteModuleParam(nodeId, key, value) {
+  const node = typeof nodeGraphPatchNode === "function" ? nodeGraphPatchNode(nodeId) : null;
+  if (!node || node.type !== "samplePlayer") return;
+  const next = nodeGraphFiniteNumber(value);
+  node.params = { ...(node.params || {}), [key]: next };
+  const safeId = CSS.escape(String(nodeId || ""));
+  const moduleEl = document.querySelector(`.dsp-node[data-node="${safeId}"]`);
+  const slider = moduleEl?.querySelector?.(`input[data-param="${key}"]`);
+  if (slider) {
+    if (typeof setNodeSliderValue === "function") {
+      setNodeSliderValue(slider, next, { interaction: "program", bypassSmoothing: true });
+    } else {
+      slider.value = String(next);
+      if (typeof syncNodeSliderReadout === "function") syncNodeSliderReadout(slider);
+    }
+  }
+  if (typeof scheduleNodeGraphLiveParameterSync === "function") scheduleNodeGraphLiveParameterSync();
+  if (typeof markNodeGraphRenderPending === "function") markNodeGraphRenderPending();
 }
 
 function nodeGraphSampleWaveformRegionHandleHit(section, canvas, clientX) {
@@ -1969,29 +2029,29 @@ function nodeGraphSampleWaveformRegionHandleHit(section, canvas, clientX) {
   const viewStart = state.startFrame;
   const viewEnd = state.endFrame;
   const viewSpan = Math.max(1e-9, viewEnd - viewStart);
-  const loopStart = clampNodeSliderValue(nodeGraphFiniteNumber(node.params?.start), 0, 1) * entry.frames;
-  const loopEnd = clampNodeSliderValue(nodeGraphFiniteNumber(node.params?.end, 1), 0, 1) * entry.frames;
-  const x0 = ((Math.min(loopStart, loopEnd) - viewStart) / viewSpan) * rect.width;
-  const x1 = ((Math.max(loopStart, loopEnd) - viewStart) / viewSpan) * rect.width;
+  const markers = [
+    { key: "start", frame: clampNodeSliderValue(nodeGraphFiniteNumber(node.params?.start), 0, 1) * entry.frames },
+    { key: "loopStart", frame: clampNodeSliderValue(nodeGraphFiniteNumber(node.params?.loopStart), 0, 1) * entry.frames },
+    { key: "end", frame: clampNodeSliderValue(nodeGraphFiniteNumber(node.params?.end, 1), 0, 1) * entry.frames },
+  ].map((marker) => ({ ...marker, x: ((marker.frame - viewStart) / viewSpan) * rect.width }));
   const localX = clientX - rect.left;
   const hit = nodeGraphSampleWaveformHandleHitHalfWidthPx();
-  const d0 = Math.abs(localX - x0);
-  const d1 = Math.abs(localX - x1);
-  if (d0 <= hit && d0 <= d1) {
-    return "start";
-  }
-  if (d1 <= hit) {
-    return "end";
-  }
-  return null;
+  markers.sort((a, b) => Math.abs(localX - a.x) - Math.abs(localX - b.x));
+  return markers.length && Math.abs(localX - markers[0].x) <= hit ? markers[0].key : null;
 }
 
 function nodeGraphSampleWaveformWriteRegionParam(nodeId, key, phase01) {
   const node = typeof nodeGraphPatchNode === "function" ? nodeGraphPatchNode(nodeId) : null;
-  if (!node || (key !== "start" && key !== "end")) {
+  if (!node || !["start", "loopStart", "end"].includes(key)) {
     return;
   }
-  const next = clampNodeSliderValue(nodeGraphFiniteNumber(phase01), 0, 1);
+  const phase = clampNodeSliderValue(nodeGraphFiniteNumber(phase01), 0, 1);
+  const start = clampNodeSliderValue(nodeGraphFiniteNumber(node.params?.start), 0, 1);
+  const loopStart = clampNodeSliderValue(nodeGraphFiniteNumber(node.params?.loopStart), 0, 1);
+  const end = clampNodeSliderValue(nodeGraphFiniteNumber(node.params?.end, 1), 0, 1);
+  const next = key === "start" ? Math.min(phase, loopStart)
+    : key === "loopStart" ? Math.max(start, Math.min(phase, end))
+      : Math.max(phase, loopStart);
   node.params = { ...(node.params || {}), [key]: next };
   const safeId = CSS.escape(String(nodeId || ""));
   const moduleEl = document.querySelector(`.dsp-node[data-node="${safeId}"]`);
@@ -2031,7 +2091,7 @@ function nodeGraphSampleWaveformSetRegionFromClientX(section, canvas, clientX, w
   const localX = clampNodeSliderValue((clientX - rect.left) / rect.width, 0, 1);
   const frame = viewStart + localX * viewSpan;
   const phase = clampNodeSliderValue(frame / Math.max(1, entry.frames), 0, 1);
-  nodeGraphSampleWaveformWriteRegionParam(nodeId, which === "end" ? "end" : "start", phase);
+  nodeGraphSampleWaveformWriteRegionParam(nodeId, ["start", "loopStart", "end"].includes(which) ? which : "start", phase);
   nodeGraphSampleWaveformMarkInteraction(nodeId);
 }
 
@@ -2060,7 +2120,7 @@ function bindNodeGraphSampleWaveformInteractions(section, canvas) {
   // On the section: the canvas is hidden under the GPU graph (see below).
   section.addEventListener("pointermove", onHudMove);
   section.addEventListener("pointerleave", () => {
-    if (dragPointerId !== null && (dragMode === "start" || dragMode === "end")) return;
+    if (dragPointerId !== null && (dragMode === "start" || dragMode === "loopStart" || dragMode === "end")) return;
     setHudHover("");
   });
 
@@ -2085,7 +2145,7 @@ function bindNodeGraphSampleWaveformInteractions(section, canvas) {
   let dragPointerId = null;
   let lastClientX = 0;
   let lastClientY = 0;
-  // "pan" = view window, "phase" = playlistScrub drag, "start"/"end" = region handles.
+  // "pan" = view window, "phase" = playlistScrub drag, and region keys = waveform cursors.
   let dragMode = "pan";
   section.addEventListener("pointerdown", (event) => {
     if (!faceIsWave() || !onPlate(event)) {
@@ -2124,7 +2184,7 @@ function bindNodeGraphSampleWaveformInteractions(section, canvas) {
     section.setPointerCapture?.(dragPointerId);
     canvas.classList.add("dragging");
     canvas.classList.toggle("phase-scrubbing", dragMode === "phase");
-    canvas.classList.toggle("region-handle-dragging", dragMode === "start" || dragMode === "end");
+    canvas.classList.toggle("region-handle-dragging", dragMode === "start" || dragMode === "loopStart" || dragMode === "end");
     // Value drags (region handles, phase scrub) show the drag dot; pan does not.
     if (dragMode !== "pan") {
       if (typeof nodeGraphDragDotBegin === "function") nodeGraphDragDotBegin(canvas);
@@ -2146,12 +2206,12 @@ function bindNodeGraphSampleWaveformInteractions(section, canvas) {
         : (hud === "playlist" ? "pointer" : "");
       return;
     }
-    if (event.pointerType === "mouse" && (dragMode === "start" || dragMode === "end")) {
+    if (event.pointerType === "mouse" && (dragMode === "start" || dragMode === "loopStart" || dragMode === "end")) {
       section.style.cursor = nodeGraphSampleWaveformHandleCursor(dragMode);
     }
     const nodeId = section.dataset.node;
     const canvasW = canvas.clientWidth || canvas.width;
-    if (dragMode === "start" || dragMode === "end") {
+    if (dragMode === "start" || dragMode === "loopStart" || dragMode === "end") {
       nodeGraphSampleWaveformSetRegionFromClientX(section, canvas, event.clientX, dragMode);
       lastClientX = event.clientX;
       lastClientY = event.clientY;
@@ -3158,6 +3218,8 @@ function drawNodeGraphSampleWaveformDisplay(section) {
   // Live auto-scroll + playhead only when the circuit is actually running.
 
   const state = nodeGraphSampleWaveformViewState(nodeId, entry.frames, section);
+  const samplePlayer = node?.type === "samplePlayer";
+  const scrollMode = samplePlayer ? nodeGraphSamplePlayerScrollMode(node) : settings.scrollMode;
   const phase = typeof nodeGraphSamplePhaseForNode === "function" ? nodeGraphSamplePhaseForNode(nodeId) : 0;
   const playheadFrame = phase * entry.frames;
   const scrollLineRatio = nodeGraphSampleWaveformScrollLineRatio(settings);
@@ -3177,31 +3239,36 @@ function drawNodeGraphSampleWaveformDisplay(section) {
   // Offline: hold a static window (manual zoom/pan still works). Live auto-
   // scroll only when the circuit is actually running.
   const autoScrollPaused = !circuitRunning
-    || (settings.scrollMode === "snap"
+    || (scrollMode === "snap"
       && Date.now() - lastInteraction < nodeGraphSampleWaveformAutoScrollPauseMs);
   // Desired window length in samples. Manual Shift+wheel zoom keeps the live
   // span; Time Window / scroll-line setting only re-applies when those change
   // (never when canvas pixel width changes from modular zoom).
-  const settingsWindowFrames = nodeGraphSampleWaveformSettingsWindowFrames(
-    settings,
-    entry.frames,
-    entry.sampleRate,
-  );
-  const appliedSignature = nodeGraphSampleWaveformSettingsSignature(settings);
+  const settingsWindowFrames = samplePlayer
+    ? Math.max(1, Math.round(entry.frames / nodeGraphSamplePlayerZoom(node)))
+    : nodeGraphSampleWaveformSettingsWindowFrames(settings, entry.frames, entry.sampleRate);
+  const appliedSignature = samplePlayer
+    ? `${scrollMode}|${nodeGraphSamplePlayerZoom(node)}|${nodeGraphFiniteNumber(node.params?.viewPhase)}`
+    : nodeGraphSampleWaveformSettingsSignature(settings);
   const viewKey = nodeGraphSampleWaveformViewKey(nodeId, section);
   const lastAppliedSignature = nodeGraphSampleWaveformLastAppliedTimeWindow.get(viewKey);
   const settingsJustChanged = lastAppliedSignature !== appliedSignature;
   if (!autoScrollPaused) {
     nodeGraphSampleWaveformLastAppliedTimeWindow.set(viewKey, appliedSignature);
   }
-  const windowFrames = (!autoScrollPaused && settingsJustChanged)
+  const windowFrames = (samplePlayer || (!autoScrollPaused && settingsJustChanged))
     ? settingsWindowFrames
     : Math.max(
       nodeGraphSampleWaveformMinWindowFrames,
       Math.round(Math.abs(state.endFrame - state.startFrame)) || settingsWindowFrames,
     );
-  if (!autoScrollPaused) {
-    if (settings.scrollMode === "smooth") {
+  if (samplePlayer && scrollMode === "off") {
+    const viewPhase = clampNodeSliderValue(nodeGraphFiniteNumber(node.params?.viewPhase), 0, 1);
+    state.startFrame = viewPhase * Math.max(0, entry.frames - windowFrames);
+    state.endFrame = state.startFrame + windowFrames;
+    nodeGraphSampleWaveformLastAppliedTimeWindow.set(viewKey, appliedSignature);
+  } else if (!autoScrollPaused) {
+    if (scrollMode === "smooth") {
       const idealStart = playheadFrame - windowFrames * scrollLineRatio;
       const view = nodeGraphSampleWaveformContinuousView(
         idealStart,
@@ -3214,33 +3281,43 @@ function drawNodeGraphSampleWaveformDisplay(section) {
         : view.viewStart;
       state.startFrame = alignedStart;
       state.endFrame = alignedStart + windowFrames;
-    } else {
-      // "snap": only jump when the playhead has left the current window, or
-      // the Time Window/Scroll Position settings just changed -- lands the
-      // playhead at scrollLineRatio within the new window at the instant of
-      // the jump, then holds that window still (no interpolation) until the
-      // playhead exits it again.
-      const outOfBounds = playheadFrame < state.startFrame || playheadFrame > state.endFrame;
-      if (outOfBounds || settingsJustChanged) {
-        const idealStart = playheadFrame - windowFrames * scrollLineRatio;
-        const view = nodeGraphSampleWaveformContinuousView(
-          idealStart,
-          windowFrames,
-          entry.frames,
-        );
-        const spp = windowFrames / Math.max(1, width);
-        const alignedStart = spp > 0
-          ? Math.round(view.viewStart / spp) * spp
-          : view.viewStart;
-        state.startFrame = alignedStart;
-        state.endFrame = alignedStart + windowFrames;
+    } else if (scrollMode === "snap") {
+      if (samplePlayer) {
+        // Hold the view as the cursor traverses it. Once it reaches the right
+        // edge, jump exactly one view width so it resumes at the left edge.
+        if (settingsJustChanged) {
+          state.startFrame = Math.floor(playheadFrame / windowFrames) * windowFrames;
+        } else if (playheadFrame >= state.endFrame) {
+          const jumps = Math.max(1, Math.floor((playheadFrame - state.startFrame) / windowFrames));
+          state.startFrame += jumps * windowFrames;
+        } else if (playheadFrame < state.startFrame) {
+          const jumps = Math.max(1, Math.ceil((state.startFrame - playheadFrame) / windowFrames));
+          state.startFrame -= jumps * windowFrames;
+        }
+      } else {
+        // Preserve Music Player's existing centred page-follow behavior.
+        const outOfBounds = playheadFrame < state.startFrame || playheadFrame > state.endFrame;
+        if (outOfBounds || settingsJustChanged) {
+          const idealStart = playheadFrame - windowFrames * scrollLineRatio;
+          const view = nodeGraphSampleWaveformContinuousView(idealStart, windowFrames, entry.frames);
+          const spp = windowFrames / Math.max(1, width);
+          state.startFrame = spp > 0 ? Math.round(view.viewStart / spp) * spp : view.viewStart;
+        }
       }
+      const view = nodeGraphSampleWaveformContinuousView(state.startFrame, windowFrames, entry.frames);
+      state.startFrame = view.viewStart;
+      state.endFrame = view.viewEnd;
     }
   } else {
     // First offline paint / after settings change: seed a sensible window.
     if (settingsJustChanged || !(Math.abs(state.endFrame - state.startFrame) >= 1)) {
-      state.startFrame = 0;
-      state.endFrame = Math.min(entry.frames, settingsWindowFrames);
+      if (samplePlayer && scrollMode === "off") {
+        const viewPhase = clampNodeSliderValue(nodeGraphFiniteNumber(node.params?.viewPhase), 0, 1);
+        state.startFrame = viewPhase * Math.max(0, entry.frames - windowFrames);
+      } else {
+        state.startFrame = 0;
+      }
+      state.endFrame = state.startFrame + Math.min(entry.frames, windowFrames);
       nodeGraphSampleWaveformLastAppliedTimeWindow.set(viewKey, appliedSignature);
     }
     nodeGraphSampleWaveformClampWindow(state);
@@ -3254,10 +3331,11 @@ function drawNodeGraphSampleWaveformDisplay(section) {
 
   // Start/End region (params start/end). Selection is the bright middle;
   // outside is dimmed after the trace so the effect is obvious.
-  const loopStart = clampNodeSliderValue(nodeGraphFiniteNumber(node.params?.start), 0, 1) * entry.frames;
+  const playbackStart = clampNodeSliderValue(nodeGraphFiniteNumber(node.params?.start), 0, 1) * entry.frames;
+  const loopStart = clampNodeSliderValue(nodeGraphFiniteNumber(node.params?.loopStart), 0, 1) * entry.frames;
   const loopEnd = clampNodeSliderValue(nodeGraphFiniteNumber(node.params?.end, 1), 0, 1) * entry.frames;
-  const regionX0 = frameToX(Math.min(loopStart, loopEnd));
-  const regionX1 = frameToX(Math.max(loopStart, loopEnd));
+  const regionX0 = frameToX(Math.min(playbackStart, loopEnd));
+  const regionX1 = frameToX(Math.max(playbackStart, loopEnd));
 
   // Per-sample grid, once zoomed in enough that individual frames are
   // legible (roughly 6+ device pixels per sample) — makes the discrete
@@ -3330,18 +3408,23 @@ function drawNodeGraphSampleWaveformDisplay(section) {
       );
     }
   }
-  // Start / End handles at the sample frames (off-screen when zoomed away).
+  // Playback Start, Loop Start, and End are independent sample positions.
   {
-    const handle = [1, 220 / 255, 120 / 255, 0.95];
+    const markers = [
+      { frame: playbackStart, rgba: [1, 220 / 255, 120 / 255, 0.95] },
+      { frame: loopStart, rgba: [0.32, 0.85, 1, 0.95] },
+      { frame: loopEnd, rgba: [1, 220 / 255, 120 / 255, 0.95] },
+    ];
     const cap = 4;
-    for (const rx of [regionX0, regionX1]) {
+    for (const marker of markers) {
+      const rx = frameToX(marker.frame);
       if (rx < -1 || rx > width + 1) {
         continue;
       }
       const hx = Math.floor(rx);
-      nodeGraphGlLinesRect(batch, hx, 0, 1, height, handle);
-      nodeGraphGlLinesRect(batch, hx - 1, 0, 3, cap, handle);
-      nodeGraphGlLinesRect(batch, hx - 1, height - cap, 3, cap, handle);
+      nodeGraphGlLinesRect(batch, hx, 0, 1, height, marker.rgba);
+      nodeGraphGlLinesRect(batch, hx - 1, 0, 3, cap, marker.rgba);
+      nodeGraphGlLinesRect(batch, hx - 1, height - cap, 3, cap, marker.rgba);
     }
   }
 
@@ -3365,7 +3448,7 @@ function drawNodeGraphSampleWaveformDisplay(section) {
     const followSpp = (viewEnd - viewStart) / Math.max(1, width);
     const idealFollowStart = playheadFrame - (viewEnd - viewStart) * scrollLineRatio;
     const following = Math.abs(viewStart - idealFollowStart) <= Math.max(1, followSpp * 1.5);
-    const x = (!autoScrollPaused && settings.scrollMode === "smooth" && following)
+    const x = (!autoScrollPaused && scrollMode === "smooth" && following)
       ? scrollLineRatio * width
       : frameToX(playheadFrame);
     nodeGraphGlLinesSegment(
@@ -3441,7 +3524,7 @@ function nodeGraphSampleWaveformPaintFaceHud(batch, section, nodeId, node, width
       Math.round(hudPx + hp * 2), [ink[0], ink[1], ink[2], a]);
   };
   if (typeof nodeGraphGlLinesText === "function") {
-    if (face === "wave" || face === "waveplay") {
+    if (node?.type !== "samplePlayer" && (face === "wave" || face === "waveplay")) {
       const zoomLabel = nodeGraphSampleWaveformFormatZoomPercent(
         Number.isFinite(Number(zoomRatio)) ? Number(zoomRatio) : 1,
       );
@@ -3464,7 +3547,7 @@ function nodeGraphSampleWaveformPaintFaceHud(batch, section, nodeId, node, width
         b: (pad + hudPx) / css,
       };
     }
-    if (face === "wave") {
+    if (node?.type !== "samplePlayer" && face === "wave") {
       const nodeBusy = typeof nodeGraphAudioPlayerPlaylistLoadBusy !== "undefined"
         && nodeGraphAudioPlayerPlaylistLoadBusy.get?.(String(nodeId || ""));
       const pulse = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(performance.now() / 180));
@@ -3495,7 +3578,9 @@ function nodeGraphSampleWaveformPaintFaceHud(batch, section, nodeId, node, width
   if (section) {
     section._sampleWaveHudHits = hits;
   }
-  nodeGraphSampleWaveformPaintSpeedLabel(batch, nodeId, node, width, height, pixelRatio, settings);
+  if (node?.type !== "samplePlayer") {
+    nodeGraphSampleWaveformPaintSpeedLabel(batch, nodeId, node, width, height, pixelRatio, settings);
+  }
 }
 
 function nodeGraphSampleWaveformPaintSpeedLabel(batch, nodeId, node, width, height, pixelRatio, settings) {

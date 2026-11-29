@@ -538,7 +538,8 @@ extern "C" void soemdsp_sample_player_destroy(int handle);
 extern "C" double soemdsp_sample_player_sample(
   int handle,
   double gate, double modeParam, double speedParam,
-  double start, double end, double engineSampleRate
+  double start, double loopStart, double end, double amplitude,
+  double engineSampleRate
 );
 extern "C" double soemdsp_sample_player_left(int handle);
 extern "C" double soemdsp_sample_player_right(int handle);
@@ -15690,12 +15691,14 @@ static void process_sample_player(Circuit& g, Node& node, int frames) {
   const bool hasGate = mix_live_port(g, node, kPortMono, frames, g.mixMono);
   const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
   const bool takeSamplePath = node.frequency.active
-    || node.timeNumerator.active || node.timeDenominator.active;
+    || node.timeNumerator.active || node.timeDenominator.active
+    || node.offsetMs.active || node.amplitude.active;
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     if (takeSamplePath) {
       Control* chase[] = {
-        &node.frequency, &node.timeNumerator, &node.timeDenominator
+        &node.frequency, &node.timeNumerator, &node.timeDenominator,
+        &node.offsetMs, &node.amplitude
       };
       for (unsigned ci = 0; ci < sizeof(chase) / sizeof(chase[0]); ci += 1) {
         Control* c = chase[ci];
@@ -15709,7 +15712,9 @@ static void process_sample_player(Circuit& g, Node& node, int frames) {
       control_effective(node.mode),
       control_audio(g, node.frequency, f),
       control_audio(g, node.timeNumerator, f),
+      control_audio(g, node.offsetMs, f),
       control_audio(g, node.timeDenominator, f),
+      control_audio(g, node.amplitude, f),
       sr
     );
     node.buf[kPortMono][f] = mono;

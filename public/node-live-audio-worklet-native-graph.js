@@ -8565,7 +8565,9 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       push("mode", P.NATIVE_GRAPH_PARAM_MODE, disc("mode", 0));
       push("speed", P.NATIVE_GRAPH_PARAM_FREQUENCY, cont("speed", 1));
       push("start", P.NATIVE_GRAPH_PARAM_TIME_NUMERATOR, cont("start", 0));
+      push("loopStart", P.NATIVE_GRAPH_PARAM_OFFSET_MS, cont("loopStart", 0));
       push("end", P.NATIVE_GRAPH_PARAM_TIME_DENOMINATOR, cont("end", 1));
+      push("amplitude", P.NATIVE_GRAPH_PARAM_AMPLITUDE, cont("amplitude", 1));
       continue;
     }
     if (type === "spectralOsc") {

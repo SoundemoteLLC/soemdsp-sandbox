@@ -58,6 +58,7 @@ struct State {
   bool completed;
   bool hasRange;
   double lastStartPhase;
+  double lastLoopStartPhase;
   double lastEndPhase;
   double lastLeft;
   double lastRight;
@@ -153,6 +154,7 @@ static void playback_reset(State& st) {
   st.completed = false;
   st.hasRange = false;
   st.lastStartPhase = 0.0;
+  st.lastLoopStartPhase = 0.0;
   st.lastEndPhase = 1.0;
   st.lastLeft = 0.0;
   st.lastRight = 0.0;
@@ -173,6 +175,13 @@ static void resolve_range(double start, double end, double* startPhase, double* 
     *endPhase = a;
   }
   *span = maxd(kMinSpan, *endPhase - *startPhase);
+}
+
+static double wrap_phase(double phase, double low, double high) {
+  const double span = high - low;
+  if (!(span > kMinSpan)) return low;
+  const double offset = phase - low;
+  return low + offset - dsp_floor(offset / span) * span;
 }
 
 static double read_linear(const float* buf, int frames, double index) {
@@ -289,29 +298,40 @@ extern "C" double soemdsp_sample_player_sample(
   double modeParam,
   double speedParam,
   double start,
+  double loopStart,
   double end,
+  double amplitude,
   double engineSampleRate
 ) {
   State* stPtr = slot(handle);
   if (!stPtr) return 0.0;
   State& st = *stPtr;
 
-  double startPhase = 0.0;
-  double endPhase = 1.0;
-  double span = 1.0;
-  resolve_range(start, end, &startPhase, &endPhase, &span);
+  double rangeStart = 0.0;
+  double rangeEnd = 1.0;
+  double ignoredSpan = 1.0;
+  resolve_range(start, end, &rangeStart, &rangeEnd, &ignoredSpan);
+  const double startPhase = clamp(safe(start), 0.0, 1.0);
+  const double endPhase = clamp(safe(end), 0.0, 1.0);
+  // Forward loops run from Loop Start up to End; reverse loops travel back
+  // to Loop Start and wrap to End. Keep the loop interval valid even when
+  // the user temporarily crosses the two handles.
+  const double loopStartPhase = clamp(safe(loopStart), rangeStart, rangeEnd);
 
   if (!st.hasRange) {
     st.phase = startPhase;
     st.completed = false;
     st.playing = false;
     st.hasRange = true;
-  } else if (st.lastStartPhase != startPhase || st.lastEndPhase != endPhase) {
-    if (!(st.phase * 0.0 == 0.0) || st.phase < startPhase || st.phase > endPhase) {
+  } else if (st.lastStartPhase != startPhase
+      || st.lastLoopStartPhase != loopStartPhase
+      || st.lastEndPhase != endPhase) {
+    if (!(st.phase * 0.0 == 0.0) || st.phase < rangeStart || st.phase > rangeEnd) {
       st.phase = startPhase;
     }
   }
   st.lastStartPhase = startPhase;
+  st.lastLoopStartPhase = loopStartPhase;
   st.lastEndPhase = endPhase;
 
   int mode = (int)dsp_floor(safe(modeParam) + 0.5);
@@ -356,23 +376,25 @@ extern "C" double soemdsp_sample_player_sample(
   const double sampleRateRatio = st.pcmRate / engineRate;
   const double increment = (speed * sampleRateRatio) / (double)st.pcmFrames;
 
-  const double boundedPhase = clamp(st.phase, startPhase, endPhase);
+  const double boundedPhase = clamp(st.phase, 0.0, 1.0);
   const double frameIndex = boundedPhase * (double)(st.pcmFrames - 1);
   const double leftS = read_linear(st.pcmL, st.pcmFrames, frameIndex);
   const double rightS = read_linear(st.pcmR ? st.pcmR : st.pcmL, st.pcmFrames, frameIndex);
-  const double amp = st.velocity;
+  const double amp = st.velocity * clamp(safe(amplitude), 0.0, 1.0);
   const double left = leftS * amp;
   const double right = rightS * amp;
 
   const double nextPhase = boundedPhase + increment;
-  if (mode == kModeLoop) {
-    st.phase = wrap(nextPhase, startPhase, startPhase + span);
-  } else if (speed >= 0.0 && nextPhase >= endPhase) {
+  if (mode == kModeLoop && speed >= 0.0 && nextPhase >= endPhase) {
+    st.phase = wrap_phase(nextPhase, loopStartPhase, endPhase);
+  } else if (mode == kModeLoop && speed < 0.0 && nextPhase <= loopStartPhase) {
+    st.phase = wrap_phase(nextPhase, loopStartPhase, endPhase);
+  } else if (mode != kModeLoop && speed >= 0.0 && nextPhase >= endPhase) {
     st.phase = endPhase;
     st.completed = true;
     st.playing = false;
-  } else if (speed < 0.0 && nextPhase <= startPhase) {
-    st.phase = startPhase;
+  } else if (mode != kModeLoop && speed < 0.0 && nextPhase <= rangeStart) {
+    st.phase = rangeStart;
     st.completed = true;
     st.playing = false;
   } else {
