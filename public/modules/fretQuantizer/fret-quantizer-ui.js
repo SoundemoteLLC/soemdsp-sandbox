@@ -112,29 +112,41 @@ function createNodeGraphFretQuantizerFace(nodeOrId) {
   let raf = 0, onScreen = false;
   const read = (port) => Number(nodeGraphModuleScopeLatestOutputValue?.(nodeId, port, Number.NaN));
   const input = () => {
-    const buffer = nodeGraphModuleScopeState?.buffers?.get(`${nodeId}:Pitch`);
-    return buffer?.length ? Number(buffer[buffer.length - 1]) : Number.NaN;
+    const connections = typeof nodeGraphModuleScopeConnectionsTo === "function"
+      ? nodeGraphModuleScopeConnectionsTo(nodeId, "Pitch")
+      : [];
+    if (!connections.length) return Number.NaN;
+    let sum = 0, count = 0;
+    for (const connection of connections) {
+      const value = Number(nodeGraphModuleScopeLatestOutputValue?.(
+        connection.sourceNode, connection.sourcePort, Number.NaN,
+      ));
+      if (Number.isFinite(value)) { sum += value; count += 1; }
+    }
+    return count ? sum : Number.NaN;
   };
   const draw = () => {
     raf = 0;
     if (!onScreen || !section.isConnected) return;
     const size = nodeGraphDisplayCanvasSize(section, canvas);
     if (!size) return;
-    const w = Math.max(1, size.width), h = Math.max(1, size.height);
+    const pixelRatio = Math.max(1, Number(size.pixelRatio) || 1);
+    const w = Math.max(1, Number(size.cssWidth) || size.width / pixelRatio);
+    const h = Math.max(1, Number(size.cssHeight) || size.height / pixelRatio);
     const node = nodeGraphPatchNode?.(nodeId);
     const settings = normalizeNodeGraphFretQuantizerFaceSettings(node?.traceDisplaySettings);
     const bg = [0.025, 0.035, 0.05, 1];
-    const batch = nodeGraphGlLinesBegin(canvas, bg, { scale: Math.max(1, size.pixelRatio || 1) });
+    const batch = nodeGraphGlLinesBegin(canvas, bg, { scale: pixelRatio });
     if (!batch) return;
     const mask = Number(nodeGraphPitchQuantizerDisplayMaskForNode?.(node) ?? node?.params?.scaleMask ?? 2741) & 0xFFF;
     const fret = nodeGraphFretQuantizerRgba(settings.fretColor, settings.fretAlpha);
     for (let pc = 0; pc < 12; pc++) {
       if (mask & (1 << pc)) {
-        const x = Math.round((pc / 12) * w);
-        nodeGraphGlLinesRect(batch, x, 0, Math.max(1, Math.round(size.pixelRatio || 1)), h, fret);
+        const x = Math.round((pc / 12) * w * pixelRatio) / pixelRatio;
+        nodeGraphGlLinesRect(batch, x, 0, 1 / pixelRatio, h, fret);
       }
     }
-    const dotRadius = settings.dotSize * Math.max(1, size.pixelRatio || 1) * 0.5;
+    const dotRadius = settings.dotSize * 0.5;
     const dot = (pitch, y, color, alpha) => {
       if (!Number.isFinite(pitch)) return;
       const pc = ((pitch % 12) + 12) % 12;
@@ -143,8 +155,8 @@ function createNodeGraphFretQuantizerFace(nodeOrId) {
     };
     dot(input(), h * 0.34, settings.inputColor, settings.inputAlpha);
     dot(read("Pitch"), h * 0.66, settings.outputColor, settings.outputAlpha);
-    const meterW = Math.max(3, Math.round(4 * (size.pixelRatio || 1)));
-    const meterGap = Math.max(2, Math.round(3 * (size.pixelRatio || 1)));
+    const meterW = 4;
+    const meterGap = 3;
     const meterH = h * 0.72, meterTop = h * 0.14, offsetX = w - meterW * 2 - meterGap;
     const distanceX = w - meterW;
     const offsetColor = nodeGraphFretQuantizerRgba(settings.offsetColor, settings.offsetAlpha);

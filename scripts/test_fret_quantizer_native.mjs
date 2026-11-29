@@ -40,6 +40,10 @@ for (const [name, index, bipolar] of [["Fret 0-1", 0, false], ["Fret -1+1", 1, t
   const justBefore = atPosition("up", 0.999, 1)[index];
   const justAfter = atPosition("up", 0.001, 1)[index];
   assert.ok(Math.abs(justBefore - justAfter) < 0.02, `${name} Smooth crosses the fret without a jump`);
+  const upEdge = atPosition("up", 1, 0)[index];
+  const downEdge = atPosition("down", 0, 1, 0)[index];
+  assert.ok(Math.abs(toUnipolar(upEdge) - 1) < 1e-6, `${name} rising Hard Edge reaches its range edge at the fret`);
+  assert.ok(Math.abs(toUnipolar(downEdge) - 1) < 1e-6, `${name} falling Hard Edge reaches its range edge at the fret`);
 
   const upHard = atPosition("up", 0.25, 0, 1)[index];
   const upSmooth = atPosition("up", 0.25, 1, 1)[index];
@@ -47,7 +51,8 @@ for (const [name, index, bipolar] of [["Fret 0-1", 0, false], ["Fret -1+1", 1, t
   const downSmooth = atPosition("down", 0.25, 1, 1)[index];
   assert.ok(Math.abs(upHard - upSmooth) > 0.1, `${name} Up Shape uses the rising control`);
   assert.ok(Math.abs(downHard - downSmooth) > 0.1, `${name} Down Shape uses the falling control`);
-  const downSameAsUp = atPosition("down", 0.25, 0, 0)[index];
-  assert.ok(Math.abs(upHard - downSameAsUp) < 0.02, `${name} matching Up/Down settings mirror identically`);
+  const upMirror = atPosition("up", 0.25, 0.5, 0.5)[index];
+  const downMirror = atPosition("down", 0.75, 0.5, 0.5)[index];
+  assert.ok(Math.abs(upMirror - downMirror) < 0.02, `${name} matching Up/Down settings mirror identically`);
 }
 console.log("Fret Quantizer outputs: shape curves, directional controls, and mirrored settings verified.");

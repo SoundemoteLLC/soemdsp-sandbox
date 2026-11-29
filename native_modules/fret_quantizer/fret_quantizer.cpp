@@ -89,19 +89,21 @@ double shapeOutput(double pitch, int mask, bool upward, double shape, double sti
   if (mask) {
     bounds(pitch, mask, lo, hi);
     if (lo == hi) {
-      const double probe = pitch + (upward ? 1e-7 : -1e-7);
+      const double probe = pitch + (upward ? -1e-7 : 1e-7);
       bounds(probe, mask, lo, hi);
     }
   } else {
     lo = static_cast<int>(soemdsp::math::dsp_floor(pitch));
+    if (upward && pitch == lo) --lo;
     hi = lo + 1;
   }
   if (hi <= lo) hi = lo + 1;
-  const double p = clamp01((pitch - lo) / (hi - lo));
-  const double hard = smoothStep(p);
-  const double sine = 0.5 - 0.5 * soemdsp_maths::dsp_cos_turns(p);
+  const double position = clamp01((pitch - lo) / (hi - lo));
+  const double progress = upward ? position : 1.0 - position;
+  const double hard = smoothStep(progress);
+  const double sine = 0.5 - 0.5 * soemdsp_maths::dsp_cos_turns(progress);
   const double shaped = hard + clamp01(shape) * (sine - hard);
-  return clamp01(p + clamp01(stick) * (shaped - p));
+  return clamp01(position + clamp01(stick) * (shaped - position));
 }
 extern "C" double soemdsp_fret_quantizer_sample(int h, double pitch, int mask, double stick, double overshoot, double settleMs, double up01Shape, double down01Shape, double upBipolarShape, double downBipolarShape, double sampleRate, double* fret01, double* fretBipolar) {
   if (h <= 0 || h > kMaxInstances) return pitch;
