@@ -4,6 +4,12 @@ This is the shared list of bugs Argi has reported, kept here for every bot and h
 
 ## Open
 
+### Wire drop target flickers on the outer half of a collapsed IO circle
+
+- **Reported:** 2026-11-29, by Argi
+- **Symptoms:** When dragging a wire onto a collapsed IO, the drop target (hover/snap) appears and disappears if the pointer is over the part of the IO circle that sticks out past the module edge. The inner part (the inlet/outlet plus its label, inside the module) works fine.
+- **Notes:** Looks like two hitboxes: one inside the module (port plus label) and one for the outer half of the circle. The outer half probably fails or alternates with the module-body hit test, so the target toggles every move. The port hit area should cover the whole visible circle, including the part outside the module, and win over the empty workspace. Check the port hit test in `node-graph-wires.js` / `node-graph-gl-graph.js` for collapsed-IO geometry.
+
 ### Dangling wire end dot renders pixelated and opaque while dragging (regression)
 
 - **Reported:** 2026-11-27, by Argi
