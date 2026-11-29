@@ -112,6 +112,8 @@ function createNodeGraphFretQuantizerFace(nodeOrId) {
   let raf = 0, onScreen = false;
   const read = (port) => Number(nodeGraphModuleScopeLatestOutputValue?.(nodeId, port, Number.NaN));
   const input = () => {
+    const captured = read("__InputPitch");
+    if (Number.isFinite(captured)) return captured;
     const connections = typeof nodeGraphModuleScopeConnectionsTo === "function"
       ? nodeGraphModuleScopeConnectionsTo(nodeId, "Pitch")
       : [];

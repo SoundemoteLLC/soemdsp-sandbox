@@ -797,10 +797,11 @@ function captureNodeGraphLiveModuleScopeFrame(runtime, sampleRate) {
     const inputPorts = nodeGraphModuleDefinitions?.[nodeType]?.inputs;
     if (Array.isArray(inputPorts)) {
       for (const port of inputPorts) {
-        if (port !== "Gate" && port !== "Trigger") continue;
+        const captureFretPitch = nodeType === "fretQuantizer" && port === "Pitch";
+        if (!captureFretPitch && port !== "Gate" && port !== "Trigger") continue;
         const sample = captureNodeGraphLiveModuleScopeInputMix(runtime, nodeId, port);
         if (sample == null || !Number.isFinite(sample)) continue;
-        const portId = `${nodeId}:${port}`;
+        const portId = captureFretPitch ? `${nodeId}:__InputPitch` : `${nodeId}:${port}`;
         const portSamples = runtime.scopeBuffers.get(portId) || [];
         portSamples.push(nodeGraphModuleScopeScalarValue(sample));
         runtime.scopeBuffers.set(portId, portSamples);
