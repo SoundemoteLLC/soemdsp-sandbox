@@ -15,7 +15,7 @@ PARAMETERS (in this order, colors stay at the bottom of display settings):
 - -1+1 Down Shape: Hard Edge | Smooth
 - Overshoot
 - Settle
-The four shape params are two-option switches (single tap, fixed-width buttons that never resize).
+UPDATE (Argi): the four shape params are CONTINUOUS 0..1 sliders, not switches: 0.0 = Hard Edge, 1.0 = Smooth, in-between values blend the amount of S-curve before the edge. Stick stays as an overall control on top of them (global amount/scale of the sticking), not removed. Defaults: 1.0 (Smooth) for all four.
 
 ## Fret output shapes
 Let p = position between the fret below and the fret above, 0..1.
