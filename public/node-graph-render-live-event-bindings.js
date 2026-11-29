@@ -172,6 +172,18 @@ function openNodeGraphRenderedSampleDropMenu(clientX, clientY) {
   menu.querySelector("button:not(:disabled)")?.focus({ preventScroll: true });
 }
 
+function dropNodeGraphRenderedSampleAt(clientX, clientY) {
+  const target = document.elementFromPoint(clientX, clientY)?.closest?.("[data-node][data-node-type]");
+  if (target) {
+    if (target.dataset.nodeType === "samplePlayer") {
+      spawnNodeGraphSamplePlayerFromRendered(clientX, clientY, target.dataset.node);
+    }
+    return Boolean(target.dataset.nodeType === "samplePlayer");
+  }
+  openNodeGraphRenderedSampleDropMenu(clientX, clientY);
+  return true;
+}
+
 function bindNodeGraphRenderedSampleDownloadDrag() {
   const button = document.getElementById("nodeDownloadSampleButton");
   if (!button) {
@@ -217,14 +229,7 @@ function bindNodeGraphRenderedSampleDownloadDrag() {
       return;
     }
     event.preventDefault();
-    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest?.("[data-node][data-node-type]");
-    if (target) {
-      if (target.dataset.nodeType === "samplePlayer") {
-        spawnNodeGraphSamplePlayerFromRendered(event.clientX, event.clientY, target.dataset.node);
-      }
-      return;
-    }
-    openNodeGraphRenderedSampleDropMenu(event.clientX, event.clientY);
+    dropNodeGraphRenderedSampleAt(event.clientX, event.clientY);
   });
 }
 

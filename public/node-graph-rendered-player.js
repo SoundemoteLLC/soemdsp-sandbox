@@ -399,6 +399,12 @@ function nodeGraphRenderedPlayerSeekFromEvent(event) {
   updateNodeGraphRenderedPlayerUi();
 }
 
+function nodeGraphRenderedPlayerPointInsideWave(event, wave) {
+  const rect = wave.getBoundingClientRect();
+  return event.clientX >= rect.left && event.clientX <= rect.right
+    && event.clientY >= rect.top && event.clientY <= rect.bottom;
+}
+
 function syncNodeGraphRenderedPlayerWave() {
   drawNodeGraphRenderedPlayerWave();
   updateNodeGraphRenderedPlayerUi();
@@ -430,20 +436,75 @@ function initializeNodeGraphRenderedPlayer() {
       Number.isFinite(els.audio.volume) ? els.audio.volume : 1,
     );
   }
-  let seeking = false;
+  let drag = null;
+  const setSampleDragCursor = (active) => els.wave?.classList.toggle("sample-drag-out", active);
+  const clearDrag = () => {
+    drag = null;
+    setSampleDragCursor(false);
+  };
   els.wave?.addEventListener("pointerdown", (event) => {
     if (event.button > 0) return;
     event.preventDefault();
-    seeking = true;
+    drag = {
+      pointerId: event.pointerId,
+      originalTime: Number(els.audio.currentTime) || 0,
+      playheadAtExit: Number(els.audio.currentTime) || 0,
+      outside: false,
+      canDragOut: typeof nodeGraphHasRecordedSample === "function" && nodeGraphHasRecordedSample(),
+    };
     try { els.wave.setPointerCapture(event.pointerId); } catch (_) {}
     nodeGraphRenderedPlayerSeekFromEvent(event);
   });
   els.wave?.addEventListener("pointermove", (event) => {
-    if (seeking) nodeGraphRenderedPlayerSeekFromEvent(event);
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    if (nodeGraphRenderedPlayerPointInsideWave(event, els.wave)) {
+      drag.outside = false;
+      setSampleDragCursor(false);
+      nodeGraphRenderedPlayerSeekFromEvent(event);
+    } else if (drag.canDragOut && !drag.outside) {
+      drag.outside = true;
+      drag.playheadAtExit = Number(els.audio.currentTime) || 0;
+      setSampleDragCursor(true);
+    } else if (!drag.canDragOut) {
+      nodeGraphRenderedPlayerSeekFromEvent(event);
+    }
   });
-  const endSeek = () => { seeking = false; };
-  els.wave?.addEventListener("pointerup", endSeek);
-  els.wave?.addEventListener("lostpointercapture", endSeek);
+  els.wave?.addEventListener("pointerup", (event) => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const state = drag;
+    const inside = nodeGraphRenderedPlayerPointInsideWave(event, els.wave);
+    if (inside) {
+      state.outside = false;
+      setSampleDragCursor(false);
+      nodeGraphRenderedPlayerSeekFromEvent(event);
+    } else if (state.canDragOut) {
+      if (!state.outside) state.playheadAtExit = Number(els.audio.currentTime) || 0;
+      // Playback can advance under the drag; restore the seek position from
+      // the instant the pointer crossed out of the waveform.
+      els.audio.currentTime = state.playheadAtExit;
+      updateNodeGraphRenderedPlayerUi();
+    } else {
+      nodeGraphRenderedPlayerSeekFromEvent(event);
+    }
+    clearDrag();
+    if (!inside && state.canDragOut && typeof dropNodeGraphRenderedSampleAt === "function") {
+      dropNodeGraphRenderedSampleAt(event.clientX, event.clientY);
+    }
+  });
+  const cancelDrag = () => {
+    if (!drag) return;
+    els.audio.currentTime = drag.originalTime;
+    updateNodeGraphRenderedPlayerUi();
+    clearDrag();
+  };
+  els.wave?.addEventListener("pointercancel", cancelDrag);
+  els.wave?.addEventListener("lostpointercapture", cancelDrag);
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !drag?.outside) return;
+    event.preventDefault();
+    event.stopPropagation();
+    cancelDrag();
+  }, true);
   for (const type of ["play", "pause", "ended", "timeupdate", "durationchange", "emptied", "loadedmetadata"]) {
     els.audio.addEventListener(type, updateNodeGraphRenderedPlayerUi);
   }

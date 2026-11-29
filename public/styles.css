@@ -14907,6 +14907,10 @@ body.node-screen-solo-active .node-screen-solo-face.node-sample-waveform-display
   touch-action: none;
 }
 
+.node-rendered-player-wave.sample-drag-out {
+  cursor: url("./cursors/sample-drag.svg") 5 5, grabbing;
+}
+
 .node-rendered-player-wave canvas,
 .node-rendered-player-wave .node-display-face {
   position: absolute;
