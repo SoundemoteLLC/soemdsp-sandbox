@@ -159,7 +159,7 @@ function createNodeGraphFretQuantizerFace(nodeOrId) {
     const dot = (pitch, y, color, alpha) => {
       if (!Number.isFinite(pitch)) return;
       const pc = ((pitch % 12) + 12) % 12;
-      const x = ((pc + 0.5) / 12) * w;
+      const x = (((pc + 0.5) % 12) / 12) * w;
       nodeGraphGlLinesRect(batch, x - dotRadius, y - dotRadius, dotRadius * 2, dotRadius * 2, nodeGraphFretQuantizerRgba(color, alpha));
     };
     dot(input(), h * 0.34, settings.inputColor, settings.inputAlpha);
