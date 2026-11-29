@@ -1965,7 +1965,7 @@ extern "C" void soemdsp_pitch_quantizer_destroy(int handle);
 extern "C" double soemdsp_pitch_quantizer_sample(int handle, double pitch, int scaleMask, double fretting);
 extern "C" int soemdsp_fret_quantizer_create();
 extern "C" void soemdsp_fret_quantizer_destroy(int handle);
-extern "C" double soemdsp_fret_quantizer_sample(int handle, double pitch, int scaleMask, double stick, double overshoot, double settleMs, double upFeel, double downFeel, double sampleRate, double* distance, double* offset);
+extern "C" double soemdsp_fret_quantizer_sample(int handle, double pitch, int scaleMask, double stick, double overshoot, double settleMs, double up01Shape, double down01Shape, double upBipolarShape, double downBipolarShape, double sampleRate, double* fret01, double* fretBipolar);
 
 extern "C" int soemdsp_turing_machine_create();
 extern "C" void soemdsp_turing_machine_destroy(int handle);
@@ -14018,14 +14018,15 @@ static void process_fret_quantizer(Circuit& g, Node& node, int frames) {
     const int keyboardMask = (int)(control_effective(node.seed) + 0.5) & 0xFFF;
     int mask = keyboardMask;
     if (hasScale) mask = (int)(g.mixMono[f] + (g.mixMono[f] >= 0.0 ? 0.5 : -0.5)) & 0xFFF;
-    double distance = 0.0, offset = 0.0;
+    double fret01 = 0.0, fretBipolar = 0.0;
     const double out = soemdsp_fret_quantizer_sample(
       node.nativeHandle, pitch, mask, control_effective(node.amplitude),
       control_effective(node.shape), control_effective(node.offsetMs),
-      control_effective(node.resonance), control_effective(node.center), sr, &distance, &offset);
+      control_effective(node.resonance), control_effective(node.center),
+      control_effective(node.level), control_effective(node.width), sr, &fret01, &fretBipolar);
     node.buf[kPortMono][f] = out;
-    node.buf[kPortLeft][f] = distance;
-    node.buf[kPortRight][f] = offset;
+    node.buf[kPortLeft][f] = fret01;
+    node.buf[kPortRight][f] = fretBipolar;
     node.buf[kPortSaw][f] = soemdsp::math::midi_to_hz(out);
   }
 }

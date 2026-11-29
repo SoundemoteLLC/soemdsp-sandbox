@@ -36,7 +36,7 @@ function nodeGraphFretQuantizerRgba(hex, alpha) {
 }
 function buildNodeGraphFretQuantizerDisplaySettingsBodyHtml() {
   const rows = NODE_GRAPH_FRET_QUANTIZER_COLOR_FIELDS.map((key) => {
-    const label = ({ inputColor: "Input", outputColor: "Output", fretColor: "Fret lines", offsetColor: "Offset meter", distanceColor: "Distance meter" })[key];
+    const label = ({ inputColor: "Input", outputColor: "Output", fretColor: "Fret lines", offsetColor: "Fret -1+1 meter", distanceColor: "Fret 0-1 meter" })[key];
     const alpha = key.replace("Color", "Alpha");
     return `<div class="node-fq-color-row"><label>${label}<input type="color" data-fq-color="${key}" aria-label="${label} color"></label><label>Alpha<input type="range" min="0" max="1" step="0.01" data-fq-alpha="${alpha}" aria-label="${label} alpha"><output data-fq-alpha-value="${alpha}"></output></label></div>`;
   }).join("");
@@ -150,12 +150,12 @@ function createNodeGraphFretQuantizerFace(nodeOrId) {
     const offsetColor = nodeGraphFretQuantizerRgba(settings.offsetColor, settings.offsetAlpha);
     const distanceColor = nodeGraphFretQuantizerRgba(settings.distanceColor, settings.distanceAlpha);
     nodeGraphGlLinesRect(batch, offsetX, meterTop, meterW, meterH, [0.18, 0.2, 0.24, 0.8]);
-    const offset = Math.max(-1, Math.min(1, read("Fret Offset") || 0));
+    const offset = Math.max(-1, Math.min(1, read("Fret -1+1") || 0));
     const center = meterTop + meterH * 0.5;
     const offsetY = offset < 0 ? center : center - offset * meterH * 0.5;
     nodeGraphGlLinesRect(batch, offsetX, offsetY, meterW, Math.max(1, Math.abs(offset) * meterH * 0.5), offsetColor);
     nodeGraphGlLinesRect(batch, distanceX, meterTop, meterW, meterH, [0.18, 0.2, 0.24, 0.8]);
-    const distance = Math.max(0, Math.min(1, read("Fret Distance") || 0));
+    const distance = Math.max(0, Math.min(1, read("Fret 0-1") || 0));
     nodeGraphGlLinesRect(batch, distanceX, meterTop + meterH * (1 - distance), meterW, meterH * distance, distanceColor);
     nodeGraphGlLinesEnd(batch);
   };

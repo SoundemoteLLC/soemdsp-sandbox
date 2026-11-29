@@ -8,31 +8,46 @@ const bytes = fs.readFileSync(path.join(root, "native_modules/fret_quantizer/fre
 const { instance } = await WebAssembly.instantiate(bytes, {});
 const api = instance.exports;
 const memory = new DataView(api.memory.buffer);
-const distancePtr = 4096, offsetPtr = 4104, mask = 4095;
-function sample(handle, pitch, upFeel, downFeel) {
-  return api.soemdsp_fret_quantizer_sample(handle, pitch, mask, 0.45, 0, 80, upFeel, downFeel, 48000, distancePtr, offsetPtr);
+const fret01Ptr = 4096, fretBipolarPtr = 4104, mask = 4095;
+function sample(handle, pitch, up01, down01, upBipolar = up01, downBipolar = down01) {
+  api.soemdsp_fret_quantizer_sample(handle, pitch, mask, 1, 0, 80,
+    up01, down01, upBipolar, downBipolar,
+    48000, fret01Ptr, fretBipolarPtr);
+  return [memory.getFloat64(fret01Ptr, true), memory.getFloat64(fretBipolarPtr, true)];
 }
-function ramp(start, end, feel, legacyNegative = false) {
+function atPosition(direction, position, up01, down01 = up01, upBipolar = up01, downBipolar = down01) {
   const handle = api.soemdsp_fret_quantizer_create();
-  sample(handle, start, 0, 0);
-  const values = [];
-  for (let i = 1; i <= 100; i++) {
-    const value = legacyNegative ? -feel : feel;
-    values.push(sample(handle, start + (end - start) * i / 100, value, value));
+  const start = direction === "up" ? 60 : 61;
+  sample(handle, start, up01, down01, upBipolar, downBipolar);
+  const target = 60 + position;
+  for (let i = 1; i <= 300; i++) {
+    const pitch = start + (target - start) * Math.min(i, 40) / 40;
+    sample(handle, pitch, up01, down01, upBipolar, downBipolar);
   }
+  const result = sample(handle, target, up01, down01, upBipolar, downBipolar);
   api.soemdsp_fret_quantizer_destroy(handle);
-  return values;
+  return result;
 }
-const smoothZero = ramp(60, 61, 0);
-const smoothNegative = ramp(60, 61, 0, true);
-assert.deepEqual(smoothNegative, smoothZero, "negative signed-range input clamps to the same smooth endpoint; sign cannot reverse the feel");
-const half = ramp(60, 61, 0.5);
-const halfLegacy = ramp(60, 61, 0.5);
-assert.deepEqual(half, halfLegacy, "the same unipolar slider value has the same feel independent of control direction/range source");
-const upSharp = ramp(60, 61, 1);
-const downSharp = ramp(61, 60, 1);
-for (let i = 0; i < 100; i++) {
-  assert.ok(Math.abs((upSharp[i] + downSharp[i]) - 121) < 1e-6, `same Feel maps symmetrically for rising and falling pitch at ${i}: ${upSharp[i]} + ${downSharp[i]}`);
+
+for (const [name, index, bipolar] of [["Fret 0-1", 0, false], ["Fret -1+1", 1, true]]) {
+  const hardLow = atPosition("up", 0.25, 0)[index];
+  const hardHigh = atPosition("up", 0.75, 0)[index];
+  const smoothLow = atPosition("up", 0.25, 1)[index];
+  const smoothHigh = atPosition("up", 0.75, 1)[index];
+  const toUnipolar = (v) => bipolar ? (v + 1) * 0.5 : v;
+  assert.ok(toUnipolar(hardHigh) > toUnipolar(hardLow) + 0.5, `${name} Hard Edge is an S-shaped saw with a steep edge`);
+  assert.ok(Math.abs(toUnipolar(smoothHigh) - toUnipolar(smoothLow)) < 0.02, `${name} Smooth is sine-like across the fret gap`);
+  const justBefore = atPosition("up", 0.999, 1)[index];
+  const justAfter = atPosition("up", 0.001, 1)[index];
+  assert.ok(Math.abs(justBefore - justAfter) < 0.02, `${name} Smooth crosses the fret without a jump`);
+
+  const upHard = atPosition("up", 0.25, 0, 1)[index];
+  const upSmooth = atPosition("up", 0.25, 1, 1)[index];
+  const downHard = atPosition("down", 0.25, 1, 0)[index];
+  const downSmooth = atPosition("down", 0.25, 1, 1)[index];
+  assert.ok(Math.abs(upHard - upSmooth) > 0.1, `${name} Up Shape uses the rising control`);
+  assert.ok(Math.abs(downHard - downSmooth) > 0.1, `${name} Down Shape uses the falling control`);
+  const downSameAsUp = atPosition("down", 0.25, 0, 0)[index];
+  assert.ok(Math.abs(upHard - downSameAsUp) < 0.02, `${name} matching Up/Down settings mirror identically`);
 }
-assert.ok(upSharp[74] > smoothZero[74], `higher unipolar Feel arrives faster than Smooth (${upSharp[74]} <= ${smoothZero[74]})`);
-console.log("Fret Quantizer feel: sign-independent unipolar values and mirrored up/down curves verified.");
+console.log("Fret Quantizer outputs: shape curves, directional controls, and mirrored settings verified.");

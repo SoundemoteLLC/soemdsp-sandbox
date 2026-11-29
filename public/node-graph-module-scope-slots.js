@@ -306,8 +306,8 @@ function nodeGraphDefaultModuleScopeMonitors(patch = nodeGraphMvp?.patch) {
         return [
           { io: "input", node: node.id, port: "Pitch" },
           { io: "output", node: node.id, port: "Pitch" },
-          { io: "output", node: node.id, port: "Fret Offset" },
-          { io: "output", node: node.id, port: "Fret Distance" },
+          { io: "output", node: node.id, port: "Fret -1+1" },
+          { io: "output", node: node.id, port: "Fret 0-1" },
         ];
       }
       const modeSource = typeof nodeGraphModuleSelectedDisplayMode === "function"

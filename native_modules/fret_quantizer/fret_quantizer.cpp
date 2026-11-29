@@ -5,6 +5,7 @@
 
 #include <soemdsp/math/exp_log.h>
 #include <soemdsp/math/scalar_helpers.h>
+#include <soemdsp/math/analog_filter_trig.h>
 
 namespace {
 constexpr int kMaxInstances = 128;
@@ -17,6 +18,11 @@ struct State {
   bool hasPitch = false;
   double lastPitch = 0.0;
   double lastOutput = 0.0;
+  double lastFret01 = 0.0;
+  double lastFretBipolar = 0.0;
+  double directionStart01 = 0.0;
+  double directionStartBipolar = 0.0;
+  double directionFade = 0.0;
   double bend = 0.0;
   double bendSign = 1.0;
 };
@@ -47,8 +53,9 @@ void bounds(double pitch, int mask, int& lo, int& hi) {
   if (haveLower && haveUpper) { lo = lower; hi = upper; }
 }
 
-double fretted(double pitch, int mask, double stick, double feel, bool upward, int& lower, int& upper) {
-  if (!mask) { lower = upper = static_cast<int>(pitch + (pitch < 0.0 ? -0.5 : 0.5)); return pitch; }
+double fretted(double pitch, int mask, double stick) {
+  if (!mask) return pitch;
+  int lower = 0, upper = 0;
   bounds(pitch, mask, lower, upper);
   if (lower == upper) return pitch;
   const double gap = upper - lower;
@@ -59,12 +66,6 @@ double fretted(double pitch, int mask, double stick, double feel, bool upward, i
   const double k = 10.0 * amount / (1.0 - amount);
   const double norm = dsp_tanh(k);
   double shaped = 0.5 + 0.5 * dsp_tanh(k * (2.0 * t - 1.0)) / norm;
-  // Feel is always unipolar: 0 is smoothstep, 1 is fast arrival / soft settle.
-  double progress = upward ? shaped : 1.0 - shaped;
-  const double smooth = progress * progress * (3.0 - 2.0 * progress);
-  const double sharp = 1.0 - (1.0 - progress) * (1.0 - progress) * (1.0 - progress);
-  progress = smooth + feel * (sharp - smooth);
-  shaped = upward ? progress : 1.0 - progress;
   return lower + gap * shaped;
 }
 
@@ -81,19 +82,47 @@ extern "C" int soemdsp_fret_quantizer_create() {
   return 0;
 }
 extern "C" void soemdsp_fret_quantizer_destroy(int h) { if (h > 0 && h <= kMaxInstances) pool[h - 1].active = false; }
-extern "C" double soemdsp_fret_quantizer_sample(int h, double pitch, int mask, double stick, double overshoot, double settleMs, double upFeel, double downFeel, double sampleRate, double* distance, double* offset) {
+double clamp01(double value) { return maximum(0.0, minimum(1.0, value)); }
+double smoothStep(double p) { return p * p * (3.0 - 2.0 * p); }
+double shapeOutput(double pitch, int mask, bool upward, double shape, double stick) {
+  int lo = 0, hi = 0;
+  if (mask) {
+    bounds(pitch, mask, lo, hi);
+    if (lo == hi) {
+      const double probe = pitch + (upward ? 1e-7 : -1e-7);
+      bounds(probe, mask, lo, hi);
+    }
+  } else {
+    lo = static_cast<int>(soemdsp::math::dsp_floor(pitch));
+    hi = lo + 1;
+  }
+  if (hi <= lo) hi = lo + 1;
+  const double p = clamp01((pitch - lo) / (hi - lo));
+  const double hard = smoothStep(p);
+  const double sine = 0.5 - 0.5 * soemdsp_maths::dsp_cos_turns(p);
+  const double shaped = hard + clamp01(shape) * (sine - hard);
+  return clamp01(p + clamp01(stick) * (shaped - p));
+}
+extern "C" double soemdsp_fret_quantizer_sample(int h, double pitch, int mask, double stick, double overshoot, double settleMs, double up01Shape, double down01Shape, double upBipolarShape, double downBipolarShape, double sampleRate, double* fret01, double* fretBipolar) {
   if (h <= 0 || h > kMaxInstances) return pitch;
   State& s = pool[h - 1];
   if (!__builtin_isfinite(pitch)) pitch = 0.0;
   mask &= 0xFFF;
   stick = maximum(0.0, minimum(1.0, stick));
   overshoot = maximum(0.0, minimum(1.0, overshoot));
-  upFeel = maximum(0.0, minimum(1.0, upFeel));
-  downFeel = maximum(0.0, minimum(1.0, downFeel));
+  up01Shape = clamp01(up01Shape);
+  down01Shape = clamp01(down01Shape);
+  upBipolarShape = clamp01(upBipolarShape);
+  downBipolarShape = clamp01(downBipolarShape);
   const int target = static_cast<int>(nearestFret(pitch, mask));
-  const bool hadTarget = s.hasTarget;
-  if (stick > 0.0 && s.hasPitch && pitch != s.lastPitch) {
+  const bool directionChanged = s.hasPitch && pitch != s.lastPitch && s.transitionUp != (pitch > s.lastPitch);
+  if (s.hasPitch && pitch != s.lastPitch) {
     s.transitionUp = pitch > s.lastPitch;
+  }
+  if (directionChanged) {
+    s.directionStart01 = s.lastFret01;
+    s.directionStartBipolar = s.lastFretBipolar;
+    s.directionFade = 1.0;
   }
   s.lastPitch = pitch;
   s.hasPitch = true;
@@ -101,12 +130,22 @@ extern "C" double soemdsp_fret_quantizer_sample(int h, double pitch, int mask, d
     s.lastOutput = pitch;
     s.hasOutput = true;
   }
-  int lo = 0, hi = 0;
-  const double feel = hadTarget ? (s.transitionUp ? upFeel : downFeel) : 0.0;
-  const double base = fretted(pitch, mask, stick, feel, s.transitionUp, lo, hi);
+  const double base = fretted(pitch, mask, stick);
+  const double raw01 = shapeOutput(pitch, mask, s.transitionUp, s.transitionUp ? up01Shape : down01Shape, stick);
+  const double rawBipolar = 2.0 * shapeOutput(pitch, mask, s.transitionUp, s.transitionUp ? upBipolarShape : downBipolarShape, stick) - 1.0;
+  if (s.directionFade > 0.0) {
+    const double fadeSamples = maximum(1.0, (sampleRate > 1.0 ? sampleRate : 44100.0) * 0.005);
+    const double amount = 1.0 - s.directionFade;
+    if (fret01) *fret01 = s.directionStart01 + amount * (raw01 - s.directionStart01);
+    if (fretBipolar) *fretBipolar = s.directionStartBipolar + amount * (rawBipolar - s.directionStartBipolar);
+    s.directionFade = maximum(0.0, s.directionFade - 1.0 / fadeSamples);
+  } else {
+    if (fret01) *fret01 = raw01;
+    if (fretBipolar) *fretBipolar = rawBipolar;
+  }
+  s.lastFret01 = fret01 ? *fret01 : raw01;
+  s.lastFretBipolar = fretBipolar ? *fretBipolar : rawBipolar;
   if (!mask) {
-    if (distance) *distance = 0.0;
-    if (offset) *offset = 0.0;
     s.lastOutput = base;
     return base;
   }
@@ -123,13 +162,6 @@ extern "C" double soemdsp_fret_quantizer_sample(int h, double pitch, int mask, d
   s.bend *= soemdsp_maths::dsp_exp(-1.0 / (sr * tau));
   const double out = base + s.bendSign * s.bend;
   s.lastOutput = out;
-  int dl = 0, du = 0;
-  bounds(out, mask, dl, du);
-  const double below = maximum(0.0, out - dl);
-  const double above = maximum(0.0, du - out);
-  const double half = maximum(1e-12, (du - dl) * 0.5);
-  if (distance) *distance = minimum(1.0, minimum(below, above) / half);
-  if (offset) *offset = maximum(-1.0, minimum(1.0, (out - (below <= above ? dl : du)) / half));
   return out;
 }
-extern "C" int soemdsp_fret_quantizer_version() { return 2; }
+extern "C" int soemdsp_fret_quantizer_version() { return 3; }

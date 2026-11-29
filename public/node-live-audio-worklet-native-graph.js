@@ -588,8 +588,10 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphParamId = function mapNativeGraph
   if (t === "fretQuantizer") {
     if (k === "scaleMask") return P.NATIVE_GRAPH_PARAM_SEED;
     if (k === "stick") return P.NATIVE_GRAPH_PARAM_AMPLITUDE;
-    if (k === "upFeel") return P.NATIVE_GRAPH_PARAM_RESONANCE;
-    if (k === "downFeel") return P.NATIVE_GRAPH_PARAM_CENTER;
+    if (k === "up01Shape") return P.NATIVE_GRAPH_PARAM_RESONANCE;
+    if (k === "down01Shape") return P.NATIVE_GRAPH_PARAM_CENTER;
+    if (k === "upBipolarShape") return P.NATIVE_GRAPH_PARAM_LEVEL;
+    if (k === "downBipolarShape") return P.NATIVE_GRAPH_PARAM_WIDTH;
     if (k === "overshoot") return P.NATIVE_GRAPH_PARAM_SHAPE;
     if (k === "settle") return P.NATIVE_GRAPH_PARAM_OFFSET_MS;
   }
@@ -1053,8 +1055,8 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphSrcPortId = function mapNativeGra
   if (t === "fretQuantizer") {
     if (p === "pitch" || p === "♯/♭") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_MONO;
     if (p === "f" || p === "ƒ" || p === "frequency") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_SAW;
-    if (p === "fret distance") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_LEFT;
-    if (p === "fret offset") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_RIGHT;
+    if (p === "fret 0-1") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_LEFT;
+    if (p === "fret -1+1") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_RIGHT;
   }
   if (t === "pitchMutator") {
     if (p === "gate") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_LEFT;
@@ -7876,8 +7878,10 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
     if (type === "fretQuantizer") {
       push("scaleMask", P.NATIVE_GRAPH_PARAM_SEED, disc("scaleMask", 2741));
       push("stick", P.NATIVE_GRAPH_PARAM_AMPLITUDE, cont("stick", 0));
-      push("upFeel", P.NATIVE_GRAPH_PARAM_RESONANCE, cont("upFeel", 0));
-      push("downFeel", P.NATIVE_GRAPH_PARAM_CENTER, cont("downFeel", 1));
+      push("up01Shape", P.NATIVE_GRAPH_PARAM_RESONANCE, cont("up01Shape", 1));
+      push("down01Shape", P.NATIVE_GRAPH_PARAM_CENTER, cont("down01Shape", 1));
+      push("upBipolarShape", P.NATIVE_GRAPH_PARAM_LEVEL, cont("upBipolarShape", 1));
+      push("downBipolarShape", P.NATIVE_GRAPH_PARAM_WIDTH, cont("downBipolarShape", 1));
       push("overshoot", P.NATIVE_GRAPH_PARAM_SHAPE, cont("overshoot", 0));
       push("settle", P.NATIVE_GRAPH_PARAM_OFFSET_MS, cont("settle", 80));
       continue;
@@ -11522,7 +11526,7 @@ NodeLiveAudioProcessor.prototype.nativeGraphPortNames = function nativeGraphPort
     return ["Out", "Mono", "In"];
   }
   if (portId === P.NATIVE_GRAPH_PORT_LEFT) {
-    if (type === "fretQuantizer") return ["Fret Distance", "Distance", "Left"];
+    if (type === "fretQuantizer") return ["Fret 0-1", "Left"];
     if (type === "pulseTrain") return ["End"];
     if (type === "acidSequencer") return ["Trigger"];
     if (type === "robinSinepulse") return ["f", "ƒ"];
@@ -11600,7 +11604,7 @@ NodeLiveAudioProcessor.prototype.nativeGraphPortNames = function nativeGraphPort
     return ["Left"];
   }
   if (portId === P.NATIVE_GRAPH_PORT_RIGHT) {
-    if (type === "fretQuantizer") return ["Fret Offset", "Offset", "Right"];
+    if (type === "fretQuantizer") return ["Fret -1+1", "Right"];
     if (type === "hostBpm") return ["Beat"];
     if (type === "pulseTrain") return ["Trigger"];
     if (type === "resonantCompressor") return ["Out R"];
