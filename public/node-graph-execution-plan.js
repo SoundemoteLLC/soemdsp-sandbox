@@ -755,6 +755,9 @@ function nodeGraphCompiledVisualSinks(graph, reachableNodes) {
           ...input,
           buffered: bufferedSet.has(input.port),
           connected: (graph.inputConnections.get(nodeGraphInputKey(node.id, input.port)) || []).length > 0,
+          portId: input.port === "Pitch" && node.type === "fretQuantizer"
+            ? `${node.id}:__InputPitch`
+            : (input.port ? `${node.id}:${input.port}` : ""),
           connections: (graph.inputConnections.get(nodeGraphInputKey(node.id, input.port)) || [])
             .map((connection) => ({ ...connection })),
         })),

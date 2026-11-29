@@ -4512,6 +4512,8 @@ const nodeGraphModuleDefinitions = (
     customDisplayArea: true,
     defaultWidthGu: 10,
     displayHeightGu: 6,
+    visualSink: true,
+    visualInputs: [{ key: "fretQuantizerPitch", label: "Pitch", port: "Pitch" }],
     defaultUi: { buttonsHidden: true },
     defaultDisplaySettings: { dotSize: 7, inputColor: "#42d6ff", outputColor: "#ffd16b", fretColor: "#58cba8", offsetColor: "#ef78cf", distanceColor: "#f5a45b", inputAlpha: 1, outputAlpha: 1, fretAlpha: 0.55, offsetAlpha: 0.9, distanceAlpha: 0.9 },
     inputs: ["Pitch", "Scale"],

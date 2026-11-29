@@ -149,9 +149,10 @@ function createNodeGraphFretQuantizerFace(nodeOrId) {
     if (!batch) return;
     const mask = Number(nodeGraphPitchQuantizerDisplayMaskForNode?.(node) ?? node?.params?.scaleMask ?? 2741) & 0xFFF;
     const fret = nodeGraphFretQuantizerRgba(settings.fretColor, settings.fretAlpha);
+    const pitchX = (pc) => Math.round((((pc + 0.5) % 12) / 12) * w * pixelRatio) / pixelRatio;
     for (let pc = 0; pc < 12; pc++) {
       if (mask & (1 << pc)) {
-        const x = Math.round((pc / 12) * w * pixelRatio) / pixelRatio;
+        const x = pitchX(pc);
         nodeGraphGlLinesRect(batch, x, 0, 1 / pixelRatio, h, fret);
       }
     }
@@ -159,7 +160,7 @@ function createNodeGraphFretQuantizerFace(nodeOrId) {
     const dot = (pitch, y, color, alpha) => {
       if (!Number.isFinite(pitch)) return;
       const pc = ((pitch % 12) + 12) % 12;
-      const x = (((pc + 0.5) % 12) / 12) * w;
+      const x = pitchX(pc);
       nodeGraphGlLinesRect(batch, x - dotRadius, y - dotRadius, dotRadius * 2, dotRadius * 2, nodeGraphFretQuantizerRgba(color, alpha));
     };
     dot(input(), h * 0.34, settings.inputColor, settings.inputAlpha);

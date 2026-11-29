@@ -125,7 +125,7 @@ NodeLiveAudioProcessor.prototype.compileScopeCapture = function compileScopeCapt
         inputs.push({
           buffered: Boolean(input.buffered),
           port: inputPort,
-          portId: inputPort ? `${nodeId}:${inputPort}` : "",
+          portId: String(input.portId || (inputPort ? `${nodeId}:${inputPort}` : "")),
           connections: compiledConnections,
         });
       }
