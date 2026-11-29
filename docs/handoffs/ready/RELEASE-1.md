@@ -6,7 +6,7 @@ Argi wants a full release done by you (not MasterBot). master is ~30 commits ahe
 1. Preflight: git status. Leave Argi's uncommitted patches/init.json and patches/soundemotecommusicplayer.json untouched; never stash, reset, force, switch branches or amend. Confirm any pending work (e.g. FRET-QUANTIZER-5, SAMPLE-DRAG-2) is committed; if a ready plan is half-done, stop and report instead of releasing.
 2. Version: bump to the next minor version from the last tag, in every place the version lives (follow how the previous release did it).
 3. Release notes: short, user-facing, grouped (New modules, Improvements, Fixes) from the commits since the last tag. Skip docs/plan commits.
-4. Run the release smoke tests and the full test suite; native build for all platforms the CI covers. Stop and report on any failure.
+4. Run ONLY the basic release smoke test (no full suite, no extra testing). Stop and report if it fails.
 5. Commit the version + notes, tag vX.Y.Z, push master and the tag to origin.
 6. Follow the existing multiplatform release workflow (Windows, macOS, Linux; Sabrina Reverb setup is the reference). Confirm CI builds pass and artifacts exist.
 7. Publish the GitHub release on SoundemoteLLC/sandbox with the artifacts and notes, the same way as previous releases.
@@ -18,4 +18,4 @@ Argi wants a full release done by you (not MasterBot). master is ~30 commits ahe
 - No REAPER testing.
 
 ## Testing scope
-- Smoke tests + full suite + builds as in step 4, and CI green in step 6. Nothing else. Report the version, tag, release URL and any skipped step, then stop.
+- Basic smoke test only (step 4), plus the release CI building artifacts in step 6. No other testing. Report the version, tag, release URL and any skipped step, then stop.
