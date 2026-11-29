@@ -117,15 +117,22 @@ function createNodeGraphFretQuantizerFace(nodeOrId) {
     const connections = typeof nodeGraphModuleScopeConnectionsTo === "function"
       ? nodeGraphModuleScopeConnectionsTo(nodeId, "Pitch")
       : [];
-    if (!connections.length) return Number.NaN;
+    if (!connections.length) return 0;
     let sum = 0, count = 0;
     for (const connection of connections) {
-      const value = Number(nodeGraphModuleScopeLatestOutputValue?.(
-        connection.sourceNode, connection.sourcePort, Number.NaN,
-      ));
+      const buffers = nodeGraphModuleScopeState?.buffers;
+      const buffer = buffers?.get?.(`${connection.sourceNode}:${connection.sourcePort}`)
+        || buffers?.get?.(connection.sourceNode);
+      let value = Number.NaN;
+      if (buffer?.length) {
+        for (let i = buffer.length - 1; i >= 0; i -= 1) {
+          const sample = Number(buffer[i]);
+          if (Number.isFinite(sample)) { value = sample; break; }
+        }
+      }
       if (Number.isFinite(value)) { sum += value; count += 1; }
     }
-    return count ? sum : Number.NaN;
+    return count ? sum : 0;
   };
   const draw = () => {
     raf = 0;
