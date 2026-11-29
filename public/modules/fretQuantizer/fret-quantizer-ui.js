@@ -1,93 +1,196 @@
-// Fret Quantizer display. All visible drawing is WebGL; this file only keeps
-// a short pitch history and submits GL primitives to the shared line renderer.
+// Fret Quantizer face and display settings. All face drawing uses the shared
+// WebGL line renderer; redraws are event driven, with no history or animation.
+const NODE_GRAPH_FRET_QUANTIZER_COLORS = Object.freeze({
+  input: "#42d6ff", output: "#ffd16b", frets: "#58cba8",
+  offset: "#ef78cf", distance: "#f5a45b",
+});
+const NODE_GRAPH_FRET_QUANTIZER_COLOR_FIELDS = Object.freeze([
+  "inputColor", "outputColor", "fretColor", "offsetColor", "distanceColor",
+]);
+const NODE_GRAPH_FRET_QUANTIZER_DISPLAY_DEFAULTS = Object.freeze({
+  dotSize: 7, inputColor: NODE_GRAPH_FRET_QUANTIZER_COLORS.input,
+  outputColor: NODE_GRAPH_FRET_QUANTIZER_COLORS.output,
+  fretColor: NODE_GRAPH_FRET_QUANTIZER_COLORS.frets,
+  offsetColor: NODE_GRAPH_FRET_QUANTIZER_COLORS.offset,
+  distanceColor: NODE_GRAPH_FRET_QUANTIZER_COLORS.distance,
+  inputAlpha: 1, outputAlpha: 1, fretAlpha: 0.55, offsetAlpha: 0.9, distanceAlpha: 0.9,
+});
+function normalizeNodeGraphFretQuantizerFaceSettings(settings) {
+  const src = settings && typeof settings === "object" ? settings : {};
+  const out = { dotSize: Math.max(3, Math.min(20, Number(src.dotSize) || NODE_GRAPH_FRET_QUANTIZER_DISPLAY_DEFAULTS.dotSize)) };
+  for (const key of NODE_GRAPH_FRET_QUANTIZER_COLOR_FIELDS) {
+    const value = String(src[key] || NODE_GRAPH_FRET_QUANTIZER_DISPLAY_DEFAULTS[key]);
+    out[key] = /^#[0-9a-f]{6}$/i.test(value) ? value : NODE_GRAPH_FRET_QUANTIZER_DISPLAY_DEFAULTS[key];
+    const alphaKey = key.replace("Color", "Alpha");
+    const alpha = Number(src[alphaKey]);
+    out[alphaKey] = Number.isFinite(alpha) ? Math.max(0, Math.min(1, alpha)) : NODE_GRAPH_FRET_QUANTIZER_DISPLAY_DEFAULTS[alphaKey];
+  }
+  return out;
+}
+function nodeGraphFretQuantizerFaceSettingsForNode(node) {
+  return normalizeNodeGraphFretQuantizerFaceSettings(node?.traceDisplaySettings);
+}
+function nodeGraphFretQuantizerRgba(hex, alpha) {
+  const value = String(hex || "#ffffff").slice(1);
+  return [0, 2, 4].map((i) => parseInt(value.slice(i, i + 2), 16) / 255).concat(alpha);
+}
+function buildNodeGraphFretQuantizerDisplaySettingsBodyHtml() {
+  const rows = NODE_GRAPH_FRET_QUANTIZER_COLOR_FIELDS.map((key) => {
+    const label = ({ inputColor: "Input", outputColor: "Output", fretColor: "Fret lines", offsetColor: "Offset meter", distanceColor: "Distance meter" })[key];
+    const alpha = key.replace("Color", "Alpha");
+    return `<div class="node-fq-color-row"><label>${label}<input type="color" data-fq-color="${key}" aria-label="${label} color"></label><label>Alpha<input type="range" min="0" max="1" step="0.01" data-fq-alpha="${alpha}" aria-label="${label} alpha"><output data-fq-alpha-value="${alpha}"></output></label></div>`;
+  }).join("");
+  return `<div data-fret-quantizer-display-settings-panel><div class="metadata-section-title">Display</div><label class="node-trace-display-line-burn-row"><span>Dot size</span><input type="range" min="3" max="20" step="1" data-fq-dot-size><output data-fq-dot-size-value></output></label><div class="metadata-section-title">Colors</div>${rows}</div>`;
+}
+function syncNodeGraphFretQuantizerDisplaySettingsControls(root, settings) {
+  const panel = root?.querySelector?.("[data-fret-quantizer-display-settings-panel]") || root;
+  if (!panel) return;
+  const s = normalizeNodeGraphFretQuantizerFaceSettings(settings);
+  const size = panel.querySelector("[data-fq-dot-size]");
+  if (size) size.value = s.dotSize;
+  const sizeOut = panel.querySelector("[data-fq-dot-size-value]");
+  if (sizeOut) sizeOut.value = s.dotSize;
+  for (const key of NODE_GRAPH_FRET_QUANTIZER_COLOR_FIELDS) {
+    const color = panel.querySelector(`[data-fq-color="${key}"]`);
+    if (color) color.value = s[key];
+    const alphaKey = key.replace("Color", "Alpha");
+    const alpha = panel.querySelector(`[data-fq-alpha="${alphaKey}"]`);
+    if (alpha) alpha.value = s[alphaKey];
+    const output = panel.querySelector(`[data-fq-alpha-value="${alphaKey}"]`);
+    if (output) output.value = Number(s[alphaKey]).toFixed(2);
+  }
+}
+function bindNodeGraphFretQuantizerDisplaySettingsBody(host) {
+  if (!host || host.dataset.fqSettingsBound === "true") return;
+  host.dataset.fqSettingsBound = "true";
+  const apply = (persist, record) => {
+    if (typeof markNodeGraphTraceDisplaySettingsDirty === "function") markNodeGraphTraceDisplaySettingsDirty("*");
+    if (typeof applyNodeGraphTraceDisplaySettingsForm === "function") applyNodeGraphTraceDisplaySettingsForm({ persist, record, commit: record });
+  };
+  host.addEventListener("input", (event) => {
+    const input = event.target?.closest?.("[data-fq-color], [data-fq-alpha], [data-fq-dot-size]");
+    if (!input) return;
+    const alphaKey = input.dataset.fqAlpha;
+    if (alphaKey) {
+      const output = input.closest("label")?.querySelector(`[data-fq-alpha-value="${alphaKey}"]`);
+      if (output) output.value = Number(input.value).toFixed(2);
+    }
+    const size = input.matches("[data-fq-dot-size]") ? input : null;
+    const sizeOutput = size?.closest("label")?.querySelector("[data-fq-dot-size-value]");
+    if (sizeOutput) sizeOutput.value = size.value;
+    apply("none", false);
+  });
+  host.addEventListener("change", (event) => {
+    if (event.target?.closest?.("[data-fq-color], [data-fq-alpha], [data-fq-dot-size]")) apply("immediate", true);
+  });
+}
+function readNodeGraphFretQuantizerDisplaySettingsForm(root, current) {
+  const panel = root?.querySelector?.("[data-fret-quantizer-display-settings-panel]") || root;
+  const next = { ...(current || {}) };
+  const size = panel?.querySelector?.("[data-fq-dot-size]");
+  if (size) next.dotSize = Number(size.value);
+  for (const key of NODE_GRAPH_FRET_QUANTIZER_COLOR_FIELDS) {
+    const color = panel?.querySelector?.(`[data-fq-color="${key}"]`);
+    if (color) next[key] = color.value;
+    const alphaKey = key.replace("Color", "Alpha");
+    const alpha = panel?.querySelector?.(`[data-fq-alpha="${alphaKey}"]`);
+    if (alpha) next[alphaKey] = Number(alpha.value);
+  }
+  return normalizeNodeGraphFretQuantizerFaceSettings(next);
+}
+
 function createNodeGraphFretQuantizerFace(nodeOrId) {
   const nodeId = String(nodeOrId?.dataset?.node || nodeOrId?.id || nodeOrId || "");
   const section = document.createElement("div");
   section.className = "node-module-scope-window node-fret-quantizer-face";
   section.dataset.node = nodeId;
   section.dataset.nodeType = "fretQuantizer";
-  section.setAttribute("aria-label", "Fret Quantizer pitch grid and transfer curve");
+  section.setAttribute("aria-label", "Fret Quantizer fretboard");
   if (typeof tagNodeGraphModuleBand === "function") tagNodeGraphModuleBand(section, "face");
   const canvas = nodeGraphDisplayCanvasCreate("node-fret-quantizer-canvas");
   section.append(canvas);
-  const history = new Float32Array(192);
-  history.fill(NaN);
-  let head = 0, count = 0, onScreen = false, raf = 0;
-  const read = (port, fallback) => Number(nodeGraphModuleScopeLatestOutputValue?.(nodeId, port, fallback));
-  function onPointerDown(event) {
-    if (event.button !== 0) return;
-    const rect = canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height || event.clientX > rect.left + rect.width * 0.78) return;
-    event.preventDefault(); event.stopPropagation();
-    if (nodeGraphPitchQuantizerScaleJackConnected?.(nodeId)) return;
-    const pc = Math.max(0, Math.min(11, Math.floor(((rect.bottom - event.clientY) / rect.height) * 12)));
-    toggleNodeGraphPitchQuantizerKey?.(nodeId, pc, event);
-  }
-  section._pqPointerDown = onPointerDown;
-  section.addEventListener("pointerdown", onPointerDown);
+  let raf = 0, onScreen = false;
+  const read = (port) => Number(nodeGraphModuleScopeLatestOutputValue?.(nodeId, port, Number.NaN));
+  const input = () => {
+    const buffer = nodeGraphModuleScopeState?.buffers?.get(`${nodeId}:Pitch`);
+    return buffer?.length ? Number(buffer[buffer.length - 1]) : Number.NaN;
+  };
   const draw = () => {
     raf = 0;
     if (!onScreen || !section.isConnected) return;
     const size = nodeGraphDisplayCanvasSize(section, canvas);
-    if (!size) return arm();
+    if (!size) return;
     const w = Math.max(1, size.width), h = Math.max(1, size.height);
-    const patchNode = nodeGraphPatchNode?.(nodeId);
-    const settings = normalizeNodeGraphPitchQuantizerFaceSettings?.(patchNode?.traceDisplaySettings) || {};
-    const bg = nodeGraphPitchQuantizerRgbaFromHex?.(settings.naturalColor, [0.06,0.08,0.11,1]) || [0.06,0.08,0.11,1];
-    const grid = nodeGraphPitchQuantizerRgbaFromHex?.(settings.sharpColor, [0.95,0.93,0.88,0.28]) || [0.95,0.93,0.88,0.28];
-    const fret = nodeGraphPitchQuantizerRgbaFromHex?.(settings.enabledColor, [0.24,1,0.82,0.72]) || [0.24,1,0.82,0.72];
-    const trace = nodeGraphPitchQuantizerRgbaFromHex?.(settings.playingColor, [1,0.81,0.42,1]) || [1,0.81,0.42,1];
-    const batch = nodeGraphGlLinesBegin(canvas, bg);
-    if (!batch) return arm();
-    const live = read("Pitch", NaN);
-    if (Number.isFinite(live)) {
-      history[head] = ((live % 12) + 12) % 12; head = (head + 1) % history.length; count = Math.min(history.length, count + 1);
-    }
-    const graphW = w * 0.78, curveX = graphW + 1, curveW = w - curveX;
-    const rowH = h / 12;
-    const mask = nodeGraphPitchQuantizerDisplayMaskForNode?.(patchNode) ?? 2741;
-    for (let i=0;i<=12;i++) {
-      const y = Math.round(i*rowH);
-      nodeGraphGlLinesRect(batch,0,y,graphW,1,grid);
-      if (i<12 && (mask & (1<<i))) nodeGraphGlLinesRect(batch,0,Math.round(h-(i+0.5)*rowH)-1,graphW,2,fret);
-    }
-    nodeGraphGlLinesRect(batch,Math.round(graphW),0,1,h,grid);
-    const points=[];
-    for(let i=0;i<count;i++){
-      const idx=(head-count+i+history.length)%history.length, v=history[idx];
-      if(!Number.isFinite(v)) continue;
-      points.push([count<=1?0:(i/(count-1))*graphW, h-(v/12)*h]);
-    }
-    if(points.length>1) nodeGraphGlLinesPolyline(batch,points,Math.max(1,size.pixelRatio||1),1,trace,0);
-    const stick=Math.max(0,Math.min(1,Number(patchNode?.params?.stick)||0));
-    const scale=[];
-    for(let i=0;i<=144;i++){
-      const x=i/12, pc=((x%12)+12)%12;
-      let lo=pc,hi=pc;
-      for(let d=0;d<=12;d++){
-        const l=Math.floor(pc)-d, u=Math.ceil(pc)+d;
-        if(((mask>>(((l%12)+12)%12))&1)!==0){lo=l;break;}
+    const node = nodeGraphPatchNode?.(nodeId);
+    const settings = normalizeNodeGraphFretQuantizerFaceSettings(node?.traceDisplaySettings);
+    const bg = [0.025, 0.035, 0.05, 1];
+    const batch = nodeGraphGlLinesBegin(canvas, bg, { scale: Math.max(1, size.pixelRatio || 1) });
+    if (!batch) return;
+    const mask = Number(nodeGraphPitchQuantizerDisplayMaskForNode?.(node) ?? node?.params?.scaleMask ?? 2741) & 0xFFF;
+    const fret = nodeGraphFretQuantizerRgba(settings.fretColor, settings.fretAlpha);
+    for (let pc = 0; pc < 12; pc++) {
+      if (mask & (1 << pc)) {
+        const x = Math.round((pc / 12) * w);
+        nodeGraphGlLinesRect(batch, x, 0, Math.max(1, Math.round(size.pixelRatio || 1)), h, fret);
       }
-      for(let d=0;d<=12;d++){
-        const u=Math.ceil(pc)+d;
-        if(((mask>>(((u%12)+12)%12))&1)!==0){hi=u;break;}
-      }
-      const t=hi===lo?0:(pc-lo)/(hi-lo);
-      let y=pc;
-      if(stick>=1)y=t<0.5?lo:hi;
-      else if(stick>0){const k=10*stick/(1-stick);y=lo+(hi-lo)*(0.5+0.5*Math.tanh(k*(2*t-1))/Math.tanh(k));}
-      scale.push([curveX+(i/144)*curveW,h-((((y%12)+12)%12)/12)*h]);
     }
-    if(scale.length>1) nodeGraphGlLinesPolyline(batch,scale,Math.max(1,size.pixelRatio||1),1,grid,0);
-    nodeGraphGlLinesRect(batch,curveX,0,1,h,grid);
+    const dotRadius = settings.dotSize * Math.max(1, size.pixelRatio || 1) * 0.5;
+    const dot = (pitch, y, color, alpha) => {
+      if (!Number.isFinite(pitch)) return;
+      const pc = ((pitch % 12) + 12) % 12;
+      const x = ((pc + 0.5) / 12) * w;
+      nodeGraphGlLinesRect(batch, x - dotRadius, y - dotRadius, dotRadius * 2, dotRadius * 2, nodeGraphFretQuantizerRgba(color, alpha));
+    };
+    dot(input(), h * 0.34, settings.inputColor, settings.inputAlpha);
+    dot(read("Pitch"), h * 0.66, settings.outputColor, settings.outputAlpha);
+    const meterW = Math.max(3, Math.round(4 * (size.pixelRatio || 1)));
+    const meterGap = Math.max(2, Math.round(3 * (size.pixelRatio || 1)));
+    const meterH = h * 0.72, meterTop = h * 0.14, offsetX = w - meterW * 2 - meterGap;
+    const distanceX = w - meterW;
+    const offsetColor = nodeGraphFretQuantizerRgba(settings.offsetColor, settings.offsetAlpha);
+    const distanceColor = nodeGraphFretQuantizerRgba(settings.distanceColor, settings.distanceAlpha);
+    nodeGraphGlLinesRect(batch, offsetX, meterTop, meterW, meterH, [0.18, 0.2, 0.24, 0.8]);
+    const offset = Math.max(-1, Math.min(1, read("Fret Offset") || 0));
+    const center = meterTop + meterH * 0.5;
+    const offsetY = offset < 0 ? center : center - offset * meterH * 0.5;
+    nodeGraphGlLinesRect(batch, offsetX, offsetY, meterW, Math.max(1, Math.abs(offset) * meterH * 0.5), offsetColor);
+    nodeGraphGlLinesRect(batch, distanceX, meterTop, meterW, meterH, [0.18, 0.2, 0.24, 0.8]);
+    const distance = Math.max(0, Math.min(1, read("Fret Distance") || 0));
+    nodeGraphGlLinesRect(batch, distanceX, meterTop + meterH * (1 - distance), meterW, meterH * distance, distanceColor);
     nodeGraphGlLinesEnd(batch);
-    arm();
   };
-  function arm(){ if(!raf&&onScreen&&section.isConnected) raf=requestAnimationFrame(draw); }
-  const ro=typeof ResizeObserver==="function"?new ResizeObserver(draw):null; ro?.observe(section);
-  const io=typeof IntersectionObserver==="function"?new IntersectionObserver((entries)=>{onScreen=entries.some(e=>e.isIntersecting); if(onScreen)arm(); else {cancelAnimationFrame(raf);raf=0;}}):null;
-  if(io) io.observe(section); else {onScreen=true;arm();}
-  section._fretQuantizerDispose=()=>{cancelAnimationFrame(raf);ro?.disconnect();io?.disconnect();};
+  const arm = () => { if (onScreen && section.isConnected && !raf) raf = requestAnimationFrame(draw); };
+  const onSnapshot = () => arm();
+  document.addEventListener("nodegraphfaceloops", onSnapshot);
+  const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => arm()) : null;
+  ro?.observe(section);
+  const io = typeof IntersectionObserver === "function" ? new IntersectionObserver((entries) => {
+    onScreen = entries.some((entry) => entry.isIntersecting);
+    if (onScreen) arm(); else { cancelAnimationFrame(raf); raf = 0; }
+  }) : null;
+  if (io) io.observe(section); else { onScreen = true; arm(); }
+  section._fretQuantizerRepaint = arm;
+  section._fretQuantizerDispose = () => {
+    document.removeEventListener("nodegraphfaceloops", onSnapshot);
+    cancelAnimationFrame(raf); ro?.disconnect(); io?.disconnect();
+  };
   return section;
 }
-if(typeof registerNodeGraphModuleFaceCreator==="function") registerNodeGraphModuleFaceCreator("fretQuantizerFace",createNodeGraphFretQuantizerFace);
+function syncNodeGraphFretQuantizerFace(nodeId) {
+  const id = String(nodeId || "");
+  if (!id) return;
+  for (const face of document.querySelectorAll(`.node-fret-quantizer-face[data-node="${CSS.escape(id)}"]`)) face._fretQuantizerRepaint?.();
+}
+function applyNodeGraphFretQuantizerDisplaySettingsToFace(node) {
+  syncNodeGraphFretQuantizerFace(node?.id);
+}
+if (typeof globalThis !== "undefined") {
+  globalThis.normalizeNodeGraphFretQuantizerFaceSettings = normalizeNodeGraphFretQuantizerFaceSettings;
+  globalThis.nodeGraphFretQuantizerFaceSettingsForNode = nodeGraphFretQuantizerFaceSettingsForNode;
+  globalThis.buildNodeGraphFretQuantizerDisplaySettingsBodyHtml = buildNodeGraphFretQuantizerDisplaySettingsBodyHtml;
+  globalThis.syncNodeGraphFretQuantizerDisplaySettingsControls = syncNodeGraphFretQuantizerDisplaySettingsControls;
+  globalThis.bindNodeGraphFretQuantizerDisplaySettingsBody = bindNodeGraphFretQuantizerDisplaySettingsBody;
+  globalThis.readNodeGraphFretQuantizerDisplaySettingsForm = readNodeGraphFretQuantizerDisplaySettingsForm;
+  globalThis.applyNodeGraphFretQuantizerDisplaySettingsToFace = applyNodeGraphFretQuantizerDisplaySettingsToFace;
+}
+if (typeof registerNodeGraphModuleFaceCreator === "function") registerNodeGraphModuleFaceCreator("fretQuantizerFace", createNodeGraphFretQuantizerFace);

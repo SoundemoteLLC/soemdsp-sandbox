@@ -3335,6 +3335,9 @@ function buildNodeGraphDisplaySettingsBodyHtml(formType, node = null) {
   if (type === "pitchQuantizerFace" && typeof buildNodeGraphPitchQuantizerDisplaySettingsBodyHtml === "function") {
     return buildNodeGraphPitchQuantizerDisplaySettingsBodyHtml();
   }
+  if (type === "fretQuantizerFace" && typeof buildNodeGraphFretQuantizerDisplaySettingsBodyHtml === "function") {
+    return buildNodeGraphFretQuantizerDisplaySettingsBodyHtml();
+  }
   if (type === "sturmianGridFace" && typeof buildNodeGraphSturmianGridDisplaySettingsBodyHtml === "function") {
     return buildNodeGraphSturmianGridDisplaySettingsBodyHtml();
   }

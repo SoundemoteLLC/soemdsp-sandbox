@@ -506,6 +506,15 @@ function assignNodeGraphTypedDisplaySettingsToNode(node, displayType, settings) 
     }
     return node.traceDisplaySettings;
   }
+  if (displayType === "fretQuantizerFace") {
+    node.traceDisplaySettings = typeof normalizeNodeGraphFretQuantizerFaceSettings === "function"
+      ? normalizeNodeGraphFretQuantizerFaceSettings(settings)
+      : (settings && typeof settings === "object" ? { ...settings } : {});
+    if (typeof applyNodeGraphFretQuantizerDisplaySettingsToFace === "function") {
+      applyNodeGraphFretQuantizerDisplaySettingsToFace(node);
+    }
+    return node.traceDisplaySettings;
+  }
   if (displayType === "sturmianGridFace") {
     node.traceDisplaySettings = typeof normalizeNodeGraphSturmianGridFaceSettings === "function"
       ? normalizeNodeGraphSturmianGridFaceSettings(settings)

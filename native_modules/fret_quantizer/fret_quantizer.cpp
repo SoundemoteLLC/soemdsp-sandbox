@@ -14,6 +14,8 @@ struct State {
   int lastTarget = 0;
   bool hasOutput = false;
   bool transitionUp = true;
+  bool hasPitch = false;
+  double lastPitch = 0.0;
   double lastOutput = 0.0;
   double bend = 0.0;
   double bendSign = 1.0;
@@ -57,17 +59,12 @@ double fretted(double pitch, int mask, double stick, double feel, bool upward, i
   const double k = 10.0 * amount / (1.0 - amount);
   const double norm = dsp_tanh(k);
   double shaped = 0.5 + 0.5 * dsp_tanh(k * (2.0 * t - 1.0)) / norm;
-  if (feel != 0.0) {
-    // Shape travel toward the selected fret, then map progress back onto pitch.
-    // Zero bypasses the easing entirely and preserves the original Stick curve.
-    const double magnitude = feel < 0.0 ? -feel : feel;
-    double progress = upward ? shaped : 1.0 - shaped;
-    const double eased = feel < 0.0
-      ? progress * progress * (3.0 - 2.0 * progress) // Smooth: ease into the target.
-      : 1.0 - (1.0 - progress) * (1.0 - progress) * (1.0 - progress); // Plucky: arrive quickly, settle softly.
-    progress += magnitude * (eased - progress);
-    shaped = upward ? progress : 1.0 - progress;
-  }
+  // Feel is always unipolar: 0 is smoothstep, 1 is fast arrival / soft settle.
+  double progress = upward ? shaped : 1.0 - shaped;
+  const double smooth = progress * progress * (3.0 - 2.0 * progress);
+  const double sharp = 1.0 - (1.0 - progress) * (1.0 - progress) * (1.0 - progress);
+  progress = smooth + feel * (sharp - smooth);
+  shaped = upward ? progress : 1.0 - progress;
   return lower + gap * shaped;
 }
 
@@ -91,13 +88,15 @@ extern "C" double soemdsp_fret_quantizer_sample(int h, double pitch, int mask, d
   mask &= 0xFFF;
   stick = maximum(0.0, minimum(1.0, stick));
   overshoot = maximum(0.0, minimum(1.0, overshoot));
-  upFeel = maximum(-1.0, minimum(1.0, upFeel));
-  downFeel = maximum(-1.0, minimum(1.0, downFeel));
+  upFeel = maximum(0.0, minimum(1.0, upFeel));
+  downFeel = maximum(0.0, minimum(1.0, downFeel));
   const int target = static_cast<int>(nearestFret(pitch, mask));
   const bool hadTarget = s.hasTarget;
-  if (stick > 0.0 && s.hasTarget && target != s.lastTarget) {
-    s.transitionUp = target > s.lastOutput;
+  if (stick > 0.0 && s.hasPitch && pitch != s.lastPitch) {
+    s.transitionUp = pitch > s.lastPitch;
   }
+  s.lastPitch = pitch;
+  s.hasPitch = true;
   if (!s.hasOutput) {
     s.lastOutput = pitch;
     s.hasOutput = true;

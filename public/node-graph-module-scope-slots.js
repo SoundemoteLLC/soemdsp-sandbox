@@ -302,6 +302,14 @@ function nodeGraphModuleScopeIsAdditiveType(type) {
 function nodeGraphDefaultModuleScopeMonitors(patch = nodeGraphMvp?.patch) {
   return (Array.isArray(patch?.nodes) ? patch.nodes : [])
     .flatMap((node) => {
+      if (node?.type === "fretQuantizer") {
+        return [
+          { io: "input", node: node.id, port: "Pitch" },
+          { io: "output", node: node.id, port: "Pitch" },
+          { io: "output", node: node.id, port: "Fret Offset" },
+          { io: "output", node: node.id, port: "Fret Distance" },
+        ];
+      }
       const modeSource = typeof nodeGraphModuleSelectedDisplayMode === "function"
         ? nodeGraphModuleSelectedDisplayMode(node)?.source
         : null;

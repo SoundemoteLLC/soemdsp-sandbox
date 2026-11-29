@@ -202,6 +202,12 @@ function mountNodeGraphDisplaySettingsBody(popover, formType, node = null) {
       );
     }
   }
+  if (type === "fretQuantizerFace") {
+    if (typeof bindNodeGraphFretQuantizerDisplaySettingsBody === "function") bindNodeGraphFretQuantizerDisplaySettingsBody(host);
+    if (typeof syncNodeGraphFretQuantizerDisplaySettingsControls === "function") {
+      syncNodeGraphFretQuantizerDisplaySettingsControls(host, nodeGraphFretQuantizerFaceSettingsForNode?.(node) || node?.traceDisplaySettings || {});
+    }
+  }
   if (type === "sturmianGridFace") {
     if (typeof bindNodeGraphSturmianGridDisplaySettingsBody === "function") {
       bindNodeGraphSturmianGridDisplaySettingsBody(host);
@@ -712,6 +718,11 @@ if (type === "portalFace") {
       ? normalizeNodeGraphPitchQuantizerFaceSettings()
       : { ...(typeof NODE_GRAPH_PITCH_QUANTIZER_DISPLAY_DEFAULTS !== "undefined" ? NODE_GRAPH_PITCH_QUANTIZER_DISPLAY_DEFAULTS : {}) };
   }
+  if (type === "fretQuantizerFace") {
+    return typeof normalizeNodeGraphFretQuantizerFaceSettings === "function"
+      ? normalizeNodeGraphFretQuantizerFaceSettings()
+      : {};
+  }
   if (type === "sturmianGridFace") {
     return typeof normalizeNodeGraphSturmianGridFaceSettings === "function"
       ? normalizeNodeGraphSturmianGridFaceSettings()
@@ -1000,6 +1011,11 @@ if (type === "portalFace") {
       ? normalizeNodeGraphPitchQuantizerFaceSettings(settings)
       : (settings && typeof settings === "object" ? settings : {});
   }
+  if (type === "fretQuantizerFace") {
+    return typeof normalizeNodeGraphFretQuantizerFaceSettings === "function"
+      ? normalizeNodeGraphFretQuantizerFaceSettings(settings)
+      : (settings && typeof settings === "object" ? settings : {});
+  }
   if (type === "sturmianGridFace") {
     return typeof normalizeNodeGraphSturmianGridFaceSettings === "function"
       ? normalizeNodeGraphSturmianGridFaceSettings(settings)
@@ -1174,6 +1190,11 @@ if (settingsSchema === "portalFace") {
       : (typeof normalizeNodeGraphPitchQuantizerFaceSettings === "function"
         ? normalizeNodeGraphPitchQuantizerFaceSettings(node?.traceDisplaySettings)
         : (node?.traceDisplaySettings || {}));
+  }
+  if (settingsSchema === "fretQuantizerFace") {
+    return typeof nodeGraphFretQuantizerFaceSettingsForNode === "function"
+      ? nodeGraphFretQuantizerFaceSettingsForNode(node)
+      : (node?.traceDisplaySettings || {});
   }
   if (settingsSchema === "sturmianGridFace") {
     return typeof nodeGraphSturmianGridDisplaySettingsForNode === "function"
@@ -1553,6 +1574,12 @@ function readNodeGraphTraceDisplaySettingsForm() {
     }
     return normalizeNodeGraphDisplaySettingsForFormType(current, formType);
   }
+  if (formType === "fretQuantizerFace") {
+    if (typeof readNodeGraphFretQuantizerDisplaySettingsForm === "function") {
+      return readNodeGraphFretQuantizerDisplaySettingsForm(root, current);
+    }
+    return normalizeNodeGraphDisplaySettingsForFormType(current, formType);
+  }
   if (formType === "sturmianGridFace") {
     if (typeof readNodeGraphSturmianGridDisplaySettingsForm === "function") {
       return readNodeGraphSturmianGridDisplaySettingsForm(root, current);
@@ -1882,6 +1909,11 @@ function nodeGraphWriteTraceDisplaySettingsFormInner(settings) {
     syncNodeGraphTraceDisplayColorWidgets(
       document.getElementById("nodeTraceDisplaySettingsPopover"),
     );
+    return;
+  }
+  if (formType === "fretQuantizerFace") {
+    const panel = root?.querySelector?.("[data-fret-quantizer-display-settings-panel]") || root;
+    if (typeof syncNodeGraphFretQuantizerDisplaySettingsControls === "function") syncNodeGraphFretQuantizerDisplaySettingsControls(panel, normalized);
     return;
   }
   if (formType === "sturmianGridFace") {

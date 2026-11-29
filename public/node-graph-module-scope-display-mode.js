@@ -268,6 +268,7 @@ function nodeGraphModuleDisplayTypeHasLocalSettings(displayType) {
     "keyboardFace",
     // Pitch Quantizer: enabled / playing / natural / sharp colors.
     "pitchQuantizerFace",
+    "fretQuantizerFace",
     // Pitch Mod Wheel: wheel colors and spring return.
     "pitchModWheelFace",
     // Knob module: macro dial colors, image layers, centered span, readout.

@@ -561,6 +561,7 @@ const nodeGraphFacePaintKindTable = Object.assign(Object.create(null), {
   harmonicSeriesFace: "param",
   arpKeysFace: "param",
   pitchQuantizerFace: "param",
+  fretQuantizerFace: "param",
   pitchModWheelFace: "param",
   phoneToneFace: "param",
   transportBpm: "param",

@@ -7877,7 +7877,7 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       push("scaleMask", P.NATIVE_GRAPH_PARAM_SEED, disc("scaleMask", 2741));
       push("stick", P.NATIVE_GRAPH_PARAM_AMPLITUDE, cont("stick", 0));
       push("upFeel", P.NATIVE_GRAPH_PARAM_RESONANCE, cont("upFeel", 0));
-      push("downFeel", P.NATIVE_GRAPH_PARAM_CENTER, cont("downFeel", 0));
+      push("downFeel", P.NATIVE_GRAPH_PARAM_CENTER, cont("downFeel", 1));
       push("overshoot", P.NATIVE_GRAPH_PARAM_SHAPE, cont("overshoot", 0));
       push("settle", P.NATIVE_GRAPH_PARAM_OFFSET_MS, cont("settle", 80));
       continue;
