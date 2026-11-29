@@ -1965,7 +1965,7 @@ extern "C" void soemdsp_pitch_quantizer_destroy(int handle);
 extern "C" double soemdsp_pitch_quantizer_sample(int handle, double pitch, int scaleMask, double fretting);
 extern "C" int soemdsp_fret_quantizer_create();
 extern "C" void soemdsp_fret_quantizer_destroy(int handle);
-extern "C" double soemdsp_fret_quantizer_sample(int handle, double pitch, int scaleMask, double stick, double overshoot, double settleMs, double up01Shape, double down01Shape, double upBipolarShape, double downBipolarShape, double sampleRate, double* fret01, double* fretBipolar);
+extern "C" double soemdsp_fret_quantizer_sample(int handle, double pitch, int scaleMask, double stick, double overshoot, double settleMs, double up01Shape, double down01Shape, double upBipolarShape, double downBipolarShape, int modulationSource, double fretReach, double sampleRate, double* fret01, double* fretBipolar);
 
 extern "C" int soemdsp_turing_machine_create();
 extern "C" void soemdsp_turing_machine_destroy(int handle);
@@ -4016,6 +4016,7 @@ static void init_node_defaults(Node& n, int typeId) {
   // lookaheadLimiter: mode = look-ahead on/off; timingMode = gainCompensation.
   init_control(
     n.frequency,
+    (typeId == kTypePitchQuantizer || typeId == kTypeFretQuantizer) ? 60.0 : // Unwired pitch Bias, MIDI note number
     (typeId == kTypePurr) ? 24.0 : // Inhale Rate Hz (Purr)
     (typeId == kTypeResonantCompressor) ? 440.0 : // Frequency Hz (Resonant Compressor)
     (typeId == kTypeLadderFilter
@@ -4282,6 +4283,7 @@ static void init_node_defaults(Node& n, int typeId) {
   );
   init_control(
     n.mode,
+    (typeId == kTypeFretQuantizer) ? 1.0 : // Fret Mod Source: Fretted
     (typeId == kTypeCombPluck || typeId == kTypeModeResonator) ? 0.0 : // Retrigger Stack (Comb Pluck / Mode Ping)
     (typeId == kTypeRobinOscillator) ? 0.0 // freqUpdate: On cycle
       : (typeId == kTypeTimeQuantizer) ? 4.0 // Division 1/16
@@ -4588,6 +4590,7 @@ static void init_node_defaults(Node& n, int typeId) {
   );
   init_control(
     n.mix,
+    (typeId == kTypeFretQuantizer) ? 1.0 : // Fret Reach, cents
     (typeId == kTypePurr) ? 0.6 : // Exhale Level (Purr)
     (typeId == kTypePulseTrain) ? 0.5 : // Morph (Pulse Train)
     (typeId == kTypeResonantCompressor) ? 1.0 : // Mix (Resonant Compressor)
@@ -13986,7 +13989,7 @@ static void process_pitch_quantizer(Circuit& g, Node& node, int frames) {
   const bool hasScale = mix_live_port(g, node, kPortMono, frames, g.mixMono);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
-    const double pitch = hasPitch ? g.mixPitch[f] : 0.0;
+    const double pitch = hasPitch ? g.mixPitch[f] : control_effective(node.frequency);
     const int keyboardMask = (int)(control_effective(node.seed) + 0.5) & 0xFFF;
     int mask = keyboardMask;
     if (hasScale) {
@@ -14014,7 +14017,7 @@ static void process_fret_quantizer(Circuit& g, Node& node, int frames) {
   const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
-    const double pitch = hasPitch ? g.mixPitch[f] : 0.0;
+    const double pitch = hasPitch ? g.mixPitch[f] : control_effective(node.frequency);
     const int keyboardMask = (int)(control_effective(node.seed) + 0.5) & 0xFFF;
     int mask = keyboardMask;
     if (hasScale) mask = (int)(g.mixMono[f] + (g.mixMono[f] >= 0.0 ? 0.5 : -0.5)) & 0xFFF;
@@ -14023,11 +14026,12 @@ static void process_fret_quantizer(Circuit& g, Node& node, int frames) {
       node.nativeHandle, pitch, mask, control_effective(node.amplitude),
       control_effective(node.shape), control_effective(node.offsetMs),
       control_effective(node.resonance), control_effective(node.center),
-      control_effective(node.level), control_effective(node.width), sr, &fret01, &fretBipolar);
+      control_effective(node.level), control_effective(node.width), (int)control_effective(node.mode), control_effective(node.mix), sr, &fret01, &fretBipolar);
     node.buf[kPortMono][f] = out;
     node.buf[kPortLeft][f] = fret01;
     node.buf[kPortRight][f] = fretBipolar;
     node.buf[kPortSaw][f] = soemdsp::math::midi_to_hz(out);
+    node.buf[kPortRamp][f] = pitch;
   }
 }
 

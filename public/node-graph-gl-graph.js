@@ -2544,6 +2544,9 @@ function nodeGraphGlGraphDrawChrome(batch, toX, toY, zoom, cssW, cssH, skipLabel
       nodeGraphGlGraphDrawSliderHandle(batch, readout, x, y, h, zoom, slider.w, valueFill);
       nodeGraphGlGraphDrawSliderGhost(batch, readout, x, y, h, zoom, hideGhost, ghostFill);
     });
+    if (slider.readout?.closest?.(".node-parameter-row.f-jack-owns-frequency")) {
+      nodeGraphGlGraphDrawOver(batch, () => nodeGraphModuleFaceDrawOwnedStripes(batch, x, y, w, h, zoom));
+    }
     // Gradient stop editing (HP-24, node-graph-gradient-page.js marks the input): a solid amber outline, static.
     if (slider.input?.dataset?.gradientEdit === "1") {
       const t = 2;

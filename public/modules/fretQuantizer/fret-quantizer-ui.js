@@ -112,12 +112,15 @@ function createNodeGraphFretQuantizerFace(nodeOrId) {
   let raf = 0, onScreen = false;
   const read = (port) => Number(nodeGraphModuleScopeLatestOutputValue?.(nodeId, port, Number.NaN));
   const input = () => {
-    const captured = read("__InputPitch");
-    if (Number.isFinite(captured)) return captured;
     const connections = typeof nodeGraphModuleScopeConnectionsTo === "function"
       ? nodeGraphModuleScopeConnectionsTo(nodeId, "Pitch")
       : [];
-    if (!connections.length) return 0;
+    if (!connections.length) {
+      const effective = read("__EffectivePitch");
+      return Number.isFinite(effective) ? effective : Number(nodeGraphPatchNode?.(nodeId)?.params?.bias ?? 60);
+    }
+    const captured = read("__InputPitch");
+    if (Number.isFinite(captured)) return captured;
     let sum = 0, count = 0;
     for (const connection of connections) {
       const buffers = nodeGraphModuleScopeState?.buffers;

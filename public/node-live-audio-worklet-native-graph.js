@@ -581,11 +581,15 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphParamId = function mapNativeGraph
     return undefined;
   }
   if (t === "pitchQuantizer") {
+    if (k === "bias") return P.NATIVE_GRAPH_PARAM_FREQUENCY;
     if (k === "scaleMask") return P.NATIVE_GRAPH_PARAM_SEED;
     if (k === "octave" || k === "octaveOffset") return P.NATIVE_GRAPH_PARAM_ATT_OFFSET;
     if (k === "semitones" || k === "semitoneOffset") return P.NATIVE_GRAPH_PARAM_CENTER;
   }
   if (t === "fretQuantizer") {
+    if (k === "bias") return P.NATIVE_GRAPH_PARAM_FREQUENCY;
+    if (k === "fretReach") return P.NATIVE_GRAPH_PARAM_MIX;
+    if (k === "modulationSource") return P.NATIVE_GRAPH_PARAM_MODE;
     if (k === "scaleMask") return P.NATIVE_GRAPH_PARAM_SEED;
     if (k === "stick") return P.NATIVE_GRAPH_PARAM_AMPLITUDE;
     if (k === "up01Shape") return P.NATIVE_GRAPH_PARAM_RESONANCE;
@@ -7869,6 +7873,7 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       continue;
     }
     if (type === "pitchQuantizer") {
+      push("bias", P.NATIVE_GRAPH_PARAM_FREQUENCY, cont("bias", 60));
       push("scaleMask", P.NATIVE_GRAPH_PARAM_SEED, disc("scaleMask", 2741));
       push("octave", P.NATIVE_GRAPH_PARAM_ATT_OFFSET, disc("octave", disc("octaveOffset", 0)));
       push("semitones", P.NATIVE_GRAPH_PARAM_CENTER, disc("semitones", disc("semitoneOffset", 0)));
@@ -7876,6 +7881,9 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       continue;
     }
     if (type === "fretQuantizer") {
+      push("bias", P.NATIVE_GRAPH_PARAM_FREQUENCY, cont("bias", 60));
+      push("fretReach", P.NATIVE_GRAPH_PARAM_MIX, cont("fretReach", 1));
+      push("modulationSource", P.NATIVE_GRAPH_PARAM_MODE, disc("modulationSource", 1));
       push("scaleMask", P.NATIVE_GRAPH_PARAM_SEED, disc("scaleMask", 2741));
       push("stick", P.NATIVE_GRAPH_PARAM_AMPLITUDE, cont("stick", 0));
       push("up01Shape", P.NATIVE_GRAPH_PARAM_RESONANCE, cont("up01Shape", 1));
@@ -11726,6 +11734,7 @@ NodeLiveAudioProcessor.prototype.nativeGraphPortNames = function nativeGraphPort
     return ["Saw"];
   }
   if (portId === P.NATIVE_GRAPH_PORT_RAMP) {
+    if (type === "fretQuantizer") return ["__EffectivePitch"];
     if (type === "blitTrigger") return ["Step"];
     if (type === "vactrol") return ["Mem"];
     if (type === "hostBpm") return ["pitch", "♯/♭"];
@@ -12182,7 +12191,9 @@ NodeLiveAudioProcessor.prototype.publishNativeGraphScopeTaps = function publishN
       // sampleHold: publish audio Mono/Left/Right (polarity+amp) for jacks/ghosts,
       // plus bipolar pre-level Saw/Ramp as Left Raw / Right Raw for full-swing waterfall.
       let ports;
-      if (type === "midiCc" || type === "midiLag") {
+      if (type === "fretQuantizer") {
+        ports = facePorts.concat(P.NATIVE_GRAPH_PORT_SAW, P.NATIVE_GRAPH_PORT_RAMP);
+      } else if (type === "midiCc" || type === "midiLag") {
         ports = facePorts.concat(P.NATIVE_GRAPH_PORT_SAW, P.NATIVE_GRAPH_PORT_RIGHT, P.NATIVE_GRAPH_PORT_RAMP, P.NATIVE_GRAPH_PORT_LEFT);
       } else if (type === "combPluck" || type === "modeResonator") {
         // Hit view taps: __Elapsed / __Peak / __Vel / __Hits.

@@ -5,7 +5,6 @@
 
 #include <soemdsp/math/exp_log.h>
 #include <soemdsp/math/scalar_helpers.h>
-#include <soemdsp/math/analog_filter_trig.h>
 
 namespace {
 constexpr int kMaxInstances = 128;
@@ -13,16 +12,11 @@ struct State {
   bool active = false;
   bool hasTarget = false;
   int lastTarget = 0;
-  bool hasOutput = false;
   bool transitionUp = true;
+  bool hasDirection = false;
   bool hasPitch = false;
   double lastPitch = 0.0;
-  double lastOutput = 0.0;
-  double lastFret01 = 0.0;
-  double lastFretBipolar = 0.0;
-  double directionStart01 = 0.0;
-  double directionStartBipolar = 0.0;
-  double directionFade = 0.0;
+  int modulationSource = -1;
   double bend = 0.0;
   double bendSign = 1.0;
 };
@@ -83,29 +77,48 @@ extern "C" int soemdsp_fret_quantizer_create() {
 }
 extern "C" void soemdsp_fret_quantizer_destroy(int h) { if (h > 0 && h <= kMaxInstances) pool[h - 1].active = false; }
 double clamp01(double value) { return maximum(0.0, minimum(1.0, value)); }
-double smoothStep(double p) { return p * p * (3.0 - 2.0 * p); }
-double shapeOutput(double pitch, int mask, bool upward, double shape, double stick) {
+double smoothStep(double p) { return p * p * p * (10.0 + p * (-15.0 + 6.0 * p)); }
+bool crossesFret(double previous, double pitch, int mask, bool& wasOnFret) {
+  wasOnFret = false;
+  if (previous == pitch) return false;
+  if (!mask) {
+    const double floor = soemdsp::math::dsp_floor(previous);
+    wasOnFret = previous == floor;
+    return pitch > previous ? pitch >= (wasOnFret ? previous + 1.0 : floor + 1.0)
+      : pitch <= (wasOnFret ? previous - 1.0 : floor);
+  }
+  int lo = 0, hi = 0;
+  bounds(previous, mask, lo, hi);
+  wasOnFret = lo == hi;
+  if (wasOnFret) bounds(previous + (pitch > previous ? 1e-7 : -1e-7), mask, lo, hi);
+  return pitch > previous ? pitch >= hi : pitch <= lo;
+}
+
+double shapeOutput(double pitch, int mask, bool upward, double entry, double departure, double reachCents) {
   int lo = 0, hi = 0;
   if (mask) {
     bounds(pitch, mask, lo, hi);
-    if (lo == hi) {
-      const double probe = pitch + (upward ? -1e-7 : 1e-7);
-      bounds(probe, mask, lo, hi);
-    }
+    if (lo == hi) return 1.0;
   } else {
     lo = static_cast<int>(soemdsp::math::dsp_floor(pitch));
-    if (upward && pitch == lo) --lo;
+    if (pitch == lo) return 1.0;
     hi = lo + 1;
   }
   if (hi <= lo) hi = lo + 1;
   const double position = clamp01((pitch - lo) / (hi - lo));
   const double progress = upward ? position : 1.0 - position;
-  const double hard = smoothStep(progress);
-  const double sine = 0.5 - 0.5 * soemdsp_maths::dsp_cos_turns(progress);
-  const double shaped = hard + clamp01(shape) * (sine - hard);
-  return clamp01(position + clamp01(stick) * (shaped - position));
+  const bool leaving = progress < 0.5;
+  const double gap = hi - lo;
+  const double distance = (leaving ? progress : 1.0 - progress) * gap;
+  // Reach is an explicit pitch distance, not an invisible equality tolerance.
+  // Cap contact at the neighbouring-fret midpoint so regions never overlap.
+  const double reach = minimum(maximum(0.0, reachCents) * 0.01, gap * 0.5);
+  if (distance <= reach) return 1.0;
+  const double width = (gap * 0.5 - reach) * (leaving ? departure : entry);
+  if (width <= 0.0 || distance >= reach + width) return 0.0;
+  return 1.0 - smoothStep((distance - reach) / width);
 }
-extern "C" double soemdsp_fret_quantizer_sample(int h, double pitch, int mask, double stick, double overshoot, double settleMs, double up01Shape, double down01Shape, double upBipolarShape, double downBipolarShape, double sampleRate, double* fret01, double* fretBipolar) {
+extern "C" double soemdsp_fret_quantizer_sample(int h, double pitch, int mask, double stick, double overshoot, double settleMs, double up01Shape, double down01Shape, double upBipolarShape, double downBipolarShape, int modulationSource, double fretReach, double sampleRate, double* fret01, double* fretBipolar) {
   if (h <= 0 || h > kMaxInstances) return pitch;
   State& s = pool[h - 1];
   if (!__builtin_isfinite(pitch)) pitch = 0.0;
@@ -116,54 +129,42 @@ extern "C" double soemdsp_fret_quantizer_sample(int h, double pitch, int mask, d
   down01Shape = clamp01(down01Shape);
   upBipolarShape = clamp01(upBipolarShape);
   downBipolarShape = clamp01(downBipolarShape);
-  const int target = static_cast<int>(nearestFret(pitch, mask));
-  const bool directionChanged = s.hasPitch && pitch != s.lastPitch && s.transitionUp != (pitch > s.lastPitch);
-  if (s.hasPitch && pitch != s.lastPitch) {
-    s.transitionUp = pitch > s.lastPitch;
-  }
-  if (directionChanged) {
-    s.directionStart01 = s.lastFret01;
-    s.directionStartBipolar = s.lastFretBipolar;
-    s.directionFade = 1.0;
-  }
-  s.lastPitch = pitch;
-  s.hasPitch = true;
-  if (!s.hasOutput) {
-    s.lastOutput = pitch;
-    s.hasOutput = true;
-  }
   const double base = fretted(pitch, mask, stick);
-  const double raw01 = shapeOutput(pitch, mask, s.transitionUp, s.transitionUp ? up01Shape : down01Shape, stick);
-  const double rawBipolar = 2.0 * shapeOutput(pitch, mask, s.transitionUp, s.transitionUp ? upBipolarShape : downBipolarShape, stick) - 1.0;
-  if (s.directionFade > 0.0) {
-    const double fadeSamples = maximum(1.0, (sampleRate > 1.0 ? sampleRate : 44100.0) * 0.005);
-    const double amount = 1.0 - s.directionFade;
-    if (fret01) *fret01 = s.directionStart01 + amount * (raw01 - s.directionStart01);
-    if (fretBipolar) *fretBipolar = s.directionStartBipolar + amount * (rawBipolar - s.directionStartBipolar);
-    s.directionFade = maximum(0.0, s.directionFade - 1.0 / fadeSamples);
-  } else {
-    if (fret01) *fret01 = raw01;
-    if (fretBipolar) *fretBipolar = rawBipolar;
+  double out = base;
+  const int target = static_cast<int>(nearestFret(pitch, mask));
+  if (mask) {
+    if (stick > 0.0 && s.hasTarget && target != s.lastTarget && overshoot > 0.0) {
+      int a, b; bounds(pitch, mask, a, b);
+      const double span = b - a > 1 ? b - a : 1;
+      s.bend = span * 0.2 * overshoot;
+      s.bendSign = target > s.lastTarget ? 1.0 : -1.0;
+    }
+    s.lastTarget = target;
+    s.hasTarget = true;
+    const double sr = sampleRate > 1.0 ? sampleRate : 44100.0;
+    const double tau = maximum(0.001, settleMs) * 0.001;
+    s.bend *= soemdsp_maths::dsp_exp(-1.0 / (sr * tau));
+    out += s.bendSign * s.bend;
   }
-  s.lastFret01 = fret01 ? *fret01 : raw01;
-  s.lastFretBipolar = fretBipolar ? *fretBipolar : rawBipolar;
-  if (!mask) {
-    s.lastOutput = base;
-    return base;
+  const int source = modulationSource < 0 ? 0 : modulationSource > 2 ? 2 : modulationSource;
+  if (source != s.modulationSource) {
+    s.modulationSource = source;
+    s.hasPitch = false;
+    s.hasDirection = false;
+    s.transitionUp = true;
   }
-  if (stick > 0.0 && s.hasTarget && target != s.lastTarget && overshoot > 0.0) {
-    int a, b; bounds(pitch, mask, a, b);
-    const double span = b - a > 1 ? b - a : 1;
-    s.bend = span * 0.2 * overshoot;
-    s.bendSign = target > s.lastTarget ? 1.0 : -1.0;
+  const double modPitch = source == 0 ? pitch : source == 1 ? base : out;
+  bool wasOnFret = false;
+  const bool crossed = s.hasPitch && crossesFret(s.lastPitch, modPitch, mask, wasOnFret);
+  if (s.hasPitch && modPitch != s.lastPitch) {
+    // Reversing between frets retraces the latched curve, without swapping sides.
+    if (!s.hasDirection || crossed || wasOnFret) s.transitionUp = modPitch > s.lastPitch;
+    s.hasDirection = true;
   }
-  s.lastTarget = target;
-  s.hasTarget = true;
-  const double sr = sampleRate > 1.0 ? sampleRate : 44100.0;
-  const double tau = maximum(0.001, settleMs) * 0.001;
-  s.bend *= soemdsp_maths::dsp_exp(-1.0 / (sr * tau));
-  const double out = base + s.bendSign * s.bend;
-  s.lastOutput = out;
+  s.lastPitch = modPitch;
+  s.hasPitch = true;
+  if (fret01) *fret01 = shapeOutput(modPitch, mask, s.transitionUp, up01Shape, down01Shape, fretReach);
+  if (fretBipolar) *fretBipolar = 2.0 * shapeOutput(modPitch, mask, s.transitionUp, upBipolarShape, downBipolarShape, fretReach) - 1.0;
   return out;
 }
-extern "C" int soemdsp_fret_quantizer_version() { return 3; }
+extern "C" int soemdsp_fret_quantizer_version() { return 7; }

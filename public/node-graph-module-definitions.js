@@ -4407,6 +4407,7 @@ const nodeGraphModuleDefinitions = (
   },
   pitchQuantizer: {
     planRole: "processor",
+    pitchJackParam: "bias",
     planFreeRun: true,
     // Face: one-octave pitch-class keyboard (toggle keys → 12-bit mask).
     // Scale jack = noteMask128 (Play/Arp/Chord Keys family); fold n%12 in DSP.
@@ -4454,6 +4455,7 @@ const nodeGraphModuleDefinitions = (
       Freq: "f" },
     outputLabels: { "pitch": "♯/♭", f: "\u0192" },
     parameters: [
+      { key: "bias", label: "Bias", kind: "pitch", defaultValue: "60", min: "0", max: "127", step: "any", nonlinearSlider: false, tooltip: "Pitch to play when the pitch input is unwired, in MIDI note numbers (60 = C3). A pitch cable replaces Bias, including zero. The saved Bias returns when disconnected." },
       {
         defaultValue: "2741",
         hidden: true,
@@ -4503,6 +4505,7 @@ const nodeGraphModuleDefinitions = (
   },
   fretQuantizer: {
     planRole: "processor",
+    pitchJackParam: "bias",
     planFreeRun: true,
     layout: "pitchQuantizer",
     displayType: "fretQuantizerFace",
@@ -4526,12 +4529,15 @@ const nodeGraphModuleDefinitions = (
     outputAliases: { Out: "Pitch", "0.1V/Oct": "Pitch", "0.1v/Oct": "Pitch", "ƒ": "f", Frequency: "f" },
     outputLabels: { Pitch: "♯/♭", f: "ƒ" },
     parameters: [
+      { key: "bias", label: "Bias", kind: "pitch", defaultValue: "60", min: "0", max: "127", step: "any", nonlinearSlider: false, tooltip: "Pitch to play when the pitch input is unwired, in MIDI note numbers (60 = C3). A pitch cable replaces Bias, including zero. The saved Bias returns when disconnected." },
       { key: "scaleMask", label: "Scale Mask", defaultValue: "2741", min: "0", mid: "2048", max: "4095", hidden: true, linearSmoothing: false, step: "1" },
-      { key: "stick", label: "Stick", defaultValue: "0", min: "0", mid: "0.5", max: "1", step: "0.01", tooltip: "Overall amount of sticking: 0 = linear motion between frets; 1 = full pitch attraction and selected Fret output shapes." },
-      { key: "up01Shape", label: "0-1 Up Shape", defaultValue: "1", min: "0", max: "1", step: "0.01", tooltip: "0 = Hard Edge; 1 = Smooth sine-like motion. Blends continuously between the shapes while pitch rises." },
-      { key: "down01Shape", label: "0-1 Down Shape", defaultValue: "1", min: "0", max: "1", step: "0.01", tooltip: "0 = Hard Edge; 1 = Smooth sine-like motion. Blends continuously between the shapes while pitch falls." },
-      { key: "upBipolarShape", label: "-1+1 Up Shape", defaultValue: "1", min: "0", max: "1", step: "0.01", tooltip: "0 = Hard Edge; 1 = Smooth sine-like motion. Blends continuously between the shapes while pitch rises." },
-      { key: "downBipolarShape", label: "-1+1 Down Shape", defaultValue: "1", min: "0", max: "1", step: "0.01", tooltip: "0 = Hard Edge; 1 = Smooth sine-like motion. Blends continuously between the shapes while pitch falls." },
+      { key: "stick", label: "Stick", defaultValue: "0", min: "0", mid: "0.5", max: "1", step: "0.01", tooltip: "Pitch attraction: 0 = linear pitch motion; 1 = hard fret snapping. Also affects fret modulation when Fret Mod Source is Fretted or Final." },
+      { key: "modulationSource", label: "Fret Mod Source", defaultValue: "1", min: "0", max: "2", step: "1", choices: ["Input", "Fretted", "Final"], displayChoices: true, divideChoicesVisibly: true, linearSmoothing: false, removeTrailingZeros: true, tooltip: "Source for both Fret modulation outputs and their fret-crossing direction latch. Input = raw incoming pitch; Fretted = after Stick, before Overshoot/Settle; Final = actual pitch output including Overshoot/Settle. Does not alter the pitch output." },
+      { key: "fretReach", label: "Fret Reach", defaultValue: "1", min: "0", mid: "1", max: "50", step: "any", unit: "¢", tooltip: "Contact distance on either side of a fret, in cents, measured from Fret Mod Source. Inside this region Fret 0-1 is 1 and Fret -1+1 is +1. Entry/Departure Softness shape the falloff outside it. At 0/0 softness this becomes a hard contact gate. Reach is limited to half the local fret spacing so contact regions do not overlap. Does not alter pitch." },
+      { key: "up01Shape", label: "0-1 Entry Softness", defaultValue: "1", min: "0", max: "1", step: "0.01", tooltip: "Fret 0-1 arrival: 0 = hard edge onto the fret; 1 = full-width S-curve entry. Travel orientation changes only on a fret, so reversals between frets retrace the same curve." },
+      { key: "down01Shape", label: "0-1 Departure Softness", defaultValue: "1", min: "0", max: "1", step: "0.01", tooltip: "Fret 0-1 departure: 0 = hard edge off the fret; 1 = full-width S-curve departure. Travel orientation changes only on a fret." },
+      { key: "upBipolarShape", label: "-1+1 Entry Softness", defaultValue: "1", min: "0", max: "1", step: "0.01", tooltip: "Fret -1+1 arrival: 0 = hard edge onto the fret; 1 = full-width S-curve entry. Reversals between frets retrace the same curve." },
+      { key: "downBipolarShape", label: "-1+1 Departure Softness", defaultValue: "1", min: "0", max: "1", step: "0.01", tooltip: "Fret -1+1 departure: 0 = hard edge off the fret; 1 = full-width S-curve departure. Travel orientation changes only on a fret." },
       { key: "overshoot", label: "Overshoot", defaultValue: "0", min: "0", mid: "0.1", max: "1", step: "0.01", tooltip: "How far the pitch springs past a new fret before settling back." },
       { key: "settle", label: "Settle", defaultValue: "80", min: "1", mid: "80", max: "1000", unit: "ms", step: "1", tooltip: "Time for the pitch overshoot to settle." },
     ],

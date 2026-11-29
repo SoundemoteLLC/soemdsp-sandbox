@@ -126,6 +126,13 @@ function nodeGraphFrequencyRowOwnedByFJack(nodeId) {
   nodeGraphMarkOwnedParamRows(node, keys);
 }
 
+function nodeGraphBiasRowOwnedByPitchJack(nodeId) {
+  const node = typeof nodeGraphNodeElement === "function" ? nodeGraphNodeElement(nodeId) : null;
+  if (!node) return;
+  const def = nodeGraphModuleDefinition(node.dataset?.nodeType);
+  if (def?.pitchJackParam) nodeGraphMarkOwnedParamRows(node, [def.pitchJackParam]);
+}
+
 // Adv (or Advance) owns the listed param and input jacks, with the same
 // 135deg stripes used when a wired ƒ owns Frequency / Rate.
 function nodeGraphAdvJackOwns(nodeId) {
@@ -154,6 +161,7 @@ function markNodeGraphPortConnected(node, port, io) {
   if (key === "f" || key === "ƒ") {
     nodeGraphFrequencyRowOwnedByFJack(node);
   }
+  if (key === "pitch" || key === "♯/♭") nodeGraphBiasRowOwnedByPitchJack(node);
   if (key === "adv" || key === "advance") {
     nodeGraphAdvJackOwns(node);
   }
