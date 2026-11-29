@@ -19,7 +19,7 @@ The four shape params are two-option switches (single tap, fixed-width buttons t
 
 ## Fret output shapes
 Let p = position between the fret below and the fret above, 0..1.
-- Hard Edge = sawtooth-like: ramps across the gap and jumps at the fret.
+- Hard Edge = saw-like but NOT a linear ramp: an S-curve across the gap that ends in a hard edge (a jump) at the fret. Think S-curve segments with an edge, not a straight ramp.
 - Smooth = sine-like: smooth S, no jump.
 - Fret 0-1 is unipolar 0..1, Fret -1+1 is bipolar -1..+1 (same shape idea, bipolar range).
 - Direction is per motion: while pitch is rising, the output uses that output's Up Shape; while falling, its Down Shape. Switching shape on a direction change must not click (crossfade or start from the current value).
