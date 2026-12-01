@@ -35,8 +35,8 @@ in either held mode, 0 when not held or before capture. Recapture while Live
   `NODE_GRAPH_FACE_INACTIVE_PARAMS`. A wired Freeze gate holds while high, in
   the button's held mode; Live + high gate is Frozen.
 - Recapture: click-only action; each click increments a request counter, rather
-  than toggling an on/off state. Ignored while Live unless a wired Freeze gate
-  is holding.
+  than toggling an on/off state. The face button flashes briefly when clicked.
+  Ignored while Live unless a wired Freeze gate is holding.
 - FFT Size: 512, 1024, 2048, 4096 (default), 8192 or 16384 samples. Changing size
   remaps the held spectrum using measured phase-advance frequencies; it does not
   recapture the live input or silence.

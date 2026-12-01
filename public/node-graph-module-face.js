@@ -1123,6 +1123,60 @@ function nodeGraphModuleFaceIsBinaryToggleCell(wd, input) {
   return nodeGraphModuleFaceParamChoiceCount(input) === 2;
 }
 
+/** Brief lit flash for increment-action face buttons (Recapture, and any other
+ *  { action: "increment" } cell). The param is a request counter, so lighting it
+ *  with the usual On (value >= min+0.5) would leave the button lit after the first
+ *  click. Flash on the increment click itself; a self-stopping rAF stamps the plate
+ *  again when the flash ends (events only — no setInterval / polling).
+ *  Wired Recapture / Recapture Rate do not increment this param and have no existing
+ *  engine→UI capture event (Held is a 0/1 hold flag; capture_count is wasm-only).
+ */
+const NODE_GRAPH_FACE_INCREMENT_FLASH_MS = 160;
+const nodeGraphModuleFaceIncrementFlashUntil = new WeakMap();
+const nodeGraphModuleFaceIncrementFlashInputs = new Set();
+let nodeGraphModuleFaceIncrementFlashRaf = 0;
+
+function nodeGraphModuleFaceIncrementFlashLit(input) {
+  if (!input) return false;
+  const until = nodeGraphModuleFaceIncrementFlashUntil.get(input);
+  return Number.isFinite(until) && until > (typeof performance !== "undefined" ? performance.now() : 0);
+}
+
+function nodeGraphModuleFaceStampIncrementFlash(input) {
+  if (typeof nodeGraphGlGraphNoteValueChrome === "function") nodeGraphGlGraphNoteValueChrome(input);
+  if (typeof nodeGraphGlGraphPresentSoon === "function") nodeGraphGlGraphPresentSoon();
+}
+
+function nodeGraphModuleFaceScheduleIncrementFlashPaint() {
+  if (nodeGraphModuleFaceIncrementFlashRaf) return;
+  const tick = () => {
+    nodeGraphModuleFaceIncrementFlashRaf = 0;
+    const now = typeof performance !== "undefined" ? performance.now() : 0;
+    let remaining = false;
+    for (const input of [...nodeGraphModuleFaceIncrementFlashInputs]) {
+      const until = nodeGraphModuleFaceIncrementFlashUntil.get(input);
+      if (!Number.isFinite(until) || until <= now) {
+        nodeGraphModuleFaceIncrementFlashInputs.delete(input);
+        nodeGraphModuleFaceIncrementFlashUntil.delete(input);
+        nodeGraphModuleFaceStampIncrementFlash(input);
+      } else {
+        remaining = true;
+      }
+    }
+    if (remaining) nodeGraphModuleFaceIncrementFlashRaf = window.requestAnimationFrame(tick);
+  };
+  nodeGraphModuleFaceIncrementFlashRaf = window.requestAnimationFrame(tick);
+}
+
+function nodeGraphModuleFaceNoteIncrementFlash(input) {
+  if (!input) return;
+  const now = typeof performance !== "undefined" ? performance.now() : 0;
+  nodeGraphModuleFaceIncrementFlashUntil.set(input, now + NODE_GRAPH_FACE_INCREMENT_FLASH_MS);
+  nodeGraphModuleFaceIncrementFlashInputs.add(input);
+  nodeGraphModuleFaceStampIncrementFlash(input);
+  nodeGraphModuleFaceScheduleIncrementFlashPaint();
+}
+
 function beginNodeGraphModuleFaceGesture(article, face, spec, event) {
   if (event.button !== 0) return;
   const p = nodeGraphModuleFaceLocalPoint(face, event);
@@ -1171,6 +1225,7 @@ function beginNodeGraphModuleFaceGesture(article, face, spec, event) {
     const step = Math.max(1, Number(input.step) || 1);
     const next = nodeGraphModuleFaceValue(input) + step;
     setNodeGraphModuleFaceValue(input, Number.isFinite(max) && next > max ? min : next, false);
+    nodeGraphModuleFaceNoteIncrementFlash(input);
     return;
   }
   // "toggle" cell On strip: every click switches the Off/On param (no type-in
@@ -1818,8 +1873,10 @@ function nodeGraphModuleFaceDrawGl(batch, el, w, ox, oy, z) {
         nodeGraphModuleFaceDrawOwnedStripes(batch, ox + (wd.x + gap) * z, oy + top * z, cw * z, ch * z, z);
       }
       if (wd.button) {
-        // One toggle button: the label, lit when on (optional on label / fill).
-        const on = wd.buttonOn?.action !== "increment" && nodeGraphModuleFaceValue(input) >= Number(input?.min || 0) + 0.5;
+        // One button: toggle lights from its On value; increment flashes briefly on press.
+        const on = wd.buttonOn?.action === "increment"
+          ? nodeGraphModuleFaceIncrementFlashLit(input)
+          : nodeGraphModuleFaceValue(input) >= Number(input?.min || 0) + 0.5;
         if (on) rect(wd.x + gap, top, cw, ch, wd.buttonOn?.onFill || ink.cellValueFill);
         const lab = on && wd.buttonOn?.onLabel ? wd.buttonOn.onLabel : wd.label;
         nodeGraphModuleFaceText(batch, lab, ox + cx * z, oy + (top + ch * 0.5) * z, 13.8 * z, on ? ink.value : ink.label, { maxWidth: (cw - 4) * z });
