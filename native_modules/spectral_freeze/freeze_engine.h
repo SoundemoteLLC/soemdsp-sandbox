@@ -11,6 +11,18 @@
 namespace soemdsp_spectral_freeze {
 constexpr int maximum = 16384, bins = maximum / 2 + 1, historySize = 2 * maximum; // two analysis windows, so a 1x capture at max size stays in range
 constexpr double pi = 3.14159265358979323846, twoPi = 2 * pi;
+// T60 is the time for held magnitude to fall 60 dB (factor 0.001). ln(1000) = 3*ln(10).
+constexpr double kLn1000 = 6.907755278982137, kDecayT60Min = 0.05;
+inline int freezeModeOf(double mode) {
+  if (!__builtin_isfinite(mode)) return 0;  // omitted wasm arg is NaN; Live + high gate is Frozen
+  const int m = (int)(mode + (mode >= 0 ? 0.5 : -0.5));
+  return m < 0 ? 0 : m > 2 ? 2 : m;
+}
+// Decay mode (2) while held: finite T60, clamped to the slider minimum. Frozen / Live pass 0 (no fade).
+inline double heldDecayT60(bool on, double mode, double decay) {
+  if (!on || freezeModeOf(mode) != 2) return 0;
+  return decay < kDecayT60Min ? kDecayT60Min : decay;
+}
 using soemdsp::spectral::transform;
 inline double unit(double v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 inline void normalize(double& r, double& i) { const double n = __builtin_sqrt(r*r + i*i); if (n > 1e-30) { r /= n; i /= n; } else { r = 1; i = 0; } }
@@ -126,7 +138,7 @@ struct Core {
   double random(unsigned int& state) { state ^= state<<13; state ^= state>>17; state ^= state<<5; return (double)state*(2.0/4294967296.0)-1; }
   bool frame(const History& source, double decay, double refresh, double diffusion, double spread, double rate) {
     const int nBins = size/2+1, step = size/overlap, pubIndex = link.begin();
-    const double loss = decay > 0 ? soemdsp_maths::dsp_exp(-step/(rate*decay)) : 1;
+    const double loss = decay > 0 ? soemdsp_maths::dsp_exp(-kLn1000*step/(rate*decay)) : 1;
     const double follow = refresh > 0 ? 1-soemdsp_maths::dsp_exp(-step*refresh/rate) : 0;
     const double jitter = __builtin_sqrt(12*twoPi*2*step/rate);
     for (int k = 1; k < nBins-1; ++k) { offset[k] += random(rng)*jitter; side[k] += random(sideRng)*jitter; }
@@ -233,8 +245,10 @@ struct State {
   // The gate / Recapture / button edges (shared by the audio and the chain paths). Freeze is a held gate (on = gate > 0, the app's
   // gate_on); a capture is requested on each unipolar-trigger hit of Freeze or Recapture while on (any rise of |x|, or an upward
   // zero crossing: docs/GATES_TRIGGERS.md), or by the button.
-  // While Frozen, Recapture Rate requests a capture every 1/Hz seconds, through the same latch as the button / input.
-  // The timer restarts when Freeze turns on. Requests that land during a handoff coalesce (captureQueued is a flag).
+  // The button mode (0 Live, 1 Frozen, 2 Decay) is applied after this: both held modes keep `on`, and only Decay applies T60.
+  // A Frozen↔Decay change therefore does not recapture; decay starts from the current magnitudes.
+  // While held, Recapture Rate requests a capture every 1/Hz seconds, through the same latch as the button / input.
+  // The timer restarts when a hold begins. Requests that land during a handoff coalesce (captureQueued is a flag).
   void tickRecaptureRate(bool on) {
     if (!on || recaptureHz <= 0 || lastRate < 100) { recaptureTimer = 0; return; }
     recaptureTimer += 1.0 / lastRate;
@@ -265,7 +279,7 @@ struct State {
     else if (cores[current].valid) to.remap(cores[current]);
     warm = desired; fade = 0; changing = true;
   }
-  double tick(double l, double r, double gate, double recapture, double decay, double diffusion, double spread, double mix, double rate) {
+  double tick(double l, double r, double gate, double recapture, double decay, double diffusion, double spread, double mix, double rate, double mode = 0) {
     const double values[] = {l,r,gate,recapture,decay,diffusion,spread,mix,rate};
     for (double v : values) if (!__builtin_isfinite(v)) { reset(); return 0; }
     if (!__builtin_isfinite((float)l) || !__builtin_isfinite((float)r) || rate < 100) { reset(); return 0; }
@@ -274,6 +288,7 @@ struct State {
     if (!started) { cores[current].overlap = desiredOverlap; cores[current].reset(desired); started = true; }
     history.push(l,r);
     const bool on = gateEdges(gate, recapture);
+    const double decayHeld = heldDecayT60(on, mode, decay);
     if (!changing) {
       if (captureQueued && history.count >= desired && cores[current].hop == 0) {
         history.copy(requested);
@@ -285,9 +300,9 @@ struct State {
     const double pub = holdAmount(mix);
     chain_publish_setup(cores[current].link,out,current,cores[current].size,cores[current].overlap,cores[current].valid ? pub : 0);
     if (changing) chain_publish_setup(cores[1-current].link,out,1-current,cores[1-current].size,cores[1-current].overlap,cores[1-current].valid ? pub : 0);
-    const double wetA = cores[current].tick(history,decay,refreshHz,unit(diffusion),unit(spread),rate);
+    const double wetA = cores[current].tick(history,decayHeld,refreshHz,unit(diffusion),unit(spread),rate);
     double wetB = 0;
-    if (changing) wetB = cores[1-current].tick(history,decay,refreshHz,unit(diffusion),unit(spread),rate);
+    if (changing) wetB = cores[1-current].tick(history,decayHeld,refreshHz,unit(diffusion),unit(spread),rate);
     const bool ready = cores[current].valid || (changing && warm == 0 && cores[1-current].valid);
     const double target = on && ready ? 1 : 0, step = 1/(0.02*rate);
     holdBlend += target > holdBlend ? step : target < holdBlend ? -step : 0; holdBlend = unit(holdBlend);
@@ -327,7 +342,7 @@ struct State {
   // samples. A capture takes the last two cable frames into the free core and hands over with Capture Blend, exactly like the audio
   // path (it waits while the head is crossfading between sizes). A bypassed member passes the frames through.
   double chainSample(const soemdsp::spectral::SpecBus& inA, int chA, const soemdsp::spectral::SpecBus* inB, int chB, int f,
-                     double gate, double recapture, double decay, double diffusion, double spread, double mix, double rate, bool bypass) {
+                     double gate, double recapture, double decay, double diffusion, double spread, double mix, double rate, bool bypass, double mode = 0) {
     using namespace soemdsp::spectral;
     const double values[] = {gate,recapture,decay,diffusion,spread,mix,rate};
     for (double v : values) if (!__builtin_isfinite(v)) { reset(); return 0; }
@@ -335,6 +350,7 @@ struct State {
     if (lastRate && lastRate != rate) reset(); lastRate = rate;
     if (!chain) { chain = true; started = true; endHandoff(); coreOf[0] = coreOf[1] = -1; }  // a held spectrum carries into the chain
     const bool on = gateEdges(gate, recapture);
+    const double decayHeld = heldDecayT60(on, mode, decay);
     const int a = inA.a[f] & 1;
     for (int k = 0; k < 2; ++k) {
       const int s = k ? 1-a : a;  // the followed stream first: it keeps the core that holds the spectrum
@@ -373,7 +389,7 @@ struct State {
         o.size = core.size; o.overlap = core.overlap; o.epoch = core.link.epoch;
         core.link.pubStream = &o; core.link.pubOffset = f;
       } else core.link.pubStream = nullptr;
-      wl[i] = core.chainTick(j >= 0,history,decay,refreshHz,unit(diffusion),unit(spread),rate); wr[i] = core.right;
+      wl[i] = core.chainTick(j >= 0,history,decayHeld,refreshHz,unit(diffusion),unit(spread),rate); wr[i] = core.right;
       now[i] = j >= 0;
     }
     double y = ca >= 0 ? wl[ca] : 0; right = ca >= 0 ? wr[ca] : 0;

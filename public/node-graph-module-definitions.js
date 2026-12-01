@@ -8918,7 +8918,8 @@ const nodeGraphModuleDefinitions = (
     visualInputs: [{ key: "spectralFreezeIn", label: "In", port: "In" }],
     face: [
       nodeGraphSpectralChainFftFaceRow(),
-      { kind: "cells", params: [["freeze", "Freeze", "button", { onLabel: "Frozen" }], ["recapture", "Recapture", "button", { action: "increment" }]], h: 26 },
+      { kind: "choices", param: "freeze", labels: ["Live", "Frozen", "Decay"], h: 26 },
+      { kind: "cells", params: [["recapture", "Recapture", "button", { action: "increment" }]], h: 26 },
       { kind: "cells", params: [["captureBlendMs", "Capture Blend"], ["refreshHz", "Refresh Rate"], ["recaptureHz", "Recapture Rate"]], h: 40 },
       { kind: "cells", params: [["decaySeconds", "Decay"], ["diffusion", "Diffusion"]], h: 40 },
       { kind: "cells", params: [["stereoSpread", "Stereo Spread"], ["mix", "Mix"]], h: 40 },
@@ -8931,25 +8932,28 @@ const nodeGraphModuleDefinitions = (
         "kind": "choice",
         "choices": [
           "Live",
-          "Frozen"
+          "Frozen",
+          "Decay"
         ],
         "choiceKeys": [
           "live",
-          "frozen"
+          "frozen",
+          "decay"
         ],
         "choiceIds": [
           0,
-          1
+          1,
+          2
         ],
         "defaultValue": "live",
         "min": "0",
-        "mid": "0.5",
-        "max": "1",
+        "mid": "1",
+        "max": "2",
         "step": "1",
         "linearSmoothing": false,
         "displayChoices": true,
         "divideChoicesVisibly": false,
-        "tooltip": "Frozen captures a complete analysis window and sustains its spectrum with evolving phase. Live releases to delayed input. A wired Freeze gate overrides this switch: above 0 it is Frozen and each rise of its level (the unipolar trigger) captures; at 0 or below it releases. Held reports a completed active capture."
+        "tooltip": "Frozen captures a complete analysis window and holds its spectrum forever, with evolving phase. Decay holds the same way but fades magnitudes with the Decay slider (T60, time to -60 dB). Live releases to delayed input. Switching Frozen and Decay while held is continuous: decay starts from the current level, without a new capture. A wired Freeze gate holds while it is above 0, in the mode the button shows (Frozen or Decay). If the button is Live and the gate is high, the hold is Frozen. Each rise of the gate (the unipolar trigger) captures; at 0 or below it releases. Held reports a completed active capture in either held mode."
       },
       {
         "key": "recapture",
@@ -8961,7 +8965,7 @@ const nodeGraphModuleDefinitions = (
         "step": "1",
         "control": "number",
         "linearSmoothing": false,
-        "tooltip": "Button action counter: every click requests a new capture while Frozen. Requests are latched until an available FFT capture boundary; rapid requests coalesce. The wired Recapture input is a unipolar trigger: any rise of its level requests a capture while Frozen.",
+        "tooltip": "Button action counter: every click requests a new capture while held (Frozen or Decay). Requests are latched until an available FFT capture boundary; rapid requests coalesce. The wired Recapture input is a unipolar trigger: any rise of its level requests a capture while held.",
         "modulation": false,
         "parameterOutput": false
       },
@@ -9002,20 +9006,20 @@ const nodeGraphModuleDefinitions = (
         "step": "any",
         "unit": "Hz",
         "nonlinearSlider": true,
-        "tooltip": "While Frozen, automatically requests a new capture this many times per second, the same as pressing Recapture. 0 is off. The timer restarts when Freeze turns on. Each request waits for the next FFT capture boundary and crossfades with Capture Blend; requests that arrive during a blend combine into the next capture."
+        "tooltip": "While held (Frozen or Decay), automatically requests a new capture this many times per second, the same as pressing Recapture. 0 is off. The timer restarts when a hold begins. Each request waits for the next FFT capture boundary and crossfades with Capture Blend; requests that arrive during a blend combine into the next capture."
       },
       {
         "key": "decaySeconds",
         "label": "Decay",
         "kind": "time",
-        "defaultValue": "0",
-        "min": "0",
-        "mid": "5",
+        "defaultValue": "4",
+        "min": "0.05",
+        "mid": "4",
         "max": "60",
         "unit": "s",
         "step": "any",
         "nonlinearSlider": true,
-        "tooltip": "Held magnitude decay time constant in seconds. Zero means infinite sustain. Positive values decay after capture; Recapture restarts from the current input."
+        "tooltip": "Time for held magnitudes to fall 60 dB (T60), in seconds. Used only in Decay mode. The range is 0.05 to 60 s (values below 0.05 are clamped to 0.05). Recapture restarts from the current input."
       },
       {
         "key": "diffusion",

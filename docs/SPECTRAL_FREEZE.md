@@ -6,28 +6,37 @@ Module Browser: Spectral; native type 273, `spectral_freeze` version 2.
 ## Interaction
 
 1. Feed voice, music or an instrument into Mono or Left/Right.
-2. Click the Freeze toggle while the wanted sound plays; it lights as Frozen.
-3. Stop the source: the captured spectrum keeps sounding.
-4. Return to Live to release. A wired Freeze gate replaces the switch: while it
-   is above 0 the module is Frozen, and each rise of its level (the app's
-   unipolar trigger, docs/GATES_TRIGGERS.md) captures; at 0 or below it releases.
+2. Click Frozen or Decay while the wanted sound plays.
+3. Stop the source: Frozen holds the captured spectrum forever; Decay fades it
+   with the Decay slider (T60, time to -60 dB).
+4. Return to Live to release. Switching Frozen and Decay while held is
+   continuous: decay starts from the current level, without a new capture.
+   A wired Freeze gate holds while it is above 0, in the mode the button shows
+   (Frozen or Decay). If the button is Live and the gate is high, the hold is
+   Frozen. Each rise of the gate (the app's unipolar trigger,
+   docs/GATES_TRIGGERS.md) captures; at 0 or below it releases.
 5. Click Recapture, or send its input a trigger (any rise of its level), to replace the held
-   spectrum while Frozen. Requests latch until an available analysis boundary.
+   spectrum while held. Requests latch until an available analysis boundary.
    Requests arriving during a transition coalesce into the next capture.
-   Recapture Rate, while Frozen, requests a capture on that same path at a
-   steady Hz rate (0 is off). The timer restarts when Freeze turns on.
+   Recapture Rate, while held, requests a capture on that same path at a
+   steady Hz rate (0 is off). The timer restarts when a hold begins.
 
 Capture waits for a complete initial selected-size analysis window, then uses the
 latest available frame at the next hop. It may capture silence intentionally;
-there is no undocumented noise gate. Held is 1 after an active capture is ready,
-0 in Live or before capture. Recapture while Live is ignored.
+there is no undocumented noise gate. Held is 1 after an active capture is ready
+in either held mode, 0 when not held or before capture. Recapture while Live
+(and the Freeze gate is not holding) is ignored.
 
 ## Controls
 
-- Freeze: click-only toggle, default Live/off; it lights as Frozen/on. The input
-  gate overrides the button. Uses the existing shared binary-button widget.
+- Freeze: three-way choice, default Live. Frozen holds the capture forever.
+  Decay holds it and fades magnitudes with the Decay slider. The face greys the
+  Decay slider (striped, still adjustable) in Live and Frozen, via
+  `NODE_GRAPH_FACE_INACTIVE_PARAMS`. A wired Freeze gate holds while high, in
+  the button's held mode; Live + high gate is Frozen.
 - Recapture: click-only action; each click increments a request counter, rather
-  than toggling an on/off state. Ignored while Live, like the trigger input.
+  than toggling an on/off state. Ignored while Live unless a wired Freeze gate
+  is holding.
 - FFT Size: 512, 1024, 2048, 4096 (default), 8192 or 16384 samples. Changing size
   remaps the held spectrum using measured phase-advance frequencies; it does not
   recapture the live input or silence.
@@ -38,13 +47,15 @@ there is no undocumented noise gate. Held is 1 after an active capture is ready,
   the live input; it does not take a new snapshot. 1 Hz eases about two-thirds of
   the way toward the live sound in one second. Silent input eventually fades the
   held sound. For hard periodic snapshots, use Recapture Rate.
-- Recapture Rate: Hz, default 0 (off), 0 to 20. While Frozen, automatically
-  requests a new capture this many times per second, the same as pressing
-  Recapture. The timer restarts when Freeze turns on. Requests wait for the next
-  FFT capture boundary and crossfade with Capture Blend; requests that arrive
-  during a blend combine into the next capture.
-- Decay: magnitude time constant in seconds; 0 means infinite sustain. Positive
-  values fade the stored spectrum. Recapture starts again from current input.
+- Recapture Rate: Hz, default 0 (off), 0 to 20. While held (Frozen or Decay),
+  automatically requests a new capture this many times per second, the same as
+  pressing Recapture. The timer restarts when a hold begins. Requests wait for
+  the next FFT capture boundary and crossfade with Capture Blend; requests that
+  arrive during a blend combine into the next capture.
+- Decay: T60 in seconds (time for held magnitudes to fall 60 dB), 0.05 to 60,
+  default 4, nonlinear time slider. Used only in Decay mode; 0 no longer means
+  infinite (Frozen is the infinite hold). Values below 0.05 are clamped to 0.05.
+  Recapture starts again from current input.
 - Diffusion: extra phase excursion, 0..100%, default 0. The captured phase advance
   always continues; diffusion optionally adds motion without a complex crossfade.
 - Stereo Spread: opposite-channel diffusion motion, default 100%. Requires
@@ -75,12 +86,15 @@ Invalid/non-finite signal state resets only this module. Held becomes zero.
 
 - `test_spectral_freeze.mjs`: 44.1/48/96 kHz; Live/dry latency, capture sustained
   after source silence, retained approximately 440 Hz pitch, stereo scaling,
-  one-sample Recapture, release, positive decay, silent capture, no memory growth
+  one-sample Recapture, release, Decay-mode T60 fade, silent capture, no memory growth
   and local non-finite recovery. All six sizes retain correct dry latency;
   held-tone pitch survives remapping, counted Recapture requests reach DSP,
   Capture Blend bounds the DC transition slope, Refresh follows live power,
   Recapture Rate fires hard captures at the requested times (and coalesces when
-  faster than the achievable capture rate).
+  faster than the achievable capture rate). Additional checks: monotonic decay
+  at the 0.05 s T60 minimum, smooth Frozen↔Decay switching with no recapture,
+  Live+high-gate holds as Frozen (Decay slider ignored), and Decay's face
+  inactive rule outside Decay mode.
 - `test_spectral_freeze_graph.mjs`: switch versus wired-gate override, stereo,
   Recapture, real Held output and continued synthesis match direct native processing.
 - `test_spectral_freeze_browser.mjs`: actual worklet capture/Held, continued sound

@@ -1698,6 +1698,12 @@ const NODE_GRAPH_FACE_INACTIVE_PARAMS = Object.freeze({
     drunk: { anyOf: [{ when: "depth", values: [0] }] },
     voices: { anyOf: [{ when: "depth", values: [0] }] },
   }),
+  spectralFreeze: Object.freeze({
+    // Decay only applies in Decay mode. Other held controls (Recapture, Recapture Rate, Refresh Rate,
+    // Capture Blend, Diffusion, Stereo Spread) still work when a wired Freeze gate holds with the
+    // button on Live (Live + high gate = Frozen), so they are not marked inactive for Live.
+    decaySeconds: { anyOf: [{ when: "freeze", values: [0, 1] }] },
+  }),
 });
 
 function nodeGraphModuleFaceDrawGl(batch, el, w, ox, oy, z) {

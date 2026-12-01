@@ -942,7 +942,7 @@ extern "C" double soemdsp_early_reflection_convolution_ready(int h);
 extern "C" double soemdsp_early_reflection_convolution_error(int h);
 extern "C" void soemdsp_spectral_freeze_destroy(int h);
 extern "C" double soemdsp_spectral_freeze_sample(int h, double l, double r, double gate, double recapture,
-  double decay, double diffusion, double spread, double mix, double rate);
+  double decay, double diffusion, double spread, double mix, double rate, double mode);
 extern "C" double soemdsp_spectral_freeze_right(int h);
 extern "C" double soemdsp_spectral_freeze_held(int h);
 extern "C" int soemdsp_spectral_freeze_configure(int h, int length, double blendMs, double refreshHz, double recaptureCount, double recaptureHz);
@@ -951,7 +951,7 @@ extern "C" void soemdsp_spectral_freeze_chain_out(int h, soemdsp::spectral::Spec
 extern "C" void soemdsp_spectral_freeze_chain_buffers(int h, float* block);
 extern "C" double soemdsp_spectral_freeze_chain_sample(int h, const soemdsp::spectral::SpecBus* inA, int chA,
   const soemdsp::spectral::SpecBus* inB, int chB, int f, double gate, double recapture, double decay, double diffusion, double spread,
-  double mix, double rate, int bypass);
+  double mix, double rate, int bypass, double mode);
 extern "C" void soemdsp_spectral_blur_destroy(int h);
 extern "C" double soemdsp_spectral_blur_sample(int h, double l, double r, double mix, double rate);
 extern "C" double soemdsp_spectral_blur_right(int h);
@@ -5429,7 +5429,7 @@ static void init_node_defaults(Node& n, int typeId) {
   if (typeId == kTypeSpectralFreeze) {
     init_control(n.stages, 4096, true); init_control(n.offsetMs, 20, false);
     init_control(n.width, 0, false); init_control(n.waveform, 0, true);
-    init_control(n.mode, 0, true); init_control(n.timeNumerator, 0, false);
+    init_control(n.mode, 0, true); init_control(n.timeNumerator, 4, false);
     init_control(n.diffusionAmount, 0, false); init_control(n.pan, 1, false);
     init_control(n.mix, 1, false);
     init_control(n.oversample, 4, true); // Overlap: 4x / 8x (the choice ids)
@@ -17151,14 +17151,17 @@ static void process_spectral_freeze(Circuit& g, Node& node, int frames) {
       control_audio(g, node.offsetMs, f), control_audio(g, node.width, f), control_audio(g, node.waveform, f),
       control_audio(g, node.lfoRate, f));
     soemdsp_spectral_freeze_set_overlap(node.nativeHandle, (int)control_audio(g, node.oversample, f));
-    const double gate = liveGate ? g.mixPhaseCv[f] : control_audio(g, node.mode, f), hit = liveCapture ? g.mixReset[f] : 0;
+    const double mode = control_audio(g, node.mode, f);
+    // Unwired: synthesize a 0/1 gate from the button so Frozen↔Decay is not a unipolar rise (no recapture).
+    // Wired: the CV holds while high, in the button's held mode; Live + high gate is Frozen.
+    const double gate = liveGate ? g.mixPhaseCv[f] : (mode >= 1 ? 1.0 : 0.0), hit = liveCapture ? g.mixReset[f] : 0;
     const double y = member
       ? soemdsp_spectral_freeze_chain_sample(node.nativeHandle, in.a, in.chA, in.b, in.chB, base + f, gate, hit,
           control_audio(g, node.timeNumerator, f), control_audio(g, node.diffusionAmount, f), control_audio(g, node.pan, f),
-          control_audio(g, node.mix, f), g.sampleRate, node.bypassed ? 1 : 0)
+          control_audio(g, node.mix, f), g.sampleRate, node.bypassed ? 1 : 0, mode)
       : soemdsp_spectral_freeze_sample(node.nativeHandle, a, b, gate, hit, control_audio(g, node.timeNumerator, f),
           control_audio(g, node.diffusionAmount, f), control_audio(g, node.pan, f),
-          bypassedHead ? 0.0 : control_audio(g, node.mix, f), g.sampleRate);
+          bypassedHead ? 0.0 : control_audio(g, node.mix, f), g.sampleRate, mode);
     const double yr = soemdsp_spectral_freeze_right(node.nativeHandle);
     node.buf[kPortMono][f] = stereo_route_out(route.outMono, y, y, yr);
     node.buf[kPortLeft][f] = stereo_route_out(route.outLeft, y, y, yr);

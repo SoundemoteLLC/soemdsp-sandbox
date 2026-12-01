@@ -6,11 +6,20 @@ assert.equal(latency, 4096);
 const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(x.memory.buffer,
   x.soemdsp_spectral_freeze_metadata_json(), x.soemdsp_spectral_freeze_metadata_json_size())));
 assert.ok(meta.parameters.every(p => p.tooltip));
+assert.equal(x.soemdsp_spectral_freeze_version(), 6);
+const freezeParam = meta.parameters.find(p => p.key === 'freeze');
+assert.deepEqual(freezeParam.choices, ['Live', 'Frozen', 'Decay']);
+assert.equal(freezeParam.max, '2');
+const decayParam = meta.parameters.find(p => p.key === 'decaySeconds');
+assert.equal(decayParam.min, '0.05');
+assert.equal(decayParam.defaultValue, '4');
+assert.equal(decayParam.max, '60');
+assert.match(decayParam.tooltip, /T60/);
 function render(h, n, rate, input, control) {
   const out = [new Float64Array(n), new Float64Array(n)];
   for (let i = 0; i < n; ++i) {
-    const [l, r] = input(i), [gate, capture, decay, diffusion, spread, mix] = control(i);
-    out[0][i] = x.soemdsp_spectral_freeze_sample(h, l, r, gate, capture, decay, diffusion, spread, mix, rate);
+    const [l, r] = input(i), [gate, capture, decay, diffusion, spread, mix, mode = 0] = control(i);
+    out[0][i] = x.soemdsp_spectral_freeze_sample(h, l, r, gate, capture, decay, diffusion, spread, mix, rate, mode);
     out[1][i] = x.soemdsp_spectral_freeze_right(h);
     assert.ok(Number.isFinite(out[0][i]) && Number.isFinite(out[1][i]));
   }
@@ -74,8 +83,9 @@ for (const sr of [44100, 48000, 96000]) {
   assert.ok(Math.abs(pitch(flat[0], sr, sr * 2, sr * 3) - 220) < 3, 'a flat Freeze gate above 0 stays on the first capture');
   x.soemdsp_spectral_freeze_reset(h);
   const decay = render(h, sr * 3, sr, i => [i < sr / 2 ? 0.1 * Math.sin(i * 0.13) : 0, 0],
-    i => [i >= sr / 4 ? 1 : 0, 0, 0.5, 0, 0, 1]);
-  assert.ok(energy(decay[0], sr * 2, sr * 3) < energy(decay[0], sr, sr * 2) * 0.05, 'positive decay releases held magnitudes');
+    i => [i >= sr / 4 ? 1 : 0, 0, 2, 0, 0, 1, 2]);
+  assert.ok(energy(decay[0], sr * 2, sr * 3) < energy(decay[0], sr, sr * 2) * 0.05, 'Decay mode T60 releases held magnitudes');
+  assert.equal(x.soemdsp_spectral_freeze_held(h), 1, 'Held reports Decay mode');
   x.soemdsp_spectral_freeze_reset(h);
   const silence = render(h, 20000, sr, () => [0, 0], () => [1, 0, 0, 1, 1, 1]);
   assert.equal(energy(silence[0], 0, 20000) + energy(silence[1], 0, 20000), 0);
@@ -213,3 +223,148 @@ for (const sr of [44100,48000,96000]) {
   console.log('Recapture Rate: 2 Hz lands on hop boundaries, 0 stays quiet, 20 Hz coalesces, Freeze re-engage resets the timer.');
 }
 console.log('All FFT sizes/latencies, held-spectrum remapping, UI Recapture counts, Capture Blend and real-Hz Refresh pass.');
+
+// T60 at the slider minimum, Frozen↔Decay continuity, Live+high-gate = Frozen, and face inactive rules.
+{
+  // Capture first in Frozen so the hold is at full level, then switch to Decay at 0.05 s T60.
+  // Engaging Decay immediately would fade during the FFT warm-up, leaving nothing to measure.
+  const sr = 48000, fft = 4096, hop = fft / 4;
+  const tone = (i) => {
+    const v = 0.2 * Math.sin(2 * Math.PI * 440 * i / sr);
+    return [v, 0];
+  };
+  const h = x.soemdsp_spectral_freeze_create();
+  assert.equal(x.soemdsp_spectral_freeze_configure(h, fft, 0, 0, 0, 0), 0);
+  const engage = fft + hop;
+  let heldAt = -1;
+  let i = 0;
+  const warmLimit = engage + fft + hop * 8;
+  for (; i < warmLimit; ++i) {
+    const [l, r] = tone(i);
+    x.soemdsp_spectral_freeze_sample(h, l, r, i >= engage ? 1 : 0, 0, 0.05, 0, 0, 1, sr, 1);
+    if (heldAt < 0 && x.soemdsp_spectral_freeze_held(h) === 1) heldAt = i;
+    if (heldAt >= 0 && i >= heldAt + hop * 2) break;
+  }
+  assert.ok(heldAt > 0, 'Frozen hold is ready before the min-T60 switch');
+  const captures = x.soemdsp_spectral_freeze_capture_count(h);
+  const switchAt = i + 1;
+  // Decay is applied per analysis hop and heard through 4x OLA, so a 0.05 s T60
+  // needs about one FFT window (4096 samples) to show up fully in the output.
+  const hops = 8, tail = hop * hops;
+  const y = new Float64Array(tail);
+  for (let k = 0; k < tail; ++k, ++i) {
+    const [l, r] = tone(i);
+    y[k] = x.soemdsp_spectral_freeze_sample(h, l, r, 1, 0, 0.05, 0, 0, 1, sr, 2);
+  }
+  assert.equal(x.soemdsp_spectral_freeze_held(h), 1, 'Decay at min T60 stays Held after the fade');
+  assert.equal(x.soemdsp_spectral_freeze_capture_count(h), captures, 'min T60 switch does not recapture');
+  const hopEnergy = [];
+  for (let w = 0; w < hops; ++w) hopEnergy.push(energy(y, w * hop, (w + 1) * hop));
+  assert.ok(hopEnergy[0] > 1, `min T60 first hop has energy ${hopEnergy[0]}`);
+  for (let w = 1; w < hops; ++w) {
+    assert.ok(hopEnergy[w] <= hopEnergy[w - 1] + 1e-9, `min T60 not monotonic at hop ${w}: ${hopEnergy}`);
+  }
+  assert.ok(hopEnergy[hops - 1] < hopEnergy[0] * 0.05, `min T60 should be far down after one window: ${hopEnergy}`);
+  x.soemdsp_spectral_freeze_destroy(h);
+  console.log(`monotonic T60 0.05 s hop energies ${hopEnergy.map(e => e.toExponential(2)).join(', ')}`);
+}
+{
+  const sr = 48000, fft = 4096, hop = fft / 4, t60 = 0.5;
+  const tone = (i) => {
+    const v = 0.15 * Math.sin(2 * Math.PI * 440 * i / sr);
+    return [v, 0];
+  };
+  const h = x.soemdsp_spectral_freeze_create();
+  assert.equal(x.soemdsp_spectral_freeze_configure(h, fft, 20, 0, 0, 0), 0);
+  const engage = fft + hop;
+  const switchAt = engage + Math.floor(sr * 0.4);
+  const n = switchAt + Math.floor(sr * 0.6);
+  const y = new Float64Array(n);
+  let capturesAtSwitch = 0;
+  for (let i = 0; i < n; ++i) {
+    const [l, r] = tone(i);
+    const gate = i >= engage ? 1 : 0;
+    const mode = i >= switchAt ? 2 : 1;
+    y[i] = x.soemdsp_spectral_freeze_sample(h, l, r, gate, 0, t60, 0, 0, 1, sr, mode);
+    if (i === switchAt) capturesAtSwitch = x.soemdsp_spectral_freeze_capture_count(h);
+  }
+  assert.equal(x.soemdsp_spectral_freeze_capture_count(h), capturesAtSwitch, 'Frozen→Decay does not recapture');
+  const eBefore = energy(y, switchAt - hop, switchAt);
+  const eAfter = energy(y, switchAt, switchAt + hop);
+  // The first hop barely moves (OLA); a jump would be a collapse or a recapture spike.
+  assert.ok(eBefore > 1e-6 && eAfter / eBefore > 0.85 && eAfter / eBefore <= 1.02,
+    `Frozen→Decay starts from the current level (ratio ${eAfter / eBefore}), not a jump`);
+  const eLater = energy(y, switchAt + Math.floor(sr * 0.4), switchAt + Math.floor(sr * 0.5));
+  assert.ok(eLater < eAfter * 0.5, 'Decay continues after the Frozen→Decay switch');
+  // Mid-fade Decay→Frozen should hold the already-decayed level (after OLA flushes).
+  x.soemdsp_spectral_freeze_reset(h);
+  assert.equal(x.soemdsp_spectral_freeze_configure(h, fft, 0, 0, 0, 0), 0);
+  let heldAt = -1;
+  let i = 0;
+  for (; i < engage + fft + hop * 8; ++i) {
+    const [l, r] = tone(i);
+    x.soemdsp_spectral_freeze_sample(h, l, r, i >= engage ? 1 : 0, 0, t60, 0, 0, 1, sr, 1);
+    if (heldAt < 0 && x.soemdsp_spectral_freeze_held(h) === 1) heldAt = i;
+    if (heldAt >= 0 && i >= heldAt + hop * 2) break;
+  }
+  assert.ok(heldAt > 0, 'Frozen hold is ready before Decay→Frozen');
+  const decayFor = Math.floor(sr * 0.15);
+  const decayFrom = i + 1;
+  const holdFrom = decayFrom + decayFor;
+  const n2 = holdFrom + fft + hop * 5;
+  const y2 = new Float64Array(n2);
+  let capturesAtHold = 0;
+  for (i = 0; i < n2; ++i) {
+    const [l, r] = tone(i);
+    const gate = i >= engage ? 1 : 0;
+    const mode = i < decayFrom ? 1 : i < holdFrom ? 2 : 1;
+    y2[i] = x.soemdsp_spectral_freeze_sample(h, l, r, gate, 0, t60, 0, 0, 1, sr, mode);
+    if (i === holdFrom) capturesAtHold = x.soemdsp_spectral_freeze_capture_count(h);
+  }
+  assert.equal(x.soemdsp_spectral_freeze_capture_count(h), capturesAtHold, 'Decay→Frozen does not recapture');
+  const eBeforeDecay = energy(y2, decayFrom - hop, decayFrom);
+  const eFade = energy(y2, holdFrom - hop, holdFrom);
+  const flush = holdFrom + fft;  // one analysis window of OLA after the freeze
+  const eHeld1 = energy(y2, flush, flush + hop);
+  const eHeld2 = energy(y2, flush + hop * 4, flush + hop * 5);
+  assert.ok(eFade > 1e-4 && eFade < eBeforeDecay * 0.9, `Decay should have started before the freeze (${eBeforeDecay} → ${eFade})`);
+  assert.ok(eHeld1 > 1e-4 && Math.abs(eHeld2 / eHeld1 - 1) < 0.08, `Decay→Frozen holds the current level (${eHeld1}, ${eHeld2})`);
+  assert.ok(eHeld1 < eBeforeDecay * 0.9, 'Decay→Frozen does not jump back up to the pre-decay level');
+  x.soemdsp_spectral_freeze_destroy(h);
+  console.log(`Frozen↔Decay continuity: drop ratio ${(eAfter / eBefore).toFixed(3)}, then hold ratio ${(eHeld2 / eHeld1).toFixed(3)}`);
+}
+{
+  // Live + high gate is Frozen: a finite Decay slider must not fade.
+  const sr = 48000, h = x.soemdsp_spectral_freeze_create();
+  assert.equal(x.soemdsp_spectral_freeze_configure(h, 4096, 20, 0, 0, 0), 0);
+  const out = render(h, sr * 3, sr, i => {
+    const v = i < sr / 2 ? 0.1 * Math.sin(2 * Math.PI * 440.1 * i / sr) : 0;
+    return [v, 0];
+  }, i => [i >= sr / 4 ? 1 : 0, 0, 0.05, 0, 0, 1, 0]);
+  assert.equal(x.soemdsp_spectral_freeze_held(h), 1, 'Live + high gate reports Held (Frozen)');
+  const e1 = energy(out[0], sr, sr * 2), e2 = energy(out[0], sr * 2, sr * 3);
+  assert.ok(e1 > 0.01 && Math.abs(e2 / e1 - 1) < 0.05, 'Live + high gate ignores Decay and holds forever');
+  x.soemdsp_spectral_freeze_destroy(h);
+}
+{
+  const src = fs.readFileSync(new URL('../public/node-graph-module-face.js', import.meta.url), 'utf8');
+  const m = src.match(/const NODE_GRAPH_FACE_INACTIVE_PARAMS = Object\.freeze\(\{[\s\S]*?\n\}\);/);
+  assert.ok(m, 'NODE_GRAPH_FACE_INACTIVE_PARAMS is present');
+  const table = Function(`"use strict"; return ${m[0]
+    .replace('const NODE_GRAPH_FACE_INACTIVE_PARAMS = ', '')
+    .replace(/Object\.freeze\(/g, '(')};`)();
+  const inactive = (type, param, settings) => {
+    const rules = table[type]?.[param];
+    if (!rules) return false;
+    return rules.anyOf.some((rule) => rule.values.includes(settings[rule.when]));
+  };
+  assert.equal(inactive('spectralFreeze', 'decaySeconds', { freeze: 0 }), true);
+  assert.equal(inactive('spectralFreeze', 'decaySeconds', { freeze: 1 }), true);
+  assert.equal(inactive('spectralFreeze', 'decaySeconds', { freeze: 2 }), false);
+  for (const param of ['recapture', 'recaptureHz', 'refreshHz', 'captureBlendMs', 'diffusion', 'stereoSpread', 'mix']) {
+    assert.equal(inactive('spectralFreeze', param, { freeze: 0 }), false, `${param} stays enabled in Live (wired gate can hold)`);
+    assert.equal(inactive('spectralFreeze', param, { freeze: 1 }), false);
+    assert.equal(inactive('spectralFreeze', param, { freeze: 2 }), false);
+  }
+  console.log('Face inactive: Decay is striped in Live and Frozen, enabled in Decay; other held controls stay available.');
+}
