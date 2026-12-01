@@ -4,6 +4,12 @@ This is the shared list of bugs Argi has reported, kept here for every bot and h
 
 ## Open
 
+### Restored view drifts away after a page refresh
+
+- **Reported:** 2026-12-01
+- **Symptoms:** After refreshing the page, the saved view (pan and zoom of the node graph) is restored, but then moves away from where it was. It does not stay put.
+- **Notes:** Something runs after the restore and overrides it: a fit or center on load, the startup zoom and readiness logic (see the earlier startup zoom race fix), a resize or devicePixelRatio handler, a late layout or font load refit, or a save that happened before the restore. Check the boot and readiness commits `72c180fc` and `f5d9f05f` too.
+
 ### Wire drop target flickers on the outer half of a collapsed IO circle — FIXED
 
 - **Reported:** 2026-11-29, by Argi
