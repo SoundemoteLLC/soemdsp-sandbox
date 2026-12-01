@@ -193,6 +193,9 @@ if (typeof document !== "undefined") {
     const live = nodeGraphMvp?.live;
     const context = live?.context || live?.gestureContext;
     if (context?.state === "suspended") nodeGraphTouchGestureUnlockAudio();
+    if (typeof nodeGraphAudioPlayerRestoreOnGesture === "function") {
+      nodeGraphAudioPlayerRestoreOnGesture();
+    }
   };
   document.addEventListener("pointerdown", resumeSuspendedNodeGraphAudio, true);
   document.addEventListener("keydown", resumeSuspendedNodeGraphAudio, true);

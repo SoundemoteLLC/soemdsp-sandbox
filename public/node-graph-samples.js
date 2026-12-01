@@ -1273,7 +1273,7 @@ async function loadNodeGraphSampleForNode(nodeId, file, options = {}) {
     const rel = String(file.webkitRelativePath || "").replace(/\\/g, "/");
     return attachNodeGraphDecodedSampleToNode(nodeId, decoded, {
       file,
-      fileKey: nodeGraphSampleFileKeyFromFile(file),
+      fileKey: String(options.fileKey || "").trim() || nodeGraphSampleFileKeyFromFile(file),
       sourceName: file.name || "Sample",
       sourcePath: String(options.sourcePath || rel || file.name || "").trim(),
     }, options);
@@ -1288,7 +1288,7 @@ async function loadNodeGraphSampleForNode(nodeId, file, options = {}) {
       const rel = String(file.webkitRelativePath || "").replace(/\\/g, "/");
       return loadNodeGraphSampleDataUrlForNode(nodeId, transcoded.dataUrl, transcoded.name || file.name || "Sample", {
         file,
-        fileKey: nodeGraphSampleFileKeyFromFile(file),
+        fileKey: String(options.fileKey || "").trim() || nodeGraphSampleFileKeyFromFile(file),
         sourceName: file.name || "Sample",
         sourcePath: String(options.sourcePath || rel || file.name || "").trim(),
         ...options,

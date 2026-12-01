@@ -1255,7 +1255,13 @@ async function nodeGraphAudioPlayerCachePut(key, file) {
     const writable = await handle.createWritable();
     await writable.write(file);
     await writable.close();
-    meta2[k] = { size, name: String(file.name || ""), type: String(file.type || ""), last: Date.now() };
+    meta2[k] = {
+      size,
+      name: String(file.name || ""),
+      type: String(file.type || ""),
+      last: Date.now(),
+      lastModified: Math.max(0, Math.round(nodeGraphFiniteNumber(file.lastModified))),
+    };
     nodeGraphAudioPlayerCacheSaveMeta(meta2);
   } catch (error) {
     nodeGraphAudioPlayerLog("INFO", "music cache write skipped", { error: String(error?.message || error || "") });
@@ -1313,6 +1319,25 @@ async function nodeGraphAudioPlayerHandleFile(key, { ask = true } = {}) {
   } catch (_e) { return null; }
 }
 
+/** lastModified stored with the cache entry, or parsed from a name:size:stamp fileKey. */
+function nodeGraphAudioPlayerCacheLastModified(key, metaEntry, file) {
+  const fromMeta = Math.max(0, Math.round(nodeGraphFiniteNumber(metaEntry?.lastModified)));
+  if (fromMeta > 0) return fromMeta;
+  const parts = String(key || "").split(":");
+  if (parts.length >= 3) {
+    const stamp = Math.max(0, Math.round(nodeGraphFiniteNumber(parts[parts.length - 1])));
+    if (stamp > 0) return stamp;
+  }
+  return Math.max(0, Math.round(nodeGraphFiniteNumber(file?.lastModified)));
+}
+
+function nodeGraphAudioPlayerCacheFile(key, blob, metaEntry) {
+  const lastModified = nodeGraphAudioPlayerCacheLastModified(key, metaEntry, blob);
+  const opts = { type: String(metaEntry?.type || blob?.type || "") };
+  if (lastModified > 0) opts.lastModified = lastModified;
+  return new File([blob], String(metaEntry?.name || "track"), opts);
+}
+
 /** The cached file for a fileKey, or null. */
 async function nodeGraphAudioPlayerCacheGet(key) {
   const k = String(key || "");
@@ -1325,8 +1350,12 @@ async function nodeGraphAudioPlayerCacheGet(key) {
     const blob = await handle.getFile();
     if (!(blob.size > 0)) return null;
     meta[k].last = Date.now();
+    if (!meta[k].lastModified) {
+      const stamp = nodeGraphAudioPlayerCacheLastModified(k, meta[k], blob);
+      if (stamp > 0) meta[k].lastModified = stamp;
+    }
     nodeGraphAudioPlayerCacheSaveMeta(meta);
-    return new File([blob], meta[k].name || "track", { type: meta[k].type || blob.type || "" });
+    return nodeGraphAudioPlayerCacheFile(k, blob, meta[k]);
   } catch (_e) {
     delete meta[k];
     nodeGraphAudioPlayerCacheSaveMeta(meta);
@@ -1377,7 +1406,7 @@ async function nodeGraphAudioPlayerLibraryEnsureItemLoaded(nodeId, item) {
     fileBytes: Math.max(0, Math.round(nodeGraphFiniteNumber(file?.size))),
   });
   if (file && typeof loadNodeGraphSampleForNode === "function") {
-    if (source === "store" && item.fileKey) {
+    if ((source === "store" || source === "handle" || source === "cache") && item.fileKey) {
       nodeGraphAudioPlayerCachePut(item.fileKey, file).catch(() => {});
       const handle = nodeGraphAudioPlayerFileHandles.get(file);
       if (handle) nodeGraphAudioPlayerHandlePut(item.fileKey, handle).catch(() => {});
@@ -1387,6 +1416,7 @@ async function nodeGraphAudioPlayerLibraryEnsureItemLoaded(nodeId, item) {
       livePlan: true,
       persist: false,
       record: false,
+      fileKey: item.fileKey || nodeGraphAudioPlayerLibraryFileKey(file),
       sourcePath: path || item.name || "",
       syncDisplay: true,
     });
@@ -1877,54 +1907,106 @@ async function nodeGraphAudioPlayerLibraryToggleDive(nodeId) {
 // since Chrome needs one to grant access.
 const nodeGraphAudioPlayerRestored = new Set();
 const nodeGraphAudioPlayerRestoreDone = new Set();
+const nodeGraphAudioPlayerRestorePending = new Set();
 let nodeGraphAudioPlayerRestoreWindowOpen = true;
+let nodeGraphAudioPlayerRestoreGestureBusy = false;
 
 /** True while a node's track may still come back from the cache after boot. */
 function nodeGraphAudioPlayerRestoreBusy(nodeId) {
-  return nodeGraphAudioPlayerRestoreWindowOpen && !nodeGraphAudioPlayerRestoreDone.has(String(nodeId || ""));
+  const id = String(nodeId || '');
+  if (nodeGraphAudioPlayerRestorePending.has(id)) return true;
+  return nodeGraphAudioPlayerRestoreWindowOpen && !nodeGraphAudioPlayerRestoreDone.has(id);
 }
 async function nodeGraphAudioPlayerRestoreFromCache() {
-  const nodes = (typeof nodeGraphMvp === "object" && nodeGraphMvp?.patch?.nodes) || [];
+  const nodes = (typeof nodeGraphMvp === 'object' && nodeGraphMvp?.patch?.nodes) || [];
   for (const node of nodes) {
-    if (node?.type !== "audioPlayer" || nodeGraphAudioPlayerRestored.has(node.id)) continue;
-    const pl = typeof nodeGraphAudioPlayerPlaylistForNode === "function" ? nodeGraphAudioPlayerPlaylistForNode(node.id) : null;
+    if (node?.type !== 'audioPlayer' || nodeGraphAudioPlayerRestored.has(node.id)) continue;
+    const pl = typeof nodeGraphAudioPlayerPlaylistForNode === 'function' ? nodeGraphAudioPlayerPlaylistForNode(node.id) : null;
     const item = pl?.items?.[pl.index || 0];
-    if (!item?.fileKey) { nodeGraphAudioPlayerRestoreDone.add(String(node.id)); continue; }
-    nodeGraphAudioPlayerRestored.add(node.id);
+    const nodeId = String(node.id || '');
+    if (!item?.fileKey) { nodeGraphAudioPlayerRestoreDone.add(nodeId); continue; }
     if (nodeGraphAudioPlayerLibraryFindBufferForItem(item) || nodeGraphAudioPlayerLibraryFindFileForItem(item)) {
-      nodeGraphAudioPlayerRestoreDone.add(String(node.id));
+      nodeGraphAudioPlayerRestored.add(node.id);
+      nodeGraphAudioPlayerRestoreDone.add(nodeId);
+      nodeGraphAudioPlayerRestorePending.delete(nodeId);
       continue;
     }
-    const file = await nodeGraphAudioPlayerCacheGet(item.fileKey);
-    if (!file) { nodeGraphAudioPlayerRestoreDone.add(String(node.id)); continue; }
+    let file = await nodeGraphAudioPlayerCacheGet(item.fileKey);
+    let source = 'cache';
+    if (!file && typeof nodeGraphAudioPlayerHandleFile === 'function') {
+      file = await nodeGraphAudioPlayerHandleFile(item.fileKey, { ask: false });
+      if (file) source = 'handle';
+    }
+    if (!file) {
+      nodeGraphAudioPlayerRestorePending.add(nodeId);
+      continue;
+    }
     nodeGraphAudioPlayerLibraryFiles().set(String(item.fileKey), file);
     try {
       const id = await nodeGraphAudioPlayerLibraryEnsureItemLoaded(node.id, item);
       if (id) item.sampleId = id;
-      nodeGraphAudioPlayerLog("INFO", "restored from cache after refresh", { nodeId: node.id, name: item.name || "" });
+      nodeGraphAudioPlayerLog('INFO', 'restored after refresh', { nodeId: node.id, name: item.name || '', source });
+      nodeGraphAudioPlayerRestored.add(node.id);
+      nodeGraphAudioPlayerRestoreDone.add(nodeId);
+      nodeGraphAudioPlayerRestorePending.delete(nodeId);
     } catch (error) {
-      nodeGraphAudioPlayerLog("INFO", "cache restore failed", { nodeId: node.id, error: String(error?.message || error || "") });
+      nodeGraphAudioPlayerLog('INFO', 'cache restore failed', { nodeId: node.id, error: String(error?.message || error || '') });
+      nodeGraphAudioPlayerRestorePending.add(nodeId);
     }
-    nodeGraphAudioPlayerRestoreDone.add(String(node.id));
+  }
+}
+
+/** First click or key after refresh: ask for a remembered file handle if the cache missed. */
+async function nodeGraphAudioPlayerRestoreOnGesture() {
+  if (nodeGraphAudioPlayerRestoreGestureBusy || !nodeGraphAudioPlayerRestorePending.size) return;
+  nodeGraphAudioPlayerRestoreGestureBusy = true;
+  const ids = [...nodeGraphAudioPlayerRestorePending];
+  nodeGraphAudioPlayerRestorePending.clear();
+  try {
+    for (const nodeId of ids) {
+      const node = typeof nodeGraphPatchNode === 'function' ? nodeGraphPatchNode(nodeId) : null;
+      if (!node || node.type !== 'audioPlayer' || nodeGraphAudioPlayerRestored.has(node.id)) continue;
+      const pl = typeof nodeGraphAudioPlayerPlaylistForNode === 'function' ? nodeGraphAudioPlayerPlaylistForNode(node.id) : null;
+      const item = pl?.items?.[pl.index || 0];
+      if (!item?.fileKey) {
+        nodeGraphAudioPlayerRestoreDone.add(String(nodeId));
+        continue;
+      }
+      try {
+        const id = await nodeGraphAudioPlayerLibraryEnsureItemLoaded(node.id, item);
+        if (id) {
+          item.sampleId = id;
+          nodeGraphAudioPlayerLog('INFO', 'restored on gesture', { nodeId: node.id, name: item.name || '' });
+          nodeGraphAudioPlayerRestored.add(node.id);
+          nodeGraphAudioPlayerRestoreDone.add(String(nodeId));
+        } else {
+          nodeGraphAudioPlayerRestorePending.add(String(nodeId));
+        }
+      } catch (error) {
+        nodeGraphAudioPlayerLog('INFO', 'gesture restore failed', { nodeId: node.id, error: String(error?.message || error || '') });
+      }
+    }
+  } finally {
+    nodeGraphAudioPlayerRestoreGestureBusy = false;
   }
 }
 // no-poll-1: restore when a patch is committed (boot, load, undo) instead of
 // polling every 2 s; the restore window still closes after 62 s.
-if (typeof window !== "undefined") {
+if (typeof window !== 'undefined') {
   const tryRestore = () => {
-    if (!nodeGraphAudioPlayerRestoreWindowOpen) return;
-    if (typeof nodeGraphMvp === "object" && nodeGraphMvp?.patch?.nodes?.length) {
+    if (!nodeGraphAudioPlayerRestoreWindowOpen && !nodeGraphAudioPlayerRestorePending.size) return;
+    if (typeof nodeGraphMvp === 'object' && nodeGraphMvp?.patch?.nodes?.length) {
       nodeGraphAudioPlayerRestoreFromCache().catch(() => {});
     }
   };
   // patch-core loads later: queue the listener for it (it stays, and does
   // nothing once the window has closed).
-  if (typeof addNodeGraphPatchCommitListener === "function") {
+  if (typeof addNodeGraphPatchCommitListener === 'function') {
     addNodeGraphPatchCommitListener(tryRestore);
   } else {
     (globalThis.__nodeGraphPatchCommitPending ||= []).push(tryRestore);
   }
-  window.addEventListener("nodeSandboxInterfaceReady", tryRestore, { once: true });
+  window.addEventListener('nodeSandboxInterfaceReady', tryRestore, { once: true });
   window.setTimeout(tryRestore, 0);
   window.setTimeout(() => {
     nodeGraphAudioPlayerRestoreWindowOpen = false;
