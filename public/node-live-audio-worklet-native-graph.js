@@ -311,6 +311,7 @@ NodeLiveAudioProcessor.NATIVE_GRAPH_TYPE_IDS = Object.freeze({
   spectralContrast: 270,
   spectralGate: 271,
   spectralNotcher: 297,
+  spectralReverb: 298,
 });
 
 // Param IDs — keep in sync with graph_engine.cpp kParam*.
@@ -743,6 +744,12 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphParamId = function mapNativeGraph
     const ids={fftSize:22,hopMode:21,baseDelayMs:55,spreadMs:31,pivotHz:10,curve:13,feedback:50,mix:40,feedbackTiltDb:30,crossfeed:1};
     if (Object.prototype.hasOwnProperty.call(ids,k)) return ids[k];
   }
+  if (t === "spectralReverb") {
+    const ids = { fftSize: P.NATIVE_GRAPH_PARAM_STAGES, hopMode: P.NATIVE_GRAPH_PARAM_MODE, hold: P.NATIVE_GRAPH_PARAM_WAVEFORM,
+      decaySeconds: P.NATIVE_GRAPH_PARAM_TIME_NUMERATOR, damping: P.NATIVE_GRAPH_PARAM_FEEDBACK, dampingHz: P.NATIVE_GRAPH_PARAM_FREQUENCY,
+      preDelayMs: P.NATIVE_GRAPH_PARAM_OFFSET_MS, buildMs: P.NATIVE_GRAPH_PARAM_WIDTH, width: P.NATIVE_GRAPH_PARAM_PAN, mix: P.NATIVE_GRAPH_PARAM_MIX };
+    if (Object.prototype.hasOwnProperty.call(ids, k)) return ids[k];
+  }
   if (t === "earlyReflectionConvolution") {
     const ids = { roomWidth:31, roomDepth:43, roomHeight:41, sourceX:70, sourceY:71, sourceZ:30,
       listenerX:80, listenerY:81, listenerZ:82, absorption:20, dampingHz:10, earDistance:1, reflectionOrder:22, mix:40,
@@ -793,9 +800,6 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphParamId = function mapNativeGraph
     if (k === "endCutoffHz") return P.NATIVE_GRAPH_PARAM_WIDTH;
     if (k === "startCutoffHz") return P.NATIVE_GRAPH_PARAM_CENTER;
     if (k === "decorrelate") return P.NATIVE_GRAPH_PARAM_DIFFUSION_AMOUNT;
-    if (k === "tailLevel") return P.NATIVE_GRAPH_PARAM_LEVEL;
-    if (k === "tailDecay") return P.NATIVE_GRAPH_PARAM_TIME_DENOMINATOR;
-    if (k === "tailDamping") return P.NATIVE_GRAPH_PARAM_FEEDBACK;
     if (k === "seed") return P.NATIVE_GRAPH_PARAM_SEED;
     if (k === "mix") return P.NATIVE_GRAPH_PARAM_MIX;
   }
@@ -6435,6 +6439,15 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       }
       continue;
     }
+    if (type === "spectralReverb") {
+      push("fftSize", P.NATIVE_GRAPH_PARAM_STAGES, disc("fftSize", 2048));
+      push("hopMode", P.NATIVE_GRAPH_PARAM_MODE, disc("hopMode", 4));
+      push("hold", P.NATIVE_GRAPH_PARAM_WAVEFORM, disc("hold", 0));
+      for (const [key, value] of Object.entries({ decaySeconds: 4, damping: .6, dampingHz: 2500, preDelayMs: 20, buildMs: 60, width: 1, mix: .4 })) {
+        push(key, this.mapNativeGraphParamId(type, key), cont(key, value));
+      }
+      continue;
+    }
     if (type === "earlyReflectionConvolution") {
       for (const [key, value] of Object.entries({ roomWidth:4, roomDepth:5, roomHeight:2.5, sourceX:.3, sourceY:.3,
         sourceZ:.5, listenerX:.6, listenerY:.7, listenerZ:.5, absorption:.6, dampingHz:12000, earDistance:.18, mix:.35,
@@ -6569,9 +6582,6 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       push("endCutoffHz", P.NATIVE_GRAPH_PARAM_WIDTH, cont("endCutoffHz", 120));
       push("startCutoffHz", P.NATIVE_GRAPH_PARAM_CENTER, cont("startCutoffHz", 1500));
       push("decorrelate", P.NATIVE_GRAPH_PARAM_DIFFUSION_AMOUNT, cont("decorrelate", 1));
-      push("tailLevel", P.NATIVE_GRAPH_PARAM_LEVEL, cont("tailLevel", 0));
-      push("tailDecay", P.NATIVE_GRAPH_PARAM_TIME_DENOMINATOR, cont("tailDecay", 4));
-      push("tailDamping", P.NATIVE_GRAPH_PARAM_FEEDBACK, cont("tailDamping", 0.45));
       push("seed", P.NATIVE_GRAPH_PARAM_SEED, disc("seed", 1));
       push("mix", P.NATIVE_GRAPH_PARAM_MIX, cont("mix", 0.5));
       continue;

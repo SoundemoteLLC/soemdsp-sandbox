@@ -1146,6 +1146,11 @@ const nodeGraphModuleStoreCatalog = Object.freeze({
     description: "Native stereo STFT delay with frequency-dependent timing, signed spread, pivot, curve and feedback. FFT Size sets the time/frequency resolution and processing latency.",
     notes: ["spectral", "STFT", "delay", "echo", "feedback", "dispersion", "native"],
   },
+  spectralReverb: {
+    category: "spectral", label: "Spectral Reverb",
+    description: "Native STFT reverb with no feedback delay network: each band's energy builds up and decays on its own (Decay, with Damping shortening the highs inside the decay) and comes back with fresh random phase as a diffuse wash. Hold, Pre-Delay, Build (swell) and Width. Processing delay follows FFT Size; CPU does not grow with Decay.",
+    notes: ["spectral", "STFT", "reverb", "tail", "diffuse", "hold", "ambient", "native"],
+  },
   spectralBlur: {
     category: "spectral", label: "Spectral Cloud",
     description: "Native STFT cloud: every partial blooms into a soft, diffuse band Fuzz cents wide, centred on its pitch (no detune, no vibrato), with Grain, Voices and its own stereo (Stereo Spread, Mono Bass). Processing delay follows FFT Size.",
@@ -1186,7 +1191,7 @@ const nodeGraphModuleStoreCatalog = Object.freeze({
   noiseConvReverb: {
     browserEmoji: "🌊",
     category: "space",
-    description: "Reverb from a generated, shaped noise impulse response and zero-latency partitioned convolution. Length and Amp Shape set the decay, Start/End Cutoff colour the impulse, and an optional no-feedback spectral tail (off by default) can continue as a long diffuse wash whose cost does not grow with decay time.",
+    description: "Reverb from a generated, shaped noise impulse response and zero-latency partitioned convolution. Length and Amp Shape set the decay, Spectral Shape and Start / End Cutoff colour the tail, and Decorrelate spreads L/R.",
     label: "Noise Convolution Reverb",
     notes: ["reverb", "convolution", "noise ir", "partitioned convolution", "space", "native"],
   },
@@ -4014,6 +4019,10 @@ const nodeGraphJsSourceEntriesByType = Object.freeze({
   spectralDelay: {
     source: "native_modules/spectral_delay/spectral_delay.cpp",
     sourceUrl: "https://github.com/SoundemoteLLC/soemdsp-sandbox/blob/master/native_modules/spectral_delay/spectral_delay.cpp",
+  },
+  spectralReverb: {
+    source: "native_modules/spectral_reverb/spectral_reverb.cpp",
+    sourceUrl: "https://github.com/SoundemoteLLC/soemdsp-sandbox/blob/master/native_modules/spectral_reverb/spectral_reverb.cpp",
   },
   spectralCrossSynthesis: {
     source: "native_modules/spectral_cross_synthesis/spectral_cross_synthesis.cpp",

@@ -289,6 +289,7 @@ const NODE_GRAPH_BYPASS_TYPE_OVERRIDES = Object.freeze({
   spectralSmear: "pass",
   spectralFreeze: "pass",
   spectralDelay: "pass",
+  spectralReverb: "pass",
   materialResonator: "pass",
   dispersion: "pass",
   spectralCrossSynthesis: "pass",

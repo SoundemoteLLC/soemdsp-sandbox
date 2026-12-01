@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 let chromium;try{({chromium}=await import('playwright'));}catch{({chromium}=createRequire(new URL('../../soemdsp-sandbox/package.json',import.meta.url))('playwright'));}
-const spectral=["spectralResonator","spectralSmear","spectralFreeze","spectralDelay","spectralBlur","spectralWarble","spectralWarp","spectralPrism","spectralCrossSynthesis","spectralNotcher","spectralGate","spectralContrast"];
+const spectral=["spectralResonator","spectralSmear","spectralFreeze","spectralDelay","spectralBlur","spectralWarble","spectralWarp","spectralPrism","spectralCrossSynthesis","spectralNotcher","spectralGate","spectralContrast","spectralReverb"];
 const stay={spectralOsc:"oscillator",noiseConvReverb:"space"};
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try {

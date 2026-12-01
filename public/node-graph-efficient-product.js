@@ -51,6 +51,7 @@ const NODE_GRAPH_EFFICIENT_PRODUCT_AUDIO_TYPES = Object.freeze([
   "spectralSmear",
   "spectralFreeze",
   "spectralDelay",
+  "spectralReverb",
   "materialResonator",
   "dispersion",
   "spectralCrossSynthesis",

@@ -17,6 +17,7 @@ const NODE_GRAPH_SPECTRAL_FACE_MODULES = Object.freeze({
   spectralSmear: Object.freeze({ styles: ["particles", "overlay", "miniWaterfall"], floorDb: -90, ceilingDb: 0 }),
   spectralFreeze: Object.freeze({ styles: ["overlay", "curve", "miniWaterfall", "bars"], floorDb: -90, ceilingDb: 0 }),
   spectralDelay: Object.freeze({ styles: ["miniWaterfall", "curve", "overlay", "bars"], floorDb: -84, ceilingDb: 0 }),
+  spectralReverb: Object.freeze({ styles: ["miniWaterfall", "overlay", "curve", "bars"], floorDb: -96, ceilingDb: 0 }),
   spectralWarp: Object.freeze({ styles: ["overlay", "curve", "mirrorBars", "bars"], floorDb: -90, ceilingDb: 0 }),
   spectralCrossSynthesis: Object.freeze({ styles: ["overlay", "mirrorBars", "curve", "bars"], floorDb: -90, ceilingDb: 0 }),
 });

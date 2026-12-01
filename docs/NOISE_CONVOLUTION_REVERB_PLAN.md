@@ -226,8 +226,8 @@ Native version 7 raises the Length cap from 6 s to 12 s. The native cap matches
 the parameter definition (`max: 12`, midpoint still 100 ms for fine low-end
 control). Partition storage is 640 slots, enough for a 12 s IR at 192 kHz.
 
-Native version 8 adds an optional no-feedback spectral tail (Tail Level default
-0, Tail Decay up to 60 s with hold at the top, Tail Damping). A fixed 2048-point
-STFT accumulates per-bin power, decays it, and resynthesizes a diffuse wash
-with fresh seeded random phase, delayed to take over as the impulse ends.
+Native version 9 removes the version 8 spectral tail prototype (Tail Level,
+Tail Decay, Tail Damping, its STFT state and alignment delay ring). The long
+no-feedback spectral tail is its own module now: Spectral Reverb
+(docs/SPECTRAL_REVERB.md), a spectral-chain processor.
 

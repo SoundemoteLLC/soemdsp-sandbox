@@ -30,6 +30,7 @@ const SPECTRAL_DISPLAY_SOURCES = Object.freeze({
   spectralSmear: Object.freeze({ lanes: Object.freeze([["A", "out"], ["B", "In"]]), inTap: Object.freeze(["B", "soemdsp_spectral_smear"]) }),
   spectralFreeze: Object.freeze({ lanes: Object.freeze([["A", "out"], ["B", "In"]]), inTap: Object.freeze(["B", "soemdsp_spectral_freeze"]) }),
   spectralDelay: Object.freeze({ lanes: Object.freeze([["A", "out"], ["B", "In"]]), inTap: Object.freeze(["B", "soemdsp_spectral_delay"]) }),
+  spectralReverb: Object.freeze({ lanes: Object.freeze([["A", "out"], ["B", "In"]]), inTap: Object.freeze(["B", "soemdsp_spectral_reverb"]) }),
   spectralWarp: Object.freeze({ lanes: Object.freeze([["A", "out"], ["B", "In"]]), inTap: Object.freeze(["B", "soemdsp_spectral_warp"]) }),
   spectralCrossSynthesis: Object.freeze({ lanes: Object.freeze([["A", "out"], ["B", "Voice L"], ["C", "Synth L"]]), inTap: Object.freeze(["C", "soemdsp_spectral_cross_synthesis"]) }),
 });

@@ -1,0 +1,97 @@
+// soemdsp-native-module: spectral_reverb
+// soemdsp-native-label: Spectral Reverb
+// soemdsp-native-target: spectralReverb
+// soemdsp-native-kind: effect
+#include <soemdsp/spectral/spec_meta.h>
+#include "reverb_engine.h"
+#include <soemdsp/utility/memory_pool.h>
+namespace {
+using State = soemdsp_spectral_reverb::State;
+State* pool[64]{};
+State* get(int h) { return h > 0 && h <= 64 ? pool[h - 1] : nullptr; }
+const char metadata[] = R"json({"module":"spectral_reverb","targetType":"spectralReverb","label":"Spectral Reverb","kind":"effect","inputs":["In","Left","Right"],"outputs":["Mono","Left","Right"],"parameters":[
+)json" SOEMDSP_SPEC_META_FFT_SIZE("2048") R"json("Analysis window and processing delay in samples. Larger windows give a smoother, denser wash and finer damping across frequency; smaller windows follow transients more closely. Edits carry the ringing tail over to the new size and crossfade for 50 ms. Match the spectral module feeding this one (FFT Size and Overlap) to continue its chain with no added delay."},
+)json" SOEMDSP_SPEC_META_OVERLAP("4") R"json("Analysis frames per window. 8x gives a smoother, less grainy tail at about double the CPU; it does not change the delay or the decay times. Edits carry the tail over and crossfade. Match the spectral module feeding this one to continue its chain with no added delay."},
+{"key":"hold","label":"Hold","kind":"choice","choices":["Decay","Hold"],"choiceKeys":["decay","hold"],"choiceIds":[0,1],"defaultValue":"decay","min":"0","mid":"0.5","max":"1","step":"1","linearSmoothing":false,"displayChoices":true,"tooltip":"Hold stops the decay: the tail rings forever. New input can still raise each band, up to the level a 60 s decay would sustain, so playing into a held tail layers onto it without growing without bound. Back to Decay and the tail fades out with the Decay and Damping times."},
+{"key":"decaySeconds","label":"Decay","kind":"time","defaultValue":"4","min":"0.1","mid":"4","max":"60","step":"any","unit":"s","nonlinearSlider":true,"tooltip":"Time for the tail to fall 60 dB below the Damping Frequency. Each band's energy decays on its own, with no feedback loop, so long decays cost no more CPU. A sustained sound reaches its own level at 1 s; every doubling of Decay adds 3 dB to the steady tail (as in a real room), while a single hit's tail starts at the same level at any Decay."},
+{"key":"damping","label":"Damping","kind":"decimal","defaultValue":"0.6","min":"0","mid":"0.5","max":"1","step":"any","unit":"%","tooltip":"How much faster the highs die than the lows, inside the decay itself (not a filter after it): above the Damping Frequency the decay time falls towards (1 - Damping) x Decay, so the tail gets darker the longer it rings. 0 is an even decay at every frequency; 100% makes the top end vanish almost at once."},
+{"key":"dampingHz","label":"Damping Frequency","kind":"frequency","defaultValue":"2500","min":"200","mid":"2500","max":"16000","step":"any","unit":"Hz","nonlinearSlider":true,"tooltip":"Where Damping starts. At this frequency the decay time is shortened by half of Damping; an octave above, by 80% of it. Below it the decay stays close to Decay."},
+{"key":"preDelayMs","label":"Pre-Delay","kind":"time","defaultValue":"20","min":"0","mid":"60","max":"300","step":"any","unit":"ms","nonlinearSlider":true,"tooltip":"Gap between the dry sound and the start of the tail. At 0 the tail swells up with the dry sound. It moves in whole hops (FFT Size / Overlap: 10.7 ms at 2048 and 4x, 48 kHz)."},
+{"key":"buildMs","label":"Build","kind":"time","defaultValue":"60","min":"0","mid":"200","max":"2000","step":"any","unit":"ms","nonlinearSlider":true,"tooltip":"Swell time of the tail. The input's energy flows into the tail over about this time instead of at once, so long Build values fade the reverb in behind the sound (a bloom). It keeps the total energy, only spreads it in time. 0 is an instant onset."},
+{"key":"width","label":"Width","kind":"decimal","defaultValue":"1","min":"0","mid":"0.5","max":"1","step":"any","unit":"%","tooltip":"Stereo width of the tail. 100% gives Left and Right independent random phases (fully decorrelated, wide even from a mono source); 0 gives both the same phases (a centred tail). Each side keeps its own energy, so a hard-panned source still rings on its side."},
+{"key":"mix","label":"Mix","defaultValue":"0.4","min":"0","mid":"0.5","max":"1","step":"any","unit":"%","tooltip":"Dry / wet. The dry signal is delayed by FFT Size to line up with the tail. 100% is the tail alone."}
+]})json";
+}
+extern "C" int soemdsp_spectral_reverb_create() {
+  for (int i = 0; i < 64; ++i) if (!pool[i]) {
+    auto* s = static_cast<State*>(soemdsp::memory_pool::alloc(sizeof(State)));
+    if (!s) return 0;
+    s->initialize(); pool[i] = s; return i + 1;
+  }
+  return 0;
+}
+extern "C" void soemdsp_spectral_reverb_destroy(int h) { if (auto* s = get(h)) { soemdsp::memory_pool::release(s); pool[h - 1] = nullptr; } }
+extern "C" void soemdsp_spectral_reverb_reset(int h) { if (auto* s = get(h)) s->reset(); }
+// The ranges live in the parameter definitions. Here only safety guards: a size that is not an FFT Size choice or a rate outside
+// 8 .. 192 kHz is refused (error flag); Decay and Damping Frequency stay above zero, Damping and Width in 0 .. 1 (the decay
+// formula needs it), Pre-Delay and Build not negative; the pre-delay history caps Pre-Delay at what it holds.
+extern "C" int soemdsp_spectral_reverb_configure(int h, int size, double decay, double damping, double dampHz, double preDelayMs,
+                                                 double buildMs, double width, int hold, double rate) {
+  auto* s = get(h); if (!s) return -1;
+  const double values[] = {decay, damping, dampHz, preDelayMs, buildMs, width, rate};
+  for (double v : values) if (!__builtin_isfinite(v)) { s->error = 1; return -2; }
+  using namespace soemdsp_spectral_reverb;
+  if (!valid_size(size) || rate < 8000 || rate > 192000) { s->error = 1; return -2; }
+  s->desired = size;
+  if (s->settings.rate != rate) { s->settings.rate = rate; s->reset(); }
+  Settings next;
+  next.decay = decay > .001 ? decay : .001;
+  next.damping = soemdsp::math::clamp01(damping);
+  next.dampHz = dampHz > 1 ? dampHz : 1;
+  next.preDelayMs = preDelayMs > 0 ? preDelayMs : 0;
+  next.buildMs = buildMs > 0 ? buildMs : 0;
+  next.width = soemdsp::math::clamp01(width);
+  next.hold = hold != 0;
+  next.rate = rate;
+  s->settings = next;
+  return 0;
+}
+extern "C" double soemdsp_spectral_reverb_sample(int h, double l, double r, double mix) { auto* s = get(h); return s ? s->tick(l, r, mix) : 0; }
+// Overlap (frames per window): the hop is N / overlap; only 1, 2, 4, 8 or 16 (spec_overlap.h).
+extern "C" int soemdsp_spectral_reverb_set_overlap(int h, int overlap) {
+  auto* s = get(h); if (!s || !soemdsp::spectral::valid_overlap(overlap)) return -1;
+  s->desiredOverlap = overlap; return 0;
+}
+extern "C" int soemdsp_spectral_reverb_overlap(int h) { auto* s = get(h); return s ? s->cores[s->current].overlap : 0; }
+// Spectral cable. chain_out: where this module publishes its frames, nullptr = nowhere. chain_sample: one sample as a chain member.
+extern "C" void soemdsp_spectral_reverb_chain_out(int h, soemdsp::spectral::SpecBus* out) { if (auto* s = get(h)) s->out = out; }
+extern "C" double soemdsp_spectral_reverb_chain_sample(int h, const soemdsp::spectral::SpecBus* inA, int chA,
+  const soemdsp::spectral::SpecBus* inB, int chB, int f, double mix, int bypass) {
+  auto* s = get(h); if (!s || !inA || f < 0 || f >= soemdsp::spectral::kSpecMaxQuantum) return 0; // safety: a sample outside the quantum has no frame slot
+  return s->chainSample(*inA, chA & 1, inB, chB & 1, f, mix, bypass != 0);
+}
+extern "C" double soemdsp_spectral_reverb_right(int h) { auto* s = get(h); return s ? s->right : 0; }
+extern "C" double soemdsp_spectral_reverb_error(int h) { auto* s = get(h); return s ? s->error : 1; }
+extern "C" int soemdsp_spectral_reverb_fft_size(int h) { auto* s = get(h); return s ? s->cores[s->current].size : 0; }
+// The input ghost of a chain member: the spectrum that came in on the cable (spec_chain.h); 0 when not a member.
+extern "C" float* soemdsp_spectral_reverb_display_in(int h, int displaySize, int points) { auto* s = get(h); return s ? soemdsp::spectral::chain_in_display_db(s->cores[s->current].link, s->cores[s->current].size, displaySize, points) : nullptr; }
+extern "C" int soemdsp_spectral_reverb_busy(int h) { auto* s = get(h); return s && (s->changing || s->cores[s->current].size != s->desired) ? 1 : 0; }
+extern "C" int soemdsp_spectral_reverb_latency() { return 2048; }
+extern "C" int soemdsp_spectral_reverb_latency_for_handle(int h) { return soemdsp_spectral_reverb_fft_size(h); }
+extern "C" double soemdsp_spectral_reverb_state_bytes() { return sizeof(State); }
+// Test / readout taps: the decay time (60 dB, seconds) a bin is running at (-1 while holding), and the pre-delay actually used.
+extern "C" double soemdsp_spectral_reverb_bin_decay_seconds(int h, int bin) {
+  auto* s = get(h); if (!s) return 0;
+  const auto& c = s->cores[s->current];
+  if (bin < 0 || bin > c.size / 2) return 0;
+  if (s->settings.hold) return -1;
+  return s->settings.decay * soemdsp_spectral_reverb::damping_multiplier((double)bin * s->settings.rate / c.size, s->settings.damping, s->settings.dampHz);
+}
+extern "C" double soemdsp_spectral_reverb_pre_delay_ms(int h) {
+  auto* s = get(h); if (!s) return 0;
+  const auto& c = s->cores[s->current];
+  return c.dirty ? 0 : (c.preFrames - c.overlap / 2) * (double)(c.size / c.overlap) * 1000.0 / s->settings.rate;
+}
+extern "C" int soemdsp_spectral_reverb_version() { return 1; }
+extern "C" const char* soemdsp_spectral_reverb_metadata_json() { return metadata; }
+extern "C" int soemdsp_spectral_reverb_metadata_json_size() { return sizeof(metadata) - 1; }

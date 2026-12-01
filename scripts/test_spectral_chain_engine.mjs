@@ -10,7 +10,7 @@
 //   4) The same cables with Gate at its own (different) FFT Size: audio, Gate's own window adds, and delay compensation aligns a
 //      parallel path. Changing the member's FFT Size splits the chain and setting it back joins it again (latency follows each edit).
 //   5) A cable that closes a feedback loop never carries frames; a size change of the whole chain crossfades without a click or a NaN.
-//   6) Spectral Cloud (Blur), Warble, Delay, Shift / Warp, Prism and Notcher: as heads they publish (X -> neutral Gate == X alone); as members they take
+//   6) Spectral Cloud (Blur), Warble, Delay, Shift / Warp, Prism, Notcher and Reverb: as heads they publish (X -> neutral Gate == X alone); as members they take
 //      the head's frames (one latency) and a bypassed member passes them through; their other Overlap runs.
 //   8) Spectral Freeze: standalone (Live and held with Refresh) == the previous engine; held, it publishes (Freeze -> neutral Gate == Freeze
 //      alone once the hold has faded in); as a member it captures from the cable's frames, Live it passes them, bypassed too.
@@ -35,10 +35,10 @@ assert.equal(typeof x.soemdsp_spectral_gate_chain_sample, "function", "gate chai
 assert.equal(typeof x.soemdsp_spectral_smear_chain_sample, "function", "smear chain export");
 
 const SR = 48000, BLK = 128;
-const OSC = 1, OUTPUT = 6, BIAS = 12, SMEAR = 282, GATE = 271, CONTRAST = 270, BLUR = 272, WARBLE = 281, DELAY = 275, WARP = 279, PRISM = 283, CROSS = 278, NOTCHER = 297, FREEZE = 273;
+const OSC = 1, OUTPUT = 6, BIAS = 12, SMEAR = 282, GATE = 271, CONTRAST = 270, BLUR = 272, WARBLE = 281, DELAY = 275, WARP = 279, PRISM = 283, CROSS = 278, NOTCHER = 297, FREEZE = 273, REVERB = 298;
 const P_OFFSET = 71, P_FREQ = 10, P_WAVEFORM = 11, P_MODE = 21, P_STAGES = 22, P_CENTER = 30, P_FEEDBACK = 50, P_OVERSAMPLE = 32, P_WIDTH = 31;
 const MONO = 0, LEFT = 1, RIGHT = 2, SAW = 3, SYNTH_L = 3, SYNTH_R = 4, P_AMPLITUDE = 12;
-const ID = { osc: 1, osc2: 2, smear: 3, gate: 4, contrast: 5, sum: 6, blur: 7, warble: 8, out: 9, delay: 10, warp: 11, prism: 12, cross: 13, notcher: 14, freeze: 15 };
+const ID = { osc: 1, osc2: 2, smear: 3, gate: 4, contrast: 5, sum: 6, blur: 7, warble: 8, out: 9, delay: 10, warp: 11, prism: 12, cross: 13, notcher: 14, freeze: 15, reverb: 16 };
 
 const lastGraph = new Map();
 function graph(w, build) {
@@ -263,7 +263,7 @@ if (process.env.OLD_WASM) {
   assert.equal(x.soemdsp_graph_node_latency(h, ID.gate), 4096);
   assert.ok(peak(r[0], 12000) > 0.01 && r[0].every(Number.isFinite));
 }
-// 6) Spectral Cloud (Blur), Warble, Delay, Shift / Warp, Prism and Notcher on spectral cables.
+// 6) Spectral Cloud (Blur), Warble, Delay, Shift / Warp, Prism, Notcher and Reverb on spectral cables.
 // (otherOverlap: the value that is not the default; headSize: the default FFT Size; act: settings that make the module audible, used
 // throughout this section; Shift / Warp is neutral at its defaults. slots: the FFT Size / Overlap parameter ids. from: the sample the
 // head comparison starts at.)
@@ -273,6 +273,7 @@ const usual = { size: P_STAGES, overlap: P_MODE };
 for (const [name, type, id, otherOverlap, headSize, act, slots = usual, from = 0] of [["blur", BLUR, ID.blur, 4, 4096, noAct], ["warble", WARBLE, ID.warble, 4, 4096, noAct],
   ["delay", DELAY, ID.delay, 8, 4096, noAct], ["warp", WARP, ID.warp, 8, 1024, (w, g) => w.soemdsp_graph_set_param(g, ID.warp, P_PITCH, 7)],
   ["prism", PRISM, ID.prism, 8, 2048, noAct], ["notcher", NOTCHER, ID.notcher, 8, 2048, noAct, { size: P_WAVEFORM, overlap: P_OVERSAMPLE }],
+  ["reverb", REVERB, ID.reverb, 8, 2048, noAct],
   // Freeze held (Freeze on from the start): the published frames take the hold in hop steps, so the head comparison starts once the
   // capture (4096 of history, 4096 warm, 20 ms Capture Blend and hold) has settled.
   ["freeze", FREEZE, ID.freeze, 8, 4096, (w, g) => w.soemdsp_graph_set_param(g, ID.freeze, P_MODE, 1), { size: P_STAGES, overlap: P_OVERSAMPLE }, 16000]]) {

@@ -17,7 +17,7 @@ let chromium;
 try { ({ chromium } = await import("playwright")); } catch { ({ chromium } = createRequire(path.join(root, "package.json"))("playwright")); }
 
 const SPECTRAL = ["spectralBlur", "spectralWarble", "spectralSmear", "spectralWarp", "spectralCrossSynthesis", "spectralDelay",
-  "spectralFreeze", "spectralContrast", "spectralGate", "spectralPrism"];
+  "spectralFreeze", "spectralContrast", "spectralGate", "spectralPrism", "spectralReverb"];
 const SEEDED = ["spectralBlur", "spectralWarble", "spectralSmear", "spectralPrism"];
 
 let server = null;
