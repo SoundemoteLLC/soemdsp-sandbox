@@ -16908,6 +16908,25 @@ static bool spec_chain_enter(Circuit& g, Node& node, SpecChainIn* in, int* base)
   if (member && in->a->latency != node.specChainLatency) node.specChainLatency = in->a->latency; // noticed by graph_latency_refresh
   return member;
 }
+// What every spectral module's process_* function starts with, in one place: enter the chain (spec_chain_enter), then work out whether
+// the module runs at all. A bypassed head still publishes its input's frames (Mix 0) and its own outputs are the ordinary bypass (the
+// caller runs it); with no cable carrying its frames a bypassed module does not run (skip). `chain` false is a module that is not a
+// chain type (no bus, never a member).
+struct SpecEntry {
+  SpecChainIn in{};
+  int base = 0;              // block offset of the call's first sample: spec_bus_stamp(node, base + f) per sample
+  bool member = false;       // fed frames: `in` holds the feed, audio inputs are ignored
+  bool bypassedHead = false; // bypassed and not a member
+  bool skip = false;         // bypassed head with nothing to publish: return
+};
+static SpecEntry spec_entry(Circuit& g, Node& node, bool chain = true) {
+  SpecEntry e;
+  if (chain) e.member = spec_chain_enter(g, node, &e.in, &e.base);
+  else e.base = g.fbSampleMajor ? g.fbFrame : 0;
+  e.bypassedHead = node.bypassed && !e.member;
+  e.skip = e.bypassedHead && !node.specBus;
+  return e;
+}
 
 static void process_spectral_resonator(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
@@ -16976,10 +16995,9 @@ static void process_spectral_delay(Circuit& g,Node& node,int frames) {
   const StereoRoute route=stereo_route(probe_stereo_route_wiring(g,node));
   // Spectral cable: a chain member takes the head's frames (audio inputs ignored); a bypassed head still publishes (Mix 0) and its
   // outputs are the ordinary bypass (the caller runs it); with no cable carrying its frames a bypassed module does not run, as before.
-  SpecChainIn in{}; int base=0;
-  const bool member=spec_chain_enter(g,node,&in,&base);
-  const bool bypassedHead=node.bypassed && !member;
-  if(bypassedHead && !node.specBus) return;
+  const SpecEntry se = spec_entry(g, node);
+  if (se.skip) return;
+  const SpecChainIn& in = se.in; const int base = se.base; const bool member = se.member, bypassedHead = se.bypassedHead;
   if(!member) mix_node_inputs(g,node,frames);
   for(int f=0;f<frames;++f) {
     control_frame(g,node,f);
@@ -17010,10 +17028,9 @@ static void process_spectral_reverb(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   using namespace soemdsp::routing;
   const StereoRoute route = stereo_route(probe_stereo_route_wiring(g, node));
-  SpecChainIn in{}; int base = 0;
-  const bool member = spec_chain_enter(g, node, &in, &base);
-  const bool bypassedHead = node.bypassed && !member;
-  if (bypassedHead && !node.specBus) return;
+  const SpecEntry se = spec_entry(g, node);
+  if (se.skip) return;
+  const SpecChainIn& in = se.in; const int base = se.base; const bool member = se.member, bypassedHead = se.bypassedHead;
   if (!member) mix_node_inputs(g, node, frames);
   const int h = node.nativeHandle;
   for (int f = 0; f < frames; ++f) {
@@ -17071,10 +17088,9 @@ static void process_spectral_freeze(Circuit& g, Node& node, int frames) {
   // Spectral cable: a chain member takes the head's frames (audio inputs ignored; Freeze / Recapture stay control inputs); a bypassed
   // head still publishes (Mix 0) and its outputs are the ordinary bypass (the caller runs it); with no cable carrying its frames a
   // bypassed module does not run, as before.
-  SpecChainIn in{}; int base = 0;
-  const bool member = spec_chain_enter(g, node, &in, &base);
-  const bool bypassedHead = node.bypassed && !member;
-  if (bypassedHead && !node.specBus) return;
+  const SpecEntry se = spec_entry(g, node);
+  if (se.skip) return;
+  const SpecChainIn& in = se.in; const int base = se.base; const bool member = se.member, bypassedHead = se.bypassedHead;
   const bool liveGate = mix_live_port(g, node, kPortPhaseCv, frames, g.mixPhaseCv);
   const bool liveCapture = mix_live_port(g, node, kPortReset, frames, g.mixReset);
   if (!member) mix_node_inputs(g, node, frames);
@@ -17190,27 +17206,16 @@ static void process_stft_dynamics(Circuit& g, Node& node, int frames) {
   using namespace soemdsp::routing;
   const bool gate = node.typeId == kTypeSpectralGate;
   // Spectral chain: publish this quantum's frames when a cable from it carries them; run as a chain member when fed frames.
-  const bool chainType = spec_chain_type(node.typeId);
-  const int base = g.fbSampleMajor ? g.fbFrame : 0;
-  if (chainType) {
-    soemdsp::spectral::SpecBus* bus = nullptr;
-    if (spec_node_publishes(g, node)) bus = spec_bus_ensure(node);
-    else spec_bus_release(node);
-    if (bus && base == 0) soemdsp::spectral::bus_begin(*bus);
-    spec_chain_set_out(node, bus);
-    SpecChainIn in{};
-    const bool member = spec_chain_resolve(g, node, &in);
-    if (member != node.specMember) { node.specMember = member; g.latencyDirty = true; }
-    if (member) {
-      if (in.a->latency != node.specChainLatency) node.specChainLatency = in.a->latency; // noticed by graph_latency_refresh
-      process_spec_member(g, node, frames, in, base);
-      return;
-    }
+  const SpecEntry se = spec_entry(g, node, spec_chain_type(node.typeId));
+  const int base = se.base;
+  if (se.member) {
+    process_spec_member(g, node, frames, se.in, base);
+    return;
   }
   // A bypassed head still publishes its input's frames (Mix 0); its own outputs are the ordinary bypass (the caller runs it).
   // With no cable carrying its frames a bypassed module does not run at all, as before.
-  const bool bypassedHead = node.bypassed;
-  if (bypassedHead && !node.specBus) return;
+  const bool bypassedHead = se.bypassedHead;
+  if (se.skip) return;
   const StereoRoute route = stereo_route(probe_stereo_route_wiring(g, node));
   mix_node_inputs(g, node, frames);
   for (int f = 0; f < frames; ++f) {
@@ -17295,10 +17300,9 @@ static void process_spectral_notcher(Circuit& g, Node& node, int frames) {
   // Spectral cable: a chain member takes the head's frames (audio inputs ignored; Pitch and ƒ stay audio); a bypassed head still publishes
   // (Mix 0) and its outputs are the ordinary bypass (the caller runs it); with no cable carrying its frames a bypassed module does not
   // run, as before.
-  SpecChainIn in{}; int base = 0;
-  const bool member = spec_chain_enter(g, node, &in, &base);
-  const bool bypassedHead = node.bypassed && !member;
-  if (bypassedHead && !node.specBus) return;
+  const SpecEntry se = spec_entry(g, node);
+  if (se.skip) return;
+  const SpecChainIn& in = se.in; const int base = se.base; const bool member = se.member, bypassedHead = se.bypassedHead;
   if (!member) mix_node_inputs(g, node, frames);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
@@ -17345,10 +17349,9 @@ static void process_spectral_prism(Circuit& g,Node& node,int frames){
   const StereoRoute route=stereo_route(probe_stereo_route_wiring(g,node));
   // Spectral cable: a chain member takes the head's frames (audio inputs ignored); a bypassed head still publishes (Mix 0) and its
   // outputs are the ordinary bypass (the caller runs it); with no cable carrying its frames a bypassed module does not run, as before.
-  SpecChainIn in{};int base=0;
-  const bool member=spec_chain_enter(g,node,&in,&base);
-  const bool bypassedHead=node.bypassed&&!member;
-  if(bypassedHead&&!node.specBus)return;
+  const SpecEntry se = spec_entry(g, node);
+  if (se.skip) return;
+  const SpecChainIn& in = se.in; const int base = se.base; const bool member = se.member, bypassedHead = se.bypassedHead;
   if(!member)mix_node_inputs(g,node,frames);
   for(int f=0;f<frames;++f){
     control_frame(g,node,f);
@@ -17381,10 +17384,9 @@ static void process_spectral_warp(Circuit& g,Node& node,int frames){
   const StereoRoute route=stereo_route(probe_stereo_route_wiring(g,node));
   // Spectral cable: a chain member takes the head's frames (audio inputs ignored); a bypassed head still publishes (Mix 0) and its
   // outputs are the ordinary bypass (the caller runs it); with no cable carrying its frames a bypassed module does not run, as before.
-  SpecChainIn in{};int base=0;
-  const bool member=spec_chain_enter(g,node,&in,&base);
-  const bool bypassedHead=node.bypassed&&!member;
-  if(bypassedHead&&!node.specBus)return;
+  const SpecEntry se = spec_entry(g, node);
+  if (se.skip) return;
+  const SpecChainIn& in = se.in; const int base = se.base; const bool member = se.member, bypassedHead = se.bypassedHead;
   if(!member)mix_node_inputs(g,node,frames);
   for(int f=0;f<frames;++f){
     control_frame(g,node,f);
@@ -17414,10 +17416,9 @@ static void process_spectral_cross_synthesis(Circuit& g, Node& node, int frames)
   // Spectral cable on Synth L / Synth R: a chain member takes the head's frames as its Synth (Voice stays audio); a bypassed head still
   // publishes (Mix 0) and its outputs are the ordinary bypass (the caller runs it); with no cable carrying its frames a bypassed module
   // does not run, as before.
-  SpecChainIn in{};int base=0;
-  const bool member=spec_chain_enter(g,node,&in,&base);
-  const bool bypassedHead=node.bypassed&&!member;
-  if(bypassedHead&&!node.specBus)return;
+  const SpecEntry se = spec_entry(g, node);
+  if (se.skip) return;
+  const SpecChainIn& in = se.in; const int base = se.base; const bool member = se.member, bypassedHead = se.bypassedHead;
   double vl[kMaxBlockFrames],vr[kMaxBlockFrames],sl[kMaxBlockFrames],sr[kMaxBlockFrames];
   const bool a=mix_live_port(g,node,kPortLeft,frames,vl),b=mix_live_port(g,node,kPortRight,frames,vr);
   const bool c=!member&&mix_live_port(g,node,kPortDryL,frames,sl),d=!member&&mix_live_port(g,node,kPortDryR,frames,sr);
