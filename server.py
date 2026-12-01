@@ -456,6 +456,9 @@ class SandboxServer(BaseHTTPRequestHandler):
         if parsed.path == "/api/patches/remove":
             self.remove_user_preset()
             return
+        if parsed.path == "/api/patches/save-named":
+            self.save_named_user_preset()
+            return
         if parsed.path == "/api/variations/save":
             self.save_variation()
             return
@@ -1295,6 +1298,61 @@ class SandboxServer(BaseHTTPRequestHandler):
         except OSError:
             pass
         self.send_json({"ok": True, "base": stem, "name": name})
+
+    def save_named_user_preset(self) -> None:
+        parsed = urlparse(self.path)
+        params = parse_qs(parsed.query)
+        name = sanitize_preset_name(unquote(str(params.get("name", [""])[0] or "")).strip())
+        if not name:
+            self.send_json({"ok": False, "error": "invalid name"}, status=400)
+            return
+        payload = self.read_json_preset_payload("patch")
+        if payload is None:
+            return
+        if not self.validate_node_patch_payload(payload, "patch"):
+            return
+        if not isinstance(payload.get("info"), dict):
+            payload["info"] = {}
+        if not str(payload["info"].get("name") or "").strip():
+            payload["info"]["name"] = name
+        SAVED_PATCHES.mkdir(parents=True, exist_ok=True)
+        existing = None
+        wanted = f"{name}.json".lower()
+        for path in SAVED_PATCHES.glob("*.json"):
+            if path.name.lower() == wanted:
+                existing = path
+                break
+        overwrite = str(params.get("overwrite", [""])[0] or "").strip() == "1"
+        if existing is not None and not overwrite:
+            self.send_json(
+                {"ok": False, "error": "preset already exists", "name": existing.stem},
+                status=409,
+            )
+            return
+        if existing is not None and not self.check_overwrite_conflict(existing, params):
+            return
+        try:
+            path = existing if existing is not None else (SAVED_PATCHES / f"{name}.json")
+            if not path.resolve().is_relative_to(SAVED_PATCHES.resolve()):
+                self.send_json({"ok": False, "error": "invalid preset path"}, status=400)
+                return
+            path.write_text(
+                f"{json.dumps(payload, indent=2, sort_keys=False)}\n",
+                encoding="utf-8",
+            )
+        except OSError as exc:
+            self.send_json({"ok": False, "error": f"preset save failed: {exc}"}, status=500)
+            return
+        stat = path.stat()
+        self.send_json(
+            {
+                "ok": True,
+                "filename": path.name,
+                "name": name,
+                "bytes": int(stat.st_size),
+                "mtimeMs": int(round(stat.st_mtime * 1000.0)),
+            }
+        )
 
     def rename_user_preset(self) -> None:
         parsed = urlparse(self.path)

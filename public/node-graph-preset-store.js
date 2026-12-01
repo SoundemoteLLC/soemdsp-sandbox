@@ -160,3 +160,18 @@ async function nodeGraphAllocateUntitledPresetName() {
   }
   return { ok: true, name: nodeGraphNextUntitledPresetName(names), httpStatus: response.status };
 }
+
+async function nodeGraphSaveUserPreset(name, patch, options) {
+  const opts = options || {};
+  const query = nodeGraphPresetStoreQuery({
+    name,
+    overwrite: opts.overwrite ? "1" : "",
+    expectedMtimeMs: opts.expectedMtimeMs,
+    expectedSize: opts.expectedSize,
+  });
+  return nodeGraphPresetStoreJson(`/api/patches/save-named${query}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(patch),
+  });
+}
