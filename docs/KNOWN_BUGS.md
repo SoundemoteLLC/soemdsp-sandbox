@@ -4,6 +4,12 @@ This is the shared list of bugs Argi has reported, kept here for every bot and h
 
 ## Open
 
+### Sturmian Grid lines disappear and gridlines go missing depending on zoom
+
+- **Reported:** 2026-12-01
+- **Symptoms:** In the Sturmian Grid, grid lines disappear and some gridlines are missing, depending on the workspace zoom (and screen scaling). Strokes are not uniform.
+- **Notes:** `1b57e918` sized the face texture to the quad's device pixels but lines still drop out at some zooms, so texture pixels, the quad's device-pixel rect and the cell pitch still disagree somewhere. Wanted: a pixel-perfect fix with an integer pixel pitch and an integer line width (at least 1 device px) at every zoom and device scale. The display does not need to stretch to fill its whole area (uneven outer edges are fine) so every line and cell is drawn. See `public/modules/sturmianGrid/sturmian-grid-ui.js` (`sturmianGridLayout`, `sturmianScreenSize`) and `sturmian-grid.glsl` (gutters only when the cell is at least 16 px).
+
 ### Music Player stopped working
 
 - **Reported:** 2026-12-01
