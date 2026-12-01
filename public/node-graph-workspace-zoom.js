@@ -440,6 +440,11 @@ function nodeGraphRecoverViewportIfModulesOffscreen() {
     if (typeof nodeGraphHasUserAdjustedView === "function" && nodeGraphHasUserAdjustedView()) {
       return false;
     }
+    // The pan/zoom restored from the user's own session is the view they left.
+    // A view showing no module is still theirs: leave it exactly where it is.
+    if (nodeGraphMvp?.workspaceViewRestored === true) {
+      return false;
+    }
     const patchNodes = Array.isArray(nodeGraphMvp?.patch?.nodes) ? nodeGraphMvp.patch.nodes : [];
     if (patchNodes.length < 1) {
       return false;

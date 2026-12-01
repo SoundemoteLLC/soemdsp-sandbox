@@ -470,7 +470,8 @@ function nodeGraphBootReframeWorkspace(reason = "boot") {
   }
   if (!framed && typeof window.nodeGraphRecoverViewportIfModulesOffscreen === "function") {
     window.nodeGraphRecoverViewportIfModulesOffscreen();
-  } else if (!framed && typeof window.nodeGraphAutoFrame === "function") {
+  } else if (!framed && typeof window.nodeGraphAutoFrame === "function"
+    && window.nodeGraphMvp?.workspaceViewRestored !== true) {
     const visibleOnScreen = typeof window.nodeGraphModulesIntersectViewport === "function"
       ? window.nodeGraphModulesIntersectViewport()
       : false;

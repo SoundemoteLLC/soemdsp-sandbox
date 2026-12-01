@@ -1508,6 +1508,16 @@ function loadNodeGraphUserSessionFromScript(text) {
   return normalizeNodeGraphUserSession(payload);
 }
 
+/** A saved pan beyond this is corrupt, not a view anyone chose. */
+const nodeGraphRestoredViewPanLimit = 1e7;
+
+function nodeGraphRestoredWorkspaceViewIsUsable(view) {
+  const pan = view?.pan || {};
+  return Number.isFinite(pan.x) && Number.isFinite(pan.y)
+    && Math.abs(pan.x) <= nodeGraphRestoredViewPanLimit
+    && Math.abs(pan.y) <= nodeGraphRestoredViewPanLimit;
+}
+
 function applyNodeGraphUserSession(session, options = {}) {
   const normalized = session?.format?.kind === nodeGraphUserSessionFormatKind
     ? normalizeNodeGraphUserSession(session)
@@ -1543,6 +1553,15 @@ function applyNodeGraphUserSession(session, options = {}) {
     }
   })();
   const workspaceView = normalizeNodeGraphWorkspaceViewState(normalized.workspaceView);
+  // The pan and zoom saved in the user's own session is the view they left, so
+  // boot must keep it exactly. Only the empty-viewport safety net below may
+  // override a view, and never one the user's session restored (a view that
+  // shows no module is a valid view). The shipped default session, an
+  // ?autoframe=1 embed and an absurd saved pan still get the safety net.
+  const keepRestoredView = !skipSavedView
+    && options.userSession === true
+    && nodeGraphRestoredWorkspaceViewIsUsable(workspaceView);
+  nodeGraphMvp.workspaceViewRestored = keepRestoredView;
   if (!skipSavedView) {
     nodeGraphMvp.pan = { ...workspaceView.pan };
     nodeGraphMvp.zoom = workspaceView.zoom;
@@ -1630,7 +1649,7 @@ function applyNodeGraphUserSession(session, options = {}) {
         window.nodeGraphAutoFrame({ padding: 0.08 });
       });
     });
-  } else if (typeof nodeGraphRecoverViewportIfModulesOffscreen === "function") {
+  } else if (!keepRestoredView && typeof nodeGraphRecoverViewportIfModulesOffscreen === "function") {
     // Local debug (no ?autoframe): Chrome can restore a pan/zoom that leaves
     // an empty workspace while Live Audio still plays the patch.
     nodeGraphRecoverViewportIfModulesOffscreen();
@@ -2397,7 +2416,7 @@ async function loadNodeUiDevDefaultSettings() {
   if (storedSettings) {
     applyNodeUiDevSettings(storedSettings);
     if (!sessionLoadFailed) {
-      applyNodeGraphBootSession(storedSession);
+      applyNodeGraphBootSession(storedSession, { userSession: true });
     }
     document.documentElement.dataset.nodeUiDevSettingsSource = "local";
     finishNodeUiDevSettingsHydration();
@@ -2416,7 +2435,7 @@ async function loadNodeUiDevDefaultSettings() {
       const text = await response.text();
       applyNodeUiDevSettings(loadNodeUiDevSettingsFromScript(text));
       if (!sessionLoadFailed && storedSession) {
-        applyNodeGraphBootSession(storedSession);
+        applyNodeGraphBootSession(storedSession, { userSession: true });
       } else if (!sessionLoadFailed) {
         applyNodeGraphBootSession(nodeGraphUserSessionFromLegacySettings(JSON.parse(text)));
       }
@@ -2431,7 +2450,7 @@ async function loadNodeUiDevDefaultSettings() {
   document.documentElement.dataset.nodeUiDevSettingsSource = bundledSettings ? "bundled" : "controls";
   applyNodeUiDevSettings(bundledSettings || readNodeUiDevSettingsFromControls());
   if (!sessionLoadFailed && storedSession) {
-    applyNodeGraphBootSession(storedSession);
+    applyNodeGraphBootSession(storedSession, { userSession: true });
   } else if (!sessionLoadFailed) {
     const bundledRaw = window.nodeUiDevBundledDefaultSettings;
     if (bundledRaw) {
