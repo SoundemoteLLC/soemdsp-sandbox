@@ -9000,12 +9000,12 @@ const nodeGraphModuleDefinitions = (
         "kind": "frequency",
         "defaultValue": "0",
         "min": "0",
-        "mid": "2",
-        "max": "20",
+        "mid": "200",
+        "max": "3000",
         "step": "any",
         "unit": "Hz",
         "nonlinearSlider": true,
-        "tooltip": "While held (Frozen or Decay), jumps to a fresh capture this many times per second, the same as pressing Recapture. Each snapshot waits for the next FFT capture boundary and is crossfaded by Capture Blend. 0 is off. The timer restarts when a hold begins. Requests that arrive during a blend combine into the next capture."
+        "tooltip": "While held (Frozen or Decay), jumps to a fresh capture this many times per second, the same as pressing Recapture. 0 is off. The timer restarts when a hold begins. Each snapshot waits for the next FFT hop (FFT Size / Overlap) and is crossfaded by Capture Blend; requests that arrive during a blend combine into the next capture. The real top speed is one snapshot per hop, so it depends on FFT Size, Overlap, and the sample rate — about 94 Hz at 2048/4x and 48 kHz, or 1500 Hz at 512/16x and 48 kHz (3000 Hz at 96 kHz). Asking for more still lands at most once per hop."
       },
       {
         "key": "decaySeconds",

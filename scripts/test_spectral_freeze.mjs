@@ -6,7 +6,7 @@ assert.equal(latency, 4096);
 const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(x.memory.buffer,
   x.soemdsp_spectral_freeze_metadata_json(), x.soemdsp_spectral_freeze_metadata_json_size())));
 assert.ok(meta.parameters.every(p => p.tooltip));
-assert.equal(x.soemdsp_spectral_freeze_version(), 7);
+assert.equal(x.soemdsp_spectral_freeze_version(), 8);
 const freezeParam = meta.parameters.find(p => p.key === 'freeze');
 assert.deepEqual(freezeParam.choices, ['Live', 'Frozen', 'Decay']);
 assert.equal(freezeParam.max, '2');
@@ -220,7 +220,44 @@ for (const sr of [44100,48000,96000]) {
   const leftover = gateAt + period;
   assert.ok(afterReengage[1] > leftover + hop, `must not fire on the leftover pre-release phase at ${leftover}`);
   x.soemdsp_spectral_freeze_destroy(hReset);
-  console.log('Snapshot Rate: 2 Hz lands on hop boundaries, 0 stays quiet, 20 Hz coalesces, Freeze re-engage resets the timer.');
+  // Above the hop rate with Capture Blend 0: one capture per hop, no backlog.
+  const hHop = x.soemdsp_spectral_freeze_create();
+  const fftHop = 512, hopN = fftHop / 4, hopHz = sr / hopN;
+  assert.equal(x.soemdsp_spectral_freeze_configure(hHop, fftHop, 0, 0, 0, 3000), 0);
+  const hopTimes = captureTimes(hHop, sr, Math.floor(sr / 8), 3000);
+  const first = hopTimes[0];
+  const afterWarm = hopTimes.filter(t => t >= first + fftHop);
+  assert.ok(afterWarm.length >= (sr - first - fftHop) / hopN - 2,
+    `3000 Hz at 512/4x (hop ${hopHz} Hz) should capture every hop after warmup, got ${afterWarm.length} at ${afterWarm.slice(0, 8)}...`);
+  for (let k = 1; k < afterWarm.length; ++k) {
+    const gap = afterWarm[k] - afterWarm[k - 1];
+    assert.ok(gap >= hopN && gap <= hopN * 2,
+      `above-hop-rate gap ${gap} should be one hop (${hopN}), not a backlog`);
+  }
+  x.soemdsp_spectral_freeze_destroy(hHop);
+
+  // High rate with a long Capture Blend still coalesces (no overlapping handoffs).
+  const hBlend = x.soemdsp_spectral_freeze_create();
+  const fftBlend = 4096, longBlend = 200, minBlendGap = fftBlend + Math.floor(sr * longBlend / 1000);
+  assert.equal(x.soemdsp_spectral_freeze_configure(hBlend, fftBlend, longBlend, 0, 0, 3000), 0);
+  const blendTimes = [];
+  let prevBlend = 0;
+  const blendGate = Math.floor(sr / 4);
+  for (let i = 0; i < sr * 2; ++i) {
+    const [l, r] = sine(i);
+    x.soemdsp_spectral_freeze_sample(hBlend, l, r, i >= blendGate ? 1 : 0, 0, 0, 0, 0, 1, sr);
+    const c = x.soemdsp_spectral_freeze_capture_count(hBlend);
+    if (c !== prevBlend) { blendTimes.push(i); prevBlend = c; }
+  }
+  assert.ok(blendTimes.length >= 2 && blendTimes.length <= 8,
+    `3000 Hz with 200 ms blend should coalesce, got ${blendTimes.length} at ${blendTimes}`);
+  for (let k = 1; k < blendTimes.length; ++k) {
+    assert.ok(blendTimes[k] - blendTimes[k - 1] >= minBlendGap - fftBlend / 4,
+      `blended high-rate interval ${blendTimes[k] - blendTimes[k - 1]} should be at least about warm+blend (${minBlendGap})`);
+  }
+  x.soemdsp_spectral_freeze_destroy(hBlend);
+
+  console.log('Snapshot Rate: 2 Hz lands on hop boundaries, 0 stays quiet, 20 Hz and 3000 Hz coalesce with blend, 3000 Hz captures every hop when blend is 0, Freeze re-engage resets the timer.');
 }
 console.log('All FFT sizes/latencies, held-spectrum remapping, UI Recapture counts, Capture Blend and real-Hz Refresh pass.');
 
@@ -372,6 +409,11 @@ console.log('All FFT sizes/latencies, held-spectrum remapping, UI Recapture coun
   const defs = fs.readFileSync(new URL('../public/node-graph-module-definitions.js', import.meta.url), 'utf8');
   const block = defs.slice(defs.indexOf('  spectralFreeze: {'), defs.indexOf('  spectralBlur: {'));
   assert.match(block, /params: \[\["snapshotHz", "Snapshot Rate"\], \["follow", "Follow"\]\]/);
+  const snap = block.slice(block.indexOf('"key": "snapshotHz"'), block.indexOf('"key": "decaySeconds"'));
+  assert.match(snap, /"max": "3000"/);
+  assert.match(snap, /"mid": "200"/);
+  assert.match(snap, /one snapshot per hop/);
+
   assert.doesNotMatch(block, /refreshHz|recaptureHz|Refresh Rate|Recapture Rate/);
   assert.doesNotMatch(defs, /refreshHz|["']recaptureHz["']/);
 }

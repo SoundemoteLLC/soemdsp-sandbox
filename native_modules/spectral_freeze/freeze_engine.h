@@ -259,10 +259,13 @@ struct State {
   // A Frozen↔Decay change therefore does not recapture; decay starts from the current magnitudes.
   // While held, Snapshot Rate requests a capture every 1/Hz seconds, through the same latch as the button / input.
   // The timer restarts when a hold begins. Requests that land during a handoff coalesce (captureQueued is a flag).
+  // Snapshots cannot land faster than once per hop; the rate is not otherwise clamped in the engine (the param max is the UI limit).
   void tickRecaptureRate(bool on) {
     if (!on || recaptureHz <= 0 || lastRate < 100) { recaptureTimer = 0; return; }
     recaptureTimer += 1.0 / lastRate;
-    double hz = recaptureHz; if (hz > lastRate) hz = lastRate;
+    const int hop = desired > 0 && desiredOverlap > 0 ? desired / desiredOverlap : 0;
+    const double hopHz = hop > 0 ? lastRate / hop : 0;
+    double hz = recaptureHz; if (hopHz > 0 && hz > hopHz) hz = hopHz;
     const double period = 1.0 / hz;
     if (recaptureTimer >= period) {
       requestCapture();
@@ -289,6 +292,19 @@ struct State {
     else if (cores[current].valid) to.remap(cores[current]);
     warm = desired; fade = 0; changing = true;
   }
+  // Same-size recapture with Capture Blend 0: replace the held spectrum in place so
+  // a Snapshot Rate at or above the hop rate can land every hop without clearing the
+  // overlap-add (an empty OLA would click or force a full-window warmup).
+  void takeSnapshot() {
+    history.copy(requested);
+    if (cores[current].valid && cores[current].size == desired && cores[current].overlap == desiredOverlap && captureBlendMs <= 0) {
+      cores[current].capture(requested);
+      captureQueued = false;
+      ++captures;
+      return;
+    }
+    begin(true);
+  }
   double tick(double l, double r, double gate, double recapture, double decay, double diffusion, double spread, double mix, double rate, double mode = 0) {
     const double values[] = {l,r,gate,recapture,decay,diffusion,spread,mix,rate};
     for (double v : values) if (!__builtin_isfinite(v)) { reset(); return 0; }
@@ -301,8 +317,7 @@ struct State {
     const double decayHeld = heldDecayT60(on, mode, decay);
     if (!changing) {
       if (captureQueued && history.count >= desired && cores[current].hop == 0) {
-        history.copy(requested);
-        begin(true);
+        takeSnapshot();
       } else if (cores[current].size != desired || cores[current].overlap != desiredOverlap) begin(false);
     }
     using namespace soemdsp::spectral;
@@ -420,9 +435,14 @@ struct State {
     // A capture: after this sample's frame, from the core the output follows, while the head runs one stream, once a full window of
     // frames has come in (as the audio path waits for a window of history).
     if (!changing && captureQueued && ca >= 0 && cb < 0 && now[ca] && cores[ca].heardTotal > cores[ca].overlap) {
-      Core& to = cores[1-ca];
-      to.overlap = cores[ca].overlap; to.reset(cores[ca].size); to.captureFrames(cores[ca]);
-      captureQueued = false; ++captures; current = ca; warm = to.size; fade = 0; changing = true;
+      if (captureBlendMs <= 0 && cores[ca].valid) {
+        cores[ca].captureFrames(cores[ca]);
+        captureQueued = false; ++captures;
+      } else {
+        Core& to = cores[1-ca];
+        to.overlap = cores[ca].overlap; to.reset(cores[ca].size); to.captureFrames(cores[ca]);
+        captureQueued = false; ++captures; current = ca; warm = to.size; fade = 0; changing = true;
+      }
     }
     const bool ready = cores[current].valid || (changing && warm == 0 && cores[1-current].valid);
     const double target = on && ready ? 1 : 0, step = 1/(0.02*rate);

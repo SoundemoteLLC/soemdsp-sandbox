@@ -43,11 +43,16 @@ in either held mode, 0 when not held or before capture. Recapture while Live
 - Capture Blend: milliseconds, default 20. A new capture or remapped spectrum
   warms its preallocated second core, then smoothstep-crossfades over this time.
   Zero permits an abrupt handoff after warming.
-- Snapshot Rate: Hz, default 0 (off), 0 to 20. While held (Frozen or Decay),
-  jumps to a fresh capture this many times per second, the same as pressing
-  Recapture. The timer restarts when a hold begins. Requests wait for the next
-  FFT capture boundary and are crossfaded by Capture Blend; requests that
-  arrive during a blend combine into the next capture.
+- Snapshot Rate: Hz, default 0 (off), 0 to 3000, nonlinear mid 200 Hz (so
+  0-20 Hz still has about the first 29% of slider travel). While held (Frozen
+  or Decay), jumps to a fresh capture this many times per second, the same as
+  pressing Recapture. The timer restarts when a hold begins. Requests wait for
+  the next FFT hop and are crossfaded by Capture Blend; requests that arrive
+  during a blend combine into the next capture. The real top speed is one
+  snapshot per hop, which depends on FFT Size, Overlap, and sample rate (about
+  94 Hz at 2048/4x and 48 kHz; 1500 Hz at 512/16x and 48 kHz; 3000 Hz at
+  512/16x and 96 kHz). Asking for more still lands at most once per hop. With
+  Capture Blend at 0, a running hold can recapture in place every hop.
 - Follow: 0-100% amount, default 0%. How strongly the held spectrum continuously
   glides toward the live input; it does not take a new snapshot. 0% holds the
   capture unchanged; 100% is near-live. The slider maps through a cubic taper
@@ -93,8 +98,9 @@ Invalid/non-finite signal state resets only this module. Held becomes zero.
   and local non-finite recovery. All six sizes retain correct dry latency;
   held-tone pitch survives remapping, counted Recapture requests reach DSP,
   Capture Blend bounds the DC transition slope, Refresh follows live power,
-  Snapshot Rate fires hard captures at the requested times (and coalesces when
-  faster than the achievable capture rate). Additional checks: monotonic decay
+  Snapshot Rate fires hard captures at the requested times, lands at most once
+  per hop when the rate is at or above the hop rate (Capture Blend 0), and
+  coalesces during a Capture Blend handoff. Additional checks: monotonic decay
   at the 0.05 s T60 minimum, smooth Frozen↔Decay switching with no recapture,
   Live+high-gate holds as Frozen (Decay slider ignored), and Decay's face
   inactive rule outside Decay mode.
