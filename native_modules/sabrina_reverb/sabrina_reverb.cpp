@@ -129,7 +129,7 @@ struct SabrinaState {
   double blockInRight[kMaxBlockFrames];
   double blockOutLeft[kMaxBlockFrames];
   double blockOutRight[kMaxBlockFrames];
-  // Reset jack (rising edge > 0.5) per block frame; lastReset carries the edge across blocks.
+  // Reset jack (unipolar trigger) per block frame; lastReset carries the edge across blocks.
   double blockReset[kMaxBlockFrames];
   double lastReset;
 };
@@ -513,10 +513,7 @@ void sabrinaResetModulation(SabrinaState& state) {
 }
 
 bool sabrinaResetEdge(SabrinaState& state, double value) {
-  const double v = finite(value) ? value : 0.0;
-  const bool edge = v > 0.5 && state.lastReset <= 0.5;
-  state.lastReset = v;
-  return edge;
+  return soemdsp::math::unipolar_trigger_hit(finite(value) ? value : 0.0, &state.lastReset);
 }
 
 // LIVE diffusionAmount is delay-line allpass feedback (not a tap-length

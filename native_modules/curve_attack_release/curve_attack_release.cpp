@@ -193,7 +193,7 @@ extern "C" double soemdsp_curve_attack_release_sample(
 
   const double g = safe(gate);
   const bool wasOn = gate_on(s.lastGate);
-  const bool rising = gate_hit(g, &s.lastGate);
+  const bool rising = unipolar_trigger_hit(g, &s.lastGate);
   const bool gateOn = gate_on(g);
   const bool falling = wasOn && !gateOn;
 

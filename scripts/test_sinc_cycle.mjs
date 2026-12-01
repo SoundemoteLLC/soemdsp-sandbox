@@ -102,13 +102,13 @@ const maxDiff = (a, b, from = 0, to = a.length) => { let m = 0; for (let i = fro
 const sameBits = (a, b) => a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
 
 const sincParams = (freq, lobes, bl, extra = []) => [[P_FREQ, freq], [P_STAGES, lobes], [P_MODE, bl], ...extra];
-// Gate sequence: each hit is 0 for a frame then the height (gate_hit needs a rise).
+// Gate sequence: each hit is 0 for a frame then the height (unipolar_trigger_hit needs a rise).
 function gatesFor(hits) {
   const g = new Map();
   for (const [frame, height] of hits) { if (!g.has(frame - 1)) g.set(frame - 1, 0); g.set(frame, height); }
   return g;
 }
-// Hit heights per frame from a gate sequence, as trigger.h gate_hit / gate_hit_height.
+// Hit heights per frame from a gate sequence, as trigger.h unipolar_trigger_hit / unipolar_trigger_height.
 function hitHeights(gates, frames) {
   const out = new Map();
   let prev = 0, level = 0;

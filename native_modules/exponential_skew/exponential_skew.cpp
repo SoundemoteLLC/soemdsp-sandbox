@@ -82,9 +82,9 @@ extern "C" double soemdsp_exponential_skew_sample(
 
   const double sr = sampleRate < 1.0 ? 44100.0 : sampleRate;
   const double in = safe(trigger);
-  if (gate_hit(in, &s.lastIn)) {
+  if (unipolar_trigger_hit(in, &s.lastIn)) {
     s.t = 0.0;
-    s.height = gate_hit_velocity();
+    s.height = unipolar_trigger_velocity();
     s.running = true;
   }
   if (!s.running) return 0.0;

@@ -184,9 +184,9 @@ extern "C" double soemdsp_ellipsoid_decay_sample(
   const double liveAttackMorph = room_morph(safe(morph), safe(attackMorph));
   const double liveDecayMorph = room_morph(safe(morph), safe(decayMorph));
   const double in = safe(trigger);
-  if (gate_hit(in, &s.lastIn)) {
+  if (unipolar_trigger_hit(in, &s.lastIn)) {
     const double previous = s.stage != 0 ? s.level : 0.0;
-    s.height = maxd(1.0e-6, gate_hit_velocity());
+    s.height = maxd(1.0e-6, unipolar_trigger_velocity());
     s.latchedAttack = maxd(0.0, safe(attackTime));
     s.latchedAttackMorph = liveAttackMorph;
     s.latchedDuration = safe(duration);

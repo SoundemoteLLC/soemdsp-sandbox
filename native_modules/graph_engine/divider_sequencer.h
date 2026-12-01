@@ -73,12 +73,12 @@ inline void sample(State& s, const Params& p, double sampleRate,
     const double offset = soemdsp::math::dsp_floor(finite(p.offset[lane]));
     const double position = wrap(s.tick + s.phase - offset, n);
     s.gates[lane] = s.started && position < n * 0.5 ? 1.0 : 0.0;
-    s.pulses[lane] = soemdsp::math::gate_hit(s.gates[lane], &s.previous[lane]) ? 1.0 : 0.0;
+    s.pulses[lane] = soemdsp::math::unipolar_trigger_hit(s.gates[lane], &s.previous[lane]) ? 1.0 : 0.0;
     high += s.gates[lane] > 0.0;
   }
   const bool combined = p.logic == 0 ? high > 0 : (p.logic == 2 ? high == 4 : (high % 2) != 0);
   s.combined = combined ? 1.0 : 0.0;
-  s.pulse = soemdsp::math::gate_hit(s.combined, &s.previousCombined) ? 1.0 : 0.0;
+  s.pulse = soemdsp::math::unipolar_trigger_hit(s.combined, &s.previousCombined) ? 1.0 : 0.0;
 }
 
 } // namespace sandbox_divider

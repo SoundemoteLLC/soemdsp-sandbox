@@ -13,7 +13,7 @@ static const int kMaxInstances = 128;
 
 struct ChuaState {
   bool active;
-  bool resetWasHigh;
+  double resetPrev;
   double x;
   double y;
   double z;
@@ -43,7 +43,7 @@ extern "C" int soemdsp_chua_attractor_create() {
     if (!gPool[i].active) {
       ChuaState& s = gPool[i];
       s.active = true;
-      s.resetWasHigh = false;
+      s.resetPrev = 0.0;
       resetChuaState(s);
       return i + 1;
     }
@@ -69,8 +69,7 @@ extern "C" void soemdsp_chua_attractor_sample(
   if (handle < 1 || handle > kMaxInstances) return;
   ChuaState& s = gPool[handle - 1];
 
-  const bool resetHigh = reset > 0.5;
-  if (rising_edge_bool(resetHigh, &s.resetWasHigh)) {
+  if (unipolar_trigger_hit(reset, &s.resetPrev)) {
     resetChuaState(s);
   }
 

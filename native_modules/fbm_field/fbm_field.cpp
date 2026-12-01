@@ -26,7 +26,7 @@ static const int kMotionVolume = 1;
 
 struct FbmFieldState {
   bool active;
-  bool resetWasHigh;
+  double resetPrev;
   bool hasStarted;
   double time;
   double lastDomainT;
@@ -314,8 +314,7 @@ extern "C" void soemdsp_fbm_field_sample(
   if (handle < 1 || handle > kMaxInstances) return;
   FbmFieldState& s = gPool[handle - 1];
 
-  const bool resetHigh = reset > 0.5;
-  if (rising_edge_bool(resetHigh, &s.resetWasHigh)) {
+  if (unipolar_trigger_hit(reset, &s.resetPrev)) {
     s.time = 0.0;
   }
   s.hasStarted = true;

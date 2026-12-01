@@ -778,10 +778,10 @@ extern "C" double soemdsp_formant_filter_sample(
     if (is_bad(s.nasal)) s.nasal = t.nasal;
     if (is_bad(s.lnZero)) s.lnZero = t.lnZero;
   }
-  // Plosive trigger (gate_hit law: first sample > 0 after <= 0; height = velocity).
+  // Plosive trigger: the unipolar trigger (trigger.h); height = the hit's velocity.
   {
-    const double tr = safe(trig);
-    if (tr > 0.0 && s.lastTrig <= 0.0) {
+    if (soemdsp::math::unipolar_trigger_hit(safe(trig), &s.lastTrig)) {
+      const double tr = soemdsp::math::unipolar_trigger_velocity();
       const int pt = waveIndex(plosive, 7);
       if (pt > 0) {
         s.plType = pt;
@@ -789,7 +789,6 @@ extern "C" double soemdsp_formant_filter_sample(
         s.plHeight = tr < 1.0 ? tr : 1.0;
       }
     }
-    s.lastTrig = tr;
   }
   const PlosiveNow pl = plosiveTick(s, sr);
   s.voiceGate += (1.0 - dsp_exp(-1.0 / (kVoiceGateSec * sr))) * (pl.voice - s.voiceGate);

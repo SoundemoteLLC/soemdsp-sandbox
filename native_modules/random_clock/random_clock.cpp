@@ -92,7 +92,6 @@ extern "C" void soemdsp_random_clock_destroy(int handle) {
 extern "C" double soemdsp_random_clock_sample(
   int    handle,
   double reset,
-  double threshold,
   double minSeconds,
   double maxSeconds,
   double duty,
@@ -118,7 +117,6 @@ extern "C" double soemdsp_random_clock_sample(
   }
 
   const double safeReset = safe(reset);
-  const double safeThreshold = safe(threshold);
   const double rate = maxd(1.0, safe(sampleRate));
   const double safeMin = maxd(0.0, safe(minSeconds));
   const double safeMax = maxd(0.0, safe(maxSeconds));
@@ -126,7 +124,7 @@ extern "C" double soemdsp_random_clock_sample(
   const double safeTriggerTime = maxd(0.0, safe(triggerTime));
   const double safeLevel = safe(level);
 
-  const bool resetEdge = s.lastReset <= safeThreshold && safeReset > safeThreshold;
+  const bool resetEdge = unipolar_trigger_hit(safeReset, &s.lastReset);
   const bool rangeChanged = s.lastMinSeconds != safeMin || s.lastMaxSeconds != safeMax;
   s.lastMinSeconds = safeMin;
   s.lastMaxSeconds = safeMax;
@@ -154,7 +152,6 @@ extern "C" double soemdsp_random_clock_sample(
   const double gate = s.phaseSamples < gateSamples ? safeLevel : 0.0;
   s.remainingTriggerSamples = maxd(0.0, s.remainingTriggerSamples - 1.0);
   s.phaseSamples += 1.0;
-  s.lastReset = safeReset;
 
   s.lastGate = safe(gate);
   return safe(trigger);
@@ -166,5 +163,5 @@ extern "C" double soemdsp_random_clock_gate(int handle) {
 }
 
 extern "C" int soemdsp_random_clock_version() {
-  return 2;
+  return 3;  // 3: Reset is a unipolar trigger; Threshold removed
 }

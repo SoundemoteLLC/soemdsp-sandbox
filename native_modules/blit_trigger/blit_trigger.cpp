@@ -48,8 +48,8 @@ static const double kLatency = 2.0;  // internal samples (B-spline half width)
 
 struct SeqState {
   bool active;
-  bool resetWasHigh;
-  bool advanceWasHigh;
+  double resetPrev;
+  double advancePrev;
   double time;           // grid time since start (grid samples, continuous)
   double loopStart;      // internal time the current loop started
   long long nextStep;    // next step index to schedule (within the loop)
@@ -178,8 +178,8 @@ extern "C" int soemdsp_blit_trigger_create() {
   for (int i = 0; i < kMaxInstances; i++) {
     if (!gPool[i].active) {
       SeqState& s = gPool[i];
-      s.resetWasHigh = false;
-      s.advanceWasHigh = false;
+      s.resetPrev = 0.0;
+      s.advancePrev = 0.0;
       s.time = 0.0;
       s.loopStart = 0.0;
       s.nextStep = 0;
@@ -247,14 +247,14 @@ extern "C" double soemdsp_blit_trigger_sample(
   const double sharp = clamp(safe(sharpness), 0.0, 1.0);
   const double unit = perHost >= 1.0 ? perHost : maxd(perHost, dsp_exp(sharp * dsp_ln(maxd(perHost, 1.0e-9))));
 
-  if (rising_edge_bool(safe(reset) > 0.0, &s.resetWasHigh)) {
+  if (unipolar_trigger_hit(safe(reset), &s.resetPrev)) {
     s.loopStart = s.time;
     s.nextStep = 0;
     s.advanceStep = 0;
     s.shiftAcc = 0.0;
   }
   // Advance: play the next step now, at its own remainder (sub-sample offset).
-  const bool adv = rising_edge_bool(safe(advance) > 0.0, &s.advanceWasHigh);
+  const bool adv = unipolar_trigger_hit(safe(advance), &s.advancePrev);
   if (hasAdvance && adv) {
     const long long k = s.advanceStep;
     const double t0 = s.time + frac01(rot + (double)k * sp);

@@ -160,11 +160,9 @@ extern "C" double soemdsp_phaser_sample(
   int kernel = (int)(safe(kernelMode) + (safe(kernelMode) >= 0.0 ? 0.5 : -0.5));
   if (kernel < 0) kernel = 0;
   if (kernel > 1) kernel = 1;
-  const double resetV = safe(reset);
-  if (resetV > 0.5 && st.lastReset <= 0.5) {
+  if (soemdsp::math::unipolar_trigger_hit(safe(reset), &st.lastReset)) {
     st.lfoPhase = 0.0;
   }
-  st.lastReset = resetV;
 
   st.lfoPhase += lfoHz / rate;
   if (st.lfoPhase >= 1.0) st.lfoPhase -= (double)((int)st.lfoPhase);

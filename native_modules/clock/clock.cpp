@@ -21,7 +21,7 @@ static const int kMaxInstances = 128;
 struct ClockState {
   bool active;
   bool hasStarted;
-  bool resetWasHigh;
+  double resetPrev;
   double phase;
   double lastAnalog;
   double lastDigital;
@@ -60,7 +60,7 @@ extern "C" int soemdsp_clock_create() {
     if (!gPool[i].active) {
       ClockState& s = gPool[i];
       s.hasStarted = false;
-      s.resetWasHigh = false;
+      s.resetPrev = 0.0;
       s.phase = 0.0;
       s.lastAnalog = 0.0;
       s.lastDigital = 0.0;
@@ -105,8 +105,7 @@ extern "C" double soemdsp_clock_sample(
   const double safeLevel = safe(level);
   const double rateHz = maxd(1.0, safe(sampleRate));
 
-  const bool resetHigh = safeReset > 0.0;
-  const bool resetRise = rising_edge_bool(resetHigh, &s.resetWasHigh);
+  const bool resetRise = unipolar_trigger_hit(safeReset, &s.resetPrev);
 
   // Rising Reset only (edge): treat as end-of-cycle Pulse, then restart.
   // Do NOT hold phase at 0 while Reset stays high — that freezes Digital in the

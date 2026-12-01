@@ -151,14 +151,14 @@ extern "C" double soemdsp_sine_warp_sample(
   if (waveMode > 1) waveMode = 1;
 
   const double rv = (reset == reset) ? reset : 0.0;
-  const bool rising = gate_hit(rv, &s.lastReset);
+  const bool rising = unipolar_trigger_hit(rv, &s.lastReset);
   s.lastReset = rv;
 
   if (rising) {
     // Reset trigger: height h moves the carrier |h| of the way to 0 (h < 0 the
     // long way; |h| = 1 hard reset), PolyBLEP the output value jump.
     const double yBefore = s.lastY;
-    s.phase = soemdsp::math::partial_reset_phase(s.phase, 0.0, soemdsp::math::gate_hit_height(rv));
+    s.phase = soemdsp::math::partial_reset_phase(s.phase, 0.0, soemdsp::math::unipolar_trigger_height(rv));
     const double po = wrap01(phaseOffset);
     const double yNew = eval_wave(wrap01(s.phase + po), warp, waveMode, dt);
     s.syncJump = yNew - yBefore;

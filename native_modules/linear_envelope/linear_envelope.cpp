@@ -125,11 +125,11 @@ extern "C" double soemdsp_linear_envelope_sample(
   const double period = 1.0 / rate;
 
   const double prevGate = s.lastGate;
-  const bool rising = rising_edge(safeGate, &s.lastGate, 0.0);
+  const bool rising = unipolar_trigger_hit(safeGate, &s.lastGate);
   const bool falling = prevGate > 0.0 && safeGate <= 0.0;
   if (rising) {
-    // Velocity = raw Gate height at the rise (peak target, not an output multiplier).
-    s.velocity = safeGate;
+    // Velocity = the unipolar trigger velocity of the hit (peak target, not an output multiplier).
+    s.velocity = unipolar_trigger_velocity();
     trigger_attack(s, safeDelay, safeAttack, period);
   } else if (falling) {
     s.stage = STAGE_RELEASE;

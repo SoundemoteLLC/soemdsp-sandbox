@@ -4,9 +4,10 @@
 // soemdsp-native-kind: utility
 // soemdsp-native-lib: https://github.com/elanhickler/soemdsp/blob/main/include/soemdsp/timer/DelayedTrigger.hpp
 //
-// On a trigger rising edge, waits `delay` seconds, then fires a
-// pulseTime-length pulse. A new trigger while already waiting/pulsing
-// restarts the wait from scratch. Reset cancels any pending wait/pulse.
+// On a unipolar trigger hit (soemdsp/trigger/trigger.h), waits `delay` seconds,
+// then fires a pulseTime-length pulse. A new trigger while already
+// waiting/pulsing restarts the wait from scratch. Reset (same law) cancels any
+// pending wait/pulse.
 
 #include <soemdsp/soemdsp.hpp>
 
@@ -56,7 +57,6 @@ extern "C" double soemdsp_delayed_trigger_sample(
   int    handle,
   double trigger,
   double reset,
-  double threshold,
   double delay,
   double pulseTime,
   double level,
@@ -67,20 +67,19 @@ extern "C" double soemdsp_delayed_trigger_sample(
 
   const double safeTrigger = safe(trigger);
   const double safeReset = safe(reset);
-  const double safeThreshold = safe(threshold);
   const double safeDelay = maxd(0.0, safe(delay));
   const double safePulseTime = maxd(0.0, safe(pulseTime));
   const double safeLevel = safe(level);
   const double rate = maxd(1.0, safe(sampleRate));
 
-  if (rising_edge(safeReset, &s.lastReset, safeThreshold)) {
+  if (unipolar_trigger_hit(safeReset, &s.lastReset)) {
     s.hasTriggered = true;
     s.remainingSamples = 0.0;
     s.running = false;
     s.waitSamples = 0.0;
   }
 
-  if (rising_edge(safeTrigger, &s.lastTrigger, safeThreshold)) {
+  if (unipolar_trigger_hit(safeTrigger, &s.lastTrigger)) {
     s.hasTriggered = false;
     s.remainingSamples = 0.0;
     s.running = true;
@@ -106,5 +105,5 @@ extern "C" double soemdsp_delayed_trigger_sample(
 }
 
 extern "C" int soemdsp_delayed_trigger_version() {
-  return 1;
+  return 2;  // 2: unipolar trigger; Threshold removed
 }

@@ -10876,11 +10876,11 @@ const nodeGraphModuleDefinitions = (
     ]
   },
   randomClock: {
-    // Hand-written face (node-graph-module-face.js): the Min / Max wait band, Duty | Trig, Level | Reset, seed.
+    // Hand-written face (node-graph-module-face.js): the Min / Max wait band, Duty | Trig, Level, seed.
     face: [
       { kind: "band", lo: "minSeconds", hi: "maxSeconds", label: "Wait", h: 34 },
       { kind: "cells", params: [["duty", "Duty"], ["triggerTime", "Trig"]], h: 40 },
-      { kind: "cells", params: [["level", "Level"], ["threshold", "Reset"]], h: 40 },
+      { kind: "cells", params: [["level", "Level"]], h: 40 },
       { kind: "seed", param: "seed", h: 28 },
     ],
     planRole: "processor",
@@ -10897,7 +10897,7 @@ const nodeGraphModuleDefinitions = (
       { defaultValue: "0.01", key: "triggerTime", kind: "time", label: "Trigger", max: "1", maxDigits: 5, mid: "0.01", min: "0", step: "any", unit: "s", tooltip: "How long the Trigger output stays high. Gate length is Duty × this interval." },
       { defaultValue: "1", key: "level", label: "Level", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
       { defaultValue: "1", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "1", min: "0", nonlinearSlider: false, step: "1" },
-      { defaultValue: "0", key: "threshold", label: "Reset Threshold", max: "1", mid: "0", min: "-1", nonlinearSlider: false, step: "any", tooltip: "Reset input rising-edge trip. When Reset crosses above this, a new interval is drawn and Trigger fires." },
+
     ]
   },
   clockDivider: {
@@ -10934,7 +10934,6 @@ const nodeGraphModuleDefinitions = (
     inputs: ["Trigger", "Reset"],
     outputs: ["Out"],
     parameters: [
-      { defaultValue: "0", key: "threshold", label: "Threshold", max: "1", mid: "0", min: "-1", nonlinearSlider: false, step: "any" },
       { defaultValue: "0.1", key: "delay", kind: "time", label: "Delay", max: "5", maxDigits: 5, mid: "0.1", min: "0", step: "any", unit: "s" },
       { defaultValue: "0.01", key: "pulseTime", kind: "time", label: "Pulse", max: "1", maxDigits: 5, mid: "0.01", min: "0", step: "any", unit: "s" },
       { defaultValue: "1", key: "level", label: "Level", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
@@ -10993,18 +10992,14 @@ const nodeGraphModuleDefinitions = (
     layout: "patchCommand",
     inputs: ["Trigger"],
     outputs: [],
-    parameters: [
-      { defaultValue: "0", key: "threshold", label: "Threshold", max: "1", mid: "0", min: "-1", nonlinearSlider: false, step: "any" },
-    ]
+    parameters: []
   },
   previousPatch: {
     planRole: "processor",
     layout: "patchCommand",
     inputs: ["Trigger"],
     outputs: [],
-    parameters: [
-      { defaultValue: "0", key: "threshold", label: "Threshold", max: "1", mid: "0", min: "-1", nonlinearSlider: false, step: "any" },
-    ]
+    parameters: []
   },
   triggerCounter: {
     planRole: "processor",
@@ -11015,7 +11010,6 @@ const nodeGraphModuleDefinitions = (
     inputs: ["Trigger", "Reset"],
     outputs: ["Count", "Pulse"],
     parameters: [
-      { defaultValue: "0", key: "threshold", label: "Threshold", max: "1", mid: "0", min: "-1", nonlinearSlider: false, step: "any" },
       { defaultValue: "8", key: "countMax", label: "Count Max", max: "64", maxDigits: 3, mid: "8", min: "1", nonlinearSlider: false, step: "1" },
       { defaultValue: "1", key: "increment", label: "Increment", max: "16", maxDigits: 3, mid: "1", min: "0", nonlinearSlider: false, step: "any" },
       { defaultValue: "0.01", key: "pulseTime", kind: "time", label: "Pulse", max: "1", maxDigits: 5, mid: "0.01", min: "0", step: "any", unit: "s" },
@@ -21483,10 +21477,10 @@ const nodeGraphModuleDefinitions = (
     ]
   },
   sampleHold: {
-    // Hand-written face (node-graph-module-face.js): Rate | Smooth, Phase | Thresh, Interp, Bi / Uni, Amp, seed.
+    // Hand-written face (node-graph-module-face.js): Rate | Smooth, Phase, Interp, Bi / Uni, Amp, seed.
     face: [
       { kind: "cells", params: [["sampleFrequency", "Rate"], ["smoothing", "Smooth"]], h: 40 },
-      { kind: "cells", params: [["phaseOffset", "Phase"], ["threshold", "Thresh", "bipolar"]], h: 40 },
+      { kind: "cells", params: [["phaseOffset", "Phase"]], h: 40 },
       { kind: "cells", params: [["interpolate", "Interp"]], horizontal: true, h: 30 },
       { kind: "choices", param: "polarity", labels: ["Bi", "Uni"], h: 26 },
       { kind: "cells", params: [["amplitude", "Amp"]], h: 40 },
@@ -21598,15 +21592,6 @@ const nodeGraphModuleDefinitions = (
         step: "1",
         tooltip:
           "Bipolar = −1…1 (raw hold / noise). Unipolar = 0…1 on audio outs for MOD into unipolar params (Sweep, Frequency, etc.) without a B2U. Face/waterfall reads Left Raw / Right Raw (bipolar full height; ignores Polarity), same spirit as Amplitude." },
-      {
-        defaultValue: "0",
-        key: "threshold",
-        label: "Threshold",
-        max: "1",
-        mid: "0",
-        min: "-1",
-        nonlinearSlider: false,
-        step: "any" },
       {
         defaultValue: "1",
         key: "amplitude",

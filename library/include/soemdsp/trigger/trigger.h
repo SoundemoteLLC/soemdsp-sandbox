@@ -45,31 +45,33 @@ static inline bool rising_edge_bool(bool high, bool* wasHigh) {
   return edge;
 }
 
-// EXPERIMENT (revert the EXPERIMENT commit to restore the original law:
-// hit = first sample > 0 after <= 0, height = now).
-// App-wide Gate/Trigger, "every absolute positive change":
-// hit on any sample where |x[n]| > |x[n-1]|; velocity = |x[n]| - |x[n-1]|
-// (read with gate_hit_velocity() right after gate_hit). Examples:
-// 0.1 -> 0.2 hits with 0.1; -0.1 -> 0 no hit; -0.1 -> -0.2 hits with 0.1.
-// Plus an upward zero crossing (x[n-1] <= 0 < x[n]) is always a hit with
-// velocity x[n], so a bipolar square (-1 -> +1, |x| unchanged) still fires
-// once per cycle on its rising edge at full height. -0.2 -> 0.5 hits with 0.5.
-// on (held / step parts) stays x > 0. Updates *prev.
+// The unipolar trigger: the app-wide trigger law. Every Trigger, Clock,
+// Retrigger, Advance, Latch, Clear and Reset input detects its hits with
+// unipolar_trigger_hit(); there is no per-module threshold or edge rule.
+//   hit      = |x[n]| > |x[n-1]|, or an upward zero crossing (x[n-1] <= 0 < x[n])
+//   velocity = |x[n]| - |x[n-1]|, or x[n] on an upward zero crossing
+// Read the velocity with unipolar_trigger_velocity() right after a hit.
+// Examples: 0.1 -> 0.2 hits with 0.1; -0.1 -> 0 no hit; -0.1 -> -0.2 hits with
+// 0.1; -0.2 -> 0.5 hits with 0.5 (the crossing). A bipolar square (-1 -> +1,
+// |x| unchanged) fires once per cycle on its rising edge at full height.
+//
+// gate_on is the held part of a Gate (follow inputs): x > 0.
 static inline bool gate_on(double x) {
   return soemdsp::debug::safe(x) > 0.0;
 }
 
-// Velocity of the latest gate_hit in this translation unit (one module).
-static inline double& gate_hit_velocity_slot() {
+// Velocity of the latest unipolar_trigger_hit in this translation unit (one module).
+static inline double& unipolar_trigger_velocity_slot() {
   static double v = 0.0;
   return v;
 }
 
-static inline double gate_hit_velocity() {
-  return gate_hit_velocity_slot();
+static inline double unipolar_trigger_velocity() {
+  return unipolar_trigger_velocity_slot();
 }
 
-static inline bool gate_hit(double now, double* prev) {
+// Updates *prev to `now`. Unplugged inputs read 0, so the next cable-in can hit.
+static inline bool unipolar_trigger_hit(double now, double* prev) {
   if (!prev) return false;
   const double x = soemdsp::debug::safe(now);
   const double p = soemdsp::debug::safe(*prev);
@@ -77,18 +79,18 @@ static inline bool gate_hit(double now, double* prev) {
   const double ap = p < 0.0 ? -p : p;
   const bool crossUp = p <= 0.0 && x > 0.0;
   const bool hit = crossUp || ax > ap;
-  gate_hit_velocity_slot() = crossUp ? x : (hit ? ax - ap : 0.0);
+  unipolar_trigger_velocity_slot() = crossUp ? x : (hit ? ax - ap : 0.0);
   *prev = x;
   return hit;
 }
 
 // Trigger-height partial reset (oscillator Reset trigger inputs).
-// Signed height of the gate_hit just reported for `now`: sign(now) * velocity,
+// Signed height of the unipolar_trigger_hit just reported for `now`: sign(now) * velocity,
 // clamped to -1..1. A 0 -> 1 gate is 1 (full reset), 0 -> 0.5 is 0.5,
 // 0 -> -1 is -1.
-static inline double gate_hit_height(double now) {
+static inline double unipolar_trigger_height(double now) {
   const double x = soemdsp::debug::safe(now);
-  double h = gate_hit_velocity_slot();
+  double h = unipolar_trigger_velocity_slot();
   if (x < 0.0) h = -h;
   if (h > 1.0) h = 1.0;
   if (h < -1.0) h = -1.0;
@@ -153,8 +155,8 @@ static inline bool change_edge(double now, double* prev, double threshold = 0.0)
 }
 using soemdsp::math::rising_edge_bool;
 using soemdsp::math::gate_on;
-using soemdsp::math::gate_hit;
-using soemdsp::math::gate_hit_velocity;
-using soemdsp::math::gate_hit_height;
+using soemdsp::math::unipolar_trigger_hit;
+using soemdsp::math::unipolar_trigger_velocity;
+using soemdsp::math::unipolar_trigger_height;
 using soemdsp::math::partial_reset_phase;
 }  // namespace soemdsp_maths

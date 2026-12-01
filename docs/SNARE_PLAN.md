@@ -8,7 +8,7 @@
 
 **Parent seed:** `docs/FUTURE_PLANNING.md` §Electro Snare. Sibling plan: `docs/KICK_PLAN.md` (Kick, SweepKicker).
 
-**Related:** `docs/APP_POLICY.md` (native-only DSP §2 / §5, Sine SSOT §2, no legacy helpers §1, shared library maths and Architect gate §19, a stored 0 is a value §18, Choice / enum persistence); `docs/GATES_TRIGGERS.md` (Trigger ⎍ / Reset ↺ jacks, `gate_hit`, height is velocity); `docs/PORT_TYPES.md`; `docs/ADDING_HARDCODED_SANDBOX_MODULE.md`; `docs/MODULE_PATTERN_REFERENCE.md`; `docs/ACID_SEQUENCER_PLAN.md` and `docs/VARISPEED_DELAY_PLAN.md` (format).
+**Related:** `docs/APP_POLICY.md` (native-only DSP §2 / §5, Sine SSOT §2, no legacy helpers §1, shared library maths and Architect gate §19, a stored 0 is a value §18, Choice / enum persistence); `docs/GATES_TRIGGERS.md` (Trigger ⎍ / Reset ↺ jacks, `unipolar_trigger_hit`, height is velocity); `docs/PORT_TYPES.md`; `docs/ADDING_HARDCODED_SANDBOX_MODULE.md`; `docs/MODULE_PATTERN_REFERENCE.md`; `docs/ACID_SEQUENCER_PLAN.md` and `docs/VARISPEED_DELAY_PLAN.md` (format).
 
 ---
 
@@ -81,7 +81,7 @@ Anything a hardware unit has beyond these eight (second-partial ratio, noise fil
 4. **Choices persist by stable name.** `algorithm` stores `"tr808"` / `"tr909"` / `"simmons"` / `"modal"` / `"fm"` (`choiceKeys`). Integer `choiceIds` are only the native wire format, resolved by name in one place in the native param sync (same pattern as Vactrol `model`).
 5. **One fixed parameter set.** The module cannot add, remove, show or hide parameters per algorithm. Every algorithm must give every shared parameter an audible meaning (no dead knobs). Each algorithm documents its mapping in a table.
 6. **Switching Algorithm never rewrites values.** A stored value is a value (APP_POLICY §18). The knobs keep their positions, and the new algorithm reads them its own way. Each key has one default that sounds reasonable in every algorithm.
-7. **Gate law.** Both inlets use `gate_hit` (`trigger.h`). Trigger height is velocity. Reset ignores height (`docs/GATES_TRIGGERS.md` §4, §7).
+7. **Gate law.** Both inlets use `unipolar_trigger_hit` (`trigger.h`). Trigger height is velocity. Reset ignores height (`docs/GATES_TRIGGERS.md` §4, §7).
 8. **Planck-clean outputs.** Envelope scalars and resonator states snap to exact 0 below `kPlanck` (1e-7), so Env really rests at 0 and downstream gate detectors re-arm.
 9. **A face / display is out of scope** unless trivial. The trivial option is the existing `lineBurn` face on `Snare`, which the removed `electroSnare` placeholder declared. Anything custom is a follow-up for WebUI.
 10. **No legacy shims.** No aliases, no dual keys, no migration from the removed `electroSnare` placeholder's old params (Tone / Decay / Noise / Level) or its Accent jack (APP_POLICY §1).
@@ -92,8 +92,8 @@ Anything a hardware unit has beyond these eight (second-partial ratio, noise fil
 
 | Event | Behaviour |
 |-------|-----------|
-| **Trigger** hit (`gate_hit`) | Latch velocity `v = |height|`, then start the hit. Retrigger while ringing depends on the algorithm. Resonator algorithms (808, Modal) add the new ping onto the ringing state, as the hardware does. Oscillator algorithms (909, Simmons, FM) reset phase, as the 909 circuit does |
-| **Reset** hit (`gate_hit`, height ignored) | Rewind the current hit to t = 0. Zero every resonator state and oscillator phase. Put every envelope (amp, noise, pitch bend, FM index, click) back to its start. Then strike again at the last latched `v`. Before the first Trigger `v = 0`, so Reset is silent |
+| **Trigger** hit (`unipolar_trigger_hit`) | Latch velocity `v = |height|`, then start the hit. Retrigger while ringing depends on the algorithm. Resonator algorithms (808, Modal) add the new ping onto the ringing state, as the hardware does. Oscillator algorithms (909, Simmons, FM) reset phase, as the 909 circuit does |
+| **Reset** hit (`unipolar_trigger_hit`, height ignored) | Rewind the current hit to t = 0. Zero every resonator state and oscillator phase. Put every envelope (amp, noise, pitch bend, FM index, click) back to its start. Then strike again at the last latched `v`. Before the first Trigger `v = 0`, so Reset is silent |
 | Trigger and Reset on the same sample | Reset first, then Trigger (the new height wins) |
 | Noise on Reset | Proposed: also clear the noise filter states and reseed the noise generator to the module seed, so a Reset hit repeats exactly. Open question |
 | Bend | Pitch offset `p` starts at 1 on the hit and decays with a fixed per-algorithm bend time. Frequency = `f × 2^(bend × p)` |
@@ -355,7 +355,7 @@ Fixed constants (by ear): c:m 1:1.4, index range 0–8, noise HP ~1 kHz, bend ti
 
 | Need | Candidate | Where | Note |
 |------|-----------|-------|------|
-| Trigger / Reset detect | `gate_hit`, `gate_on` | `library/include/soemdsp/trigger/trigger.h` | Use as is |
+| Trigger / Reset detect | `unipolar_trigger_hit`, `gate_on` | `library/include/soemdsp/trigger/trigger.h` | Use as is |
 | Planck rest | `silent_planck`, `kPlanck` | `library/include/soemdsp/math/scalar_helpers.h` | Use as is |
 | Sine (decaying sines, Simmons osc, FM operators, ring coefficients) | `dsp_sin_turns_lut` / `dsp_cos_turns_lut` (Sine SSOT wavetable) | `library/include/soemdsp/math/analog_filter_trig.h` | APP_POLICY §2 Sine SSOT |
 | Phase / Hz | `phase_advance_wrap01`, `hz_to_increment`, `clamp_hz_nyquist` | `library/include/soemdsp/math/phasor.h` | Use as is |
@@ -376,7 +376,7 @@ Fixed constants (by ear): c:m 1:1.4, index range 0–8, noise HP ~1 kHz, bend ti
 ## Build checklist (when Argi says go)
 
 1. **Native module.** `native_modules/electro_snare/electro_snare.cpp` (if the key stays `electroSnare`; `native_modules/snare/snare.cpp` if Argi picks `snare`), following the `power_decay` pattern: `soemdsp_electro_snare_create / destroy / sample / env / version / metadata_json / metadata_json_size`. `sample` returns Snare. `env(handle)` returns that same sample's Env (like `soemdsp_sine_wavetable_sin`). Fixed instance pool, no heap on the audio path. Add it to `scripts/build_native_modules.ps1`.
-2. **graph_engine opcode.** Extern declarations, `kTypeElectroSnare`, create / destroy, and `process_electro_snare` writing ports `Snare` and `Env`, with per-sample `gate_hit` on `Trigger` / `Reset`. Add it to `NATIVE_GRAPH_TYPE_IDS` and to the param push in `public/node-live-audio-worklet-native-graph.js`, with `algorithm` resolved key → id in one place.
+2. **graph_engine opcode.** Extern declarations, `kTypeElectroSnare`, create / destroy, and `process_electro_snare` writing ports `Snare` and `Env`, with per-sample `unipolar_trigger_hit` on `Trigger` / `Reset`. Add it to `NATIVE_GRAPH_TYPE_IDS` and to the param push in `public/node-live-audio-worklet-native-graph.js`, with `algorithm` resolved key → id in one place.
 3. **Definitions.** Add `electroSnare` to `nodeGraphModuleDefinitions` and `nodeGraphNodeLabels` (`public/node-graph-module-definitions.js`) where the removed placeholder sat (just before `electroHat`), with the new ports, the eight shared params and `choiceKeys`. Add the bypass entry `electroSnare: "silence"` in `public/node-graph-module-bypass.js` (the placeholder's entry was removed in C-002).
 4. **Tooltips.** One per param giving the generic meaning plus a one-line per-algorithm summary (from the mapping overview), with T60 wording. For example, Snap Decay: "on 909 this is the panel's Tone".
 5. **Smoke test.** Export list in `scripts/smoke_test.py` (like `power_decay`), plus a native smoke script. For each algorithm, check that:

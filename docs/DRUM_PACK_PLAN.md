@@ -33,7 +33,7 @@ Electro Clap was added later (2026-10-19, §5b). No other drum module is seeded.
 
 ## 2. Shared rules (all modules, same as Electro Snare)
 
-1. **Native C++/WASM DSP only, sample-accurate.** Trigger / Reset detected per sample in `graph_engine` with `gate_hit`. No JS DSP, no JS twin, no worklet special case, no "temporary" evaluator. Missing native = silence.
+1. **Native C++/WASM DSP only, sample-accurate.** Trigger / Reset detected per sample in `graph_engine` with `unipolar_trigger_hit`. No JS DSP, no JS twin, no worklet special case, no "temporary" evaluator. Missing native = silence.
 2. **No legacy helpers, no shims.** No aliases, dual keys, or migrations from any placeholder's old params / ports. The `electroHat` placeholder (ports and params) is replaced outright; its store / catalog / under-construction entries are removed in the same change (APP_POLICY §10b).
 3. **Library edits need Argi's approval** (APP_POLICY §19). **Q1 approved by Argi (2026-10-19):** `ring2`, the hash noise counter and a PolyBLEP square move from `electro_snare.cpp` into `library/include/soemdsp` (DP-1), and every drum module uses them. Electro Snare must stay bit-exact. Copying kernels between modules' `.cpp` files is still not allowed. Any other library edit still needs Argi's approval.
 4. **One fixed shared parameter set per module.** Each algorithm interprets every param (no dead knobs). Nothing is added, removed, shown or hidden per algorithm. Switching algorithm never rewrites values (§18).
@@ -236,7 +236,7 @@ Shared smoke list (§6) plus: L ≠ R; block sizes 1 / 64 / 128 identical; `scri
 
 ## 6. Milestones and tracker
 
-Build order: helpers decision → Hat → Tom → Kick (Hat first because it has a placeholder card to replace and the most new design). Each module milestone follows the Electro Snare build checklist (`docs/SNARE_PLAN.md` §Build checklist): native `.cpp` with `create / destroy / sample / right / env / version / metadata_json`, fixed 64-instance pool, no heap on the audio path; `scripts/build_native_modules.ps1`; `graph_engine` opcode with per-sample `gate_hit`; `NATIVE_GRAPH_TYPE_IDS` and the param push in `public/node-live-audio-worklet-native-graph.js`; definitions, labels, bypass, store entry, `public/native-modules-catalog.json`, APP_POLICY live-audio allowlist; tooltips with per-algorithm meanings.
+Build order: helpers decision → Hat → Tom → Kick (Hat first because it has a placeholder card to replace and the most new design). Each module milestone follows the Electro Snare build checklist (`docs/SNARE_PLAN.md` §Build checklist): native `.cpp` with `create / destroy / sample / right / env / version / metadata_json`, fixed 64-instance pool, no heap on the audio path; `scripts/build_native_modules.ps1`; `graph_engine` opcode with per-sample `unipolar_trigger_hit`; `NATIVE_GRAPH_TYPE_IDS` and the param push in `public/node-live-audio-worklet-native-graph.js`; definitions, labels, bypass, store entry, `public/native-modules-catalog.json`, APP_POLICY live-audio allowlist; tooltips with per-algorithm meanings.
 
 | ID | Milestone | Status | Notes |
 |----|-----------|--------|-------|

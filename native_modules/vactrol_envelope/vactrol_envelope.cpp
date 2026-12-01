@@ -270,9 +270,7 @@ extern "C" double soemdsp_vactrol_envelope_sample(
   VactrolState& s = gPool[handle - 1];
 
   const bool latch = safe(recalculateOnTrigger) >= 0.5;
-  const bool retrigHigh = safe(retrigger) > 0.0;
-  const bool retrigRise = !(s.lastRetrig > 0.0) && retrigHigh;
-  s.lastRetrig = retrigHigh ? 1.0 : 0.0;
+  const bool retrigRise = unipolar_trigger_hit(safe(retrigger), &s.lastRetrig);
   if (!latch || retrigRise || !s.hasShot) {
     s.shotAttack = attack;
     s.shotRelease = release;

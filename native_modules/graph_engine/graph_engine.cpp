@@ -24,8 +24,8 @@
 #include "divider_sequencer.h"
 #include "../shared/signed_gain.h"
 
-using soemdsp::math::gate_hit;
-using soemdsp::math::gate_hit_height;
+using soemdsp::math::unipolar_trigger_hit;
+using soemdsp::math::unipolar_trigger_height;
 using soemdsp::math::partial_reset_phase;
 using soemdsp::math::partial_reset_delta;
 using soemdsp::math::planck_divisor;
@@ -362,7 +362,7 @@ extern "C" void soemdsp_sample_hold_destroy(int handle);
 extern "C" double soemdsp_sample_hold_fired(int handle);
 extern "C" double soemdsp_sample_hold_held(int handle);
 extern "C" double soemdsp_sample_hold_sample(
-  int handle, double input, double trigger, double threshold,
+  int handle, double input, double trigger,
   double sampleFrequency, double sampleRate, int hasInConnected, int seed,
   double amplitude, double polarityMode,
   double interpolateMode, double phaseOffset,
@@ -434,21 +434,21 @@ extern "C" double soemdsp_trigger_divider_sample_clock(
   double duty, double amplitude, double sampleRate
 );
 extern "C" double soemdsp_trigger_divider_sample(
-  int handle, double trigger, double reset, double threshold, double division,
+  int handle, double trigger, double reset, double division,
   double pulseTime, double level, double sampleRate
 );
 
 extern "C" int soemdsp_delayed_trigger_create();
 extern "C" void soemdsp_delayed_trigger_destroy(int handle);
 extern "C" double soemdsp_delayed_trigger_sample(
-  int handle, double trigger, double reset, double threshold, double delay,
+  int handle, double trigger, double reset, double delay,
   double pulseTime, double level, double sampleRate
 );
 
 extern "C" int soemdsp_random_clock_create();
 extern "C" void soemdsp_random_clock_destroy(int handle);
 extern "C" double soemdsp_random_clock_sample(
-  int handle, double reset, double threshold, double minSeconds, double maxSeconds,
+  int handle, double reset, double minSeconds, double maxSeconds,
   double duty, double triggerTime, double level, double sampleRate, int seedKey
 );
 extern "C" double soemdsp_random_clock_gate(int handle);
@@ -456,7 +456,7 @@ extern "C" double soemdsp_random_clock_gate(int handle);
 extern "C" int soemdsp_trigger_counter_create();
 extern "C" void soemdsp_trigger_counter_destroy(int handle);
 extern "C" double soemdsp_trigger_counter_sample(
-  int handle, double trigger, double reset, double threshold, double countMax,
+  int handle, double trigger, double reset, double countMax,
   double increment, double pulseTime, double level, double sampleRate
 );
 extern "C" double soemdsp_trigger_counter_count(int handle);
@@ -3130,7 +3130,7 @@ struct Node {
   // Vactrol: Amp latched with the other knobs on a rising Retrigger (Latch).
   double vactrolAmp;
   bool vactrolAmpInit;
-  bool vactrolRetrigHigh;
+  double vactrolRetrigPrev;
   float yellowLerpFrom[soemdsp_yellow_graph::kMaxHarmonics];
   int yellowLerpFromLen;
   // Host-uploaded Bubble Cutoff strip (0…1). Frames>0 → sample-accurate amp gate at Out.
@@ -4116,7 +4116,7 @@ static void init_node_defaults(Node& n, int typeId) {
   n.bypassed = false;
   n.vactrolAmp = 1.0;
   n.vactrolAmpInit = false;
-  n.vactrolRetrigHigh = false;
+  n.vactrolRetrigPrev = 0.0;
   n.namedPortalBus = 0;
   n.namedPortalKind = (typeId == kTypeNamedPortalIn) ? 1
     : (typeId == kTypeNamedPortalOut) ? 2 : 0;
@@ -6973,10 +6973,10 @@ static void process_polyblep(Circuit& g, Node& node, int frames) {
     bool restart = false;
     if (liveReset) {
       const double rv = g.mixReset[f];
-      if (gate_hit(rv, &node.lastReset)) {
+      if (unipolar_trigger_hit(rv, &node.lastReset)) {
         // Reset trigger: height h moves the phase |h| of the way to 0
         // (h < 0 the long way); a full-height hit also clears native state.
-        const double h = gate_hit_height(rv);
+        const double h = unipolar_trigger_height(rv);
         if (h >= 1.0 || h <= -1.0) soemdsp_polyblep_reset(node.nativeHandle);
         freePhase = partial_reset_phase(freePhase, 0.0, h, kTwoPi);
         restart = true;
@@ -8292,7 +8292,6 @@ static void process_trigger_divider(Circuit& g, Node& node, int frames) {
       node.nativeHandle,
       hasTrig ? g.mixTrigger[f] : 0.0,
       hasReset ? g.mixReset[f] : 0.0,
-      0.0,
       division,
       pulseTime,
       level,
@@ -8305,7 +8304,7 @@ static void process_trigger_divider(Circuit& g, Node& node, int frames) {
   }
 }
 
-// Clock divider (type 29, timingMode≥0.5): Clock→Trigger port + Reset (gate_hit);
+// Clock divider (type 29, timingMode≥0.5): Clock→Trigger port + Reset (unipolar_trigger_hit);
 // duty×division×measured Clock period → pulse (trigger_divider clock path).
 static void process_clock_divider(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
@@ -8756,8 +8755,8 @@ static void process_blit(Circuit& g, Node& node, int frames) {
 
     if (liveReset) {
       const double rv = g.mixReset[f];
-      if (gate_hit(rv, &node.lastReset)) {
-        const double h = gate_hit_height(rv);
+      if (unipolar_trigger_hit(rv, &node.lastReset)) {
+        const double h = unipolar_trigger_height(rv);
         if (h >= 1.0 || h <= -1.0) soemdsp_blit_reset(node.nativeHandle);
         freePhase = partial_reset_phase(freePhase, 0.0, h, kTwoPi);
       }
@@ -8856,8 +8855,8 @@ static void sin_cos_pair_advance(
     if (!(amp == amp)) amp = 0.0;
     if (liveReset) {
       const double rv = g.mixReset[f];
-      if (gate_hit(rv, &node.lastReset)) {
-        const double h = gate_hit_height(rv);
+      if (unipolar_trigger_hit(rv, &node.lastReset)) {
+        const double h = unipolar_trigger_height(rv);
         if (h >= 1.0 || h <= -1.0) soemdsp_sine_wavetable_reset(node.nativeHandle);
         else soemdsp_sine_wavetable_partial_reset(node.nativeHandle, h);
       }
@@ -8956,7 +8955,7 @@ static void process_archimedes(Circuit& g, Node& node, int frames) {
     control_frame(g, node, f);
     if (liveReset) {
       const double rv = g.mixReset[f];
-      if (gate_hit(rv, &node.lastReset)) {
+      if (unipolar_trigger_hit(rv, &node.lastReset)) {
         soemdsp_archimedes_reset(node.nativeHandle);
         soemdsp_archimedes_reset_counters(node.nativeHandle);
       }
@@ -9013,8 +9012,8 @@ static void process_additive_osc(Circuit& g, Node& node, int frames) {
     control_frame(g, node, f);
     if (liveReset) {
       const double rv = g.mixReset[f];
-      if (gate_hit(rv, &node.lastReset)) {
-        freePhase = partial_reset_phase(freePhase, 0.0, gate_hit_height(rv), kTwoPi);
+      if (unipolar_trigger_hit(rv, &node.lastReset)) {
+        freePhase = partial_reset_phase(freePhase, 0.0, unipolar_trigger_height(rv), kTwoPi);
       }
       node.lastReset = rv;
     }
@@ -9888,12 +9887,12 @@ static void process_additive_out(Circuit& g, Node& node, int frames) {
     bool restart = false;
     if (liveReset) {
       const double rv = g.mixReset[f];
-      if (gate_hit(rv, &node.lastReset)) {
+      if (unipolar_trigger_hit(rv, &node.lastReset)) {
         // Reset trigger (as PolyBLEP): height h moves the master phase |h| of the
         // way to the cycle start (h < 0 the long way). A full-height hit zeroes
         // every partial; a partial hit shifts each partial by the master's move
         // times its ratio, so the bank stays coherent.
-        const double h = gate_hit_height(rv);
+        const double h = unipolar_trigger_height(rv);
         if (h >= 1.0 || h <= -1.0) {
           for (int i = 0; i < H; i += 1) node.yellowPhaseAcc[i] = 0.0;
         } else if (H > 0) {
@@ -10017,8 +10016,8 @@ static void process_softwave_osc(Circuit& g, Node& node, int frames) {
     control_frame(g, node, f);
     if (liveReset) {
       const double rv = g.mixReset[f];
-      if (gate_hit(rv, &node.lastReset)) {
-        const double h = gate_hit_height(rv);
+      if (unipolar_trigger_hit(rv, &node.lastReset)) {
+        const double h = unipolar_trigger_height(rv);
         if (h >= 1.0 || h <= -1.0) soemdsp_softwave_reset(node.nativeHandle);
         else soemdsp_softwave_partial_reset(node.nativeHandle, h);
       }
@@ -10081,8 +10080,8 @@ static void process_filter_morph_oscillator(Circuit& g, Node& node, int frames) 
     const double level = soemdsp_signed_gain(control_audio(g, node.amplitude, f), 1.0);
     const double reset = liveReset ? g.mixReset[f] : 0.0;
     if (liveReset) {
-      if (gate_hit(reset, &node.lastReset)) {
-        const double h = gate_hit_height(reset);
+      if (unipolar_trigger_hit(reset, &node.lastReset)) {
+        const double h = unipolar_trigger_height(reset);
         if (h >= 1.0 || h <= -1.0) soemdsp_filter_morph_oscillator_reset(node.nativeHandle, phaseOff);
         else soemdsp_filter_morph_oscillator_partial_reset(node.nativeHandle, h);
       }
@@ -10171,9 +10170,9 @@ static SoftpopControls softpop_controls(Circuit& g, Node& node, int f, bool live
 static double softpop_reset_edge(Circuit& g, Node& node, bool liveReset, int f) {
   if (!liveReset) return 0.0;
   const double reset = g.mixReset[f];
-  const bool hit = gate_hit(reset, &node.lastReset);
+  const bool hit = unipolar_trigger_hit(reset, &node.lastReset);
   node.lastReset = reset;
-  return hit ? gate_hit_height(reset) : 0.0;
+  return hit ? unipolar_trigger_height(reset) : 0.0;
 }
 
 // Softpop Oscillator: source = waveform, Morph = shape.
@@ -10309,8 +10308,8 @@ static void process_dsf_oscillator(Circuit& g, Node& node, int frames) {
     control_frame(g, node, f);
     if (liveReset) {
       const double rv = g.mixReset[f];
-      if (gate_hit(rv, &node.lastReset)) {
-        const double h = gate_hit_height(rv);
+      if (unipolar_trigger_hit(rv, &node.lastReset)) {
+        const double h = unipolar_trigger_height(rv);
         if (h >= 1.0 || h <= -1.0) soemdsp_dsf_oscillator_reset(node.nativeHandle);
         else soemdsp_dsf_oscillator_partial_reset(node.nativeHandle, h);
       }
@@ -10445,8 +10444,8 @@ static void process_hypersaw2(Circuit& g, Node& node, int frames) {
     control_frame(g, node, f);
     if (liveReset) {
       const double rv = g.mixReset[f];
-      if (gate_hit(rv, &node.lastReset)) {
-        const double h = gate_hit_height(rv);
+      if (unipolar_trigger_hit(rv, &node.lastReset)) {
+        const double h = unipolar_trigger_height(rv);
         if (h >= 1.0 || h <= -1.0) soemdsp_hypersaw2_reset(node.nativeHandle);
         else soemdsp_hypersaw2_partial_reset(node.nativeHandle, h);
       }
@@ -10536,8 +10535,8 @@ static void process_sinc(Circuit& g, Node& node, int frames) {
     bool restart = false;
     if (liveReset) {
       const double rv = g.mixReset[f];
-      if (gate_hit(rv, &node.lastReset)) {
-        soemdsp_sinc_retrigger(node.nativeHandle, gate_hit_height(rv), freq, sr);
+      if (unipolar_trigger_hit(rv, &node.lastReset)) {
+        soemdsp_sinc_retrigger(node.nativeHandle, unipolar_trigger_height(rv), freq, sr);
         restart = true;
       }
       node.lastReset = rv;
@@ -10655,8 +10654,8 @@ static void process_ellipsoid(Circuit& g, Node& node, int frames) {
     bool resetHit = false;
     if (liveReset) {
       const double rv = g.mixReset[f];
-      if (gate_hit(rv, &node.lastReset)) {
-        phase = partial_reset_phase(phase, 0.0, gate_hit_height(rv));
+      if (unipolar_trigger_hit(rv, &node.lastReset)) {
+        phase = partial_reset_phase(phase, 0.0, unipolar_trigger_height(rv));
         node.phase = phase;
         resetHit = true;
       }
@@ -10758,8 +10757,8 @@ static void process_ellipsoid_osc(Circuit& g, Node& node, int frames) {
     const double scale = control_audio(g, node.width, f);
     if (liveReset) {
       const double rv = g.mixReset[f];
-      if (gate_hit(rv, &node.lastReset)) {
-        phase = partial_reset_phase(phase, 0.0, gate_hit_height(rv));
+      if (unipolar_trigger_hit(rv, &node.lastReset)) {
+        phase = partial_reset_phase(phase, 0.0, unipolar_trigger_height(rv));
         node.phase = phase;
         node.robinCycleLen = 0.0; // Dither: fresh cycle from the new phase
       }
@@ -10962,7 +10961,7 @@ static void process_step_register(Circuit& g, Node& node, int frames) {
     bool tick = false;
     if (liveReset) {
       const double rv = g.mixReset[f];
-      if (gate_hit(rv, &node.lastReset)) {
+      if (unipolar_trigger_hit(rv, &node.lastReset)) {
         phase = 0.0;
         node.stepRegTickIdx = -1;
         node.stepRegTickCount = 0u;
@@ -10977,7 +10976,7 @@ static void process_step_register(Circuit& g, Node& node, int frames) {
     }
     if (liveClock) {
       const double cv = g.mixTrigger[f];
-      if (gate_hit(cv, &node.stepRegLastClock)) tick = true;
+      if (unipolar_trigger_hit(cv, &node.stepRegLastClock)) tick = true;
       node.stepRegLastClock = cv;
     } else if (rate > 0.0) {
       node.stepRegTickAcc += rate / sr;
@@ -11169,7 +11168,7 @@ static void process_snowflake(Circuit& g, Node& node, int frames) {
     double resetGate = 0.0;
     if (liveReset) {
       const double rv = g.mixReset[f];
-      if (gate_hit(rv, &node.lastReset)) resetGate = 1.0;
+      if (unipolar_trigger_hit(rv, &node.lastReset)) resetGate = 1.0;
       node.lastReset = rv;
     }
     double freq = resolve_osc_hz(
@@ -11430,7 +11429,7 @@ static void process_formant_filter(Circuit& g, Node& node, int frames) {
     control_frame(g, node, f);
     if (liveReset) {
       const double rv = g.mixReset[f];
-      if (gate_hit(rv, &node.lastReset)) {
+      if (unipolar_trigger_hit(rv, &node.lastReset)) {
         soemdsp_formant_filter_reset_osc(node.nativeHandle);
         if (node.nativeHandleL > 0) soemdsp_formant_filter_reset_osc(node.nativeHandleL);
         if (node.nativeHandleR > 0) soemdsp_formant_filter_reset_osc(node.nativeHandleR);
@@ -11820,7 +11819,7 @@ static void process_chorus(Circuit& g, Node& node, int frames) {
     control_frame(g, node, f);
     if (liveReset) {
       const double rv = g.mixReset[f];
-      if (gate_hit(rv, &node.lastReset)) {
+      if (unipolar_trigger_hit(rv, &node.lastReset)) {
         soemdsp_chorus_reset(node.nativeHandle);
       }
       node.lastReset = rv;
@@ -11873,7 +11872,7 @@ static void process_ensemble(Circuit& g, Node& node, int frames) {
     control_frame(g, node, f);
     if (liveReset) {
       const double rv = g.mixReset[f];
-      if (gate_hit(rv, &node.lastReset)) {
+      if (unipolar_trigger_hit(rv, &node.lastReset)) {
         soemdsp_ensemble_reset(node.nativeHandle);
       }
       node.lastReset = rv;
@@ -12694,7 +12693,7 @@ static inline void write_pluck_taps(Node& node, int f, double elapsed, double pe
 }
 
 // Mode resonator (strict triggered generator, docs/COMB_PLUCK_PLAN.md 2b):
-// Trigger (rising edge, height = velocity) fires the shared pluck exciter into
+// Trigger (unipolar trigger, velocity = the rise) fires the shared pluck exciter into
 // the poles; no audio input. timeNumerator=decay, timingMode=hold,
 // amplitude, waveform=exciter Shape, center=Soft, width=Width (x period),
 // mode=Retrigger (0 Stack / 1 Choke), seed=Seed, lfoStyle=Noise Hit (0 New /
@@ -12735,8 +12734,8 @@ static void process_mode_resonator(Circuit& g, Node& node, int frames) {
   }
 }
 
-// Comb Pluck (combPluck, type 266, docs/COMB_PLUCK_PLAN.md): Trigger (rising
-// edge > 0.5, re-arm < 0.4, height = velocity) fires the built-in exciter into
+// Comb Pluck (combPluck, type 266, docs/COMB_PLUCK_PLAN.md): Trigger (unipolar
+// trigger, velocity = the rise) fires the built-in exciter into
 // the Comb Resonator loop. frequency, timeNumerator=decay, shape=damping,
 // stages=polarity, waveform=exciter Shape, center=Soft, width=Width (x period),
 // mode=Retrigger (0 Stack / 1 Choke), amplitude=Level, hpfFrequency=Low Cut,
@@ -13568,7 +13567,7 @@ static void process_electro_kick(Circuit& g, Node& node, int frames) {
   }
 }
 
-// Electro Clap (type 226): Trigger + Reset in (per-sample gate_hit in the
+// Electro Clap (type 226): Trigger + Reset in (per-sample unipolar_trigger_hit in the
 // module), Clap L -> Left, Clap R -> Right, Env -> Mono.
 // Slots: waveform=algorithm, shape=tone, center=spread, timeNumerator=decay,
 // width=snappy, amplitude.
@@ -13833,9 +13832,7 @@ static void process_vactrol(Circuit& g, Node& node, int frames) {
     // wired) it updates only on a rising Retrigger (and on the first sample).
     const double ampNow = control_audio(g, node.amplitude, f);
     const bool latch = hasRetrig && control_effective(node.mode) >= 0.5;
-    const bool retrigHigh = hasRetrig && g.mixTrigger[f] > 0.0;
-    const bool retrigRise = retrigHigh && !node.vactrolRetrigHigh;
-    node.vactrolRetrigHigh = retrigHigh;
+    const bool retrigRise = unipolar_trigger_hit(hasRetrig ? g.mixTrigger[f] : 0.0, &node.vactrolRetrigPrev);
     if (!latch || retrigRise || !node.vactrolAmpInit) {
       node.vactrolAmp = ampNow;
       node.vactrolAmpInit = true;
@@ -14184,7 +14181,7 @@ static void process_chaosfly(Circuit& g, Node& node, int frames) {
     control_frame(g, node, f);
     if (liveReset) {
       const double rv = g.mixReset[f];
-      if (gate_hit(rv, &node.lastReset)) {
+      if (unipolar_trigger_hit(rv, &node.lastReset)) {
         soemdsp_chaosfly_reset(node.nativeHandle);
       }
       node.lastReset = rv;
@@ -14411,8 +14408,8 @@ static void process_theremin(Circuit& g, Node& node, int frames) {
     control_frame(g, node, f);
     if (liveReset) {
       const double rv = g.mixReset[f];
-      if (gate_hit(rv, &node.lastReset)) {
-        const double h = gate_hit_height(rv);
+      if (unipolar_trigger_hit(rv, &node.lastReset)) {
+        const double h = unipolar_trigger_height(rv);
         if (h >= 1.0 || h <= -1.0) soemdsp_softwave_reset(node.nativeHandle);
         else soemdsp_softwave_partial_reset(node.nativeHandle, h);
       }
@@ -14989,12 +14986,10 @@ static void process_fractal_brownian_noise(Circuit& g, Node& node, int frames) {
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
   const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
   const bool takeSamplePath = node_has_active_chase(node);
-  bool wasHigh = node.lastReset > 0.5;
+  double prevReset = node.lastReset;
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
-    const bool high = hasReset && g.mixReset[f] > 0.0;
-    if (high && !wasHigh) soemdsp_fbm_reset(node.nativeHandle);
-    wasHigh = high;
+    if (unipolar_trigger_hit(hasReset ? g.mixReset[f] : 0.0, &prevReset)) soemdsp_fbm_reset(node.nativeHandle);
     soemdsp_fbm_sample(
       node.nativeHandle,
       (int)(control_effective(node.seed) + 0.5),
@@ -15013,7 +15008,7 @@ static void process_fractal_brownian_noise(Circuit& g, Node& node, int frames) {
     node.buf[kPortRamp][f] = soemdsp_fbm_y_raw(node.nativeHandle);
     node.buf[kPortSquare][f] = soemdsp_fbm_z_raw(node.nativeHandle);
   }
-  node.lastReset = wasHigh ? 1.0 : 0.0;
+  node.lastReset = prevReset;
 }
 
 // Fractal Brownian Field: Reset on In. X/Y/Z → Mono/Left/Right (× Amplitude).
@@ -15128,8 +15123,8 @@ static void process_vibrato_generator(Circuit& g, Node& node, int frames) {
     control_frame(g, node, f);
     if (liveReset) {
       const double rv = g.mixReset[f];
-      if (gate_hit(rv, &node.lastReset)) {
-        const double h = gate_hit_height(rv);
+      if (unipolar_trigger_hit(rv, &node.lastReset)) {
+        const double h = unipolar_trigger_height(rv);
         if (h >= 1.0 || h <= -1.0) soemdsp_vibrato_generator_reset(node.nativeHandle, control_audio(g, node.phaseParam, f));
         else soemdsp_vibrato_generator_partial_reset(node.nativeHandle, h, control_audio(g, node.phaseParam, f));
       }
@@ -15179,8 +15174,8 @@ static void process_wow_and_flutter(Circuit& g, Node& node, int frames) {
     control_frame(g, node, f);
     if (liveReset) {
       const double rv = g.mixReset[f];
-      if (gate_hit(rv, &node.lastReset)) {
-        const double h = gate_hit_height(rv);
+      if (unipolar_trigger_hit(rv, &node.lastReset)) {
+        const double h = unipolar_trigger_height(rv);
         if (h >= 1.0 || h <= -1.0) soemdsp_wow_and_flutter_reset(node.nativeHandle, control_audio(g, node.phaseParam, f));
         else soemdsp_wow_and_flutter_partial_reset(node.nativeHandle, h, control_audio(g, node.phaseParam, f));
       }
@@ -15392,11 +15387,8 @@ static void xy_amp(Node& node, int f, double x, double y, double z = 0.0, bool h
   node.buf[kPortRight][f] = hasZ ? (z * amp) : (y * amp);
 }
 
-static bool rising_reset(Circuit& g, Node& node, int frames, bool hasReset, int f, bool& wasHigh) {
-  const bool high = hasReset && g.mixReset[f] > 0.0;
-  const bool rise = high && !wasHigh;
-  wasHigh = high;
-  return rise;
+static bool rising_reset(Circuit& g, Node& node, int frames, bool hasReset, int f, double& prevReset) {
+  return unipolar_trigger_hit(hasReset ? g.mixReset[f] : 0.0, &prevReset);
 }
 
 static void process_jerobeam_spiral(Circuit& g, Node& node, int frames) {
@@ -15460,10 +15452,10 @@ static void process_blubb(Circuit& g, Node& node, int frames) {
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
   const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
   const bool takeSamplePath = node_has_active_chase(node);
-  bool wasHigh = node.lastReset > 0.5;
+  double prevReset = node.lastReset;
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
-    if (rising_reset(g, node, frames, hasReset, f, wasHigh)) {
+    if (rising_reset(g, node, frames, hasReset, f, prevReset)) {
       soemdsp_jbblubb_reset(node.nativeHandle);
     }
     soemdsp_jbblubb_sample(
@@ -15473,7 +15465,7 @@ static void process_blubb(Circuit& g, Node& node, int frames) {
     );
     xy_amp(node, f, soemdsp_jbblubb_x(node.nativeHandle), soemdsp_jbblubb_y(node.nativeHandle));
   }
-  node.lastReset = wasHigh ? 1.0 : 0.0;
+  node.lastReset = prevReset;
 }
 
 static void process_boing(Circuit& g, Node& node, int frames) {
@@ -15481,10 +15473,10 @@ static void process_boing(Circuit& g, Node& node, int frames) {
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
   const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
   const bool takeSamplePath = node_has_active_chase(node);
-  bool wasHigh = node.lastReset > 0.5;
+  double prevReset = node.lastReset;
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
-    if (rising_reset(g, node, frames, hasReset, f, wasHigh)) {
+    if (rising_reset(g, node, frames, hasReset, f, prevReset)) {
       soemdsp_jbboing_reset(node.nativeHandle);
     }
     soemdsp_jbboing_sample(
@@ -15497,7 +15489,7 @@ static void process_boing(Circuit& g, Node& node, int frames) {
     );
     xy_amp(node, f, soemdsp_jbboing_x(node.nativeHandle), soemdsp_jbboing_y(node.nativeHandle));
   }
-  node.lastReset = wasHigh ? 1.0 : 0.0;
+  node.lastReset = prevReset;
 }
 
 static void process_kepler_bouwkamp(Circuit& g, Node& node, int frames) {
@@ -15505,10 +15497,10 @@ static void process_kepler_bouwkamp(Circuit& g, Node& node, int frames) {
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
   const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
   const bool takeSamplePath = node_has_active_chase(node);
-  bool wasHigh = node.lastReset > 0.5;
+  double prevReset = node.lastReset;
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
-    if (rising_reset(g, node, frames, hasReset, f, wasHigh)) {
+    if (rising_reset(g, node, frames, hasReset, f, prevReset)) {
       soemdsp_jbkepler_reset(node.nativeHandle);
     }
     soemdsp_jbkepler_sample(
@@ -15518,7 +15510,7 @@ static void process_kepler_bouwkamp(Circuit& g, Node& node, int frames) {
     );
     xy_amp(node, f, soemdsp_jbkepler_x(node.nativeHandle), soemdsp_jbkepler_y(node.nativeHandle));
   }
-  node.lastReset = wasHigh ? 1.0 : 0.0;
+  node.lastReset = prevReset;
 }
 
 static void process_mushroom(Circuit& g, Node& node, int frames) {
@@ -15526,10 +15518,10 @@ static void process_mushroom(Circuit& g, Node& node, int frames) {
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
   const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
   const bool takeSamplePath = node_has_active_chase(node);
-  bool wasHigh = node.lastReset > 0.5;
+  double prevReset = node.lastReset;
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
-    if (rising_reset(g, node, frames, hasReset, f, wasHigh)) {
+    if (rising_reset(g, node, frames, hasReset, f, prevReset)) {
       soemdsp_jbmushroom_reset(node.nativeHandle);
     }
     // Face defaults for lesser-used visual knobs when not chased separately.
@@ -15543,7 +15535,7 @@ static void process_mushroom(Circuit& g, Node& node, int frames) {
     );
     xy_amp(node, f, soemdsp_jbmushroom_x(node.nativeHandle), soemdsp_jbmushroom_y(node.nativeHandle));
   }
-  node.lastReset = wasHigh ? 1.0 : 0.0;
+  node.lastReset = prevReset;
 }
 
 static void process_nyquist_shannon(Circuit& g, Node& node, int frames) {
@@ -15551,10 +15543,10 @@ static void process_nyquist_shannon(Circuit& g, Node& node, int frames) {
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
   const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
   const bool takeSamplePath = node_has_active_chase(node);
-  bool wasHigh = node.lastReset > 0.5;
+  double prevReset = node.lastReset;
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
-    if (rising_reset(g, node, frames, hasReset, f, wasHigh)) {
+    if (rising_reset(g, node, frames, hasReset, f, prevReset)) {
       soemdsp_jbnyquist_reset(node.nativeHandle);
     }
     soemdsp_jbnyquist_sample(
@@ -15566,7 +15558,7 @@ static void process_nyquist_shannon(Circuit& g, Node& node, int frames) {
     );
     xy_amp(node, f, soemdsp_jbnyquist_x(node.nativeHandle), soemdsp_jbnyquist_y(node.nativeHandle));
   }
-  node.lastReset = wasHigh ? 1.0 : 0.0;
+  node.lastReset = prevReset;
 }
 
 static void process_radar(Circuit& g, Node& node, int frames) {
@@ -15574,10 +15566,10 @@ static void process_radar(Circuit& g, Node& node, int frames) {
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
   const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
   const bool takeSamplePath = node_has_active_chase(node);
-  bool wasHigh = node.lastReset > 0.5;
+  double prevReset = node.lastReset;
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
-    if (rising_reset(g, node, frames, hasReset, f, wasHigh)) {
+    if (rising_reset(g, node, frames, hasReset, f, prevReset)) {
       soemdsp_jbradar_reset(node.nativeHandle);
     }
     // Discrete visual flags default off (0); core shape/audio Controls mapped.
@@ -15591,7 +15583,7 @@ static void process_radar(Circuit& g, Node& node, int frames) {
     );
     xy_amp(node, f, soemdsp_jbradar_x(node.nativeHandle), soemdsp_jbradar_y(node.nativeHandle));
   }
-  node.lastReset = wasHigh ? 1.0 : 0.0;
+  node.lastReset = prevReset;
 }
 
 static void process_torus(Circuit& g, Node& node, int frames) {
@@ -15599,10 +15591,10 @@ static void process_torus(Circuit& g, Node& node, int frames) {
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
   const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
   const bool takeSamplePath = node_has_active_chase(node);
-  bool wasHigh = node.lastReset > 0.5;
+  double prevReset = node.lastReset;
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
-    if (rising_reset(g, node, frames, hasReset, f, wasHigh)) {
+    if (rising_reset(g, node, frames, hasReset, f, prevReset)) {
       soemdsp_jbtorus_reset(node.nativeHandle);
     }
     soemdsp_jbtorus_sample(
@@ -15615,7 +15607,7 @@ static void process_torus(Circuit& g, Node& node, int frames) {
     );
     xy_amp(node, f, soemdsp_jbtorus_x(node.nativeHandle), soemdsp_jbtorus_y(node.nativeHandle));
   }
-  node.lastReset = wasHigh ? 1.0 : 0.0;
+  node.lastReset = prevReset;
 }
 
 static void process_wirdo_spiral(Circuit& g, Node& node, int frames) {
@@ -15623,10 +15615,10 @@ static void process_wirdo_spiral(Circuit& g, Node& node, int frames) {
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
   const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
   const bool takeSamplePath = node_has_active_chase(node);
-  bool wasHigh = node.lastReset > 0.5;
+  double prevReset = node.lastReset;
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
-    if (rising_reset(g, node, frames, hasReset, f, wasHigh)) {
+    if (rising_reset(g, node, frames, hasReset, f, prevReset)) {
       soemdsp_jbwirdo_reset(node.nativeHandle);
     }
     soemdsp_jbwirdo_sample(
@@ -15638,7 +15630,7 @@ static void process_wirdo_spiral(Circuit& g, Node& node, int frames) {
     );
     xy_amp(node, f, soemdsp_jbwirdo_x(node.nativeHandle), soemdsp_jbwirdo_y(node.nativeHandle));
   }
-  node.lastReset = wasHigh ? 1.0 : 0.0;
+  node.lastReset = prevReset;
 }
 
 static void phosphillator_ensure_circle(int handle) {
@@ -15770,7 +15762,7 @@ static void process_transport(Circuit& g, Node& node, int frames) {
     const double now = g.masterSamples + (double)f;
     if (liveReset) {
       const double rv = g.mixReset[f];
-      if (gate_hit(rv, &node.lastReset)) {
+      if (unipolar_trigger_hit(rv, &node.lastReset)) {
         soemdsp_transport_reset(node.nativeHandle, now);
       }
       node.lastReset = rv;
@@ -15996,8 +15988,8 @@ static void process_spectral_osc(Circuit& g, Node& node, int frames) {
     bool restart = false;
     if (liveReset) {
       const double rv = g.mixReset[f];
-      if (gate_hit(rv, &node.lastReset)) {
-        soemdsp_spectral_osc_retrigger(node.nativeHandle, gate_hit_height(rv));
+      if (unipolar_trigger_hit(rv, &node.lastReset)) {
+        soemdsp_spectral_osc_retrigger(node.nativeHandle, unipolar_trigger_height(rv));
         restart = true;
       }
       node.lastReset = rv;
@@ -16230,7 +16222,6 @@ static void process_random_clock(Circuit& g, Node& node, int frames) {
   const int seedKey = (int)(control_effective(node.seed) + (control_effective(node.seed) >= 0.0 ? 0.5 : -0.5));
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
-    const double threshold = control_audio(g, node.center, f);
     const double minSec = control_audio(g, node.timeNumerator, f);
     const double maxSec = control_audio(g, node.timeDenominator, f);
     const double duty = control_audio(g, node.shape, f);
@@ -16239,7 +16230,6 @@ static void process_random_clock(Circuit& g, Node& node, int frames) {
     const double trig = soemdsp_random_clock_sample(
       node.nativeHandle,
       hasReset ? g.mixReset[f] : 0.0,
-      threshold,
       minSec,
       maxSec,
       duty,
@@ -16264,7 +16254,6 @@ static void process_trigger_counter(Circuit& g, Node& node, int frames) {
   const double countMax = control_effective(node.stages);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
-    const double threshold = control_audio(g, node.center, f);
     const double increment = control_audio(g, node.width, f);
     const double pulseTime = control_audio(g, node.timeNumerator, f);
     const double amplitude = control_audio(g, node.amplitude, f);
@@ -16272,7 +16261,6 @@ static void process_trigger_counter(Circuit& g, Node& node, int frames) {
       node.nativeHandle,
       hasTrig ? g.mixTrigger[f] : 0.0,
       hasReset ? g.mixReset[f] : 0.0,
-      threshold,
       countMax,
       increment,
       pulseTime,
@@ -16293,7 +16281,6 @@ static void process_delayed_trigger(Circuit& g, Node& node, int frames) {
   const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
-    const double threshold = control_audio(g, node.center, f);
     const double delay = control_audio(g, node.timeNumerator, f);
     const double pulseTime = control_audio(g, node.timeDenominator, f);
     const double level = control_audio(g, node.amplitude, f);
@@ -16301,7 +16288,6 @@ static void process_delayed_trigger(Circuit& g, Node& node, int frames) {
       node.nativeHandle,
       hasTrig ? g.mixTrigger[f] : 0.0,
       hasReset ? g.mixReset[f] : 0.0,
-      threshold,
       delay,
       pulseTime,
       level,
@@ -16527,7 +16513,6 @@ static void process_sample_hold(Circuit& g, Node& node, int frames) {
   }
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
-    const double threshold = control_audio(g, node.center, f);
     const double sampleFreq = control_audio(g, node.frequency, f);
     const double amplitude = control_audio(g, node.amplitude, f);
     const double polarityMode = control_audio(g, node.mode, f);
@@ -16545,7 +16530,6 @@ static void process_sample_hold(Circuit& g, Node& node, int frames) {
       node.nativeHandle,
       hasExtIn ? in : 0.0,
       trig,
-      threshold,
       sampleFreq,
       sr,
       1,
@@ -16560,7 +16544,6 @@ static void process_sample_hold(Circuit& g, Node& node, int frames) {
       hL,
       0.0,
       trig,
-      threshold,
       sampleFreq,
       sr,
       0,
@@ -16575,7 +16558,6 @@ static void process_sample_hold(Circuit& g, Node& node, int frames) {
       hR,
       0.0,
       trig,
-      threshold,
       sampleFreq,
       sr,
       0,
@@ -17975,8 +17957,8 @@ static void process_robin_oscillator(Circuit& g, Node& node, int frames) {
     double resetGate = 0.0;
     if (liveReset) {
       const double rv = g.mixReset[f];
-      if (gate_hit(rv, &node.lastReset)) {
-        const double h = gate_hit_height(rv);
+      if (unipolar_trigger_hit(rv, &node.lastReset)) {
+        const double h = unipolar_trigger_height(rv);
         if (h >= 1.0 || h <= -1.0) resetGate = 1.0;
         else soemdsp_robin_oscillator_partial_reset(node.nativeHandle, h);
       }
@@ -18036,8 +18018,8 @@ static void process_robin_sinusoid(Circuit& g, Node& node, int frames) {
     double resetGate = 0.0;
     if (liveReset) {
       const double rv = g.mixReset[f];
-      if (gate_hit(rv, &node.lastReset)) {
-        const double h = gate_hit_height(rv);
+      if (unipolar_trigger_hit(rv, &node.lastReset)) {
+        const double h = unipolar_trigger_height(rv);
         if (h >= 1.0 || h <= -1.0) resetGate = 1.0;
         else soemdsp_robin_sinusoid_partial_reset(node.nativeHandle, h, phase0);
       }
@@ -18128,7 +18110,7 @@ static void process_robin_supersaw(Circuit& g, Node& node, int frames) {
     double resetGate = 0.0;
     if (hasReset) {
       const double rv = g.mixReset[f];
-      if (gate_hit(rv, &node.lastReset)) resetGate = 1.0;
+      if (unipolar_trigger_hit(rv, &node.lastReset)) resetGate = 1.0;
       node.lastReset = rv;
     }
     double inc = 0.0;
@@ -18203,7 +18185,7 @@ static void process_hyperpluck(Circuit& g, Node& node, int frames) {
     double resetGate = 0.0;
     if (hasReset) {
       const double rv = g.mixReset[f];
-      if (gate_hit(rv, &node.lastReset)) resetGate = 1.0;
+      if (unipolar_trigger_hit(rv, &node.lastReset)) resetGate = 1.0;
       node.lastReset = rv;
     }
     run_block(1, f, resetGate);
@@ -20774,8 +20756,8 @@ static void process_sturmian_grid(Circuit& g, Node& node, int frames) {
     double rate = hasAdvance ? 0.0 : (liveF ? g.mixF[f] : rateKnob);
     if (!(rate > 0.0)) rate = 0.0; // also catches NaN
     bool tick = false;
-    const bool restart = hasRestart && gate_hit(g.mixReset[f], &node.lastReset);
-    const bool advance = hasAdvance && gate_hit(g.mixTrigger[f], &node.sturmLastAdv);
+    const bool restart = hasRestart && unipolar_trigger_hit(g.mixReset[f], &node.lastReset);
+    const bool advance = hasAdvance && unipolar_trigger_hit(g.mixTrigger[f], &node.sturmLastAdv);
     if (restart) {
       node.sturmPhase = 0.0;
       node.sturmStep = 0;
@@ -20895,8 +20877,8 @@ static void process_euclidean_sequencer(Circuit& g, Node& node, int frames) {
     params.semitones = control_audio(g, node.offset, frame);
     params.pitchRange = control_audio(g, node.width, frame);
     params.positionPitch = control_effective(node.mode) >= 0.5;
-    const bool reset = resetWired && gate_hit(g.mixReset[frame], &node.lastReset);
-    const bool adv = advWired && gate_hit(g.mixTrigger[frame], &node.sturmLastAdv);
+    const bool reset = resetWired && unipolar_trigger_hit(g.mixReset[frame], &node.lastReset);
+    const bool adv = advWired && unipolar_trigger_hit(g.mixTrigger[frame], &node.sturmLastAdv);
     sandbox_euclidean::sample(node.euclidean, params, g.sampleRate, reset, advWired, adv);
     for (int lane = 0; lane < 4; ++lane) {
       node.buf[triggerPorts[lane]][frame] = node.euclidean.rings[lane].trigger;
@@ -20926,8 +20908,8 @@ static void process_divider_sequencer(Circuit& g, Node& node, int frames) {
       p.divide[lane] = control_effective(node.laneVol[lane]);
       p.offset[lane] = control_effective(node.laneBias[lane]);
     }
-    const bool restart = resetWired && gate_hit(g.mixReset[frame], &node.lastReset);
-    const bool clockHit = clockWired && gate_hit(g.mixTrigger[frame], &node.sturmLastAdv);
+    const bool restart = resetWired && unipolar_trigger_hit(g.mixReset[frame], &node.lastReset);
+    const bool clockHit = clockWired && unipolar_trigger_hit(g.mixTrigger[frame], &node.sturmLastAdv);
     sandbox_divider::sample(node.dividerSequencer, p, g.sampleRate, restart,
       clockWired, clockHit, clockWired && soemdsp::math::gate_on(g.mixTrigger[frame]));
     const auto& s = node.dividerSequencer;
@@ -22583,5 +22565,5 @@ extern "C" int soemdsp_graph_version() {
   // 170: EQ Filter ZDF ƒ input (resolve_osc_hz)
   // 171: ƒ on Ladder/303/Mode/Cookbook/IIR/Papoulis/ZDF filters + soemdsp_graph_node_effective_hz
   // 174: live add/remove/connect/disconnect keep compiled and other nodes' native handles
-  return 375; // 375: Spectral Reverb gets Motion (lfoRate slot, Hz, default 0): a tonal band's tail keeps a coherent phase (steady, no FFT-Size-rate warble) and Motion drifts it in frequency at a set rate; soemdsp_spectral_reverb_configure gained motion. was 374: Spectral Reverb (type 298): per-bin decaying energy with damping in the decay, random-phase resynthesis, Hold, Pre-Delay, Build, Width; a spectral-chain processor (FFT Size stages, Overlap mode), latency = FFT Size; Noise Convolution Reverb's prototype tail removed (its block call drops tailLevel / tailDecay / tailDamping). was 373: spectral chains by matching settings (join rule, 2026-12-01): Spec L / Spec R (ports 25 / 26) removed; a cable from a spectral module's Out / Left / Right into the next spectral module's In / Left / Right (Cross-Synthesis: Synth L / Synth R) carries frames when the two modules' FFT Size and Overlap match (the next one joins the chain: no analysis, no added delay), else audio (a new chain); worked out on graph edits and FFT Size / Overlap edits (spec_chain_plan, Conn.specFrames); the frames carry the module's output level (Amplitude / Output Gain, SpecBus.gain, bus_apply_gain) so a frame cable sounds as its audio would. was 372: Spectral Freeze gets Overlap 4x / 8x (oversample slot, default 4), publishes Spec L / Spec R (the input's frames with the held spectrum blended in by the hold x Mix) and joins spectral cables (a member captures from the cable's frames; Freeze / Recapture stay control inputs). was 371: Spectral Notcher gets FFT Size 512 .. 16384 (waveform slot, default 2048) and Overlap 4x / 8x (oversample slot, default 4), joins spectral cables (Spec L / Spec R, chain membership; Pitch stays audio); its latency follows the size. was 370: Spectral Cross-Synthesis joins spectral cables on its Synth side (Synth L / Synth R take the chain, Voice stays audio) and gets Overlap 4x / 8x (mode slot, default 4); a spectral cable is never mixed as audio into a live jack. was 369: Spectral Shift / Warp and Spectral Prism join spectral cables and get Overlap 4x / 8x (mode slot, default 4). was 368: Spectral Delay joins spectral cables (Spec L / Spec R, chain membership) and gets Overlap 4x / 8x (mode slot, default 4; 8x halves the longest delay). was 367: Spectral Cloud (Blur) and Warble join spectral cables (Spec L / Spec R, chain membership) and get Overlap 4x / 8x (mode slot, default 8). was 366: spectral cables (STFT plan Phase 3, implied chains): Spec L / Spec R outputs (ports 25 / 26) on Spectral Smear, Gate and Contrast carry frames (soemdsp::spectral::SpecBus); a module fed frames on its In / Left / Right is a chain member (no analysis of its own, the head's FFT Size / Overlap, one window of delay for the chain, PDC aligned); a spectral cable in a feedback loop is refused; Gate / Contrast FFT Size (stages slot) and Overlap (waveform slot). was 365: delay compensation (STFT plan Phase 2): per-cable lines at merge points and bypass lines on latent modules, soemdsp_graph_set_delay_compensation (default On), soemdsp_graph_delay_compensation, soemdsp_graph_latency_comp_failed; a bypassed latent module keeps its latency while On. was 364: latency readout (STFT plan Phase 1, report only): soemdsp_graph_latency_serial / _latency_samples / _latency_loop_cables, soemdsp_graph_node_latency / _arrival / _skew; no audio change. was 363: Comb Pluck / Mode Ping exciter Shape is Bump 0 / Noise 1 / Edge 2 (Triangle / Saw dropped; Comb Pluck default Bump). was 362: Comb Pluck / Mode Resonator exciter Shape 4 Edge (Rational-curve ramp + Soft drop) and Curve (saturate slot); soemdsp_comb_pluck_sample / soemdsp_mode_resonator_sample gained curve. was 361: Comb Pluck / Mode Resonator Seed (seed slot) + Noise Hit New / Same (lfoStyle slot) for the Noise exciter (soemdsp_comb_pluck_sample / soemdsp_mode_resonator_sample gained seed, noiseHit). was 360: Comb Resonator / Comb Pluck Low Cut (hpfFrequency slot; Comb Resonator: input highpass, Comb Pluck: zero-phase highpass on the exciter burst, both outside the loop) and a DC trap in the + polarity feedback loop (writes y - mean of the last loop period); the exciter renders each burst into a table (soemdsp_comb_pluck_sample / soemdsp_comb_resonator_sample gained lowCut). was 359: Comb Resonator is a strict effect (Trigger jack removed, no raw Trigger fold into Mono); Comb Pluck (266): strict rising-edge Trigger + built-in zero-DC exciter into the shared comb loop; Mode Resonator is a strict triggered generator (audio inputs removed, same exciter / Stack-Choke / velocity); pluck face taps __Elapsed / __Peak / __Vel / __Hits on Phase01 / Saw / Ramp / Square. was 358: Sturmian Grid Pitch Source + Pitch Range (Classic/Tile/Height/X, span in st). was 357: Sturmian Grid Semitone Offset transposes melody pitch and ƒ (MIDI note + integer st, then midi_to_hz). was 356: Sturmian Grid: waveform (alpha) is continuous so face values are not rounded to 0 (Kick tile-1 bits were muted). was 355: Dark Velvet Reverb Tail Random (center slot, 0 = smooth Darkness->Tail Darkness widths, 1 = previous per-tap randomness) and Density Skew is -1..+1. was 354: Sturmian Grid Rate is Hz, ƒ jack sets step rate, Adv still wins. was 353: Dark Velvet Reverb has no Tap Count (Density x Decay sets the taps; soemdsp_velvet_reverb_sample lost its tapCount argument). was 352: Dark Velvet Reverb (velvet_reverb v2) Darkness / Tail Darkness are continuous: fractional pulse widths (n whole samples + one at weight f); Decay is the tail length in seconds (RT60), taps span it and fall to -60 dB (no gated tails). was 351: Velvet Reverb split out of Velvet Noise (new type 265, the diffuser; Velvet Noise is the event generator with Shape and Sign, no pool memory). was 350: Ellipsoid AD: Attack, Attack / Decay Morph offsets, Free / Latch, speed as a rate, position out (__EnvPos). was 349: Hyperbolic Decay has an Attack stage (Attack, Attack Shape) and its speed is a rate (phase accumulators), so changing Decay mid-envelope no longer moves it; position out (__EnvPos). was 348: RMS Meter has one set of outs (RMS, dB, Env Inverted, Gate); stereo in is metered as the average of the channel powers; one native instance per node again. was 347: RMS Meter is the merged stereo meter (Left/Right, Hold, Threshold Gate, RMS Avg / dB Avg on a third instance); capacity counts 3 handles per RMS Meter / Sample&Hold, 2 per Random Walk. was 346: shared memory pool (soemdsp_memory_stat, soemdsp_memory_set_budget_mb, soemdsp_graph_type_uses_pool; Velvet Noise buffers come from it; overflow bit 256 = out of memory budget). was 345: soemdsp_graph_type_capacity (slots per module type) and more soemdsp_graph_limit values for the startup print. was 344: Amp<->dB (kTypeAmpDb) had the same type id (180) as Wavetable 2D, so an Amp<->dB node ran the wavetable code; it has its own id now (264). Pluck Envelope latches Amplitude with Update On Trigger (module v5). was 343: hard limits are never silent: add_node / connect / add_param_mod_edge / native instance pools record an overflow, compile returns -10 and the engine stops until rebuilt (soemdsp_graph_overflow, soemdsp_graph_limit); feedback loop capacity = node capacity (128), the block-rate fallback for oversized loops is gone. was 342: compile orders the graph as a DAG of loops (strongly connected components placed as one unit), so a node downstream of a feedback loop always runs after it instead of a block late when it was created first; compile_feedback_groups shares compute_sccs. was 341: soemdsp_graph_connect_live (add a cable to a running graph; tells the caller whether a re-sort is needed). was 340: disconnect_param_mod clears the destination's hasParamMods and rebuilds the mod lists (clears the removed edge's live mod) when a modulation is removed (used by the worklet's in-place modulation disconnect). was 339: control_frame steps only the node's chasing Controls (Node::chasing[]) instead of walking all slots. was 338: control_frame skips the per-sample Control walk on nodes with no chasing Control (Node::chaseCount, kept by smoother_add / smoother_clean / smoother_snap_all). was 337: ParamModEdge compiled into per-node ModEntry lists (no per-sample edge scan / hash lookup / full clear walk); removing every mod edge now clears the live modulation instead of leaving it stuck. was 336: merge of Velvet Noise (263) and Sturmian Grid (262). was 335: Velvet Noise Decay (timeNumerator, T60 s): Diffuser taps weighted by exp(-6.9 t / T60), level-normalised; 0 = flat as before. was 334: Velvet Noise Trigger + / Trigger - outs (kPortSaw / kPortRamp): one sample per Left impulse, split by sign, in both modes. was 333: Velvet Noise (263): real-time velvet noise generator + Dark Velvet Noise (DVN) O(1) boxcar FIR diffuser. was 332: MIDI CC: pitch bend is 0..1 (was -1..+1), and the 0-1 out is clamped to 0..1 after Bias and after Amp (0-127 out tops at 127). was 331: Host BPM T out (Tri): one sample on every division line of the beat grid; soemdsp_graph_set_host_playing (a stopped host holds the beat position). was 330: Rectifier (261): Full / Half + / Half - with a Soft knee. was 329: Rounding Error Sequencer (260) Loop Shift (laneBias[0]): Rotate moves by Loop Shift at every loop wrap; the shift so far on kPortPhase01 (__LoopShift) for the face. was 328: Vactrol Amp latched with the knobs on Retrigger (Latch). 327: Rounding Error Sequencer (260): Advance in, Velocity / Step outs. 326: BLIT Trigger (260): band-limited gate at a fixed 48 kHz internal rate. 325: Formant Voice (244): Trigger jack fires plosives; Glottal wave, Jitter / Shimmer (inHigh / outLow), Breath (inLow), Plosive / Fricative switches (timeNumerator / timeDenominator), Fric level (outHigh). was 324: BLIT Formant Mono / Left / Right inputs ADD to the internal osc (no longer replace it; Osc / Sub 0 = input only); PW (laneBias[3]), Sub Oct (bleed3), Sub Direct (bleed2), Noise Tone (lpfFrequency); noise bypasses Drive. was 323: BLIT Formant (244) drops the Vowel / Shift jacks (Ext M / Ext L / Ext R stereo kept); Shift knob -4..+7 oct with bands fading out at Nyquist / 20 Hz instead of clamping; internal source has stereo noise (shared saw into the L / R banks, each with its own noise; Mono = (L+R)/2). was 322: Formant Filter (type 244: internal BLIT saw at Frequency / ƒ / Reset, Sub, Noise, or Ext In when wired; 5 constant-peak SVF bandpasses on vowel paths, Body lowpass, Drive); DSF Formant (243) removed. was 321: DSF Formant published effective Hz (soemdsp_graph_node_effective_hz) while ƒ is wired, for its formant face. was 320: high-res MIDI ingest (soemdsp_graph_push_midi_hr: 0-1 CC/pressure, -1..+1 32-bit bend). 319: MIDI CC is 7-bit only (14-bit coarse/fine CC pairs and Fine CC# removed); Pitch Bend stays 14-bit. 317: Pitch Manager 0-1 input (increment bus): f = Low * (High / Low)^x (hpfFrequency / lpfFrequency Hz), pitch jack adds semitones on top; face taps __Unit (Phase01) / __InPitch (Saw). was 316: Vactrol Light display tap (clamped 0..1 on Square). was 315: Vactrol drops Model A/B (always former Model B). was 314: Vactrol Amp/Flt Curve independent; memory m on Ramp display tap. was 313: Amp Curve uses Step Graph shapes + Skew (replaces Lin/Exp). was 312: Vactrol drops Sens (Light is unipolar, no input gain). was 311: DSF Oscillator / Morphing Osc / Formant Reset trigger (gate_hit height; phase toward 0 so Out lands on the Phase knob). was 310: Vactrol drops Ping / Strike / Width (gate into Light). was 309: DSF Formant Body + Sweep paths (A O U / I E / A E / O E / Y U) + low-pitch widening + output trim. was 308: Vactrol Model B default, memory/span knobs, Ping + Tone. was 307: DSF Formant (243) four pitch-locked Moorer bands + vowel A-E-I-O-U morph. was 306: DSF Oscillator Partials (stages) Control no longer snaps (fractional partials reach the oscillator). was 305: shared project beat position (Circuit::projectBeats); Host BPM outs BPM / ƒ / pitch / Beat gate / Phase with a Numer/Denom + Normal/Dotted/Triplet division, 120 BPM when the project has no tempo. was 304: Pulse Train negative ƒ plays backwards (pulse_train v40 reverse); wired ƒ replaces Frequency at any value (0 pauses instead of falling back to the knob). was 303: Pulse Train at ƒ <= 0 pauses (Shape holds, no pulses) instead of outputting 0; Clock v8 Rate 0 pauses. was 302: ƒ replaces BPM on jacks: Transport ƒ in is the beat rate in Hz (BPM = ƒ x 60); Host BPM stays raw BPM. was 301: Flower Child Filter Rev3 uses the shared stereo route (Mono in -> Out runs the Mono core only; no more L+R average of independently dithered cores). was 300: Pulse Train Edge Fade (resonance slot, 0 Off / 1 On; pulse_train v38): the last pulse before the cutoff fades by where the edge sits between it and the next. was 299: Robin Leaky Envelope (238; Start / End Decay T60 + Transition glide); Pulse Train Count stages Control no longer snaps. was 298: Pulse Train Count is continuous (pulse_train v37, fading last pulse); __Count is the plain Count. was 297: Pulse Train Duty removed (timeNumerator unused); the schedule spans m cycles from Stretch alone (= old Duty 1; pulse_train v36). was 296: Pulse Train Stretch is -1..+1 (default 0): span multiplier m = 0 at -1 (all pulses at once), (1+s)^2 below 0, 1 at 0, Count^s above (one pulse at +1); old 1..8 patches convert on load (pulse_train v35). was 295: Pulse Train Antialiasing is 0 Quant (default) / 1 Rand / 2 Dither; Quant (was 3 None; patch loader maps 3 / 4 to 0) plays the old Off sample grid again (whole-sample Loop cycle, pulses on the first sample at or after their time); Free Frequency changes still keep the fractional cycle position (pulse_train v34). was 294: Pulse Train Antialiasing Random / Dither / None (1..3, default None; Off and PolyBLEP removed, load as None). Free mode keeps the cycle position as a 0..1 fraction on a live Frequency change (sub-sample remainder kept; no stall / restart while the frequency smooths; pulse_train v33). was 293: Pulse Train Antialiasing 3 None (fractional Loop wrap, no sample-quantized cycle) / 4 PolyBLEP (same + step BLEP on grain edges; pulse_train v32). was 292: Pulse Train Stretch (offsetMs) lengthens the schedule past 1/f; window stays Frequency. was 291: Pulse Train polarity − is a vertical invert (same times, amp flipped around start/end). was 290: Pulse Train Fwd-Rev walks peak start-middle-end; polarity inverts peak to trough. was 289: Pulse Train Spacing Expo/Harmonic/Rational (curve 0 = linear in every family). was 288: Output/Input host channels 3-8 (bus outAux). was 287: Fluv Noise (236) fluvNoise + Pump Curve (237). was 286: Fluv Noise (236) + Pump Curve (237). was 285: Pulse Train Fwd-Rev + polarity (attack / peak right; - is the opposite). was 284: Flower Child Filter Rev3 always runs L/R cores with independent dither. was 283: Flower Child Filter Rev3 dither is Filter Morph noise band (Start/Full/Amount). was 282: Flower Child Filter Rev3 ƒ (kPortF) replaces Frequency via resolve_osc_hz. was 281: Flower Child Filter Rev3 (235) Hz Frequency + Robin phasor dither. was 280: Pulse Train Fwd-Rev is a continuous 0..1 bias (0 Forward, 0.5 out-and-back, 1 Rev-Fwd). was 279: Filter Morph Osc Wave L / Wave R are two voices (R = L + 90 deg, own dither; Wave jack removed). was 278: Attenuverter / Range / Slew / Sabrina mix-size-recycle-LFO / Pump / Noise Gate / Lookahead sample-accurate while chasing. was 277: Noise Generator Mean/Deviation/Shape/Amplitude sample-accurate while chasing. was 276: Noise Gate (234) Open/Close hysteresis, Attack/Hold/Release/Range, stereo-linked peak + optional SC. was 275: Logic (233) AND/OR/XOR/NAND/NOR/XNOR/NOT + Thru, gate_on. was 274: Robin Sinusoid Reset trigger height (partial_reset_phase; robin_sinusoid v2). was 273: Robin Sinepulse __Elapsed on kPortPhase01 (seconds since newest hit, -1 idle) for the kick-body face playhead (robin_sinepulse v9 preview). was 272: Filter Morph Osc Knee Tri (waveform 3, was Triangle; index unchanged) + Reset trigger height (partial_reset_phase; filter_morph_oscillator v13). was 271: Pulse Train Shape TriSaw (was Tri) / Pulse Left / Center / Right / Rect Sine + Morph (mix slot, default 0.5; Morph 0.5 = old shapes bit-identical; pulse_train v22); Rect Sine = shared soemdsp_maths::rect_sine (math/rect_sine.h). was 270: Reset trigger height on Basic Shape + Sine Warp (in-module gate_hit_height + partial_reset_phase; Sine Warp keeps its reset BLEP). was 269: Reset trigger height (partial_reset_phase) on SinCos4 / SinCos, Softwave, Theremin, Hypersaw2 (master + vibrato phase, voices not reseeded), Robin Oscillator, Vibrato Generator, Wow & Flutter, Softpop Oscillator, Softpop 2: |h|=1 full reset as before, else soemdsp_*_partial_reset. was 268: Oscillator Reset is a trigger input with height h (-1..1): phase moves |h| of the way to the reset point (shortest wrapped path, h<0 the long way; |h|=1 hard reset incl. native state clear, h=0 none) via soemdsp::math::partial_reset_phase + gate_hit_height (trigger.h) on PolyBLEP / BLIT / RoundShape / Ellipsoid. was 267: Sample & Hold Trigger level = latched value, signed (Ext if wired else Left; Polarity + Amplitude; sample_hold v7). was 266: Pulse Train Pulse Mode 3 Reverse-Forward (Forward-Reverse rotated half a trip: return leg then out leg, amps End->Start->End; pulse_train v21). was 265: Pulse Train Loop Reverse amps run Amp End -> Amp Start (t=0 pulse no longer an Amp Start spike; pulse_train v20). was 264: f out (kPortSaw, Hz) on Electro Kick / Snare / Tom / Hat / Clap and Modal Snare (kick/tom/snare = body pitch incl. Bend; hat = main filter centre; clap = burst band-pass centre). was 263: Electro Snare Noise Q (resonance) + Click (level) on every algorithm: 808 / 909 / FM get a Q bell (q/2-1)*constPeakBP on their noise and Click (909 scales its click by c/0.4; 808 / FM add the Simmons click above 0.4); defaults bit-identical (electro_snare v7). was 262: Pulse Explosion stereo XY fireworks (Left=X Right=Y Out=(L+R)/2; spread around x0/y0; hold; gate_hit; pulse_explosion v5). was 261: Filter Morph Osc waveform Sine (index 7; filter_morph_oscillator v9). was 260: Trigger Divider (Trigger Counter) drops Threshold, gate_hit, LED count|division via __Count. was 259: Clock Divider Clock/Reset use gate_hit (trigger_divider v5); Clock in is white Trigger chrome. was 258: Filter Morph Osc Dither is a pitch-tracked noise band (2-pole HP at ƒ, 2-pole LP at 4ƒ) mixed Start→Full; locked PolyBLEP phasor (filter_morph_oscillator v8). was 257: Filter Morph Osc Dither Start / Full / Amount (hpfFrequency / lpfFrequency / mix; log-Hz ramp; filter_morph_oscillator v7). was 256: Filter Morph Osc Dither is HP-noise FM (sizzle toward Nyquist; filter_morph_oscillator v6). was 255: Pulse Train Frequency (timeDenominator, Hz) + Duty (timeNumerator, pulsing fraction) replace Time / End Delay; cycle = 1/ƒ; __Count = count + Pulse Mode/4, __Delay on isIdle. was 254: DSF Morphing Osc Spacing (stages, default 1) + Odd/Even (feedback, 0 all / 1 odd); dsf v22. Type 46 stays harmonic-only. was 253: Filter Morph Osc PolyBLEP jumps / PolyBLAMP corners before the filter + Dither Off/On (lfoStyle, default On; filter_morph_oscillator v5). was 252: Pulse Train ƒ scales the Count→End Delay cycle into 1/ƒ; Loop / Recalc Off / Shape Saw defaults (pulse_train v18). was 251: Pulse Train ƒ is period lock (1/ƒ wrap), Time is the grain window (pulse_train v17). was 250: Pulse Train End Delay bipolar (negative ends early; pulse_train v16). was 249: Pulse Train Pulse Mode Forward / Forward-Reverse / Reverse (lfoStyle; pulse_train v15). was 248: DSF Morphing Osc Morph/Symmetry/Width/Rotate/Slice (dsf v21); DSF Oscillator harmonic SineSaw kit, no Spacing/Odd-Even. was 247: Pulse Train Shape (Mono green) + Trigger (Right) + End (Left); pulse_train v14. was 246: Pulse Train Shape Trigger/Gate/Saw/Ramp/Tri/Sine (oversample slot) + AA Robin1/Robin2 (waveform 3/4); pulse_train v13. was 245: Pulse Train AA Off/Fixed/Dither/Robin (waveform 0..3): Dither = stack 0/+1 re-roll; Robin = Schmidt ±1 re-roll; End Delay in both; pulse_train v12. was 244: Pulse Train Dither is Robin ±1 (short/mid/long around round(t*sr)); End Delay / Loop wrap use the same land; Fixed unchanged stack 0/+1; pulse_train v11. was 243: Pulse Train Antialiasing Off / Fixed / Dither (waveform 0/1/2): Fixed = seed-locked stack 0/+1; Dither = same but epoch bumps on Trigger/Loop; pulse_train v10. was 242: Pulse Train Antialiasing is stack-gated + Seed-locked (waveform + seed slots, default Off / Seed 0): only pulses that would share a sample are 2-level rounded; isolated pulses stay exact; retrigger keeps offsets until Seed changes; pulse_train v9. was 241: Pulse Train Antialiasing Off/On (waveform slot, default Off): unbiased 2-level stochastic rounding of t_i*sr; pulse_train v8. was 240: Robin Sinepulse Voices is fade-stack depth (one live kick; robin_sinepulse v8). was 239: Pulse Train Dual (lfoStyle) + End Delay (timeNumerator); antialiasing/dither removed; Robin Sinepulse Voice Fade On/Off (lfoStyle, default On; Off = Fade Time 0 hard cut). pulse_train v7. was 238: Robin Sinepulse Voices (stages slot, 1..8, default 1) + Fade Time (offsetMs slot, ms, default 2; 0 = hard cut): a retrigger steals the oldest voice and fades it out instead of cutting it (robin_sinepulse v7). was 237: Pulse Train Dither (lfoStyle slot, default On): unbiased 2-level stochastic rounding of t_i*sr so dense trains don't stack on the sample grid; pulse_train v6. was 236: DSF Morphing Osc (type 232) keeps Spacing/Odd-Even; DSF Oscillator is harmonic-only; Square↔Saw blend label; dsf v20. was 235: DSF Oscillator Spacing back to a pitch-tracking ratio (partial k at f*(1+(k-1)*Spacing)); dsf v19. was 234: DSF Oscillator Spacing frequency-compensated (ratio at 440 Hz); dsf v18. was 233: DSF Oscillator saw-to-sine restored from SineSaw.cxx (original leak/amp/kernel, floor(n) with top-partial fade); dsf v17. was 232: DSF Oscillator Spacing (center slot, partial k at f*(1+(k-1)*Spacing), 1 harmonic) + Odd/Even (resonance slot, 0 all / 1 odd only); dsf v16. was 231: DSF Oscillator top partial fades with a continuous partial count (no click when the count steps; dsf v15). was 230: PolyBLEP Antialiasing (lfoStyle slot): 0 Off (naive waveforms, no BLEP/BLAMP) / 1 PolyBLEP (default, unchanged). was 229: Pulse Train Reset input removed (single Trigger input restarts the train / Loop cycle, abs-rise velocity; pulse_train v4). was 228: Pulse Train Recalculate On Trigger (mode slot, 1 On default = old latch / 0 Off live schedule) + params in effect on Saw/Ramp/Square/Tri/Sine/Trisaw/CenterSquare for the face. was 227: combined rebuild with Modal Snare Recalculate On Trigger latching Tune / Tone / Snappy (3f7831f1). was 226: Pulse Train Mode (timingMode slot): 0 One shot (default) / 1 Loop (free-run, cycle = Time or 1/f, u_i = i/N); no 12 s Time cap. was 225: Pulse Train ƒ input (kPortF): wired and > 0, End Time = 1/ƒ s (latched at trigger, 12 s cap); ƒ <= 0 uses End Time; __End on kPortRamp. was 224: Pulse Train (231) lands (Trigger/Reset, gaps t_i = End*E_k(u_i), Out / End, __Elapsed; was reserved as 222). was 223: Clock gate compared in fractional phase (clock v7): Start 0 / End 1 never drops low at fractional periods (222 reserved: Pulse Train). was 221: Pulse Explosion Timing removed (Random only; timingMode slot unused). was 220: Pulse Explosion __Elapsed on kPortPhase01 (seconds since trigger, -1 idle) for the face playhead. was 219: Modal Snare Recalculate On Trigger also latches Body / Noise. was 218: Pulse Explosion Timing (timingMode slot): 0 Random (default, unchanged) / 1 Exp / 2 Log / 3 Lin. was 217: Modal Snare Body / Noise (mix slot, -1 body only .. 0 unchanged .. +1 noise = wires + click only). was 216: Clock ƒ input (kPortF, absolute Hz) replaces Rate while wired; Clock Amplitude latched per pulse (Digital at gate rise, Analog at cycle start, T at tick). was 215: drum Ring2 resonator is a rotating phasor (Electro Kick / Snare / Tom, Modal Snare): a pitch change (Bend) no longer pumps energy, fast retriggers with Bend no longer run away; single hits keep their level. was 214: PolyBLEP Cycle (timingMode slot): 0 Free run (default, unchanged) / 1 Single trigger (one cycle per Reset hit, silent otherwise). was 213: Recalculate On Trigger (timingMode slot, 0 Off default) on Electro Kick / Snare / Tom / Hat / Clap, Modal Snare, Robin Sinepulse: On latches the decay params on each hit. was 212: Resonant Compressor (230): Resonant Envelope Abs-rise detector, SC as gain; In L/R + Sidechain (Morph), outs Out L/R, Gain (Saw), Env (Square). was 211: Resonant Follower (229) split from Resonant Envelope Follow (In on Morph bus; Follow Source diffusionAmount, Follow Detect lfoVariation); Resonant Envelope Follow jack / switches removed (Trigger path bit-identical). was 210: Ping Pong Delay HPF / LPF Shelf (center / shape slots, 0..100 %, 100 = full filter). was 209: Resonant Envelope Hold (lfoAmplitude slot; 0 Input above 0 / 1 Follows detect: Shared/Rise/Abs rise hold only while their detect is true). was 208: Clock Pulse Start (center) / Pulse End (shape) replace duty; clock __Phase on kPortPhase01. was 207: Electro Snare Simmons Noise Q (resonance, 0.5..4, default 2) + Simmons Click (level, default 0.4); defaults bit-identical. was 206: Modal Snare (228) split from Electro Snare Modal, + Noise Freq (lpfFrequency) / Noise Q (resonance) / Click (level) / Click Decay ms (offsetMs) / Noise Tilt (saturate); Electro Snare Modal option removed (id 3 plays as 808). was 205: Ping Pong Delay Amplitude unclamped (was hidden clamp 0..2 in DSP). was 204: Ping Pong Delay separate HPF Poles (stages slot) and LPF Poles (waveform slot), 1..4 each. was 203: Resonant Envelope experiment switches (Trigger Detect 0..5 local, Velocity diffusionSize, Follow Source diffusionAmount, Follow Detect lfoVariation). was 202: Ping Pong Delay feedback filter Poles 1..4 (stages slot; 1 = original one-pole, 2..4 cascaded TPT). was 201: 201: EXPERIMENT gate_hit = every absolute positive change (|x| rises; velocity = |x[n]|-|x[n-1]|). was 200: RMS Meter stereo: L (id In) + R inputs, R outs (RMS R Right, dB R Square, Env Inverted R Tri), nativeHandleR meters R when wired. was 199: RMS Meter (227): one-pole mean square; RMS / dB (-120 floor) / Env Inverted. was 198: Resonant Envelope Mode (Envelope / Filter, waveform slot) + Trigger detect (Cross 0 / Saw reset, lfoStyle slot). was 197: Amp <-> dB reads |amp| in Amp->dB mode (bipolar audio no longer floors to -120). was 196: Resonant Envelope SC out (kPortSaw, clamp(1 - Out/Amplitude, 0, 1)). was 195: gate_hit / gate_on back to the original law (hit = first sample > 0 after <= 0; on = x > 0); Resonant Envelope Follow = rising-sample step latch. was 194: Resonant Envelope Follow input (Morph live bus, |x| is the SVF target). was 193: DSF Oscillator face playhead (__Phase on kPortPhase01). was 192: Resonant Envelope Frequency knob (unwired f uses it for Tracking). was 191: Electro Clap (226). was 190: Mode Resonator / Random Clock / Turing Machine / Degree Turing back to their original mono outs (stereo R removed). was 189: fBm back to its 3 outs Out X / Out Y / Out Z (stereo R axes removed). was 188: Electro Hat (223) / Electro Tom (224) / Electro Kick (225). was 187: stereo L/R outs: Bradley 2A, fBm (X/Y/Z R on Tri/Sine/Trisaw), Mode Resonator (R quadrature), Random Clock / Turing Machine / Degree Turing (R Seed lane), Softpop 2 R Pitch Mod. was 186: Electro Snare stereo (Snare L -> Left, Snare R -> Right, Env -> Mono). was 185: Electro Snare (type 222). was 184: Robin Sinepulse 0–1 jack is log sweep position (L = max(Low, 20 Hz)). was 183: Flower Child ƒ input removed (Cutoff knob only again). was 182: SinCos / SinCos4 Polarity (center 0 Bipolar / 1 Unipolar). was 181: Flower Child ƒ in (resonance-pitch Hz replaces Cutoff). was 180: Robin Sinepulse 0–1 jack is sweep position (High=1, Low=0). was 179: Resonant Envelope (221) was // 334: Sturmian Grid (262): no hard-coded limits in the DSP (steps >= 1 only, no alpha/beta/rate clamps, one step per sample max), own Adv latch. was 333: Sturmian Grid (262): native sample-accurate 2D Sturmian sequence source with four trigger lanes and held pentatonic pitch. was 332: MIDI CC: pitch bend is 0..1 (was -1..+1), and the 0-1 out is clamped to 0..1 after Bias and after Amp (0-127 out tops at 127). was 331: Host BPM T out (Tri): one sample on every division line of the beat grid; soemdsp_graph_set_host_playing (a stopped host holds the beat position). was 330: Rectifier (261): Full / Half + / Half - with a Soft knee. was 329: Rounding Error Sequencer (260) Loop Shift (laneBias[0]): Rotate moves by Loop Shift at every loop wrap; the shift so far on kPortPhase01 (__LoopShift) for the face. was 328: Vactrol Amp latched with the knobs on Retrigger (Latch). 327: Rounding Error Sequencer (260): Advance in, Velocity / Step outs. 326: BLIT Trigger (260): band-limited gate at a fixed 48 kHz internal rate. 325: Formant Voice (244): Trigger jack fires plosives; Glottal wave, Jitter / Shimmer (inHigh / outLow), Breath (inLow), Plosive / Fricative switches (timeNumerator / timeDenominator), Fric level (outHigh). was 324: BLIT Formant Mono / Left / Right inputs ADD to the internal osc (no longer replace it; Osc / Sub 0 = input only); PW (laneBias[3]), Sub Oct (bleed3), Sub Direct (bleed2), Noise Tone (lpfFrequency); noise bypasses Drive. was 323: BLIT Formant (244) drops the Vowel / Shift jacks (Ext M / Ext L / Ext R stereo kept); Shift knob -4..+7 oct with bands fading out at Nyquist / 20 Hz instead of clamping; internal source has stereo noise (shared saw into the L / R banks, each with its own noise; Mono = (L+R)/2). was 322: Formant Filter (type 244: internal BLIT saw at Frequency / ƒ / Reset, Sub, Noise, or Ext In when wired; 5 constant-peak SVF bandpasses on vowel paths, Body lowpass, Drive); DSF Formant (243) removed. was 321: DSF Formant published effective Hz (soemdsp_graph_node_effective_hz) while ƒ is wired, for its formant face. was 320: high-res MIDI ingest (soemdsp_graph_push_midi_hr: 0-1 CC/pressure, -1..+1 32-bit bend). 319: MIDI CC is 7-bit only (14-bit coarse/fine CC pairs and Fine CC# removed); Pitch Bend stays 14-bit. 317: Pitch Manager 0-1 input (increment bus): f = Low * (High / Low)^x (hpfFrequency / lpfFrequency Hz), pitch jack adds semitones on top; face taps __Unit (Phase01) / __InPitch (Saw). was 316: Vactrol Light display tap (clamped 0..1 on Square). was 315: Vactrol drops Model A/B (always former Model B). was 314: Vactrol Amp/Flt Curve independent; memory m on Ramp display tap. was 313: Amp Curve uses Step Graph shapes + Skew (replaces Lin/Exp). was 312: Vactrol drops Sens (Light is unipolar, no input gain). was 311: DSF Oscillator / Morphing Osc / Formant Reset trigger (gate_hit height; phase toward 0 so Out lands on the Phase knob). was 310: Vactrol drops Ping / Strike / Width (gate into Light). was 309: DSF Formant Body + Sweep paths (A O U / I E / A E / O E / Y U) + low-pitch widening + output trim. was 308: Vactrol Model B default, memory/span knobs, Ping + Tone. was 307: DSF Formant (243) four pitch-locked Moorer bands + vowel A-E-I-O-U morph. was 306: DSF Oscillator Partials (stages) Control no longer snaps (fractional partials reach the oscillator). was 305: shared project beat position (Circuit::projectBeats); Host BPM outs BPM / ƒ / pitch / Beat gate / Phase with a Numer/Denom + Normal/Dotted/Triplet division, 120 BPM when the project has no tempo. was 304: Pulse Train negative ƒ plays backwards (pulse_train v40 reverse); wired ƒ replaces Frequency at any value (0 pauses instead of falling back to the knob). was 303: Pulse Train at ƒ <= 0 pauses (Shape holds, no pulses) instead of outputting 0; Clock v8 Rate 0 pauses. was 302: ƒ replaces BPM on jacks: Transport ƒ in is the beat rate in Hz (BPM = ƒ x 60); Host BPM stays raw BPM. was 301: Flower Child Filter Rev3 uses the shared stereo route (Mono in -> Out runs the Mono core only; no more L+R average of independently dithered cores). was 300: Pulse Train Edge Fade (resonance slot, 0 Off / 1 On; pulse_train v38): the last pulse before the cutoff fades by where the edge sits between it and the next. was 299: Robin Leaky Envelope (238; Start / End Decay T60 + Transition glide); Pulse Train Count stages Control no longer snaps. was 298: Pulse Train Count is continuous (pulse_train v37, fading last pulse); __Count is the plain Count. was 297: Pulse Train Duty removed (timeNumerator unused); the schedule spans m cycles from Stretch alone (= old Duty 1; pulse_train v36). was 296: Pulse Train Stretch is -1..+1 (default 0): span multiplier m = 0 at -1 (all pulses at once), (1+s)^2 below 0, 1 at 0, Count^s above (one pulse at +1); old 1..8 patches convert on load (pulse_train v35). was 295: Pulse Train Antialiasing is 0 Quant (default) / 1 Rand / 2 Dither; Quant (was 3 None; patch loader maps 3 / 4 to 0) plays the old Off sample grid again (whole-sample Loop cycle, pulses on the first sample at or after their time); Free Frequency changes still keep the fractional cycle position (pulse_train v34). was 294: Pulse Train Antialiasing Random / Dither / None (1..3, default None; Off and PolyBLEP removed, load as None). Free mode keeps the cycle position as a 0..1 fraction on a live Frequency change (sub-sample remainder kept; no stall / restart while the frequency smooths; pulse_train v33). was 293: Pulse Train Antialiasing 3 None (fractional Loop wrap, no sample-quantized cycle) / 4 PolyBLEP (same + step BLEP on grain edges; pulse_train v32). was 292: Pulse Train Stretch (offsetMs) lengthens the schedule past 1/f; window stays Frequency. was 291: Pulse Train polarity − is a vertical invert (same times, amp flipped around start/end). was 290: Pulse Train Fwd-Rev walks peak start-middle-end; polarity inverts peak to trough. was 289: Pulse Train Spacing Expo/Harmonic/Rational (curve 0 = linear in every family). was 288: Output/Input host channels 3-8 (bus outAux). was 287: Fluv Noise (236) fluvNoise + Pump Curve (237). was 286: Fluv Noise (236) + Pump Curve (237). was 285: Pulse Train Fwd-Rev + polarity (attack / peak right; - is the opposite). was 284: Flower Child Filter Rev3 always runs L/R cores with independent dither. was 283: Flower Child Filter Rev3 dither is Filter Morph noise band (Start/Full/Amount). was 282: Flower Child Filter Rev3 ƒ (kPortF) replaces Frequency via resolve_osc_hz. was 281: Flower Child Filter Rev3 (235) Hz Frequency + Robin phasor dither. was 280: Pulse Train Fwd-Rev is a continuous 0..1 bias (0 Forward, 0.5 out-and-back, 1 Rev-Fwd). was 279: Filter Morph Osc Wave L / Wave R are two voices (R = L + 90 deg, own dither; Wave jack removed). was 278: Attenuverter / Range / Slew / Sabrina mix-size-recycle-LFO / Pump / Noise Gate / Lookahead sample-accurate while chasing. was 277: Noise Generator Mean/Deviation/Shape/Amplitude sample-accurate while chasing. was 276: Noise Gate (234) Open/Close hysteresis, Attack/Hold/Release/Range, stereo-linked peak + optional SC. was 275: Logic (233) AND/OR/XOR/NAND/NOR/XNOR/NOT + Thru, gate_on. was 274: Robin Sinusoid Reset trigger height (partial_reset_phase; robin_sinusoid v2). was 273: Robin Sinepulse __Elapsed on kPortPhase01 (seconds since newest hit, -1 idle) for the kick-body face playhead (robin_sinepulse v9 preview). was 272: Filter Morph Osc Knee Tri (waveform 3, was Triangle; index unchanged) + Reset trigger height (partial_reset_phase; filter_morph_oscillator v13). was 271: Pulse Train Shape TriSaw (was Tri) / Pulse Left / Center / Right / Rect Sine + Morph (mix slot, default 0.5; Morph 0.5 = old shapes bit-identical; pulse_train v22); Rect Sine = shared soemdsp_maths::rect_sine (math/rect_sine.h). was 270: Reset trigger height on Basic Shape + Sine Warp (in-module gate_hit_height + partial_reset_phase; Sine Warp keeps its reset BLEP). was 269: Reset trigger height (partial_reset_phase) on SinCos4 / SinCos, Softwave, Theremin, Hypersaw2 (master + vibrato phase, voices not reseeded), Robin Oscillator, Vibrato Generator, Wow & Flutter, Softpop Oscillator, Softpop 2: |h|=1 full reset as before, else soemdsp_*_partial_reset. was 268: Oscillator Reset is a trigger input with height h (-1..1): phase moves |h| of the way to the reset point (shortest wrapped path, h<0 the long way; |h|=1 hard reset incl. native state clear, h=0 none) via soemdsp::math::partial_reset_phase + gate_hit_height (trigger.h) on PolyBLEP / BLIT / RoundShape / Ellipsoid. was 267: Sample & Hold Trigger level = latched value, signed (Ext if wired else Left; Polarity + Amplitude; sample_hold v7). was 266: Pulse Train Pulse Mode 3 Reverse-Forward (Forward-Reverse rotated half a trip: return leg then out leg, amps End->Start->End; pulse_train v21). was 265: Pulse Train Loop Reverse amps run Amp End -> Amp Start (t=0 pulse no longer an Amp Start spike; pulse_train v20). was 264: f out (kPortSaw, Hz) on Electro Kick / Snare / Tom / Hat / Clap and Modal Snare (kick/tom/snare = body pitch incl. Bend; hat = main filter centre; clap = burst band-pass centre). was 263: Electro Snare Noise Q (resonance) + Click (level) on every algorithm: 808 / 909 / FM get a Q bell (q/2-1)*constPeakBP on their noise and Click (909 scales its click by c/0.4; 808 / FM add the Simmons click above 0.4); defaults bit-identical (electro_snare v7). was 262: Pulse Explosion stereo XY fireworks (Left=X Right=Y Out=(L+R)/2; spread around x0/y0; hold; gate_hit; pulse_explosion v5). was 261: Filter Morph Osc waveform Sine (index 7; filter_morph_oscillator v9). was 260: Trigger Divider (Trigger Counter) drops Threshold, gate_hit, LED count|division via __Count. was 259: Clock Divider Clock/Reset use gate_hit (trigger_divider v5); Clock in is white Trigger chrome. was 258: Filter Morph Osc Dither is a pitch-tracked noise band (2-pole HP at ƒ, 2-pole LP at 4ƒ) mixed Start→Full; locked PolyBLEP phasor (filter_morph_oscillator v8). was 257: Filter Morph Osc Dither Start / Full / Amount (hpfFrequency / lpfFrequency / mix; log-Hz ramp; filter_morph_oscillator v7). was 256: Filter Morph Osc Dither is HP-noise FM (sizzle toward Nyquist; filter_morph_oscillator v6). was 255: Pulse Train Frequency (timeDenominator, Hz) + Duty (timeNumerator, pulsing fraction) replace Time / End Delay; cycle = 1/ƒ; __Count = count + Pulse Mode/4, __Delay on isIdle. was 254: DSF Morphing Osc Spacing (stages, default 1) + Odd/Even (feedback, 0 all / 1 odd); dsf v22. Type 46 stays harmonic-only. was 253: Filter Morph Osc PolyBLEP jumps / PolyBLAMP corners before the filter + Dither Off/On (lfoStyle, default On; filter_morph_oscillator v5). was 252: Pulse Train ƒ scales the Count→End Delay cycle into 1/ƒ; Loop / Recalc Off / Shape Saw defaults (pulse_train v18). was 251: Pulse Train ƒ is period lock (1/ƒ wrap), Time is the grain window (pulse_train v17). was 250: Pulse Train End Delay bipolar (negative ends early; pulse_train v16). was 249: Pulse Train Pulse Mode Forward / Forward-Reverse / Reverse (lfoStyle; pulse_train v15). was 248: DSF Morphing Osc Morph/Symmetry/Width/Rotate/Slice (dsf v21); DSF Oscillator harmonic SineSaw kit, no Spacing/Odd-Even. was 247: Pulse Train Shape (Mono green) + Trigger (Right) + End (Left); pulse_train v14. was 246: Pulse Train Shape Trigger/Gate/Saw/Ramp/Tri/Sine (oversample slot) + AA Robin1/Robin2 (waveform 3/4); pulse_train v13. was 245: Pulse Train AA Off/Fixed/Dither/Robin (waveform 0..3): Dither = stack 0/+1 re-roll; Robin = Schmidt ±1 re-roll; End Delay in both; pulse_train v12. was 244: Pulse Train Dither is Robin ±1 (short/mid/long around round(t*sr)); End Delay / Loop wrap use the same land; Fixed unchanged stack 0/+1; pulse_train v11. was 243: Pulse Train Antialiasing Off / Fixed / Dither (waveform 0/1/2): Fixed = seed-locked stack 0/+1; Dither = same but epoch bumps on Trigger/Loop; pulse_train v10. was 242: Pulse Train Antialiasing is stack-gated + Seed-locked (waveform + seed slots, default Off / Seed 0): only pulses that would share a sample are 2-level rounded; isolated pulses stay exact; retrigger keeps offsets until Seed changes; pulse_train v9. was 241: Pulse Train Antialiasing Off/On (waveform slot, default Off): unbiased 2-level stochastic rounding of t_i*sr; pulse_train v8. was 240: Robin Sinepulse Voices is fade-stack depth (one live kick; robin_sinepulse v8). was 239: Pulse Train Dual (lfoStyle) + End Delay (timeNumerator); antialiasing/dither removed; Robin Sinepulse Voice Fade On/Off (lfoStyle, default On; Off = Fade Time 0 hard cut). pulse_train v7. was 238: Robin Sinepulse Voices (stages slot, 1..8, default 1) + Fade Time (offsetMs slot, ms, default 2; 0 = hard cut): a retrigger steals the oldest voice and fades it out instead of cutting it (robin_sinepulse v7). was 237: Pulse Train Dither (lfoStyle slot, default On): unbiased 2-level stochastic rounding of t_i*sr so dense trains don't stack on the sample grid; pulse_train v6. was 236: DSF Morphing Osc (type 232) keeps Spacing/Odd-Even; DSF Oscillator is harmonic-only; Square↔Saw blend label; dsf v20. was 235: DSF Oscillator Spacing back to a pitch-tracking ratio (partial k at f*(1+(k-1)*Spacing)); dsf v19. was 234: DSF Oscillator Spacing frequency-compensated (ratio at 440 Hz); dsf v18. was 233: DSF Oscillator saw-to-sine restored from SineSaw.cxx (original leak/amp/kernel, floor(n) with top-partial fade); dsf v17. was 232: DSF Oscillator Spacing (center slot, partial k at f*(1+(k-1)*Spacing), 1 harmonic) + Odd/Even (resonance slot, 0 all / 1 odd only); dsf v16. was 231: DSF Oscillator top partial fades with a continuous partial count (no click when the count steps; dsf v15). was 230: PolyBLEP Antialiasing (lfoStyle slot): 0 Off (naive waveforms, no BLEP/BLAMP) / 1 PolyBLEP (default, unchanged). was 229: Pulse Train Reset input removed (single Trigger input restarts the train / Loop cycle, abs-rise velocity; pulse_train v4). was 228: Pulse Train Recalculate On Trigger (mode slot, 1 On default = old latch / 0 Off live schedule) + params in effect on Saw/Ramp/Square/Tri/Sine/Trisaw/CenterSquare for the face. was 227: combined rebuild with Modal Snare Recalculate On Trigger latching Tune / Tone / Snappy (3f7831f1). was 226: Pulse Train Mode (timingMode slot): 0 One shot (default) / 1 Loop (free-run, cycle = Time or 1/f, u_i = i/N); no 12 s Time cap. was 225: Pulse Train ƒ input (kPortF): wired and > 0, End Time = 1/ƒ s (latched at trigger, 12 s cap); ƒ <= 0 uses End Time; __End on kPortRamp. was 224: Pulse Train (231) lands (Trigger/Reset, gaps t_i = End*E_k(u_i), Out / End, __Elapsed; was reserved as 222). was 223: Clock gate compared in fractional phase (clock v7): Start 0 / End 1 never drops low at fractional periods (222 reserved: Pulse Train). was 221: Pulse Explosion Timing removed (Random only; timingMode slot unused). was 220: Pulse Explosion __Elapsed on kPortPhase01 (seconds since trigger, -1 idle) for the face playhead. was 219: Modal Snare Recalculate On Trigger also latches Body / Noise. was 218: Pulse Explosion Timing (timingMode slot): 0 Random (default, unchanged) / 1 Exp / 2 Log / 3 Lin. was 217: Modal Snare Body / Noise (mix slot, -1 body only .. 0 unchanged .. +1 noise = wires + click only). was 216: Clock ƒ input (kPortF, absolute Hz) replaces Rate while wired; Clock Amplitude latched per pulse (Digital at gate rise, Analog at cycle start, T at tick). was 215: drum Ring2 resonator is a rotating phasor (Electro Kick / Snare / Tom, Modal Snare): a pitch change (Bend) no longer pumps energy, fast retriggers with Bend no longer run away; single hits keep their level. was 214: PolyBLEP Cycle (timingMode slot): 0 Free run (default, unchanged) / 1 Single trigger (one cycle per Reset hit, silent otherwise). was 213: Recalculate On Trigger (timingMode slot, 0 Off default) on Electro Kick / Snare / Tom / Hat / Clap, Modal Snare, Robin Sinepulse: On latches the decay params on each hit. was 212: Resonant Compressor (230): Resonant Envelope Abs-rise detector, SC as gain; In L/R + Sidechain (Morph), outs Out L/R, Gain (Saw), Env (Square). was 211: Resonant Follower (229) split from Resonant Envelope Follow (In on Morph bus; Follow Source diffusionAmount, Follow Detect lfoVariation); Resonant Envelope Follow jack / switches removed (Trigger path bit-identical). was 210: Ping Pong Delay HPF / LPF Shelf (center / shape slots, 0..100 %, 100 = full filter). was 209: Resonant Envelope Hold (lfoAmplitude slot; 0 Input above 0 / 1 Follows detect: Shared/Rise/Abs rise hold only while their detect is true). was 208: Clock Pulse Start (center) / Pulse End (shape) replace duty; clock __Phase on kPortPhase01. was 207: Electro Snare Simmons Noise Q (resonance, 0.5..4, default 2) + Simmons Click (level, default 0.4); defaults bit-identical. was 206: Modal Snare (228) split from Electro Snare Modal, + Noise Freq (lpfFrequency) / Noise Q (resonance) / Click (level) / Click Decay ms (offsetMs) / Noise Tilt (saturate); Electro Snare Modal option removed (id 3 plays as 808). was 205: Ping Pong Delay Amplitude unclamped (was hidden clamp 0..2 in DSP). was 204: Ping Pong Delay separate HPF Poles (stages slot) and LPF Poles (waveform slot), 1..4 each. was 203: Resonant Envelope experiment switches (Trigger Detect 0..5 local, Velocity diffusionSize, Follow Source diffusionAmount, Follow Detect lfoVariation). was 202: Ping Pong Delay feedback filter Poles 1..4 (stages slot; 1 = original one-pole, 2..4 cascaded TPT). was 201: 201: EXPERIMENT gate_hit = every absolute positive change (|x| rises; velocity = |x[n]|-|x[n-1]|). was 200: RMS Meter stereo: L (id In) + R inputs, R outs (RMS R Right, dB R Square, Env Inverted R Tri), nativeHandleR meters R when wired. was 199: RMS Meter (227): one-pole mean square; RMS / dB (-120 floor) / Env Inverted. was 198: Resonant Envelope Mode (Envelope / Filter, waveform slot) + Trigger detect (Cross 0 / Saw reset, lfoStyle slot). was 197: Amp <-> dB reads |amp| in Amp->dB mode (bipolar audio no longer floors to -120). was 196: Resonant Envelope SC out (kPortSaw, clamp(1 - Out/Amplitude, 0, 1)). was 195: gate_hit / gate_on back to the original law (hit = first sample > 0 after <= 0; on = x > 0); Resonant Envelope Follow = rising-sample step latch. was 194: Resonant Envelope Follow input (Morph live bus, |x| is the SVF target). was 193: DSF Oscillator face playhead (__Phase on kPortPhase01). was 192: Resonant Envelope Frequency knob (unwired f uses it for Tracking). was 191: Electro Clap (226). was 190: Mode Resonator / Random Clock / Turing Machine / Degree Turing back to their original mono outs (stereo R removed). was 189: fBm back to its 3 outs Out X / Out Y / Out Z (stereo R axes removed). was 188: Electro Hat (223) / Electro Tom (224) / Electro Kick (225). was 187: stereo L/R outs: Bradley 2A, fBm (X/Y/Z R on Tri/Sine/Trisaw), Mode Resonator (R quadrature), Random Clock / Turing Machine / Degree Turing (R Seed lane), Softpop 2 R Pitch Mod. was 186: Electro Snare stereo (Snare L -> Left, Snare R -> Right, Env -> Mono). was 185: Electro Snare (type 222). was 184: Robin Sinepulse 0–1 jack is log sweep position (L = max(Low, 20 Hz)). was 183: Flower Child ƒ input removed (Cutoff knob only again). was 182: SinCos / SinCos4 Polarity (center 0 Bipolar / 1 Unipolar). was 181: Flower Child ƒ in (resonance-pitch Hz replaces Cutoff). was 180: Robin Sinepulse 0–1 jack is sweep position (High=1, Low=0). was 179: Resonant Envelope (221)
+  return 375; // 375: Spectral Reverb gets Motion (lfoRate slot, Hz, default 0): a tonal band's tail keeps a coherent phase (steady, no FFT-Size-rate warble) and Motion drifts it in frequency at a set rate; soemdsp_spectral_reverb_configure gained motion. was 374: Spectral Reverb (type 298): per-bin decaying energy with damping in the decay, random-phase resynthesis, Hold, Pre-Delay, Build, Width; a spectral-chain processor (FFT Size stages, Overlap mode), latency = FFT Size; Noise Convolution Reverb's prototype tail removed (its block call drops tailLevel / tailDecay / tailDamping). was 373: spectral chains by matching settings (join rule, 2026-12-01): Spec L / Spec R (ports 25 / 26) removed; a cable from a spectral module's Out / Left / Right into the next spectral module's In / Left / Right (Cross-Synthesis: Synth L / Synth R) carries frames when the two modules' FFT Size and Overlap match (the next one joins the chain: no analysis, no added delay), else audio (a new chain); worked out on graph edits and FFT Size / Overlap edits (spec_chain_plan, Conn.specFrames); the frames carry the module's output level (Amplitude / Output Gain, SpecBus.gain, bus_apply_gain) so a frame cable sounds as its audio would. was 372: Spectral Freeze gets Overlap 4x / 8x (oversample slot, default 4), publishes Spec L / Spec R (the input's frames with the held spectrum blended in by the hold x Mix) and joins spectral cables (a member captures from the cable's frames; Freeze / Recapture stay control inputs). was 371: Spectral Notcher gets FFT Size 512 .. 16384 (waveform slot, default 2048) and Overlap 4x / 8x (oversample slot, default 4), joins spectral cables (Spec L / Spec R, chain membership; Pitch stays audio); its latency follows the size. was 370: Spectral Cross-Synthesis joins spectral cables on its Synth side (Synth L / Synth R take the chain, Voice stays audio) and gets Overlap 4x / 8x (mode slot, default 4); a spectral cable is never mixed as audio into a live jack. was 369: Spectral Shift / Warp and Spectral Prism join spectral cables and get Overlap 4x / 8x (mode slot, default 4). was 368: Spectral Delay joins spectral cables (Spec L / Spec R, chain membership) and gets Overlap 4x / 8x (mode slot, default 4; 8x halves the longest delay). was 367: Spectral Cloud (Blur) and Warble join spectral cables (Spec L / Spec R, chain membership) and get Overlap 4x / 8x (mode slot, default 8). was 366: spectral cables (STFT plan Phase 3, implied chains): Spec L / Spec R outputs (ports 25 / 26) on Spectral Smear, Gate and Contrast carry frames (soemdsp::spectral::SpecBus); a module fed frames on its In / Left / Right is a chain member (no analysis of its own, the head's FFT Size / Overlap, one window of delay for the chain, PDC aligned); a spectral cable in a feedback loop is refused; Gate / Contrast FFT Size (stages slot) and Overlap (waveform slot). was 365: delay compensation (STFT plan Phase 2): per-cable lines at merge points and bypass lines on latent modules, soemdsp_graph_set_delay_compensation (default On), soemdsp_graph_delay_compensation, soemdsp_graph_latency_comp_failed; a bypassed latent module keeps its latency while On. was 364: latency readout (STFT plan Phase 1, report only): soemdsp_graph_latency_serial / _latency_samples / _latency_loop_cables, soemdsp_graph_node_latency / _arrival / _skew; no audio change. was 363: Comb Pluck / Mode Ping exciter Shape is Bump 0 / Noise 1 / Edge 2 (Triangle / Saw dropped; Comb Pluck default Bump). was 362: Comb Pluck / Mode Resonator exciter Shape 4 Edge (Rational-curve ramp + Soft drop) and Curve (saturate slot); soemdsp_comb_pluck_sample / soemdsp_mode_resonator_sample gained curve. was 361: Comb Pluck / Mode Resonator Seed (seed slot) + Noise Hit New / Same (lfoStyle slot) for the Noise exciter (soemdsp_comb_pluck_sample / soemdsp_mode_resonator_sample gained seed, noiseHit). was 360: Comb Resonator / Comb Pluck Low Cut (hpfFrequency slot; Comb Resonator: input highpass, Comb Pluck: zero-phase highpass on the exciter burst, both outside the loop) and a DC trap in the + polarity feedback loop (writes y - mean of the last loop period); the exciter renders each burst into a table (soemdsp_comb_pluck_sample / soemdsp_comb_resonator_sample gained lowCut). was 359: Comb Resonator is a strict effect (Trigger jack removed, no raw Trigger fold into Mono); Comb Pluck (266): strict rising-edge Trigger + built-in zero-DC exciter into the shared comb loop; Mode Resonator is a strict triggered generator (audio inputs removed, same exciter / Stack-Choke / velocity); pluck face taps __Elapsed / __Peak / __Vel / __Hits on Phase01 / Saw / Ramp / Square. was 358: Sturmian Grid Pitch Source + Pitch Range (Classic/Tile/Height/X, span in st). was 357: Sturmian Grid Semitone Offset transposes melody pitch and ƒ (MIDI note + integer st, then midi_to_hz). was 356: Sturmian Grid: waveform (alpha) is continuous so face values are not rounded to 0 (Kick tile-1 bits were muted). was 355: Dark Velvet Reverb Tail Random (center slot, 0 = smooth Darkness->Tail Darkness widths, 1 = previous per-tap randomness) and Density Skew is -1..+1. was 354: Sturmian Grid Rate is Hz, ƒ jack sets step rate, Adv still wins. was 353: Dark Velvet Reverb has no Tap Count (Density x Decay sets the taps; soemdsp_velvet_reverb_sample lost its tapCount argument). was 352: Dark Velvet Reverb (velvet_reverb v2) Darkness / Tail Darkness are continuous: fractional pulse widths (n whole samples + one at weight f); Decay is the tail length in seconds (RT60), taps span it and fall to -60 dB (no gated tails). was 351: Velvet Reverb split out of Velvet Noise (new type 265, the diffuser; Velvet Noise is the event generator with Shape and Sign, no pool memory). was 350: Ellipsoid AD: Attack, Attack / Decay Morph offsets, Free / Latch, speed as a rate, position out (__EnvPos). was 349: Hyperbolic Decay has an Attack stage (Attack, Attack Shape) and its speed is a rate (phase accumulators), so changing Decay mid-envelope no longer moves it; position out (__EnvPos). was 348: RMS Meter has one set of outs (RMS, dB, Env Inverted, Gate); stereo in is metered as the average of the channel powers; one native instance per node again. was 347: RMS Meter is the merged stereo meter (Left/Right, Hold, Threshold Gate, RMS Avg / dB Avg on a third instance); capacity counts 3 handles per RMS Meter / Sample&Hold, 2 per Random Walk. was 346: shared memory pool (soemdsp_memory_stat, soemdsp_memory_set_budget_mb, soemdsp_graph_type_uses_pool; Velvet Noise buffers come from it; overflow bit 256 = out of memory budget). was 345: soemdsp_graph_type_capacity (slots per module type) and more soemdsp_graph_limit values for the startup print. was 344: Amp<->dB (kTypeAmpDb) had the same type id (180) as Wavetable 2D, so an Amp<->dB node ran the wavetable code; it has its own id now (264). Pluck Envelope latches Amplitude with Update On Trigger (module v5). was 343: hard limits are never silent: add_node / connect / add_param_mod_edge / native instance pools record an overflow, compile returns -10 and the engine stops until rebuilt (soemdsp_graph_overflow, soemdsp_graph_limit); feedback loop capacity = node capacity (128), the block-rate fallback for oversized loops is gone. was 342: compile orders the graph as a DAG of loops (strongly connected components placed as one unit), so a node downstream of a feedback loop always runs after it instead of a block late when it was created first; compile_feedback_groups shares compute_sccs. was 341: soemdsp_graph_connect_live (add a cable to a running graph; tells the caller whether a re-sort is needed). was 340: disconnect_param_mod clears the destination's hasParamMods and rebuilds the mod lists (clears the removed edge's live mod) when a modulation is removed (used by the worklet's in-place modulation disconnect). was 339: control_frame steps only the node's chasing Controls (Node::chasing[]) instead of walking all slots. was 338: control_frame skips the per-sample Control walk on nodes with no chasing Control (Node::chaseCount, kept by smoother_add / smoother_clean / smoother_snap_all). was 337: ParamModEdge compiled into per-node ModEntry lists (no per-sample edge scan / hash lookup / full clear walk); removing every mod edge now clears the live modulation instead of leaving it stuck. was 336: merge of Velvet Noise (263) and Sturmian Grid (262). was 335: Velvet Noise Decay (timeNumerator, T60 s): Diffuser taps weighted by exp(-6.9 t / T60), level-normalised; 0 = flat as before. was 334: Velvet Noise Trigger + / Trigger - outs (kPortSaw / kPortRamp): one sample per Left impulse, split by sign, in both modes. was 333: Velvet Noise (263): real-time velvet noise generator + Dark Velvet Noise (DVN) O(1) boxcar FIR diffuser. was 332: MIDI CC: pitch bend is 0..1 (was -1..+1), and the 0-1 out is clamped to 0..1 after Bias and after Amp (0-127 out tops at 127). was 331: Host BPM T out (Tri): one sample on every division line of the beat grid; soemdsp_graph_set_host_playing (a stopped host holds the beat position). was 330: Rectifier (261): Full / Half + / Half - with a Soft knee. was 329: Rounding Error Sequencer (260) Loop Shift (laneBias[0]): Rotate moves by Loop Shift at every loop wrap; the shift so far on kPortPhase01 (__LoopShift) for the face. was 328: Vactrol Amp latched with the knobs on Retrigger (Latch). 327: Rounding Error Sequencer (260): Advance in, Velocity / Step outs. 326: BLIT Trigger (260): band-limited gate at a fixed 48 kHz internal rate. 325: Formant Voice (244): Trigger jack fires plosives; Glottal wave, Jitter / Shimmer (inHigh / outLow), Breath (inLow), Plosive / Fricative switches (timeNumerator / timeDenominator), Fric level (outHigh). was 324: BLIT Formant Mono / Left / Right inputs ADD to the internal osc (no longer replace it; Osc / Sub 0 = input only); PW (laneBias[3]), Sub Oct (bleed3), Sub Direct (bleed2), Noise Tone (lpfFrequency); noise bypasses Drive. was 323: BLIT Formant (244) drops the Vowel / Shift jacks (Ext M / Ext L / Ext R stereo kept); Shift knob -4..+7 oct with bands fading out at Nyquist / 20 Hz instead of clamping; internal source has stereo noise (shared saw into the L / R banks, each with its own noise; Mono = (L+R)/2). was 322: Formant Filter (type 244: internal BLIT saw at Frequency / ƒ / Reset, Sub, Noise, or Ext In when wired; 5 constant-peak SVF bandpasses on vowel paths, Body lowpass, Drive); DSF Formant (243) removed. was 321: DSF Formant published effective Hz (soemdsp_graph_node_effective_hz) while ƒ is wired, for its formant face. was 320: high-res MIDI ingest (soemdsp_graph_push_midi_hr: 0-1 CC/pressure, -1..+1 32-bit bend). 319: MIDI CC is 7-bit only (14-bit coarse/fine CC pairs and Fine CC# removed); Pitch Bend stays 14-bit. 317: Pitch Manager 0-1 input (increment bus): f = Low * (High / Low)^x (hpfFrequency / lpfFrequency Hz), pitch jack adds semitones on top; face taps __Unit (Phase01) / __InPitch (Saw). was 316: Vactrol Light display tap (clamped 0..1 on Square). was 315: Vactrol drops Model A/B (always former Model B). was 314: Vactrol Amp/Flt Curve independent; memory m on Ramp display tap. was 313: Amp Curve uses Step Graph shapes + Skew (replaces Lin/Exp). was 312: Vactrol drops Sens (Light is unipolar, no input gain). was 311: DSF Oscillator / Morphing Osc / Formant Reset trigger (unipolar_trigger_hit height; phase toward 0 so Out lands on the Phase knob). was 310: Vactrol drops Ping / Strike / Width (gate into Light). was 309: DSF Formant Body + Sweep paths (A O U / I E / A E / O E / Y U) + low-pitch widening + output trim. was 308: Vactrol Model B default, memory/span knobs, Ping + Tone. was 307: DSF Formant (243) four pitch-locked Moorer bands + vowel A-E-I-O-U morph. was 306: DSF Oscillator Partials (stages) Control no longer snaps (fractional partials reach the oscillator). was 305: shared project beat position (Circuit::projectBeats); Host BPM outs BPM / ƒ / pitch / Beat gate / Phase with a Numer/Denom + Normal/Dotted/Triplet division, 120 BPM when the project has no tempo. was 304: Pulse Train negative ƒ plays backwards (pulse_train v40 reverse); wired ƒ replaces Frequency at any value (0 pauses instead of falling back to the knob). was 303: Pulse Train at ƒ <= 0 pauses (Shape holds, no pulses) instead of outputting 0; Clock v8 Rate 0 pauses. was 302: ƒ replaces BPM on jacks: Transport ƒ in is the beat rate in Hz (BPM = ƒ x 60); Host BPM stays raw BPM. was 301: Flower Child Filter Rev3 uses the shared stereo route (Mono in -> Out runs the Mono core only; no more L+R average of independently dithered cores). was 300: Pulse Train Edge Fade (resonance slot, 0 Off / 1 On; pulse_train v38): the last pulse before the cutoff fades by where the edge sits between it and the next. was 299: Robin Leaky Envelope (238; Start / End Decay T60 + Transition glide); Pulse Train Count stages Control no longer snaps. was 298: Pulse Train Count is continuous (pulse_train v37, fading last pulse); __Count is the plain Count. was 297: Pulse Train Duty removed (timeNumerator unused); the schedule spans m cycles from Stretch alone (= old Duty 1; pulse_train v36). was 296: Pulse Train Stretch is -1..+1 (default 0): span multiplier m = 0 at -1 (all pulses at once), (1+s)^2 below 0, 1 at 0, Count^s above (one pulse at +1); old 1..8 patches convert on load (pulse_train v35). was 295: Pulse Train Antialiasing is 0 Quant (default) / 1 Rand / 2 Dither; Quant (was 3 None; patch loader maps 3 / 4 to 0) plays the old Off sample grid again (whole-sample Loop cycle, pulses on the first sample at or after their time); Free Frequency changes still keep the fractional cycle position (pulse_train v34). was 294: Pulse Train Antialiasing Random / Dither / None (1..3, default None; Off and PolyBLEP removed, load as None). Free mode keeps the cycle position as a 0..1 fraction on a live Frequency change (sub-sample remainder kept; no stall / restart while the frequency smooths; pulse_train v33). was 293: Pulse Train Antialiasing 3 None (fractional Loop wrap, no sample-quantized cycle) / 4 PolyBLEP (same + step BLEP on grain edges; pulse_train v32). was 292: Pulse Train Stretch (offsetMs) lengthens the schedule past 1/f; window stays Frequency. was 291: Pulse Train polarity − is a vertical invert (same times, amp flipped around start/end). was 290: Pulse Train Fwd-Rev walks peak start-middle-end; polarity inverts peak to trough. was 289: Pulse Train Spacing Expo/Harmonic/Rational (curve 0 = linear in every family). was 288: Output/Input host channels 3-8 (bus outAux). was 287: Fluv Noise (236) fluvNoise + Pump Curve (237). was 286: Fluv Noise (236) + Pump Curve (237). was 285: Pulse Train Fwd-Rev + polarity (attack / peak right; - is the opposite). was 284: Flower Child Filter Rev3 always runs L/R cores with independent dither. was 283: Flower Child Filter Rev3 dither is Filter Morph noise band (Start/Full/Amount). was 282: Flower Child Filter Rev3 ƒ (kPortF) replaces Frequency via resolve_osc_hz. was 281: Flower Child Filter Rev3 (235) Hz Frequency + Robin phasor dither. was 280: Pulse Train Fwd-Rev is a continuous 0..1 bias (0 Forward, 0.5 out-and-back, 1 Rev-Fwd). was 279: Filter Morph Osc Wave L / Wave R are two voices (R = L + 90 deg, own dither; Wave jack removed). was 278: Attenuverter / Range / Slew / Sabrina mix-size-recycle-LFO / Pump / Noise Gate / Lookahead sample-accurate while chasing. was 277: Noise Generator Mean/Deviation/Shape/Amplitude sample-accurate while chasing. was 276: Noise Gate (234) Open/Close hysteresis, Attack/Hold/Release/Range, stereo-linked peak + optional SC. was 275: Logic (233) AND/OR/XOR/NAND/NOR/XNOR/NOT + Thru, gate_on. was 274: Robin Sinusoid Reset trigger height (partial_reset_phase; robin_sinusoid v2). was 273: Robin Sinepulse __Elapsed on kPortPhase01 (seconds since newest hit, -1 idle) for the kick-body face playhead (robin_sinepulse v9 preview). was 272: Filter Morph Osc Knee Tri (waveform 3, was Triangle; index unchanged) + Reset trigger height (partial_reset_phase; filter_morph_oscillator v13). was 271: Pulse Train Shape TriSaw (was Tri) / Pulse Left / Center / Right / Rect Sine + Morph (mix slot, default 0.5; Morph 0.5 = old shapes bit-identical; pulse_train v22); Rect Sine = shared soemdsp_maths::rect_sine (math/rect_sine.h). was 270: Reset trigger height on Basic Shape + Sine Warp (in-module unipolar_trigger_height + partial_reset_phase; Sine Warp keeps its reset BLEP). was 269: Reset trigger height (partial_reset_phase) on SinCos4 / SinCos, Softwave, Theremin, Hypersaw2 (master + vibrato phase, voices not reseeded), Robin Oscillator, Vibrato Generator, Wow & Flutter, Softpop Oscillator, Softpop 2: |h|=1 full reset as before, else soemdsp_*_partial_reset. was 268: Oscillator Reset is a trigger input with height h (-1..1): phase moves |h| of the way to the reset point (shortest wrapped path, h<0 the long way; |h|=1 hard reset incl. native state clear, h=0 none) via soemdsp::math::partial_reset_phase + unipolar_trigger_height (trigger.h) on PolyBLEP / BLIT / RoundShape / Ellipsoid. was 267: Sample & Hold Trigger level = latched value, signed (Ext if wired else Left; Polarity + Amplitude; sample_hold v7). was 266: Pulse Train Pulse Mode 3 Reverse-Forward (Forward-Reverse rotated half a trip: return leg then out leg, amps End->Start->End; pulse_train v21). was 265: Pulse Train Loop Reverse amps run Amp End -> Amp Start (t=0 pulse no longer an Amp Start spike; pulse_train v20). was 264: f out (kPortSaw, Hz) on Electro Kick / Snare / Tom / Hat / Clap and Modal Snare (kick/tom/snare = body pitch incl. Bend; hat = main filter centre; clap = burst band-pass centre). was 263: Electro Snare Noise Q (resonance) + Click (level) on every algorithm: 808 / 909 / FM get a Q bell (q/2-1)*constPeakBP on their noise and Click (909 scales its click by c/0.4; 808 / FM add the Simmons click above 0.4); defaults bit-identical (electro_snare v7). was 262: Pulse Explosion stereo XY fireworks (Left=X Right=Y Out=(L+R)/2; spread around x0/y0; hold; unipolar_trigger_hit; pulse_explosion v5). was 261: Filter Morph Osc waveform Sine (index 7; filter_morph_oscillator v9). was 260: Trigger Divider (Trigger Counter) drops Threshold, unipolar_trigger_hit, LED count|division via __Count. was 259: Clock Divider Clock/Reset use unipolar_trigger_hit (trigger_divider v5); Clock in is white Trigger chrome. was 258: Filter Morph Osc Dither is a pitch-tracked noise band (2-pole HP at ƒ, 2-pole LP at 4ƒ) mixed Start→Full; locked PolyBLEP phasor (filter_morph_oscillator v8). was 257: Filter Morph Osc Dither Start / Full / Amount (hpfFrequency / lpfFrequency / mix; log-Hz ramp; filter_morph_oscillator v7). was 256: Filter Morph Osc Dither is HP-noise FM (sizzle toward Nyquist; filter_morph_oscillator v6). was 255: Pulse Train Frequency (timeDenominator, Hz) + Duty (timeNumerator, pulsing fraction) replace Time / End Delay; cycle = 1/ƒ; __Count = count + Pulse Mode/4, __Delay on isIdle. was 254: DSF Morphing Osc Spacing (stages, default 1) + Odd/Even (feedback, 0 all / 1 odd); dsf v22. Type 46 stays harmonic-only. was 253: Filter Morph Osc PolyBLEP jumps / PolyBLAMP corners before the filter + Dither Off/On (lfoStyle, default On; filter_morph_oscillator v5). was 252: Pulse Train ƒ scales the Count→End Delay cycle into 1/ƒ; Loop / Recalc Off / Shape Saw defaults (pulse_train v18). was 251: Pulse Train ƒ is period lock (1/ƒ wrap), Time is the grain window (pulse_train v17). was 250: Pulse Train End Delay bipolar (negative ends early; pulse_train v16). was 249: Pulse Train Pulse Mode Forward / Forward-Reverse / Reverse (lfoStyle; pulse_train v15). was 248: DSF Morphing Osc Morph/Symmetry/Width/Rotate/Slice (dsf v21); DSF Oscillator harmonic SineSaw kit, no Spacing/Odd-Even. was 247: Pulse Train Shape (Mono green) + Trigger (Right) + End (Left); pulse_train v14. was 246: Pulse Train Shape Trigger/Gate/Saw/Ramp/Tri/Sine (oversample slot) + AA Robin1/Robin2 (waveform 3/4); pulse_train v13. was 245: Pulse Train AA Off/Fixed/Dither/Robin (waveform 0..3): Dither = stack 0/+1 re-roll; Robin = Schmidt ±1 re-roll; End Delay in both; pulse_train v12. was 244: Pulse Train Dither is Robin ±1 (short/mid/long around round(t*sr)); End Delay / Loop wrap use the same land; Fixed unchanged stack 0/+1; pulse_train v11. was 243: Pulse Train Antialiasing Off / Fixed / Dither (waveform 0/1/2): Fixed = seed-locked stack 0/+1; Dither = same but epoch bumps on Trigger/Loop; pulse_train v10. was 242: Pulse Train Antialiasing is stack-gated + Seed-locked (waveform + seed slots, default Off / Seed 0): only pulses that would share a sample are 2-level rounded; isolated pulses stay exact; retrigger keeps offsets until Seed changes; pulse_train v9. was 241: Pulse Train Antialiasing Off/On (waveform slot, default Off): unbiased 2-level stochastic rounding of t_i*sr; pulse_train v8. was 240: Robin Sinepulse Voices is fade-stack depth (one live kick; robin_sinepulse v8). was 239: Pulse Train Dual (lfoStyle) + End Delay (timeNumerator); antialiasing/dither removed; Robin Sinepulse Voice Fade On/Off (lfoStyle, default On; Off = Fade Time 0 hard cut). pulse_train v7. was 238: Robin Sinepulse Voices (stages slot, 1..8, default 1) + Fade Time (offsetMs slot, ms, default 2; 0 = hard cut): a retrigger steals the oldest voice and fades it out instead of cutting it (robin_sinepulse v7). was 237: Pulse Train Dither (lfoStyle slot, default On): unbiased 2-level stochastic rounding of t_i*sr so dense trains don't stack on the sample grid; pulse_train v6. was 236: DSF Morphing Osc (type 232) keeps Spacing/Odd-Even; DSF Oscillator is harmonic-only; Square↔Saw blend label; dsf v20. was 235: DSF Oscillator Spacing back to a pitch-tracking ratio (partial k at f*(1+(k-1)*Spacing)); dsf v19. was 234: DSF Oscillator Spacing frequency-compensated (ratio at 440 Hz); dsf v18. was 233: DSF Oscillator saw-to-sine restored from SineSaw.cxx (original leak/amp/kernel, floor(n) with top-partial fade); dsf v17. was 232: DSF Oscillator Spacing (center slot, partial k at f*(1+(k-1)*Spacing), 1 harmonic) + Odd/Even (resonance slot, 0 all / 1 odd only); dsf v16. was 231: DSF Oscillator top partial fades with a continuous partial count (no click when the count steps; dsf v15). was 230: PolyBLEP Antialiasing (lfoStyle slot): 0 Off (naive waveforms, no BLEP/BLAMP) / 1 PolyBLEP (default, unchanged). was 229: Pulse Train Reset input removed (single Trigger input restarts the train / Loop cycle, abs-rise velocity; pulse_train v4). was 228: Pulse Train Recalculate On Trigger (mode slot, 1 On default = old latch / 0 Off live schedule) + params in effect on Saw/Ramp/Square/Tri/Sine/Trisaw/CenterSquare for the face. was 227: combined rebuild with Modal Snare Recalculate On Trigger latching Tune / Tone / Snappy (3f7831f1). was 226: Pulse Train Mode (timingMode slot): 0 One shot (default) / 1 Loop (free-run, cycle = Time or 1/f, u_i = i/N); no 12 s Time cap. was 225: Pulse Train ƒ input (kPortF): wired and > 0, End Time = 1/ƒ s (latched at trigger, 12 s cap); ƒ <= 0 uses End Time; __End on kPortRamp. was 224: Pulse Train (231) lands (Trigger/Reset, gaps t_i = End*E_k(u_i), Out / End, __Elapsed; was reserved as 222). was 223: Clock gate compared in fractional phase (clock v7): Start 0 / End 1 never drops low at fractional periods (222 reserved: Pulse Train). was 221: Pulse Explosion Timing removed (Random only; timingMode slot unused). was 220: Pulse Explosion __Elapsed on kPortPhase01 (seconds since trigger, -1 idle) for the face playhead. was 219: Modal Snare Recalculate On Trigger also latches Body / Noise. was 218: Pulse Explosion Timing (timingMode slot): 0 Random (default, unchanged) / 1 Exp / 2 Log / 3 Lin. was 217: Modal Snare Body / Noise (mix slot, -1 body only .. 0 unchanged .. +1 noise = wires + click only). was 216: Clock ƒ input (kPortF, absolute Hz) replaces Rate while wired; Clock Amplitude latched per pulse (Digital at gate rise, Analog at cycle start, T at tick). was 215: drum Ring2 resonator is a rotating phasor (Electro Kick / Snare / Tom, Modal Snare): a pitch change (Bend) no longer pumps energy, fast retriggers with Bend no longer run away; single hits keep their level. was 214: PolyBLEP Cycle (timingMode slot): 0 Free run (default, unchanged) / 1 Single trigger (one cycle per Reset hit, silent otherwise). was 213: Recalculate On Trigger (timingMode slot, 0 Off default) on Electro Kick / Snare / Tom / Hat / Clap, Modal Snare, Robin Sinepulse: On latches the decay params on each hit. was 212: Resonant Compressor (230): Resonant Envelope Abs-rise detector, SC as gain; In L/R + Sidechain (Morph), outs Out L/R, Gain (Saw), Env (Square). was 211: Resonant Follower (229) split from Resonant Envelope Follow (In on Morph bus; Follow Source diffusionAmount, Follow Detect lfoVariation); Resonant Envelope Follow jack / switches removed (Trigger path bit-identical). was 210: Ping Pong Delay HPF / LPF Shelf (center / shape slots, 0..100 %, 100 = full filter). was 209: Resonant Envelope Hold (lfoAmplitude slot; 0 Input above 0 / 1 Follows detect: Shared/Rise/Abs rise hold only while their detect is true). was 208: Clock Pulse Start (center) / Pulse End (shape) replace duty; clock __Phase on kPortPhase01. was 207: Electro Snare Simmons Noise Q (resonance, 0.5..4, default 2) + Simmons Click (level, default 0.4); defaults bit-identical. was 206: Modal Snare (228) split from Electro Snare Modal, + Noise Freq (lpfFrequency) / Noise Q (resonance) / Click (level) / Click Decay ms (offsetMs) / Noise Tilt (saturate); Electro Snare Modal option removed (id 3 plays as 808). was 205: Ping Pong Delay Amplitude unclamped (was hidden clamp 0..2 in DSP). was 204: Ping Pong Delay separate HPF Poles (stages slot) and LPF Poles (waveform slot), 1..4 each. was 203: Resonant Envelope experiment switches (Trigger Detect 0..5 local, Velocity diffusionSize, Follow Source diffusionAmount, Follow Detect lfoVariation). was 202: Ping Pong Delay feedback filter Poles 1..4 (stages slot; 1 = original one-pole, 2..4 cascaded TPT). was 201: 201: EXPERIMENT unipolar_trigger_hit = every absolute positive change (|x| rises; velocity = |x[n]|-|x[n-1]|). was 200: RMS Meter stereo: L (id In) + R inputs, R outs (RMS R Right, dB R Square, Env Inverted R Tri), nativeHandleR meters R when wired. was 199: RMS Meter (227): one-pole mean square; RMS / dB (-120 floor) / Env Inverted. was 198: Resonant Envelope Mode (Envelope / Filter, waveform slot) + Trigger detect (Cross 0 / Saw reset, lfoStyle slot). was 197: Amp <-> dB reads |amp| in Amp->dB mode (bipolar audio no longer floors to -120). was 196: Resonant Envelope SC out (kPortSaw, clamp(1 - Out/Amplitude, 0, 1)). was 195: unipolar_trigger_hit / gate_on back to the original law (hit = first sample > 0 after <= 0; on = x > 0); Resonant Envelope Follow = rising-sample step latch. was 194: Resonant Envelope Follow input (Morph live bus, |x| is the SVF target). was 193: DSF Oscillator face playhead (__Phase on kPortPhase01). was 192: Resonant Envelope Frequency knob (unwired f uses it for Tracking). was 191: Electro Clap (226). was 190: Mode Resonator / Random Clock / Turing Machine / Degree Turing back to their original mono outs (stereo R removed). was 189: fBm back to its 3 outs Out X / Out Y / Out Z (stereo R axes removed). was 188: Electro Hat (223) / Electro Tom (224) / Electro Kick (225). was 187: stereo L/R outs: Bradley 2A, fBm (X/Y/Z R on Tri/Sine/Trisaw), Mode Resonator (R quadrature), Random Clock / Turing Machine / Degree Turing (R Seed lane), Softpop 2 R Pitch Mod. was 186: Electro Snare stereo (Snare L -> Left, Snare R -> Right, Env -> Mono). was 185: Electro Snare (type 222). was 184: Robin Sinepulse 0–1 jack is log sweep position (L = max(Low, 20 Hz)). was 183: Flower Child ƒ input removed (Cutoff knob only again). was 182: SinCos / SinCos4 Polarity (center 0 Bipolar / 1 Unipolar). was 181: Flower Child ƒ in (resonance-pitch Hz replaces Cutoff). was 180: Robin Sinepulse 0–1 jack is sweep position (High=1, Low=0). was 179: Resonant Envelope (221) was // 334: Sturmian Grid (262): no hard-coded limits in the DSP (steps >= 1 only, no alpha/beta/rate clamps, one step per sample max), own Adv latch. was 333: Sturmian Grid (262): native sample-accurate 2D Sturmian sequence source with four trigger lanes and held pentatonic pitch. was 332: MIDI CC: pitch bend is 0..1 (was -1..+1), and the 0-1 out is clamped to 0..1 after Bias and after Amp (0-127 out tops at 127). was 331: Host BPM T out (Tri): one sample on every division line of the beat grid; soemdsp_graph_set_host_playing (a stopped host holds the beat position). was 330: Rectifier (261): Full / Half + / Half - with a Soft knee. was 329: Rounding Error Sequencer (260) Loop Shift (laneBias[0]): Rotate moves by Loop Shift at every loop wrap; the shift so far on kPortPhase01 (__LoopShift) for the face. was 328: Vactrol Amp latched with the knobs on Retrigger (Latch). 327: Rounding Error Sequencer (260): Advance in, Velocity / Step outs. 326: BLIT Trigger (260): band-limited gate at a fixed 48 kHz internal rate. 325: Formant Voice (244): Trigger jack fires plosives; Glottal wave, Jitter / Shimmer (inHigh / outLow), Breath (inLow), Plosive / Fricative switches (timeNumerator / timeDenominator), Fric level (outHigh). was 324: BLIT Formant Mono / Left / Right inputs ADD to the internal osc (no longer replace it; Osc / Sub 0 = input only); PW (laneBias[3]), Sub Oct (bleed3), Sub Direct (bleed2), Noise Tone (lpfFrequency); noise bypasses Drive. was 323: BLIT Formant (244) drops the Vowel / Shift jacks (Ext M / Ext L / Ext R stereo kept); Shift knob -4..+7 oct with bands fading out at Nyquist / 20 Hz instead of clamping; internal source has stereo noise (shared saw into the L / R banks, each with its own noise; Mono = (L+R)/2). was 322: Formant Filter (type 244: internal BLIT saw at Frequency / ƒ / Reset, Sub, Noise, or Ext In when wired; 5 constant-peak SVF bandpasses on vowel paths, Body lowpass, Drive); DSF Formant (243) removed. was 321: DSF Formant published effective Hz (soemdsp_graph_node_effective_hz) while ƒ is wired, for its formant face. was 320: high-res MIDI ingest (soemdsp_graph_push_midi_hr: 0-1 CC/pressure, -1..+1 32-bit bend). 319: MIDI CC is 7-bit only (14-bit coarse/fine CC pairs and Fine CC# removed); Pitch Bend stays 14-bit. 317: Pitch Manager 0-1 input (increment bus): f = Low * (High / Low)^x (hpfFrequency / lpfFrequency Hz), pitch jack adds semitones on top; face taps __Unit (Phase01) / __InPitch (Saw). was 316: Vactrol Light display tap (clamped 0..1 on Square). was 315: Vactrol drops Model A/B (always former Model B). was 314: Vactrol Amp/Flt Curve independent; memory m on Ramp display tap. was 313: Amp Curve uses Step Graph shapes + Skew (replaces Lin/Exp). was 312: Vactrol drops Sens (Light is unipolar, no input gain). was 311: DSF Oscillator / Morphing Osc / Formant Reset trigger (unipolar_trigger_hit height; phase toward 0 so Out lands on the Phase knob). was 310: Vactrol drops Ping / Strike / Width (gate into Light). was 309: DSF Formant Body + Sweep paths (A O U / I E / A E / O E / Y U) + low-pitch widening + output trim. was 308: Vactrol Model B default, memory/span knobs, Ping + Tone. was 307: DSF Formant (243) four pitch-locked Moorer bands + vowel A-E-I-O-U morph. was 306: DSF Oscillator Partials (stages) Control no longer snaps (fractional partials reach the oscillator). was 305: shared project beat position (Circuit::projectBeats); Host BPM outs BPM / ƒ / pitch / Beat gate / Phase with a Numer/Denom + Normal/Dotted/Triplet division, 120 BPM when the project has no tempo. was 304: Pulse Train negative ƒ plays backwards (pulse_train v40 reverse); wired ƒ replaces Frequency at any value (0 pauses instead of falling back to the knob). was 303: Pulse Train at ƒ <= 0 pauses (Shape holds, no pulses) instead of outputting 0; Clock v8 Rate 0 pauses. was 302: ƒ replaces BPM on jacks: Transport ƒ in is the beat rate in Hz (BPM = ƒ x 60); Host BPM stays raw BPM. was 301: Flower Child Filter Rev3 uses the shared stereo route (Mono in -> Out runs the Mono core only; no more L+R average of independently dithered cores). was 300: Pulse Train Edge Fade (resonance slot, 0 Off / 1 On; pulse_train v38): the last pulse before the cutoff fades by where the edge sits between it and the next. was 299: Robin Leaky Envelope (238; Start / End Decay T60 + Transition glide); Pulse Train Count stages Control no longer snaps. was 298: Pulse Train Count is continuous (pulse_train v37, fading last pulse); __Count is the plain Count. was 297: Pulse Train Duty removed (timeNumerator unused); the schedule spans m cycles from Stretch alone (= old Duty 1; pulse_train v36). was 296: Pulse Train Stretch is -1..+1 (default 0): span multiplier m = 0 at -1 (all pulses at once), (1+s)^2 below 0, 1 at 0, Count^s above (one pulse at +1); old 1..8 patches convert on load (pulse_train v35). was 295: Pulse Train Antialiasing is 0 Quant (default) / 1 Rand / 2 Dither; Quant (was 3 None; patch loader maps 3 / 4 to 0) plays the old Off sample grid again (whole-sample Loop cycle, pulses on the first sample at or after their time); Free Frequency changes still keep the fractional cycle position (pulse_train v34). was 294: Pulse Train Antialiasing Random / Dither / None (1..3, default None; Off and PolyBLEP removed, load as None). Free mode keeps the cycle position as a 0..1 fraction on a live Frequency change (sub-sample remainder kept; no stall / restart while the frequency smooths; pulse_train v33). was 293: Pulse Train Antialiasing 3 None (fractional Loop wrap, no sample-quantized cycle) / 4 PolyBLEP (same + step BLEP on grain edges; pulse_train v32). was 292: Pulse Train Stretch (offsetMs) lengthens the schedule past 1/f; window stays Frequency. was 291: Pulse Train polarity − is a vertical invert (same times, amp flipped around start/end). was 290: Pulse Train Fwd-Rev walks peak start-middle-end; polarity inverts peak to trough. was 289: Pulse Train Spacing Expo/Harmonic/Rational (curve 0 = linear in every family). was 288: Output/Input host channels 3-8 (bus outAux). was 287: Fluv Noise (236) fluvNoise + Pump Curve (237). was 286: Fluv Noise (236) + Pump Curve (237). was 285: Pulse Train Fwd-Rev + polarity (attack / peak right; - is the opposite). was 284: Flower Child Filter Rev3 always runs L/R cores with independent dither. was 283: Flower Child Filter Rev3 dither is Filter Morph noise band (Start/Full/Amount). was 282: Flower Child Filter Rev3 ƒ (kPortF) replaces Frequency via resolve_osc_hz. was 281: Flower Child Filter Rev3 (235) Hz Frequency + Robin phasor dither. was 280: Pulse Train Fwd-Rev is a continuous 0..1 bias (0 Forward, 0.5 out-and-back, 1 Rev-Fwd). was 279: Filter Morph Osc Wave L / Wave R are two voices (R = L + 90 deg, own dither; Wave jack removed). was 278: Attenuverter / Range / Slew / Sabrina mix-size-recycle-LFO / Pump / Noise Gate / Lookahead sample-accurate while chasing. was 277: Noise Generator Mean/Deviation/Shape/Amplitude sample-accurate while chasing. was 276: Noise Gate (234) Open/Close hysteresis, Attack/Hold/Release/Range, stereo-linked peak + optional SC. was 275: Logic (233) AND/OR/XOR/NAND/NOR/XNOR/NOT + Thru, gate_on. was 274: Robin Sinusoid Reset trigger height (partial_reset_phase; robin_sinusoid v2). was 273: Robin Sinepulse __Elapsed on kPortPhase01 (seconds since newest hit, -1 idle) for the kick-body face playhead (robin_sinepulse v9 preview). was 272: Filter Morph Osc Knee Tri (waveform 3, was Triangle; index unchanged) + Reset trigger height (partial_reset_phase; filter_morph_oscillator v13). was 271: Pulse Train Shape TriSaw (was Tri) / Pulse Left / Center / Right / Rect Sine + Morph (mix slot, default 0.5; Morph 0.5 = old shapes bit-identical; pulse_train v22); Rect Sine = shared soemdsp_maths::rect_sine (math/rect_sine.h). was 270: Reset trigger height on Basic Shape + Sine Warp (in-module unipolar_trigger_height + partial_reset_phase; Sine Warp keeps its reset BLEP). was 269: Reset trigger height (partial_reset_phase) on SinCos4 / SinCos, Softwave, Theremin, Hypersaw2 (master + vibrato phase, voices not reseeded), Robin Oscillator, Vibrato Generator, Wow & Flutter, Softpop Oscillator, Softpop 2: |h|=1 full reset as before, else soemdsp_*_partial_reset. was 268: Oscillator Reset is a trigger input with height h (-1..1): phase moves |h| of the way to the reset point (shortest wrapped path, h<0 the long way; |h|=1 hard reset incl. native state clear, h=0 none) via soemdsp::math::partial_reset_phase + unipolar_trigger_height (trigger.h) on PolyBLEP / BLIT / RoundShape / Ellipsoid. was 267: Sample & Hold Trigger level = latched value, signed (Ext if wired else Left; Polarity + Amplitude; sample_hold v7). was 266: Pulse Train Pulse Mode 3 Reverse-Forward (Forward-Reverse rotated half a trip: return leg then out leg, amps End->Start->End; pulse_train v21). was 265: Pulse Train Loop Reverse amps run Amp End -> Amp Start (t=0 pulse no longer an Amp Start spike; pulse_train v20). was 264: f out (kPortSaw, Hz) on Electro Kick / Snare / Tom / Hat / Clap and Modal Snare (kick/tom/snare = body pitch incl. Bend; hat = main filter centre; clap = burst band-pass centre). was 263: Electro Snare Noise Q (resonance) + Click (level) on every algorithm: 808 / 909 / FM get a Q bell (q/2-1)*constPeakBP on their noise and Click (909 scales its click by c/0.4; 808 / FM add the Simmons click above 0.4); defaults bit-identical (electro_snare v7). was 262: Pulse Explosion stereo XY fireworks (Left=X Right=Y Out=(L+R)/2; spread around x0/y0; hold; unipolar_trigger_hit; pulse_explosion v5). was 261: Filter Morph Osc waveform Sine (index 7; filter_morph_oscillator v9). was 260: Trigger Divider (Trigger Counter) drops Threshold, unipolar_trigger_hit, LED count|division via __Count. was 259: Clock Divider Clock/Reset use unipolar_trigger_hit (trigger_divider v5); Clock in is white Trigger chrome. was 258: Filter Morph Osc Dither is a pitch-tracked noise band (2-pole HP at ƒ, 2-pole LP at 4ƒ) mixed Start→Full; locked PolyBLEP phasor (filter_morph_oscillator v8). was 257: Filter Morph Osc Dither Start / Full / Amount (hpfFrequency / lpfFrequency / mix; log-Hz ramp; filter_morph_oscillator v7). was 256: Filter Morph Osc Dither is HP-noise FM (sizzle toward Nyquist; filter_morph_oscillator v6). was 255: Pulse Train Frequency (timeDenominator, Hz) + Duty (timeNumerator, pulsing fraction) replace Time / End Delay; cycle = 1/ƒ; __Count = count + Pulse Mode/4, __Delay on isIdle. was 254: DSF Morphing Osc Spacing (stages, default 1) + Odd/Even (feedback, 0 all / 1 odd); dsf v22. Type 46 stays harmonic-only. was 253: Filter Morph Osc PolyBLEP jumps / PolyBLAMP corners before the filter + Dither Off/On (lfoStyle, default On; filter_morph_oscillator v5). was 252: Pulse Train ƒ scales the Count→End Delay cycle into 1/ƒ; Loop / Recalc Off / Shape Saw defaults (pulse_train v18). was 251: Pulse Train ƒ is period lock (1/ƒ wrap), Time is the grain window (pulse_train v17). was 250: Pulse Train End Delay bipolar (negative ends early; pulse_train v16). was 249: Pulse Train Pulse Mode Forward / Forward-Reverse / Reverse (lfoStyle; pulse_train v15). was 248: DSF Morphing Osc Morph/Symmetry/Width/Rotate/Slice (dsf v21); DSF Oscillator harmonic SineSaw kit, no Spacing/Odd-Even. was 247: Pulse Train Shape (Mono green) + Trigger (Right) + End (Left); pulse_train v14. was 246: Pulse Train Shape Trigger/Gate/Saw/Ramp/Tri/Sine (oversample slot) + AA Robin1/Robin2 (waveform 3/4); pulse_train v13. was 245: Pulse Train AA Off/Fixed/Dither/Robin (waveform 0..3): Dither = stack 0/+1 re-roll; Robin = Schmidt ±1 re-roll; End Delay in both; pulse_train v12. was 244: Pulse Train Dither is Robin ±1 (short/mid/long around round(t*sr)); End Delay / Loop wrap use the same land; Fixed unchanged stack 0/+1; pulse_train v11. was 243: Pulse Train Antialiasing Off / Fixed / Dither (waveform 0/1/2): Fixed = seed-locked stack 0/+1; Dither = same but epoch bumps on Trigger/Loop; pulse_train v10. was 242: Pulse Train Antialiasing is stack-gated + Seed-locked (waveform + seed slots, default Off / Seed 0): only pulses that would share a sample are 2-level rounded; isolated pulses stay exact; retrigger keeps offsets until Seed changes; pulse_train v9. was 241: Pulse Train Antialiasing Off/On (waveform slot, default Off): unbiased 2-level stochastic rounding of t_i*sr; pulse_train v8. was 240: Robin Sinepulse Voices is fade-stack depth (one live kick; robin_sinepulse v8). was 239: Pulse Train Dual (lfoStyle) + End Delay (timeNumerator); antialiasing/dither removed; Robin Sinepulse Voice Fade On/Off (lfoStyle, default On; Off = Fade Time 0 hard cut). pulse_train v7. was 238: Robin Sinepulse Voices (stages slot, 1..8, default 1) + Fade Time (offsetMs slot, ms, default 2; 0 = hard cut): a retrigger steals the oldest voice and fades it out instead of cutting it (robin_sinepulse v7). was 237: Pulse Train Dither (lfoStyle slot, default On): unbiased 2-level stochastic rounding of t_i*sr so dense trains don't stack on the sample grid; pulse_train v6. was 236: DSF Morphing Osc (type 232) keeps Spacing/Odd-Even; DSF Oscillator is harmonic-only; Square↔Saw blend label; dsf v20. was 235: DSF Oscillator Spacing back to a pitch-tracking ratio (partial k at f*(1+(k-1)*Spacing)); dsf v19. was 234: DSF Oscillator Spacing frequency-compensated (ratio at 440 Hz); dsf v18. was 233: DSF Oscillator saw-to-sine restored from SineSaw.cxx (original leak/amp/kernel, floor(n) with top-partial fade); dsf v17. was 232: DSF Oscillator Spacing (center slot, partial k at f*(1+(k-1)*Spacing), 1 harmonic) + Odd/Even (resonance slot, 0 all / 1 odd only); dsf v16. was 231: DSF Oscillator top partial fades with a continuous partial count (no click when the count steps; dsf v15). was 230: PolyBLEP Antialiasing (lfoStyle slot): 0 Off (naive waveforms, no BLEP/BLAMP) / 1 PolyBLEP (default, unchanged). was 229: Pulse Train Reset input removed (single Trigger input restarts the train / Loop cycle, abs-rise velocity; pulse_train v4). was 228: Pulse Train Recalculate On Trigger (mode slot, 1 On default = old latch / 0 Off live schedule) + params in effect on Saw/Ramp/Square/Tri/Sine/Trisaw/CenterSquare for the face. was 227: combined rebuild with Modal Snare Recalculate On Trigger latching Tune / Tone / Snappy (3f7831f1). was 226: Pulse Train Mode (timingMode slot): 0 One shot (default) / 1 Loop (free-run, cycle = Time or 1/f, u_i = i/N); no 12 s Time cap. was 225: Pulse Train ƒ input (kPortF): wired and > 0, End Time = 1/ƒ s (latched at trigger, 12 s cap); ƒ <= 0 uses End Time; __End on kPortRamp. was 224: Pulse Train (231) lands (Trigger/Reset, gaps t_i = End*E_k(u_i), Out / End, __Elapsed; was reserved as 222). was 223: Clock gate compared in fractional phase (clock v7): Start 0 / End 1 never drops low at fractional periods (222 reserved: Pulse Train). was 221: Pulse Explosion Timing removed (Random only; timingMode slot unused). was 220: Pulse Explosion __Elapsed on kPortPhase01 (seconds since trigger, -1 idle) for the face playhead. was 219: Modal Snare Recalculate On Trigger also latches Body / Noise. was 218: Pulse Explosion Timing (timingMode slot): 0 Random (default, unchanged) / 1 Exp / 2 Log / 3 Lin. was 217: Modal Snare Body / Noise (mix slot, -1 body only .. 0 unchanged .. +1 noise = wires + click only). was 216: Clock ƒ input (kPortF, absolute Hz) replaces Rate while wired; Clock Amplitude latched per pulse (Digital at gate rise, Analog at cycle start, T at tick). was 215: drum Ring2 resonator is a rotating phasor (Electro Kick / Snare / Tom, Modal Snare): a pitch change (Bend) no longer pumps energy, fast retriggers with Bend no longer run away; single hits keep their level. was 214: PolyBLEP Cycle (timingMode slot): 0 Free run (default, unchanged) / 1 Single trigger (one cycle per Reset hit, silent otherwise). was 213: Recalculate On Trigger (timingMode slot, 0 Off default) on Electro Kick / Snare / Tom / Hat / Clap, Modal Snare, Robin Sinepulse: On latches the decay params on each hit. was 212: Resonant Compressor (230): Resonant Envelope Abs-rise detector, SC as gain; In L/R + Sidechain (Morph), outs Out L/R, Gain (Saw), Env (Square). was 211: Resonant Follower (229) split from Resonant Envelope Follow (In on Morph bus; Follow Source diffusionAmount, Follow Detect lfoVariation); Resonant Envelope Follow jack / switches removed (Trigger path bit-identical). was 210: Ping Pong Delay HPF / LPF Shelf (center / shape slots, 0..100 %, 100 = full filter). was 209: Resonant Envelope Hold (lfoAmplitude slot; 0 Input above 0 / 1 Follows detect: Shared/Rise/Abs rise hold only while their detect is true). was 208: Clock Pulse Start (center) / Pulse End (shape) replace duty; clock __Phase on kPortPhase01. was 207: Electro Snare Simmons Noise Q (resonance, 0.5..4, default 2) + Simmons Click (level, default 0.4); defaults bit-identical. was 206: Modal Snare (228) split from Electro Snare Modal, + Noise Freq (lpfFrequency) / Noise Q (resonance) / Click (level) / Click Decay ms (offsetMs) / Noise Tilt (saturate); Electro Snare Modal option removed (id 3 plays as 808). was 205: Ping Pong Delay Amplitude unclamped (was hidden clamp 0..2 in DSP). was 204: Ping Pong Delay separate HPF Poles (stages slot) and LPF Poles (waveform slot), 1..4 each. was 203: Resonant Envelope experiment switches (Trigger Detect 0..5 local, Velocity diffusionSize, Follow Source diffusionAmount, Follow Detect lfoVariation). was 202: Ping Pong Delay feedback filter Poles 1..4 (stages slot; 1 = original one-pole, 2..4 cascaded TPT). was 201: 201: EXPERIMENT unipolar_trigger_hit = every absolute positive change (|x| rises; velocity = |x[n]|-|x[n-1]|). was 200: RMS Meter stereo: L (id In) + R inputs, R outs (RMS R Right, dB R Square, Env Inverted R Tri), nativeHandleR meters R when wired. was 199: RMS Meter (227): one-pole mean square; RMS / dB (-120 floor) / Env Inverted. was 198: Resonant Envelope Mode (Envelope / Filter, waveform slot) + Trigger detect (Cross 0 / Saw reset, lfoStyle slot). was 197: Amp <-> dB reads |amp| in Amp->dB mode (bipolar audio no longer floors to -120). was 196: Resonant Envelope SC out (kPortSaw, clamp(1 - Out/Amplitude, 0, 1)). was 195: unipolar_trigger_hit / gate_on back to the original law (hit = first sample > 0 after <= 0; on = x > 0); Resonant Envelope Follow = rising-sample step latch. was 194: Resonant Envelope Follow input (Morph live bus, |x| is the SVF target). was 193: DSF Oscillator face playhead (__Phase on kPortPhase01). was 192: Resonant Envelope Frequency knob (unwired f uses it for Tracking). was 191: Electro Clap (226). was 190: Mode Resonator / Random Clock / Turing Machine / Degree Turing back to their original mono outs (stereo R removed). was 189: fBm back to its 3 outs Out X / Out Y / Out Z (stereo R axes removed). was 188: Electro Hat (223) / Electro Tom (224) / Electro Kick (225). was 187: stereo L/R outs: Bradley 2A, fBm (X/Y/Z R on Tri/Sine/Trisaw), Mode Resonator (R quadrature), Random Clock / Turing Machine / Degree Turing (R Seed lane), Softpop 2 R Pitch Mod. was 186: Electro Snare stereo (Snare L -> Left, Snare R -> Right, Env -> Mono). was 185: Electro Snare (type 222). was 184: Robin Sinepulse 0–1 jack is log sweep position (L = max(Low, 20 Hz)). was 183: Flower Child ƒ input removed (Cutoff knob only again). was 182: SinCos / SinCos4 Polarity (center 0 Bipolar / 1 Unipolar). was 181: Flower Child ƒ in (resonance-pitch Hz replaces Cutoff). was 180: Robin Sinepulse 0–1 jack is sweep position (High=1, Low=0). was 179: Resonant Envelope (221)
 }

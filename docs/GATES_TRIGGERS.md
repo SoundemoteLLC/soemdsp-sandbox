@@ -1,5 +1,3 @@
-> EXPERIMENTAL (see the EXPERIMENT commit): native gate_hit currently fires on every absolute positive change (|x[n]| > |x[n-1]|, velocity = the rise), and on every upward zero crossing (x[n-1] <= 0 < x[n], velocity = x[n]), so a bipolar -1/+1 square fires on its rising edge. Revert that commit to return to the law below.
-
 # Gates, Triggers & Reset (app-wide)
 
 **Status:** binding spec. Implement toward this; do not invent a second detector.  
@@ -39,27 +37,28 @@ Nominal bus: **0 rest, +1 full on.** Height **is** velocity. Negative is allowed
 
 ## 3. Detector (one law)
 
-Do not classify "this cable is a gate vs a trigger" over several samples. The **first sample > 0 after a sample <= 0** is the hit.
+This is the **unipolar trigger** (Argi, 2026-12-01). It is the one trigger law of the app: every Trigger, Clock, Retrigger, Advance, Latch, Clear and Reset inlet detects its hits with it. No module has its own threshold, hysteresis or edge rule.
 
 C++ (`soemdsp::math`, `trigger.h`):
 
 ```c
-on  = now > 0;                    // gate_on(now)
-hit = !(last > 0) && now > 0;     // gate_hit(now, &last); height = now
+on  = now > 0;                                  // gate_on(now), the held part of a Gate
+hit = |now| > |last|  ||  (last <= 0 && now > 0);   // unipolar_trigger_hit(now, &last)
+velocity = crossing up through 0 ? now : |now| - |last|;   // unipolar_trigger_velocity()
 ```
 
-- **> 0 is on.** Anything <= 0 is rest and **re-arms**.
-- No second hit until a sample **<= 0** has been seen.
-- **0.4 -> 0.8 while already on is not a hit.** Swell / thru level, not a new strike.
-- Negative is not a hit. It re-arms. The next rise through 0 is a new strike.
-- Hits are the **edge sample**. Height = that sample (velocity). No 0.5 Schmitt.
-- A bipolar audio / LFO cable therefore strikes once per upward zero crossing.
+- **Every sample where |x| grows is a hit**, and its velocity is how much it grew. A jump 0 -> 1 is one hit at 1; a ramp 0, 0.01, 0.2, 0.8 is a hit on every sample at 0.01, 0.19, 0.6.
+- Falling |x| is never a hit. -0.1 -> 0 is rest.
+- **0.1 -> 0.2 hits with 0.1; -0.1 -> -0.2 hits with 0.1** (the magnitude grew).
+- An upward zero crossing (last <= 0 < now) always hits with velocity = now, so a bipolar -1 / +1 square (|x| unchanged) strikes once per cycle at full height. -0.2 -> 0.5 hits with 0.5.
+- Hits are the **edge sample**; nothing waits to see if the cable stays high. No Schmitt trigger, no 0.5 level.
+- An unplugged inlet reads 0, so the next cable-in can hit.
 
 **Chatter:** noise flipping around 0 will retrigger. No extra Schmitt until we see it in the field.
 
-History: 2026-10-01 (`f2357e10`) switched this to a Planck-silence law (`|x| < 1e-7` rest, either sign hits). 2026-10-20 restored the original law above (Argi): continuous audio never re-armed under the Planck law.
+Gate, Trigger and **Reset** inlets (and Clock / Advance / Retrigger / Latch / Clear) all use `unipolar_trigger_hit`; held Gate follow uses `gate_on`. A Gate rises as a hit (an envelope attacks on it) and falls when `current <= 0`.
 
-`rising_edge(..., 0.0)` / `rising_edge(..., 0.5)` stay for modules with a **Threshold** knob. Gate, Trigger, and **Reset** inlets use `gate_hit` / `gate_on`.
+History: 2026-10-01 (`f2357e10`) used a Planck-silence law; 2026-10-20 the first sample > 0 after <= 0 (velocity = that sample); 2026-11 the absolute-rise experiment; 2026-12-01 the absolute-rise law became the unipolar trigger.
 
 ---
 
@@ -79,7 +78,7 @@ Keyboard keys go 0 → velocity in one sample, so Trigger height and Gate height
 
 Analog ramp `0, 0.01, 0.2, 0.8`:
 
-- Trigger / Reset = **0.01** on the first sample, then 0 (Reset fires that sample)
+- Every sample is a unipolar hit: velocities 0.01, 0.19, 0.6 (Reset fires on each)
 - Gate = 0.01, then 0.2, then 0.8, until <= 0
 
 Envelopes that fire from **Trigger** latch attack from the strike sample. Envelopes that follow **Gate** track live height.
@@ -110,7 +109,7 @@ Then the detector / publication above applies to what you **emit**, and to what 
 
 ## 6. Consumers
 
-- **Trigger / Reset inlets:** `gate_hit`. Trigger uses height as velocity. Reset ignores height (zero phasors / rewind).
+- **Trigger / Reset inlets:** `unipolar_trigger_hit`. Trigger uses height as velocity. Reset ignores height (zero phasors / rewind).
 - **Gate-follow inlets** (envelope Gate, VCA): `gate_on` live voltage; off when <= 0.
 - **Pluck Envelope:** Trigger height = velocity. No Velocity knob.
 - Do not wait to see if the cable will stay high. First `hit` is enough to start an attack.
@@ -122,7 +121,7 @@ Then the detector / publication above applies to what you **emit**, and to what 
 Reset is in this standard. Same detector as Gate/Trigger:
 
 ```c
-if (gate_hit(resetIn, &lastReset)) { /* zero phasors / rewind */ }
+if (unipolar_trigger_hit(resetIn, &lastReset)) { /* zero phasors / rewind */ }
 ```
 
 - White round, stamp **↺**, port key `Reset`.
@@ -149,11 +148,11 @@ Gate falling to ≤ 0 is enough. No extra note-off Trigger unless a module asks 
 
 ## 10. Implementation
 
-1. Done: `gate_hit` / `gate_on` in `trigger.h`; `nodeGraphGateOn` in `node-graph-semath.js` (x > 0).
+1. Done: `unipolar_trigger_hit` / `unipolar_trigger_velocity` / `unipolar_trigger_height` / `gate_on` in `trigger.h`; `nodeGraphGateOn` in `node-graph-semath.js` (x > 0).
 2. Done: Keyboard / Grid Keyboard `Gate` + `Trigger` in, add to key outs, clamp −1…+1.
 3. Any other Gate/Trigger thru uses the same add+clamp.
-4. Envelope Trigger: Pluck Envelope / Curve AR use `gate_hit`. Remaining envelopes still on mixed `rising_edge`.
-5. Reset inlets: graph_engine osc Reset + Hyperpluck / Robin / wavetable / etc. use `gate_hit`. Clock Divider Clock + Reset and Trigger Divider (Trigger Counter) Trigger + Reset use `gate_hit` (no Threshold). Modules with a **Threshold** knob (`delayed_trigger`, …) keep `rising_edge(…, threshold)`.
+4. Envelopes: every Gate / Trigger inlet uses `unipolar_trigger_hit` (Pluck Envelope, Curve AR, Exp ADSR, Linear Envelope, Ping, Vactrol Retrigger, ...). No `rising_edge`.
+5. Reset inlets: graph_engine osc Reset, Hyperpluck / Robin / wavetable / sequencers / attractors / LFO resets etc. use `unipolar_trigger_hit`. Clock Divider, Trigger Divider, Delayed Trigger, Trigger Counter, Random Clock and Sample & Hold have no Threshold knob (the Threshold only existed to detect the trigger; a saved value is ignored). Pluck exciter (Comb Pluck, Mode Ping): same law, velocity = the hit's velocity.
 6. Clock Pulse/Digital Out: align if they still use 0.5.
 
 Do not special-case a patch. Do not invent a second edge law for analog vs digital — analog is the same voltage, slower.

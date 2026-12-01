@@ -7,7 +7,7 @@
 // Decay sets the dominant time constant. Resonance sets damping
 // zeta = 4 * 200^(-Resonance). Tracking scales attack, decay, and ring
 // from the f input around 440 Hz. Impulse blends a rising-edge ping
-// with the gate step. App Gate contract (gate_on / gate_hit, docs/GATES_TRIGGERS.md):
+// with the gate step. App Gate contract (gate_on / unipolar_trigger_hit, docs/GATES_TRIGGERS.md):
 // on = x > 0; hit = first sample > 0 after <= 0; Peak = input height latched on the hit. Output Range Fit scales the peak to Amplitude
 // and clips below 0. Raw is the filter output.
 //
@@ -26,13 +26,13 @@
 // Trigger-detect hit on that same input, so sweeps step once per cycle.
 //
 // Trigger detect (v5, Trigger jack only, never Follow): 0 Cross 0 (shared
-// gate_hit, default) / 1 Saw reset: hit when x[n-1] - x[n] > 0.5. Saw-reset
+// unipolar_trigger_hit, default) / 1 Saw reset: hit when x[n-1] - x[n] > 0.5. Saw-reset
 // hit strength is a fixed 1 (not the pre-drop peak), and the step holds high
 // for Attack seconds after each hit, then Decay (an AD shot per cycle).
 
 // Experiment switches (v6), all owned locally (independent of trigger.h
 // except option 0):
-// Trigger Detect (Trigger jack): 0 Shared (gate_hit from trigger.h, default)
+// Trigger Detect (Trigger jack): 0 Shared (unipolar_trigger_hit from trigger.h, default)
 //   / 1 Saw reset (x[n-1] - x[n] > 0.5, velocity 1, holds Attack s)
 //   / 2 Cross 0 (<= 0 -> > 0, velocity = that sample)
 //   / 3 Leave silence (|x| < 1e-7 -> non-silent, velocity = |x|; held while non-silent)
@@ -287,8 +287,8 @@ extern "C" double soemdsp_resonant_envelope_sample(
   const int det = choice_of(triggerDetect, 5);
   const int velMode = choice_of(velocityMode, 2);
   const bool sawDetect = det == 1;
-  const bool sharedHit = gate_hit(gate, &s.lastGate);
-  const double sharedVel = gate_hit_velocity();
+  const bool sharedHit = unipolar_trigger_hit(gate, &s.lastGate);
+  const double sharedVel = unipolar_trigger_velocity();
   const bool sawHit = (s.lastIn - gate) > 0.5;
   s.lastIn = gate;
   const double prev = s.lastDet;
@@ -445,7 +445,7 @@ extern "C" double soemdsp_resonant_envelope_sample(
 }
 
 extern "C" int soemdsp_resonant_envelope_version() {
-  return 8; // 8: Follow input / Follow Source / Follow Detect moved to Resonant Follower (Trigger path bit-identical). 7: Hold (0 Input above 0 / 1 Follows detect). 6: Trigger Detect 6 local modes, Velocity, Follow Source, Follow Detect  // 5: Mode (Envelope / Filter) + Trigger detect (Cross 0 / Saw reset). 4: SC (sidechain duck) out. 3: shared gate_hit is x > 0 again; Follow = rising-sample step latch. 2: Follow input (envelope follower). 1: initial
+  return 8; // 8: Follow input / Follow Source / Follow Detect moved to Resonant Follower (Trigger path bit-identical). 7: Hold (0 Input above 0 / 1 Follows detect). 6: Trigger Detect 6 local modes, Velocity, Follow Source, Follow Detect  // 5: Mode (Envelope / Filter) + Trigger detect (Cross 0 / Saw reset). 4: SC (sidechain duck) out. 3: shared unipolar_trigger_hit is x > 0 again; Follow = rising-sample step latch. 2: Follow input (envelope follower). 1: initial
 }
 
 extern "C" const char* soemdsp_resonant_envelope_metadata_json() {

@@ -127,7 +127,7 @@ static void reflect_point_in_line(double x, double y, double A, double B, double
 
 struct RayBouncerState {
   bool active;
-  bool resetWasHigh;
+  double resetPrev;
   bool hasStarted;
 
   Ellipse ellipse;
@@ -262,7 +262,7 @@ static void init_defaults(RayBouncerState& s) {
   s.ellipse.setParameters(1.0, 1.0, 0.0, 0.0, 0.0);
   s.outX = 0.0;
   s.outY = 0.0;
-  s.resetWasHigh = false;
+  s.resetPrev = 0.0;
   s.hasStarted = false;
   bouncer_reset(s);
 }
@@ -307,7 +307,6 @@ extern "C" void soemdsp_ray_bouncer_sample(
   if (handle < 1 || handle > kMaxInstances) return;
   RayBouncerState& s = gPool[handle - 1];
 
-  const bool resetHigh = safe(reset) > 0.5;
   const double rate = sampleRate < 1.0 ? 1.0 : sampleRate;
   const double freq = maxd(0.0, safe(frequency));
   // RAPT driver: speed ∝ frequency / sampleRate (k=1).
@@ -337,7 +336,7 @@ extern "C" void soemdsp_ray_bouncer_sample(
   s.yToX = by;
   s.ellipse.setParameters(elSize, elRatio, elAngle, elCx, elCy);
 
-  if (rising_edge_bool(resetHigh, &s.resetWasHigh)) {
+  if (unipolar_trigger_hit(safe(reset), &s.resetPrev)) {
     bouncer_reset(s);
     s.hasStarted = true;
   } else if (!s.hasStarted) {

@@ -4,7 +4,7 @@
 // soemdsp-native-kind: envelope
 //
 // Port of public/modules/attackDecay/attack-decay-math.js.
-// App Gate contract (gate_on / gate_hit). Peak = Gate height latched on the hit
+// App Gate contract (gate_on / unipolar_trigger_hit). Peak = Gate height latched on the hit
 // (1 until the first hit, so ungated Cycle keeps running).
 
 #include <soemdsp/soemdsp.hpp>
@@ -89,10 +89,10 @@ extern "C" double soemdsp_attack_decay_sample(
 
   const double g = safe(gate);
   const bool wasOn = gate_on(s.lastGate);
-  const bool rising = gate_hit(g, &s.lastGate);
+  const bool rising = unipolar_trigger_hit(g, &s.lastGate);
   const bool gateOn = gate_on(g);
   const bool falling = wasOn && !gateOn;
-  if (rising) s.velocity = gate_hit_velocity();
+  if (rising) s.velocity = unipolar_trigger_velocity();
 
   const bool pureFollower = (mode == 0 && cyc == 0);
   double target = 0.0;

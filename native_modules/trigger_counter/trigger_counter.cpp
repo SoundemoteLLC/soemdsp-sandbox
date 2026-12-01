@@ -3,8 +3,8 @@
 // soemdsp-native-target: triggerCounter
 // soemdsp-native-kind: utility
 //
-// Accumulates `increment` (not necessarily an integer) on every trigger
-// rising edge; once the running total reaches countMax, wraps it back
+// Accumulates `increment` (not necessarily an integer) on every unipolar
+// trigger hit (soemdsp/trigger/trigger.h); once the running total reaches countMax, wraps it back
 // down (floating-point modulo, matching JS's `%` on non-negative operands)
 // and fires a pulseTime-length Pulse output. Count reports the running
 // total normalized to [0,1] of countMax. Reset zeroes everything.
@@ -63,7 +63,6 @@ extern "C" double soemdsp_trigger_counter_sample(
   int    handle,
   double trigger,
   double reset,
-  double threshold,
   double countMax,
   double increment,
   double pulseTime,
@@ -75,19 +74,18 @@ extern "C" double soemdsp_trigger_counter_sample(
 
   const double safeTrigger = safe(trigger);
   const double safeReset = safe(reset);
-  const double safeThreshold = safe(threshold);
   const double safeCountMax = maxd(1.0, safe(countMax));
   const double safeIncrement = maxd(0.0, safe(increment));
   const double safePulseTime = maxd(0.0, safe(pulseTime));
   const double safeLevel = safe(amplitude);
   const double rate = maxd(1.0, safe(sampleRate));
 
-  if (rising_edge(safeReset, &s.lastReset, safeThreshold)) {
+  if (unipolar_trigger_hit(safeReset, &s.lastReset)) {
     s.count = 0.0;
     s.remainingSamples = 0.0;
   }
 
-  if (rising_edge(safeTrigger, &s.lastTrigger, safeThreshold)) {
+  if (unipolar_trigger_hit(safeTrigger, &s.lastTrigger)) {
     s.count += safeIncrement;
     if (s.count >= safeCountMax) {
       s.count = safeCountMax > 0.0 ? fmod_nonneg(s.count, safeCountMax) : 0.0;
@@ -111,5 +109,5 @@ extern "C" double soemdsp_trigger_counter_count(int handle) {
 }
 
 extern "C" int soemdsp_trigger_counter_version() {
-  return 1;
+  return 2;  // 2: unipolar trigger; Threshold removed
 }

@@ -43,7 +43,7 @@ static inline double lorenz_dsp_ceil_trunc(double x) {
 struct LorenzState {
   double x, y, z;
   double outX, outY, outZ;
-  bool   resetWasHigh;
+  double resetPrev;
   bool   active;
 };
 
@@ -70,7 +70,7 @@ extern "C" int soemdsp_lorenz_attractor_create() {
       LorenzState& s = gPool[i];
       reset_lorenz(s);
       s.outX = 0.0; s.outY = 0.0; s.outZ = 0.0;
-      s.resetWasHigh = false;
+      s.resetPrev = 0.0;
       s.active = true;
       return i + 1;
     }
@@ -98,8 +98,7 @@ extern "C" void soemdsp_lorenz_attractor_sample(
   if (handle < 1 || handle > kMaxInstances) return;
   LorenzState& s = gPool[handle - 1];
 
-  const bool resetHigh = safe(reset) > 0.5;
-  if (rising_edge_bool(resetHigh, &s.resetWasHigh)) {
+  if (unipolar_trigger_hit(safe(reset), &s.resetPrev)) {
     reset_lorenz(s);
   }
 

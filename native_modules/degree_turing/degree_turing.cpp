@@ -23,8 +23,8 @@ enum : unsigned int {
 
 struct State {
   bool active;
-  bool clockWasHigh;
-  bool resetWasHigh;
+  double clockPrev;
+  double resetPrev;
   int registerValue;
   unsigned int rngState;
   unsigned int seed;  // module Seed currently applied to rngState
@@ -52,8 +52,8 @@ extern "C" int soemdsp_degree_turing_create() {
   for (int i = 0; i < kMaxInstances; i++) {
     if (!gPool[i].active) {
       State& s = gPool[i];
-      s.clockWasHigh = false;
-      s.resetWasHigh = false;
+      s.clockPrev = 0.0;
+      s.resetPrev = 0.0;
       s.registerValue = 0xA5;
       s.seed = 0u;  // host Seed applied on first sample (re-seeds on change)
       s.rngState = seeded_rng_state(0u);
@@ -114,15 +114,13 @@ extern "C" double soemdsp_degree_turing_sample(
   int classes[12];
   const int classCount = musical_classes_from_root(mask, rootUse, classes, 12);
 
-  const bool resetHigh = safe(reset) > 0.0;
-  if (rising_edge_bool(resetHigh, &s.resetWasHigh)) {
+  if (unipolar_trigger_hit(safe(reset), &s.resetPrev)) {
     s.registerValue = 0xA5 & ((1 << lengthSteps) - 1);
     s.rngState = seeded_rng_state(s.seed);
   }
 
   double trig = 0.0;
-  const bool clockHigh = safe(clock) > 0.0;
-  if (rising_edge_bool(clockHigh, &s.clockWasHigh)) {
+  if (unipolar_trigger_hit(safe(clock), &s.clockPrev)) {
     const int regMask = (1 << lengthSteps) - 1;
     const int topBit = (s.registerValue >> (lengthSteps - 1)) & 1;
     const int newBit = next_unit(s.rngState) < prob ? (1 - topBit) : topBit;

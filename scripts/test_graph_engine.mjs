@@ -364,8 +364,8 @@ const shuffled = (n) => {
 }
 
 // ---------------------------------------------------------------- 5a. Comb Pluck / Mode Ping / Comb Resonator
-// docs/COMB_PLUCK_PLAN.md: Comb Pluck and Mode Ping fire the shared exciter on a Trigger
-// rising edge (> 0.5, re-arm < 0.4, height = velocity); Comb Resonator is a strict effect.
+// docs/COMB_PLUCK_PLAN.md: Comb Pluck and Mode Ping fire the shared exciter on the unipolar
+// trigger (any rise of |Trigger|, velocity = the rise); Comb Resonator is a strict effect.
 {
   const COMB = 66, MODE = 67, CPLUCK = 266, ATT_OFFSET = 71;
   const P_FREQ = 10, P_SHAPE_SEL = 11, P_AMP = 12, P_DAMP = 13, P_RETRIG = 21, P_DECAY = 52;
@@ -402,8 +402,12 @@ const shuffled = (n) => {
   check(Math.abs(cp.elapsed - elapsedWant) < 2 * BLK / SR, `comb pluck: __Elapsed counts from the edge (${cp.elapsed.toFixed(4)} s, expected about ${elapsedWant.toFixed(4)})`);
   const soft = run(CPLUCK, [[5, 0.7], [40, 0]]);
   check(Math.abs(soft.peak - 0.7) < 0.08 && Math.abs(soft.vel - 0.7) < 0.01, `comb pluck: trigger height is velocity (peak ${soft.peak.toFixed(3)}, __Vel ${soft.vel.toFixed(3)}, expected 0.7)`);
-  const hyst = run(CPLUCK, [[5, 1], [15, 0.45], [25, 1], [35, 0.3], [45, 1]]);
-  check(hyst.hits === 2, `comb pluck: re-arms only below 0.4 (dip to 0.45 then 0.3 gave ${hyst.hits} hits, expected 2)`);
+  const uni = run(CPLUCK, [[5, 1], [15, 0.45], [25, 1], [35, 0.3], [45, 1]]);
+  check(uni.hits === 3, `comb pluck: unipolar trigger, every rise hits, no hysteresis (1, dip to 0.45, 1, dip to 0.3, 1 gave ${uni.hits} hits, expected 3)`);
+  const small = run(CPLUCK, [[5, 0.3], [10, 0.6]]);
+  check(small.hits === 2 && Math.abs(small.vel - 0.3) < 0.01, `comb pluck: a rise 0.3 -> 0.6 is a second hit with velocity 0.3 (hits ${small.hits}, __Vel ${small.vel.toFixed(3)})`);
+  const neg = run(CPLUCK, [[5, -0.5], [40, 0]]);
+  check(neg.hits === 1 && Math.abs(neg.vel - 0.5) < 0.01, `comb pluck: |Trigger| rising through negative values hits with velocity 0.5 (hits ${neg.hits}, __Vel ${neg.vel.toFixed(3)})`);
   const lvl = run(CPLUCK, held, { params: [[P_AMP, 0.5]] });
   check(Math.abs(lvl.peak - 0.5) < 0.06, `comb pluck: Level 0.5 peaks at ${lvl.peak.toFixed(3)} (expected about 0.5)`);
   // Soft 1 (wide Bump) so the second hit overlaps the first ring's bump wherever it lands.

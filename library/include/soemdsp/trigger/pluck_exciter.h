@@ -1,12 +1,11 @@
-// Pluck exciter + strict trigger (docs/COMB_PLUCK_PLAN.md). Header-only,
+// Pluck exciter + unipolar trigger (docs/COMB_PLUCK_PLAN.md). Header-only,
 // freestanding, opt-in (not pulled in by soemdsp.hpp). Shared by Comb Pluck and
 // Mode Ping so both hit the same way.
 //
-// Trigger: rising-edge latch with hysteresis. Fires when Trigger rises above
-// kFire (0.5), re-arms when it falls below kRearm (0.4). A held gate hits once;
-// note-off is silent. Velocity = the trigger's peak over the first
-// kVelSamples samples after the edge (a MIDI gate carrying velocity plays
-// dynamics); the burst is scaled by the running peak while it is captured.
+// Trigger: the unipolar trigger (soemdsp/trigger/trigger.h): any sample where
+// |Trigger| rises (or crosses up through 0) is a hit, and the hit's velocity
+// is the rise (|x[n]| - |x[n-1]|, or x[n] on an upward zero crossing). The
+// burst is scaled by that velocity; note-off is silent.
 //
 // Exciter: one band-limited, zero-DC burst per hit, Width x the loop period
 // long (1/f; Width, f, Shape and Soft latch at the edge):
@@ -57,9 +56,6 @@
 
 namespace soemdsp::pluck {
 
-static const double kFire = 0.5;
-static const double kRearm = 0.4;
-static const int kVelSamples = 16;
 static const int kTablePoints = 2048;
 static const double kChokeSeconds = 0.002;
 static const double kPeakRelease = 0.02;
@@ -74,7 +70,7 @@ enum Shape { kBump = 0, kNoise = 1, kEdge = 2 };
 static const int kShapeMax = 2;                     // = the definition's Shape max
 
 struct Exciter {
-  int armed;        // 1 = the next rise above kFire hits
+  double prevTrigger;  // previous Trigger sample (unipolar trigger state)
   // burst (latched at the edge)
   int active;
   int pending;      // Choke: burst waits for the fade
@@ -83,7 +79,6 @@ struct Exciter {
   int shape;
   double soft;
   double vel;
-  int velLeft;      // samples of velocity capture left
   double mean;      // (unused: the table is already corrected)
   double invPeak;   // (unused: the table is already normalized)
   double q;         // bump exponent
@@ -110,7 +105,7 @@ struct Exciter {
 };
 
 static inline void exciter_reset(Exciter& e, unsigned int salt) {
-  e.armed = 1;
+  e.prevTrigger = 0.0;
   e.active = 0;
   e.pending = 0;
   e.pos = 0.0;
@@ -118,7 +113,6 @@ static inline void exciter_reset(Exciter& e, unsigned int salt) {
   e.shape = kBump;
   e.soft = 0.0;
   e.vel = 0.0;
-  e.velLeft = 0;
   e.mean = 0.0;
   e.invPeak = 1.0;
   e.q = 4.0;
@@ -342,14 +336,13 @@ static inline double exciter_tick(Exciter& e, double trigger, double freqHz, dou
   const double t = safe(trigger);
   e.clearNow = 0;
   *gain = 1.0;
-  if (e.armed && t > kFire) {
-    e.armed = 0;
+  if (unipolar_trigger_hit(t, &e.prevTrigger)) {
+    const double velocity = unipolar_trigger_velocity();
     int choke = (int)(retriggerV + (retriggerV >= 0.0 ? 0.5 : -0.5)) >= 1;
-    e.vel = t;
-    e.velLeft = kVelSamples;
+    e.vel = velocity;
     e.elapsed = 0.0;
     e.hits += 1.0;
-    e.lastVel = t;
+    e.lastVel = velocity;
     const int shape = shape_index(shapeV);
     double sv = safe(seedV);
     sv = sv < 0.0 ? 0.0 : (sv > kSeedMax ? kSeedMax : sv);
@@ -370,13 +363,6 @@ static inline double exciter_tick(Exciter& e, double trigger, double freqHz, dou
       e.fadeLeft = 0;
       start_burst(e, freqHz, shape, soft, width, curve, lowCutHz, seed, noiseSame, sr);
     }
-  } else if (!e.armed && t < kRearm) {
-    e.armed = 1;
-  }
-  if (e.velLeft > 0) {
-    if (t > e.vel) e.vel = t;
-    e.lastVel = e.vel;
-    e.velLeft -= 1;
   }
   if (e.elapsed >= 0.0) e.elapsed += 1.0 / maxd(1.0, sr);
   if (e.fadeLeft > 0) {

@@ -20,7 +20,7 @@ static const int kMaxInstances = 128;
 
 struct LutCellState {
   bool active;
-  bool clockWasHigh;
+  double clockPrev;
   int registeredOut;  // the flip-flop's held bit, 0 or 1
 };
 
@@ -33,7 +33,7 @@ extern "C" int soemdsp_lut_cell_create() {
     if (!gPool[i].active) {
       LutCellState& s = gPool[i];
       s.active = true;
-      s.clockWasHigh = false;
+      s.clockPrev = 0.0;
       s.registeredOut = 0;
       return i + 1;
     }
@@ -69,8 +69,7 @@ extern "C" int soemdsp_lut_cell_sample(
   const int table = clamp_int((int)truthTable, 0, 0xFFFF);
   const int combinational = (table >> index) & 1;
 
-  const bool clockHigh = clock > 0.0;
-  if (rising_edge_bool(clockHigh, &s.clockWasHigh)) {
+  if (unipolar_trigger_hit(clock, &s.clockPrev)) {
     s.registeredOut = combinational;
   }
 

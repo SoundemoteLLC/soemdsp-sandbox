@@ -212,11 +212,9 @@ extern "C" double soemdsp_vibrato_generator_sample(
       s.startRemain = 0.0;
       s.endRemain = 0.0;
     }
-    const bool rawHigh = gate > 0.5;
-    const bool wasHigh = s.lastGate > 0.5;
-    const bool rawRising = rawHigh && !wasHigh;
-    const bool rawFalling = !rawHigh && wasHigh;
-    s.lastGate = gate;
+    const double prevGate = s.lastGate;
+    const bool rawRising = unipolar_trigger_hit(gate, &s.lastGate);
+    const bool rawFalling = !(gate > 0.0) && prevGate > 0.0;
     if (rawRising) {
       s.endRemain = 0.0;
       s.startRemain = finite_delay_seconds(delaySec);

@@ -918,7 +918,6 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphParamId = function mapNativeGraph
     if (k === "interpolate") return P.NATIVE_GRAPH_PARAM_SHAPE;
     if (k === "polarity") return P.NATIVE_GRAPH_PARAM_MODE;
     if (k === "sampleFrequency") return P.NATIVE_GRAPH_PARAM_FREQUENCY;
-    if (k === "threshold") return P.NATIVE_GRAPH_PARAM_CENTER;
     if (k === "phaseOffset") return P.NATIVE_GRAPH_PARAM_PHASE;
   }
   if (t === "vcvrackSuperloveFilter") {
@@ -8307,11 +8306,10 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       continue;
     }
     if (type === "sampleHold") {
-      // center=threshold, frequency=sampleFrequency, amplitude=Amplitude,
+      // frequency=sampleFrequency, amplitude=Amplitude,
       // mode=polarity (0 bipolar / 1 unipolar) — audio outs only; face Left Raw/Right Raw stay bipolar.
       // shape=interpolate (0 Linear / 1 Smoothstep / 2 Quadratic Out / 3 Quadratic In / 4 Cosine / 5 Hold),
       // mix=smoothing (clock-period factor; <=0 instant), phase=phaseOffset (Right lane).
-      push("threshold", P.NATIVE_GRAPH_PARAM_CENTER, cont("threshold", 0));
       push("sampleFrequency", P.NATIVE_GRAPH_PARAM_FREQUENCY, cont("sampleFrequency", 0));
       push("amplitude", P.NATIVE_GRAPH_PARAM_AMPLITUDE, cont("amplitude", 1));
       push("polarity", P.NATIVE_GRAPH_PARAM_MODE, disc("polarity", 0));
@@ -8463,7 +8461,6 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       continue;
     }
     if (type === "delayedTrigger") {
-      push("threshold", P.NATIVE_GRAPH_PARAM_CENTER, cont("threshold", 0));
       push("delay", P.NATIVE_GRAPH_PARAM_TIME_NUMERATOR, cont("delay", 0.1));
       push("pulseTime", P.NATIVE_GRAPH_PARAM_TIME_DENOMINATOR, cont("pulseTime", 0.01));
       push("level", P.NATIVE_GRAPH_PARAM_AMPLITUDE, cont("level", 1));
@@ -8471,18 +8468,16 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
     }
     if (type === "randomClock") {
       // timeNumerator=minSeconds, timeDenominator=maxSeconds, shape=duty,
-      // offsetMs=triggerTime (seconds), seed, center=threshold, amplitude=level
+      // offsetMs=triggerTime (seconds), seed, amplitude=level
       push("minSeconds", P.NATIVE_GRAPH_PARAM_TIME_NUMERATOR, cont("minSeconds", 0.25));
       push("maxSeconds", P.NATIVE_GRAPH_PARAM_TIME_DENOMINATOR, cont("maxSeconds", 1));
       push("duty", P.NATIVE_GRAPH_PARAM_SHAPE, cont("duty", 0.5));
       push("triggerTime", P.NATIVE_GRAPH_PARAM_OFFSET_MS, cont("triggerTime", 0.01));
       push("level", P.NATIVE_GRAPH_PARAM_AMPLITUDE, cont("level", 1));
       push("seed", P.NATIVE_GRAPH_PARAM_SEED, disc("seed", 1));
-      push("threshold", P.NATIVE_GRAPH_PARAM_CENTER, cont("threshold", 0));
       continue;
     }
     if (type === "triggerCounter") {
-      push("threshold", P.NATIVE_GRAPH_PARAM_CENTER, cont("threshold", 0));
       push("countMax", P.NATIVE_GRAPH_PARAM_STAGES, disc("countMax", 8));
       push("increment", P.NATIVE_GRAPH_PARAM_WIDTH, cont("increment", 1));
       push("pulseTime", P.NATIVE_GRAPH_PARAM_TIME_NUMERATOR, cont("pulseTime", 0.01));

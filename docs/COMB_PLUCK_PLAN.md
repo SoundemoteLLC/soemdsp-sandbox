@@ -53,11 +53,10 @@ Key: `combPluck`, label "Comb Pluck", category next to Comb Resonator.
 - **No MIDI.** Trigger is a plain signal (MIDI module gate, keyboard, clock, etc.).
 
 ### Trigger
-- Rising-edge latch: fire when Trigger crosses up through 0.5, re-arm when it
-  drops back below (small hysteresis, e.g. 0.4). Same pattern as the Vactrol
-  Retrigger / Step Register Clock latches. Latch state lives on the Node and
-  persists across blocks.
-- A held gate rings exactly once; note-off is silent.
+- Unipolar trigger (docs/GATES_TRIGGERS.md, `trigger.h`): any sample where
+  |Trigger| rises, or an upward zero crossing, is a hit; velocity = the rise.
+  The previous sample lives in the exciter and persists across blocks.
+- A gate that goes 0 -> 1 and stays there rings exactly once; note-off is silent.
 - Retrigger while ringing: add a new exciter into the running loop (natural,
   like plucking a ringing string). See open question on choke.
 
@@ -228,9 +227,8 @@ No open questions left; ready to build on Argi's go.
   invert=stages, shape=waveform, soft=center, width=width, retrigger=mode,
   level=amplitude. Mode Ping adds shape / soft / width / retrigger on the
   same slots.
-- Trigger: fires above 0.5, re-arms below 0.4; velocity = peak of the first
-  16 samples after the edge. A velocity gate that never rises above 0.5
-  never fires (the fire threshold is fixed).
+- Trigger: the unipolar trigger; velocity = the hit's velocity (the rise of
+  |Trigger|, or the value on an upward zero crossing). No fire / re-arm level.
 - Exciter: n = round(Width x fs / f) samples (at least 3), sampled at the
   sample midpoints; zero mean by a Hann-weighted correction, peak 1. Noise is
   counter-hash noise, simulated once at the edge so the mean, peak and |E(f)|
@@ -314,7 +312,7 @@ No open questions left; ready to build on Argi's go.
   Display Settings: Background / Curve / Live / Text colours, Stack fade (s),
   Live (on). Comb Resonator in Feedforward shows its magnitude response.
 - Tests: `scripts/test_graph_engine.mjs` section 5a (one hit per held gate,
-  velocity, hysteresis, Level, Stack / Choke, every Shape, 1/e at Decay, Mode
+  velocity, unipolar hits, Level, Stack / Choke, every Shape, 1/e at Decay, Mode
   strictly triggered, Comb Resonator Trigger gone; no clip: a height-10 burst
   rings at the same Decay as a quiet one, tuning within 3 cents, a runaway
   loop resets instead of going Inf).

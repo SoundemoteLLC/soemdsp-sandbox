@@ -1128,7 +1128,7 @@ extern "C" void soemdsp_robin_supersaw_process_block(
   resolveVoices(voicesExact, &voiceCount, &lastFrac);
 
   const double reset = safe(resetGate);
-  const bool didReset = gate_hit(reset, &s.lastReset);
+  const bool didReset = unipolar_trigger_hit(reset, &s.lastReset);
   if (didReset) {
     resetBanks(s); // zeros walk → origin (unlike Depth→0 freeze)
   }

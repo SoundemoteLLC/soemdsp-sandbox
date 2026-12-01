@@ -33,7 +33,7 @@ struct PhosphillatorState {
   float pathY[kMaxPathPoints];
   int pathCount;
   double phase;
-  bool lastReset;
+  double lastReset;
   double outY;
 };
 
@@ -56,7 +56,7 @@ extern "C" int soemdsp_phosphillator_create() {
       PhosphillatorState& s = gPool[i];
       s.pathCount = 0;
       s.phase = 0.0;
-      s.lastReset = false;
+      s.lastReset = 0.0;
       s.outY = 0.0;
       s.active = true;
       return i + 1;
@@ -116,11 +116,9 @@ extern "C" double soemdsp_phosphillator_sample(
   if (handle < 1 || handle > kMaxInstances) return 0.0;
   PhosphillatorState& s = gPool[handle - 1];
 
-  const bool resetActive = safe(reset) > 0.5;
-  if (resetActive && !s.lastReset) {
+  if (unipolar_trigger_hit(safe(reset), &s.lastReset)) {
     s.phase = 0.0;
   }
-  s.lastReset = resetActive;
 
   const double pitchedFrequency = maxd(0.0, safe(frequency) * dsp_exp2(safe(cvInput) / 0.1));
   const double safeRate = maxd(1.0, safe(rate));

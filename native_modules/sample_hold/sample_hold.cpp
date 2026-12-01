@@ -105,7 +105,6 @@ extern "C" double soemdsp_sample_hold_sample(
   int    handle,
   double input,
   double trigger,
-  double threshold,
   double sampleFrequency,
   double sampleRate,
   int    hasInConnected,
@@ -127,7 +126,6 @@ extern "C" double soemdsp_sample_hold_sample(
 
   const double safeInput = hasInConnected != 0 ? safe(input) : next_bipolar(s.noiseSeed);
   const double safeTrigger = safe(trigger);
-  const double safeThreshold = safe(threshold);
   const double safeFreq = maxd(0.0, safe(sampleFrequency));
   const double safeRate = maxd(1.0, safe(sampleRate));
   const double amp = safe(amplitude);
@@ -159,7 +157,7 @@ extern "C" double soemdsp_sample_hold_sample(
     }
   }
 
-  const bool risingEdge = rising_edge(safeTrigger, &s.lastTrigger, safeThreshold);
+  const bool risingEdge = unipolar_trigger_hit(safeTrigger, &s.lastTrigger);
   bool fire = internalFire;
 
   // Clock period for the phase-offset delay is measured edge-to-edge, independent

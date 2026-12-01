@@ -183,16 +183,16 @@ extern "C" double soemdsp_electro_clap_sample(
   int alg = (int)(safe(algorithm) + 0.5);
   alg = alg < kAlg808 ? kAlg808 : (alg > kAlgSimple ? kAlgSimple : alg);
 
-  const bool resetHit = gate_hit(safe(reset), &s.lastReset);
+  const bool resetHit = unipolar_trigger_hit(safe(reset), &s.lastReset);
   const double tr = safe(trigger);
-  const bool trigHit = gate_hit(tr, &s.lastTrig);
+  const bool trigHit = unipolar_trigger_hit(tr, &s.lastTrig);
   bool hit = false;
   if (resetHit) {
     clear_voice(s);
     if (!trigHit && s.everHit && s.v > 0.0) { strike(s); hit = true; }
   }
   if (trigHit) {
-    s.v = gate_hit_velocity();
+    s.v = unipolar_trigger_velocity();
     s.everHit = true;
     strike(s);
     hit = true;

@@ -172,10 +172,10 @@ extern "C" double soemdsp_wavetable_adsr_sample(
 
   // Recalc On Trig: latch every knob on rising Gate (On) or copy every sample (Off).
   const bool latch = safe(recalculateOnTrigger) >= 0.5;
-  // App Gate contract (shared trigger.h): gate_hit = |x| rose (fires on negative
+  // App Gate contract (shared trigger.h): unipolar_trigger_hit = |x| rose (fires on negative
   // too); gate_on = held (> 0) for sustain; velocity = raw Gate height at the hit.
   const bool wasOn = gate_on(s.lastGate);
-  const bool gateRise = gate_hit(gIn, &s.lastGate);
+  const bool gateRise = unipolar_trigger_hit(gIn, &s.lastGate);
   const bool gateOn = gate_on(gIn);
   const bool gateFall = wasOn && !gateOn;
   if (!latch || gateRise || !s.hasShot) {
@@ -197,7 +197,7 @@ extern "C" double soemdsp_wavetable_adsr_sample(
   s.shape = shape;
 
   // Reset rising edge → idle (hard).
-  if (gate_hit(rIn, &s.lastReset)) {
+  if (unipolar_trigger_hit(rIn, &s.lastReset)) {
     forceIdle(s);
   }
 
@@ -322,7 +322,7 @@ extern "C" int soemdsp_wavetable_adsr_is_idle(int handle) {
 }
 
 extern "C" int soemdsp_wavetable_adsr_version() {
-  return 3; // 3: shared gate_hit/gate_on, signed velocity, no output clamp. 2: Recalc On Trig; Shape 0-3 (Log); no DSP re-clamp of Sustain/Level/Shape
+  return 3; // 3: shared unipolar_trigger_hit/gate_on, signed velocity, no output clamp. 2: Recalc On Trig; Shape 0-3 (Log); no DSP re-clamp of Sustain/Level/Shape
 }
 
 extern "C" const char* soemdsp_wavetable_adsr_metadata_json() {

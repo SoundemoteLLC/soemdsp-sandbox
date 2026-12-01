@@ -24,7 +24,7 @@
 //     No floor on Decay (the param sets the range); Decay <= 0 = instant silence.
 //   - 0-1 jack: log sweep position of the newest hit: u = ln(f/L)/ln(H/L),
 //     L = max(Low, 20 Hz), clamped 0..1. High is 1.
-//   - Trigger only (gate_hit abs-rise rule, height = velocity, shared by all
+//   - Trigger only (unipolar_trigger_hit abs-rise rule, height = velocity, shared by all
 //     voices): starts a new voice that latches High/Low/Sweep, starts at phase 0
 //     (Robin's hard-reset noteOn), restarts the sweep, and sets e = |height|.
 //   - Voices (1..8): click-helper fade stack, not polyphony. Only one kick is
@@ -476,9 +476,9 @@ extern "C" double soemdsp_robin_sinepulse_sample(
   const double sr = sampleRate < 1.0 ? 44100.0 : sampleRate;
   s.sr = sr;
 
-  // Shared abs-rise Trigger rule (gate_hit) and velocity for every voice.
+  // Shared abs-rise Trigger rule (unipolar_trigger_hit) and velocity for every voice.
   const double trig = safe(trigger);
-  if (gate_hit(trig, &s.lastTrigger)) {
+  if (unipolar_trigger_hit(trig, &s.lastTrigger)) {
     // Voices is fade-stack depth (1..8), not how many kicks ring together.
     int fadeSlots = (int)(safe(voices) + 0.5);
     fadeSlots = fadeSlots < 1 ? 1 : (fadeSlots > kMaxVoices ? kMaxVoices : fadeSlots);
@@ -493,7 +493,7 @@ extern "C" double soemdsp_robin_sinepulse_sample(
     v.sweepTime = maxd(safe(sweepTime), kMinSweepTime);
     v.instFreq = v.fHi;
     v.instPhase = 0.0;  // Robin's hard-reset noteOn
-    s.velocity = gate_hit_velocity();
+    s.velocity = unipolar_trigger_velocity();
     v.env = s.velocity;
     v.decayLatched = decay;
     v.on = v.env >= kPlanck;

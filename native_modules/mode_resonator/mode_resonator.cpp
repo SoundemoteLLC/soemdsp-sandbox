@@ -5,9 +5,10 @@
 //
 // Complex 2-pole ring: y[n] = 2 r cos(w) y[n-1] - r^2 y[n-2] + g x[n]
 // Strictly triggered generator (docs/COMB_PLUCK_PLAN.md section 2b): no audio
-// input. A rising-edge Trigger fires the shared pluck exciter
+// input. The unipolar trigger (any rise of |Trigger|, or an upward zero
+// crossing) fires the shared pluck exciter
 // (soemdsp/trigger/pluck_exciter.h: Bump / Noise / Edge, Soft,
-// Width x period, Stack / Choke, velocity = trigger height) into the poles.
+// Width x period, Stack / Choke, velocity = the rise) into the poles.
 // Impulse-normalized: the burst is scaled by 1 / |E(f)| (its spectrum at the
 // ring frequency, measured at the edge), and g = sin(w) * Amplitude, so the
 // ring envelope starts near velocity * Amplitude at any Frequency, Decay,

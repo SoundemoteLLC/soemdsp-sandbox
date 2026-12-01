@@ -23,8 +23,8 @@ enum : unsigned int {
 
 struct State {
   bool active;
-  bool clockWasHigh;
-  bool resetWasHigh;
+  double clockPrev;
+  double resetPrev;
   bool hasLive;
   int index;
   int liveDegrees[8];
@@ -54,8 +54,8 @@ extern "C" int soemdsp_degree_phrase_create() {
   for (int i = 0; i < kMaxInstances; i++) {
     if (!gPool[i].active) {
       State& s = gPool[i];
-      s.clockWasHigh = false;
-      s.resetWasHigh = false;
+      s.clockPrev = 0.0;
+      s.resetPrev = 0.0;
       s.hasLive = false;
       s.index = 0;
       s.seed = 0u;  // host Seed applied on first sample (re-seeds on change)
@@ -142,8 +142,7 @@ extern "C" double soemdsp_degree_phrase_sample(
     degrees[i] = d;
   }
 
-  const bool resetHigh = safe(reset) > 0.0;
-  if (rising_edge_bool(resetHigh, &s.resetWasHigh)) {
+  if (unipolar_trigger_hit(safe(reset), &s.resetPrev)) {
     s.index = 0;
     s.rngState = seeded_rng_state(s.seed);
     for (int i = 0; i < 8; i++) {
@@ -170,8 +169,7 @@ extern "C" double soemdsp_degree_phrase_sample(
 
   double trig = 0.0;
   double gate = 0.0;
-  const bool clockHigh = safe(clock) > 0.0;
-  if (rising_edge_bool(clockHigh, &s.clockWasHigh)) {
+  if (unipolar_trigger_hit(safe(clock), &s.clockPrev)) {
     if (next_unit(s.rngState) < mutate) {
       const int j = (int)(next_unit(s.rngState) * (double)steps);
       const int ji = j < 0 ? 0 : (j >= steps ? steps - 1 : j);

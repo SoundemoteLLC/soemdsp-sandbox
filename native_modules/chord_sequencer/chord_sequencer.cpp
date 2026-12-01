@@ -36,8 +36,8 @@ static const ChordStep kProgressions[kProgressionCount][kStepsPerProgression] = 
 
 struct ChordSequencerState {
   bool active;
-  bool clockWasHigh;
-  bool resetWasHigh;
+  double clockPrev;
+  double resetPrev;
   int stepIndex;
 };
 
@@ -56,8 +56,8 @@ extern "C" int soemdsp_chord_sequencer_create() {
     if (!gPool[i].active) {
       ChordSequencerState& s = gPool[i];
       s.active = true;
-      s.clockWasHigh = false;
-      s.resetWasHigh = false;
+      s.clockPrev = 0.0;
+      s.resetPrev = 0.0;
       s.stepIndex = 0;
       return i + 1;
     }
@@ -79,14 +79,12 @@ extern "C" void soemdsp_chord_sequencer_sample(
   if (handle < 1 || handle > kMaxInstances) return;
   ChordSequencerState& s = gPool[handle - 1];
 
-  const bool clockHigh = clock > 0.0;
-  const bool resetHigh = reset > 0.0;
 
-  if (rising_edge_bool(resetHigh, &s.resetWasHigh)) {
+  if (unipolar_trigger_hit(reset, &s.resetPrev)) {
     s.stepIndex = 0;
   }
 
-  if (rising_edge_bool(clockHigh, &s.clockWasHigh)) {
+  if (unipolar_trigger_hit(clock, &s.clockPrev)) {
     s.stepIndex = (s.stepIndex + 1) % kStepsPerProgression;
   }
 }

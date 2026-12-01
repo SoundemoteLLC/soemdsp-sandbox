@@ -18,7 +18,7 @@
 //   full level = the original sound, +1 noise only; noise = wires + click;
 //   linear balance: only the far side fades). Noise defaults 3000 / 1 / 0.3 / 2 / 0 = the old
 //   fixed Electro Snare Modal constants.
-// Hit model: Trigger (gate_hit) latches v = |height| and adds a new ping onto
+// Hit model: Trigger (unipolar_trigger_hit) latches v = |height| and adds a new ping onto
 // the ringing modes. Reset rewinds everything (noise reseeded) and strikes again
 // at the last v (silent before the first Trigger). Same sample: Reset first.
 // Stereo: noise per channel (own seed; L keeps Electro Snare's seed); odd
@@ -156,15 +156,15 @@ extern "C" double soemdsp_modal_snare_sample(
   State& s = gPool[handle - 1];
   const double sr = sampleRate < 1.0 ? 44100.0 : sampleRate;
 
-  const bool resetHit = gate_hit(safe(reset), &s.lastReset);
-  const bool triggerHit = gate_hit(safe(trigger), &s.lastTrigger);
+  const bool resetHit = unipolar_trigger_hit(safe(reset), &s.lastReset);
+  const bool triggerHit = unipolar_trigger_hit(safe(trigger), &s.lastTrigger);
   bool ping = false;
   if (resetHit) {
     clear_voice(s);
     if (s.v > 0.0) { strike(s); ping = true; }
   }
   if (triggerHit) {
-    s.v = gate_hit_velocity();
+    s.v = unipolar_trigger_velocity();
     strike(s);
     ping = true;
   }

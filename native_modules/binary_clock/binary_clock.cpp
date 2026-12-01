@@ -106,13 +106,13 @@ extern "C" double soemdsp_binary_clock_sample(
   const bool clockConnected = hasClock > 0.5;
 
   bool advanced = false;
-  if (s.lastReset <= kEdgeThresh && safeReset > kEdgeThresh) {
+  if (unipolar_trigger_hit(safeReset, &s.lastReset)) {
     s.count = 0;
     s.phase = 0.0;
     s.hasStarted = false;
     s.lastGate = 0.0;
   } else if (clockConnected) {
-    if (s.lastClock <= kEdgeThresh && safeClock > kEdgeThresh) {
+    if (unipolar_trigger_hit(safeClock, &s.lastClock)) {
       advance(s, nBits);
       advanced = true;
     }

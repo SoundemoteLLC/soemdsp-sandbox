@@ -34,8 +34,8 @@ enum : unsigned int {
 
 struct TuringMachineState {
   bool active;
-  bool clockWasHigh;
-  bool resetWasHigh;
+  double clockPrev;
+  double resetPrev;
   int registerValue;
   unsigned int rngState;
   unsigned int seed;  // module Seed currently applied to rngState
@@ -60,8 +60,8 @@ extern "C" int soemdsp_turing_machine_create() {
   for (int i = 0; i < kMaxInstances; i++) {
     if (!gPool[i].active) {
       TuringMachineState& s = gPool[i];
-      s.clockWasHigh = false;
-      s.resetWasHigh = false;
+      s.clockPrev = 0.0;
+      s.resetPrev = 0.0;
       s.registerValue = 0;
       s.seed = 0u;  // host Seed applied on first sample (re-seeds on change)
       s.rngState = flip_rng_state(0u);
@@ -97,20 +97,18 @@ extern "C" double soemdsp_turing_machine_sample(
     s.rngState = flip_rng_state(seed);
   }
 
-  const bool clockHigh = safe(clock) > 0.0;
-  const bool resetHigh = safe(reset) > 0.0;
   long long lengthSteps = (long long)(safe(length) + 0.5);
   if (lengthSteps < 1) lengthSteps = 1;
   if (lengthSteps > 16) lengthSteps = 16;
   const double safeProbability = clamp(safe(probability), 0.0, 1.0);
   const double safeLevel = safe(level);
 
-  if (rising_edge_bool(resetHigh, &s.resetWasHigh)) {
+  if (unipolar_trigger_hit(safe(reset), &s.resetPrev)) {
     s.registerValue = 0;
     s.rngState = flip_rng_state(s.seed);
   }
 
-  if (rising_edge_bool(clockHigh, &s.clockWasHigh)) {
+  if (unipolar_trigger_hit(safe(clock), &s.clockPrev)) {
     const int mask = (1 << lengthSteps) - 1;
     const int topBit = (s.registerValue >> (lengthSteps - 1)) & 1;
     const int newBit = next_unit(s.rngState) < safeProbability ? (1 - topBit) : topBit;

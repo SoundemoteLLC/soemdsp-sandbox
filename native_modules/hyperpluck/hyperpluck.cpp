@@ -564,7 +564,7 @@ extern "C" void soemdsp_hyperpluck_process_block(
   resolveVoices(voicesExact, &voiceCount, &lastFrac);
 
   const double reset = safe(resetGate);
-  const bool didReset = gate_hit(reset, &s.lastReset);
+  const bool didReset = unipolar_trigger_hit(reset, &s.lastReset);
   if (didReset) {
     resetPhases(s);
     restartFromSeed(s);

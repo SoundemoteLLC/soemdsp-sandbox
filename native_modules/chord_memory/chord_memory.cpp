@@ -23,9 +23,9 @@ static const int kMaxInstances = 128;
 
 struct ChordMemoryState {
   bool active;
-  bool latchWasHigh;
-  bool clearWasHigh;
-  bool advanceWasHigh;
+  double latchPrev;
+  double clearPrev;
+  double advancePrev;
   int writeIndex;
   int arpIndex;
   double slots[4];
@@ -45,9 +45,9 @@ extern "C" int soemdsp_chord_memory_create() {
   for (int i = 0; i < kMaxInstances; i++) {
     if (!gPool[i].active) {
       ChordMemoryState& s = gPool[i];
-      s.latchWasHigh = false;
-      s.clearWasHigh = false;
-      s.advanceWasHigh = false;
+      s.latchPrev = 0.0;
+      s.clearPrev = 0.0;
+      s.advancePrev = 0.0;
       s.writeIndex = 0;
       s.arpIndex = 0;
       for (int j = 0; j < 4; j++) {
@@ -81,12 +81,9 @@ extern "C" double soemdsp_chord_memory_sample(
   if (handle < 1 || handle > kMaxInstances) return 0.0;
   ChordMemoryState& s = gPool[handle - 1];
 
-  const bool latchHigh = safe(latch) > 0.0;
-  const bool clearHigh = safe(clear) > 0.0;
-  const bool advanceHigh = safe(advance) > 0.0;
   const double safePitch = safe(pitch);
 
-  if (rising_edge_bool(clearHigh, &s.clearWasHigh)) {
+  if (unipolar_trigger_hit(safe(clear), &s.clearPrev)) {
     for (int i = 0; i < 4; i++) {
       s.slots[i] = 0.0;
       s.slotsActive[i] = false;
@@ -95,7 +92,7 @@ extern "C" double soemdsp_chord_memory_sample(
     s.arpIndex = 0;
   }
 
-  if (rising_edge_bool(latchHigh, &s.latchWasHigh)) {
+  if (unipolar_trigger_hit(safe(latch), &s.latchPrev)) {
     s.slots[s.writeIndex] = safePitch;
     s.slotsActive[s.writeIndex] = true;
     s.writeIndex = (s.writeIndex + 1) % 4;
@@ -110,7 +107,7 @@ extern "C" double soemdsp_chord_memory_sample(
     }
   }
 
-  if (rising_edge_bool(advanceHigh, &s.advanceWasHigh) && activeCount > 0) {
+  if (unipolar_trigger_hit(safe(advance), &s.advancePrev) && activeCount > 0) {
     int currentPos = -1;
     for (int i = 0; i < activeCount; i++) {
       if (activeIndices[i] == s.arpIndex) {

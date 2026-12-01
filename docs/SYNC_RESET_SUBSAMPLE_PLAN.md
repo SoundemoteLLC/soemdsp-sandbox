@@ -32,14 +32,14 @@ Read-only pointers. Confirm before editing; do not assume line numbers stay put.
 | Role | Where |
 |------|--------|
 | PolyBLEP oscillator (naive vs antialiased waveforms) | `native_modules/polyblep/polyblep.cpp` (`soemdsp_polyblep_set_antialias`: 0 = Off / naive, 1 = PolyBLEP). Shared BLEP/BLAMP: `library/include/soemdsp/math/poly_blep.h`. |
-| PolyBLEP hosted in the graph, including Reset | `native_modules/graph_engine/graph_engine.cpp`, `process_polyblep`. Live Reset uses `gate_hit` / `gate_hit_height` / `partial_reset_phase`. Antialiasing is the `lfoStyle` slot. When abs(h) >= 1 it also calls `soemdsp_polyblep_reset` (native state clear, not a timing side channel). |
-| Shared Reset law | `library/include/soemdsp/trigger/trigger.h`: `gate_hit` (hits when `\|x[n]\| > \|x[n-1]\|`, or on an upward zero crossing so a bipolar square still fires once per cycle), `gate_hit_height`, `partial_reset_phase` (move phase `\|h\|` of the way to the target; `h < 0` the long way). |
+| PolyBLEP hosted in the graph, including Reset | `native_modules/graph_engine/graph_engine.cpp`, `process_polyblep`. Live Reset uses `unipolar_trigger_hit` / `unipolar_trigger_height` / `partial_reset_phase`. Antialiasing is the `lfoStyle` slot. When abs(h) >= 1 it also calls `soemdsp_polyblep_reset` (native state clear, not a timing side channel). |
+| Shared Reset law | `library/include/soemdsp/trigger/trigger.h`: `unipolar_trigger_hit` (hits when `\|x[n]\| > \|x[n-1]\|`, or on an upward zero crossing so a bipolar square still fires once per cycle), `unipolar_trigger_height`, `partial_reset_phase` (move phase `\|h\|` of the way to the target; `h < 0` the long way). |
 | Oscillator Reset port docs | `public/node-graph-module-definitions.js` (`polyBlep` and other `resetTrigger: true` oscillators: Reset + `ƒ` inputs; height `h` in −1…1 moves phase `\|h\|` of the way to the reset point). |
 | DSF (band-limited driver, good test source) | `native_modules/dsf_oscillator/dsf_oscillator.cpp`, `public/node-graph-dsf-oscillator.js`. DSF Reset also uses `partial_reset_phase`. |
 | Surge sync (reference only) | `native_modules/surge_oscillator/surge_oscillator.cpp`. |
 | Generic Gate / Trigger / Reset spec | `docs/GATES_TRIGGERS.md`. |
 
-**Doc tension to preserve, not "fix" away:** `GATES_TRIGGERS.md` describes generic Reset as a one-shot hit that ignores height. Oscillator Reset is deliberately different: it is change-based and amplitude-dependent via `gate_hit_height` + `partial_reset_phase`. That analog character is a design goal. Do not flatten oscillator Reset to "height ignored" without asking Argi. If the implementation of oscillator Reset changes, update the oscillator comments and, if needed, a short note in `GATES_TRIGGERS.md` so the two docs agree.
+**Doc tension to preserve, not "fix" away:** `GATES_TRIGGERS.md` describes generic Reset as a one-shot hit that ignores height. Oscillator Reset is deliberately different: it is change-based and amplitude-dependent via `unipolar_trigger_height` + `partial_reset_phase`. That analog character is a design goal. Do not flatten oscillator Reset to "height ignored" without asking Argi. If the implementation of oscillator Reset changes, update the oscillator comments and, if needed, a short note in `GATES_TRIGGERS.md` so the two docs agree.
 
 **Composition check:** `partial_reset_phase` moves a *fraction of the remaining distance* to the target. Two successive partials of 0.7 and 0.3 therefore do **not** compose to a full reset (the second 0.3 is 0.3 of what is left). If the intended rule is "a step split 70/30 across two samples adds up to one reset," the current composition may be wrong. Verify and fix in the shared helper if needed, so every oscillator that already calls it stays consistent.
 
@@ -69,11 +69,11 @@ Prefer shared code in `library/include/soemdsp` (especially `trigger/trigger.h` 
 
 The same sub-sample crossing / change detection can help anything that triggers off audio-rate signals and currently snaps to a whole sample:
 
-- Sample & Hold — `native_modules/sample_hold/sample_hold.cpp` (external Clock uses `rising_edge` against a threshold).
+- Sample & Hold — `native_modules/sample_hold/sample_hold.cpp` (external Clock uses the unipolar trigger).
 - Clock / trigger dividers — `native_modules/trigger_divider/trigger_divider.cpp`, and `process_clock_divider` in `graph_engine.cpp`.
 - Envelope retriggers — e.g. `native_modules/wavetable_adsr/wavetable_adsr.cpp`, `native_modules/pluck_envelope_fb/pluck_envelope_fb.cpp`, `native_modules/resonant_envelope/resonant_envelope.cpp`.
 
-This plan's first target is oscillator Reset (PolyBLEP follower, then the other oscillators that already share `gate_hit` / `partial_reset_phase`). The wider cases can reuse the same helper once it exists. Do not boil the ocean in the first change.
+This plan's first target is oscillator Reset (PolyBLEP follower, then the other oscillators that already share `unipolar_trigger_hit` / `partial_reset_phase`). The wider cases can reuse the same helper once it exists. Do not boil the ocean in the first change.
 
 ## Testing
 

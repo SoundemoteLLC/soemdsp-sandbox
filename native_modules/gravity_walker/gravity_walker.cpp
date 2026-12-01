@@ -22,8 +22,8 @@ static const double kFlag2 = 1125899906842624.0; // 2^50
 
 struct State {
   bool active;
-  bool clockWasHigh;
-  bool resetWasHigh;
+  double clockPrev;
+  double resetPrev;
   double heldC0;
   double heldC1;
   double heldC2;
@@ -282,8 +282,8 @@ extern "C" int soemdsp_gravity_walker_create() {
   for (int i = 0; i < kMaxInstances; i++) {
     if (!gPool[i].active) {
       State& s = gPool[i];
-      s.clockWasHigh = false;
-      s.resetWasHigh = false;
+      s.clockPrev = 0.0;
+      s.resetPrev = 0.0;
       s.heldC0 = 0.0;
       s.heldC1 = 0.0;
       s.heldC2 = 0.0;
@@ -374,14 +374,12 @@ extern "C" double soemdsp_gravity_walker_sample(
   }
   rebuild_pool(s, oct);
 
-  const bool resetHigh = safe(reset) > 0.0;
-  if (rising_edge_bool(resetHigh, &s.resetWasHigh)) {
+  if (unipolar_trigger_hit(safe(reset), &s.resetPrev)) {
     restart_walk(s, seed);
   }
 
   double trig = 0.0;
-  const bool clockHigh = safe(clock) > 0.0;
-  const bool clockRise = rising_edge_bool(clockHigh, &s.clockWasHigh);
+  const bool clockRise = unipolar_trigger_hit(safe(clock), &s.clockPrev);
   if (clockRise && s.poolCount > 0) {
     // Arp-like: Steps wrap / Seed restart before sounding this clock.
     if (steps > 0 && s.clocksSinceRestart >= steps) {

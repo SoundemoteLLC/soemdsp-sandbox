@@ -3,7 +3,7 @@
 // soemdsp-native-target: pulseExplosion
 // soemdsp-native-kind: generator
 //
-// On a Trigger hit (gate_hit), schedules a burst of XY sparks over
+// On a Trigger hit (unipolar_trigger_hit), schedules a burst of XY sparks over
 // [startTime, endTime], concentrated around centerTime (same tent density
 // as before). Each spark is a point on a disk of radius `spread` around
 // pivot (x0, y0). While a spark is held, Left/Right sit on that point so a
@@ -23,7 +23,7 @@
 #include <soemdsp/trigger/trigger.h>
 using soemdsp_maths::clamp;
 using soemdsp_maths::rational_curve01;
-using soemdsp_maths::gate_hit;
+using soemdsp_maths::unipolar_trigger_hit;
 using soemdsp_maths::kPi;
 using soemdsp_maths::kTwoPi;
 using soemdsp_maths::kHalfPi;
@@ -253,7 +253,7 @@ extern "C" double soemdsp_pulse_explosion_sample(
   const double holdSamples = safeHold * safeRate;
   const double trig = trigger;
 
-  if (gate_hit(trig, &s.lastTrigger)) {
+  if (unipolar_trigger_hit(trig, &s.lastTrigger)) {
     const double vel = clamp(trig < 0.0 ? -trig : trig, 0.0, 1.0);
     s.pulseCount = 0;
     s.nextPulseIndex = 0;

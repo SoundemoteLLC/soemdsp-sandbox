@@ -4,9 +4,10 @@
 // soemdsp-native-kind: generator
 //
 // Comb Pluck (docs/COMB_PLUCK_PLAN.md): the generator half of the old Comb
-// Resonator. A strict rising-edge Trigger fires a built-in, zero-DC exciter
+// Resonator. The unipolar trigger (any rise of |Trigger|, or an upward zero
+// crossing) fires a built-in, zero-DC exciter
 // burst (soemdsp/trigger/pluck_exciter.h: Bump / Noise / Edge, Soft,
-// Width x period, Stack / Choke, velocity = trigger height) into the same
+// Width x period, Stack / Choke, velocity = the rise) into the same
 // feedback comb loop as Comb Resonator (soemdsp/filter/comb_core.h: Thiran
 // fractional delay, loop one-pole Damping, g = exp(-D / (Decay fs))).
 // The burst is always shorter than one loop period (Width < 1), so the comb

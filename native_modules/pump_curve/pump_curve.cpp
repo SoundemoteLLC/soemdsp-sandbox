@@ -171,7 +171,7 @@ extern "C" double soemdsp_pump_curve_sample(
   double hMs = holdMs;
   if (!(hMs == hMs) || hMs < 0.0) hMs = 0.0;
   const double holdSamples = hMs * 0.001 * sr;
-  const bool hit = gate_hit(trigger, &s.lastTrig);
+  const bool hit = unipolar_trigger_hit(trigger, &s.lastTrig);
   const bool high = gate_on(trigger);
 
   if (gateMode) {
