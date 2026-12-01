@@ -7,12 +7,7 @@
     "pitchReferenceHz": 440,
     "speedLimitHz": 22050
   },
-  "bypassedNodes": [
-    "chromaColor-1",
-    "viewOut-1",
-    "screenBend-1",
-    "screenOut-1"
-  ],
+  "bypassedNodes": [],
   "cameras": [
     {
       "color": "#ff3333",
@@ -151,9 +146,9 @@
       "tracePoints": []
     },
     {
-      "destinationNode": "stepGraph-1",
+      "destinationNode": "codeBox-1",
       "destinationPort": "Code",
-      "sourceNode": "codeBox-2",
+      "sourceNode": "stepGraph-1",
       "sourcePort": "Code",
       "tracePoints": []
     }
@@ -1643,7 +1638,7 @@
         }
       },
       "params": {
-        "frequency": 40.39031231998512,
+        "frequency": 47.03771299486089,
         "decay": 0.604304673681447,
         "hold": 0,
         "damping": 0.9814708670463738,
@@ -2055,7 +2050,7 @@
     },
     {
       "gx": -36,
-      "gy": 11,
+      "gy": 21,
       "id": "stepGraph-1",
       "paramMeta": {
         "mode": {
@@ -2360,25 +2355,43 @@
             "c": 0,
             "shape": "rational",
             "x": 0,
-            "y": -0.025412394115024606
-          },
-          {
-            "c": -0.9887442842591554,
-            "shape": "rational",
-            "x": 0.3658511353644028,
-            "y": 1
-          },
-          {
-            "c": -0.9142220930662006,
-            "shape": "rational",
-            "x": 0.38571354678528935,
             "y": -1
           },
           {
-            "c": 0.9881503426004201,
+            "c": 0,
+            "shape": "rational",
+            "x": 0.2648407697912648,
+            "y": -1
+          },
+          {
+            "c": -0.8955442586448044,
+            "shape": "rational",
+            "x": 0.519502353732347,
+            "y": -0.4541845848494871
+          },
+          {
+            "c": -0.04247104260139167,
+            "shape": "rational",
+            "x": 0.5440964549908733,
+            "y": 1
+          },
+          {
+            "c": 0.08370044059120119,
+            "shape": "rational",
+            "x": 0.5594677682774521,
+            "y": -0.6764803175653324
+          },
+          {
+            "c": 0.8000000000465661,
+            "shape": "rational",
+            "x": 0.7476319060477475,
+            "y": -0.9885057471264368
+          },
+          {
+            "c": 0.5890625000465661,
             "shape": "rational",
             "x": 1,
-            "y": -0.025412394115024606
+            "y": -1
           }
         ]
       },
@@ -4947,15 +4960,15 @@
       }
     },
     {
-      "gx": -52,
-      "gy": 23,
+      "gx": -21,
+      "gy": 29,
       "id": "codeBox-1",
       "paramMeta": {},
       "params": {},
       "type": "codeBox",
-      "widthGu": 9,
+      "widthGu": 14,
       "codeBox": {
-        "localText": "{\n  \"cursorX\": 0,\n  \"nodes\": [\n    {\"x\":0,\"y\":-1,\"c\":0,\"shape\":\"rational\"},\n    {\"x\":0.33968746072311373,\"y\":1,\"c\":-0.9944979369174689,\"shape\":\"rational\"},\n    {\"x\":0.5917298588126859,\"y\":-0.2794297645618833,\"c\":0.7243359654676169,\"shape\":\"rational\"},\n    {\"x\":1,\"y\":-1,\"c\":-0.6327868851367384,\"shape\":\"rational\"}\n  ]\n}\n"
+        "localText": "{\n  \"cursorX\": 0.5,\n  \"nodes\": [\n    {\"x\":0,\"y\":1,\"c\":0,\"shape\":\"rational\"},\n    {\"x\":1,\"y\":0,\"c\":0,\"shape\":\"rational\"}\n  ]\n}\n"
       },
       "ui": {
         "buttonsHidden": true,
@@ -4974,38 +4987,7 @@
         "slidersForceShow": false,
         "titleHidden": false,
         "collapsed": false,
-        "displayHeightGu": 5
-      }
-    },
-    {
-      "gx": -55,
-      "gy": 15,
-      "id": "codeBox-2",
-      "paramMeta": {},
-      "params": {},
-      "type": "codeBox",
-      "widthGu": 9,
-      "codeBox": {
-        "localText": "{\n  \"cursorX\": 0,\n  \"nodes\": [\n    {\"x\":0,\"y\":-0.025412394115024606,\"c\":0,\"shape\":\"rational\"},\n    {\"x\":0.3658511353644028,\"y\":1,\"c\":-0.9887442842591554,\"shape\":\"rational\"},\n    {\"x\":0.38571354678528935,\"y\":-1,\"c\":-0.9142220930662006,\"shape\":\"rational\"},\n    {\"x\":1,\"y\":-0.025412394115024606,\"c\":0.9881503426004201,\"shape\":\"rational\"}\n  ]\n}\n"
-      },
-      "ui": {
-        "buttonsHidden": true,
-        "buttonsForceShow": false,
-        "displayHeightOffsetGu": 0,
-        "displayModeKey": "",
-        "ioHidden": false,
-        "hideUnused": false,
-        "modRailAlwaysOn": false,
-        "interfaceControlsHidden": false,
-        "interfaceControlsForceShow": false,
-        "movementLocked": false,
-        "oscilloscopeHidden": false,
-        "oscilloscopeForceShow": false,
-        "slidersHidden": false,
-        "slidersForceShow": false,
-        "titleHidden": false,
-        "collapsed": false,
-        "displayHeightGu": 4
+        "displayHeightGu": 8
       }
     }
   ],
@@ -5021,7 +5003,7 @@
   "view": {
     "heightGu": 24,
     "widthGu": 48,
-    "zoom": 0.9867216981952812,
+    "zoom": 0.8612761690424066,
     "gridVisible": true,
     "gridLightVisible": true,
     "wireLengthsVisible": true,

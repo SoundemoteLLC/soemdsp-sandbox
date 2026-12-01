@@ -22,10 +22,10 @@
       "folder": "filter_breadboards"
     },
     {
-      "slug": "acoustic/bass",
-      "label": "bass",
+      "slug": "acoustic/bass1",
+      "label": "bass1",
       "name": "",
-      "url": "/soemdsp-sandbox/patches/acoustic/bass.json",
+      "url": "/soemdsp-sandbox/patches/acoustic/bass1.json",
       "author": "",
       "emoji": "",
       "folder": "acoustic"
@@ -35,6 +35,42 @@
       "label": "bass2",
       "name": "",
       "url": "/soemdsp-sandbox/patches/acoustic/bass2.json",
+      "author": "",
+      "emoji": "",
+      "folder": "acoustic"
+    },
+    {
+      "slug": "acoustic/bass3",
+      "label": "bass3",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/acoustic/bass3.json",
+      "author": "",
+      "emoji": "",
+      "folder": "acoustic"
+    },
+    {
+      "slug": "acoustic/bass4shader",
+      "label": "bass4shader",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/acoustic/bass4shader.json",
+      "author": "",
+      "emoji": "",
+      "folder": "acoustic"
+    },
+    {
+      "slug": "acoustic/gradient",
+      "label": "gradient",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/acoustic/gradient.json",
+      "author": "",
+      "emoji": "",
+      "folder": "acoustic"
+    },
+    {
+      "slug": "acoustic/trumpet",
+      "label": "trumpet",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/acoustic/trumpet.json",
       "author": "",
       "emoji": "",
       "folder": "acoustic"
@@ -765,10 +801,10 @@
       "emoji": ""
     },
     {
-      "slug": "bass",
-      "label": "bass",
+      "slug": "bass1",
+      "label": "bass1",
       "name": "",
-      "url": "/soemdsp-sandbox/patches/acoustic/bass.json",
+      "url": "/soemdsp-sandbox/patches/acoustic/bass1.json",
       "author": "",
       "emoji": ""
     },
@@ -777,6 +813,22 @@
       "label": "bass2",
       "name": "",
       "url": "/soemdsp-sandbox/patches/acoustic/bass2.json",
+      "author": "",
+      "emoji": ""
+    },
+    {
+      "slug": "bass3",
+      "label": "bass3",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/acoustic/bass3.json",
+      "author": "",
+      "emoji": ""
+    },
+    {
+      "slug": "bass4shader",
+      "label": "bass4shader",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/acoustic/bass4shader.json",
       "author": "",
       "emoji": ""
     },
@@ -1033,6 +1085,14 @@
       "label": "gotsound",
       "name": "",
       "url": "/soemdsp-sandbox/patches/foley/gotsound.json",
+      "author": "",
+      "emoji": ""
+    },
+    {
+      "slug": "gradient",
+      "label": "gradient",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/acoustic/gradient.json",
       "author": "",
       "emoji": ""
     },
@@ -1793,6 +1853,14 @@
       "label": "triangle_comparison",
       "name": "",
       "url": "/soemdsp-sandbox/patches/demo_patches/triangle_comparison.json",
+      "author": "",
+      "emoji": ""
+    },
+    {
+      "slug": "trumpet",
+      "label": "trumpet",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/acoustic/trumpet.json",
       "author": "",
       "emoji": ""
     },
