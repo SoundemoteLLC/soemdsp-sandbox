@@ -18,7 +18,8 @@ inline double maxDelayMs(int size,int overlap,double rate) { return (frameCapaci
 struct Settings { double base=120,spread=180,pivot=1000,curve=0,feedback=.35,rate=48000,tiltDb=0,crossfeed=0; };
 struct Core {
   Complex history[2][storage];
-  float input[2][maximum],ola[2][maximum],window[maximum],re[maximum],im[maximum];
+  float input[2][maximum],ola[2][maximum],window[maximum];
+  soemdsp::spectral::SharedRow<0, 0> re; soemdsp::spectral::SharedRow<1, 0> im; // the shared FFT scratch (spec_scratch.h): working frame, not state
   double delays[maximum/2+1],feedbackGains[maximum/2+1];
   int size,position,hop,cursor,written,samples;
   int overlap; // frames per window: hop = N / overlap (4x / 8x); set before reset

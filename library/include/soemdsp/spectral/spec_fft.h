@@ -7,6 +7,7 @@
 #pragma once
 #include <soemdsp/fft/fft_radix2.h>
 #include <soemdsp/spectral/spec_bus.h>
+#include <soemdsp/spectral/spec_scratch.h> // the working re / im frames every module's transforms run on
 
 namespace soemdsp {
 namespace spectral {

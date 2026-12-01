@@ -42,7 +42,8 @@ inline double damping_multiplier(double f, double damping, double fc) {
 inline double hop_keep(double hopSeconds, double t) { return soemdsp_maths::dsp_exp(-6 * ln10 * hopSeconds / t); }
 
 struct Core {
-  float input[2][maximum], ola[2][maximum], window[maximum], re[maximum], im[maximum];
+  float input[2][maximum], ola[2][maximum], window[maximum];
+  soemdsp::spectral::SharedRow<0, 0> re; soemdsp::spectral::SharedRow<1, 0> im; // the shared FFT scratch (spec_scratch.h): working frame, not state
   float energy[2][maxBins];  // the tail: accumulated power per bin
   float swell[2][maxBins];   // Build: the injected power, smoothed
   float pre[2][preStorage];  // pre-delay: past input power frames

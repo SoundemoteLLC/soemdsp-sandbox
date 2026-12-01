@@ -25,7 +25,8 @@ struct History {
   }
 };
 struct Core {
-  float ola[2][maximum], re[maximum], im[maximum], window[maximum];
+  float ola[2][maximum], window[maximum];
+  soemdsp::spectral::SharedRow<0, 0> re; soemdsp::spectral::SharedRow<1, 0> im; // the shared FFT scratch (spec_scratch.h): working frame, not state
   double magnitude[2][bins], phaseR[2][bins], phaseI[2][bins], velocityR[2][bins], velocityI[2][bins];
   double previousR[2][bins], previousI[2][bins], offset[bins], side[bins];
   unsigned int rng, sideRng;

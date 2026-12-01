@@ -15,7 +15,8 @@ constexpr int size=16384, bins=size/2+1, capacity=64;
 using soemdsp::spectral::transform;
 double unit(double x){return x<0?0:x>1?1:x;}
 struct Core {
-  float input[4][size], ola[2][size], re[2][size], im[2][size], window[size];
+  float input[4][size], ola[2][size], window[size];
+  soemdsp::spectral::SharedRows<0> re; soemdsp::spectral::SharedRows<1> im; // the shared FFT scratch (spec_scratch.h): working frames, not state
   double envelope[2][2][bins], prefix[2][bins+1];
   int position,hop,windowSize;
   double right,error,lastRate;

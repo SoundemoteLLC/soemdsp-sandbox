@@ -24,7 +24,7 @@ double mapped(double hz,const Settings& s,int channel){
 }
 struct Core{
   float input[2][maximum],ola[2][maximum],window[maximum];
-  float re[maximum],im[maximum],outRe[maximum],outIm[maximum];
+  soemdsp::spectral::SharedRow<0, 0> re; soemdsp::spectral::SharedRow<1, 0> im; soemdsp::spectral::SharedRow<0, 1> outRe; soemdsp::spectral::SharedRow<1, 1> outIm; // the shared FFT scratch (spec_scratch.h): working frames, not state
   float prevRe[2][bins],prevIm[2][bins];
   double correction[2][bins],nextCorrection[bins],power[bins];
   int peaks[bins];

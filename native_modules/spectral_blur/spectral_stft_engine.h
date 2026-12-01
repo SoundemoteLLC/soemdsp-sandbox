@@ -24,7 +24,8 @@ enum Engine { kSmear = 0, kWarble = 1, kCloud = 2 };
 inline double wrapTurns(double a) { return a - twoPi * (double)(long long)(a / twoPi + (a < 0 ? -0.5 : 0.5)); }
 using soemdsp::spectral::transform;
 struct Core {
-  float input[2][size], ola[2][size], re[2][size], im[2][size], window[size];
+  float input[2][size], ola[2][size], window[size];
+  soemdsp::spectral::SharedRows<0> re; soemdsp::spectral::SharedRows<1> im; // the shared FFT scratch (spec_scratch.h): working frames, not state
   double power[2][bins], phaseR[2][bins], phaseI[2][bins];
   double prevR[2][bins], prevI[2][bins], velocityR[2][bins], velocityI[2][bins];
   double prefix[bins + 1], blurred[bins], offset[bins], smoothOffset[bins], magnitudeState[2][bins];

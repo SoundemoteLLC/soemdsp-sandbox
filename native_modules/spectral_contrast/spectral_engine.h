@@ -32,7 +32,8 @@ struct Params {
 // Periodic Hann with `overlap` frames per window and normalized inverse FFT (the tested resonator STFT). Stereo-linked gains retain
 // the original complex phases.
 template<bool Gate> struct Engine {
-  float input[2][maxSize], ola[2][maxSize], re[2][maxSize], im[2][maxSize], window[maxSize];
+  float input[2][maxSize], ola[2][maxSize], window[maxSize];
+  soemdsp::spectral::SharedRows<0> re; soemdsp::spectral::SharedRows<1> im; // the shared FFT scratch (spec_scratch.h): working frames, not state
   double power[maxBins], noise[Gate ? maxBins : 1], binGain[maxBins], target[Gate ? maxBins : 1];
   double heldGain[Gate ? maxBins : 1], holdAge[Gate ? maxBins : 1];
   double bandPower[Gate ? 1 : regions], bandGain[Gate ? 1 : regions];

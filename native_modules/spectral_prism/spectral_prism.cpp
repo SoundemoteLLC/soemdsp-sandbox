@@ -83,7 +83,8 @@ double field(int k, int size, const Settings& s, double shimmerOffset,double evo
 }
 struct Core {
   float input[2][maximum], ola[2][maximum], window[maximum];
-  float re[maximum], im[maximum], midRe[bins], midIm[bins], rightRe[bins], rightIm[bins];
+  float midRe[bins], midIm[bins], rightRe[bins], rightIm[bins];
+  soemdsp::spectral::SharedRow<0, 0> re; soemdsp::spectral::SharedRow<1, 0> im; // the shared FFT scratch (spec_scratch.h): working frame, not state
   float hz[bins], pan[bins], level[bins], applied[bins];
   int size = 2048, position = 0, hop = 0;
   unsigned serial = 0;

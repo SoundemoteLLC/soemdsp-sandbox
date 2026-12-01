@@ -64,7 +64,8 @@ struct Settings {
 
 // One STFT engine at one FFT Size / Overlap. The State runs two so a Size / Overlap edit can warm the new one and crossfade.
 struct Core {
-  float input[2][kMaxSize], ola[2][kMaxSize], re[2][kMaxSize], im[2][kMaxSize], window[kMaxSize];
+  float input[2][kMaxSize], ola[2][kMaxSize], window[kMaxSize];
+  soemdsp::spectral::SharedRows<0> re; soemdsp::spectral::SharedRows<1> im; // the shared FFT scratch (spec_scratch.h): working frames, not state
   double power[kMaxBins], gainDb[kMaxBins], gain[2][kMaxBins], shoulder[kMaxBins];
   double notchHz[kSlots], notchWeight[kSlots], driftPhase[kSlots];
   Settings s;  // copied from the State every sample
