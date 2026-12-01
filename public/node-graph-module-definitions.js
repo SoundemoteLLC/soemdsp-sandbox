@@ -8949,7 +8949,7 @@ const nodeGraphModuleDefinitions = (
         "linearSmoothing": false,
         "displayChoices": true,
         "divideChoicesVisibly": false,
-        "tooltip": "Frozen captures a complete analysis window and sustains its spectrum with evolving phase. Live releases to delayed input. A wired Freeze gate overrides this switch: above 0 it is Frozen and each rise of its level (the unipolar trigger) captures; at 0 or below it releases. Held reports a completed active capture."
+        "tooltip": "Frozen captures a complete analysis window and sustains its spectrum with evolving phase. Live releases to delayed input. A wired Freeze gate overrides this switch; rising high captures, low releases. Held reports a completed active capture."
       },
       {
         "key": "recapture",
@@ -8961,7 +8961,7 @@ const nodeGraphModuleDefinitions = (
         "step": "1",
         "control": "number",
         "linearSmoothing": false,
-        "tooltip": "Button action counter: every click requests a new capture while Frozen. Requests are latched until an available FFT capture boundary; rapid requests coalesce. The wired Recapture input is a unipolar trigger: any rise of its level requests a capture while Frozen.",
+        "tooltip": "Button action counter: every click requests a new capture while Frozen. Requests are latched until an available FFT capture boundary; rapid requests coalesce. The wired Recapture input remains a rising-edge trigger.",
         "modulation": false,
         "parameterOutput": false
       },
@@ -23358,6 +23358,34 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: false,
         step: "1" },
       {
+        choices: ["Shared", "Saw reset", "Cross 0", "Leave silence", "Rise", "Abs rise"],
+        defaultValue: "0",
+        displayChoices: true,
+        divideChoicesVisibly: true,
+        key: "triggerDetect",
+        label: "Trigger Detect",
+        linearSmoothing: false,
+        smoothingType: "none",
+        max: "5",
+        mid: "0",
+        min: "0",
+        nonlinearSlider: false,
+        step: "1" },
+      {
+        choices: ["As detected", "Fixed 1", "Peak until re-arm"],
+        defaultValue: "0",
+        displayChoices: true,
+        divideChoicesVisibly: true,
+        key: "velocityMode",
+        label: "Velocity",
+        linearSmoothing: false,
+        smoothingType: "none",
+        max: "2",
+        mid: "0",
+        min: "0",
+        nonlinearSlider: false,
+        step: "1" },
+      {
         choices: ["Input above 0", "Follows detect"],
         defaultValue: "0",
         displayChoices: true,
@@ -23641,6 +23669,20 @@ const nodeGraphModuleDefinitions = (
     outputLabels: { "Out L": "Out L", "Out R": "Out R", Gain: "Gain", Env: "Env" },
     outputAliases: { Out: "Out L", L: "Out L", Left: "Out L", R: "Out R", Right: "Out R" },
     parameters: [
+      {
+        choices: ["Shared", "Saw reset", "Cross 0", "Leave silence", "Rise", "Abs rise"],
+        defaultValue: "5",
+        displayChoices: true,
+        divideChoicesVisibly: true,
+        key: "triggerDetect",
+        label: "Trigger Detect",
+        linearSmoothing: false,
+        smoothingType: "none",
+        max: "5",
+        mid: "5",
+        min: "0",
+        nonlinearSlider: false,
+        step: "1" },
       {
         choices: ["Input above 0", "Follows detect"],
         defaultValue: "0",
