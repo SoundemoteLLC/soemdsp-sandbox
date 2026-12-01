@@ -424,7 +424,9 @@ function nodeGraphAudioPlayerPlaylistCardForPersist(item) {
     return null;
   }
   return {
-    bytes: item.bytes || 0,
+    bytes: typeof nodeGraphAudioPlayerPersistedItemBytes === "function"
+      ? nodeGraphAudioPlayerPersistedItemBytes(item)
+      : (item.bytes || 0),
     fileKey: item.fileKey || "",
     id: item.id,
     listNumber: item.listNumber || 0,
@@ -1040,7 +1042,9 @@ function nodeGraphAudioPlayerPlaylistAppendSample(nodeId, sampleRef = {}, option
   if (existing >= 0) {
     const cur = pl.items[existing];
     cur.sampleId = sampleId;
-    cur.bytes = est.bytes || cur.bytes;
+    cur.bytes = (typeof nodeGraphAudioPlayerPersistedItemBytes === "function"
+      ? nodeGraphAudioPlayerPersistedItemBytes(cur)
+      : 0) || est.bytes || cur.bytes;
     cur.frames = est.frames || cur.frames;
     cur.sampleRate = est.sampleRate || cur.sampleRate;
     cur.channels = est.channels || cur.channels;
@@ -1061,7 +1065,9 @@ function nodeGraphAudioPlayerPlaylistAppendSample(nodeId, sampleRef = {}, option
     id: `pl-${Date.now().toString(36)}-${sampleId.slice(-8)}`,
     name: String(sampleRef.name || sampleRef.sourceName || sampleId).trim().slice(0, 160) || sampleId,
     sampleId,
-    bytes: est.bytes,
+    bytes: (typeof nodeGraphAudioPlayerPersistedItemBytes === "function"
+      ? nodeGraphAudioPlayerPersistedItemBytes({ fileKey: sampleRef.fileKey, bytes: est.bytes })
+      : est.bytes),
     frames: est.frames,
     sampleRate: est.sampleRate,
     channels: est.channels,

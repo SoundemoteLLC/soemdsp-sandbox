@@ -1369,6 +1369,14 @@ async function nodeGraphDataUrlForSampleReference(reference = {}) {
   if (!sourcePath) {
     return "";
   }
+  const browserSource = typeof nodeGraphAudioPlayerSourceIsBrowser === "function"
+    ? nodeGraphAudioPlayerSourceIsBrowser(sourcePath) || nodeGraphAudioPlayerSourceIsBrowser(reference.id)
+    : (sourcePath.startsWith("browser:") || String(reference.id || "").startsWith("browser:"));
+  // Browser-picked files are not OS paths. Posting them to /api/audio-file/data-url
+  // fails or races the Music Player cache restore after refresh.
+  if (browserSource) {
+    return "";
+  }
   const response = await fetch("/api/audio-file/data-url", {
     body: JSON.stringify({ path: sourcePath }),
     headers: { "Content-Type": "application/json" },
@@ -1834,7 +1842,24 @@ function createNodeGraphSampleModuleBody(nodeOrId) {
 
 async function nodeGraphDecodedSampleForReference(reference) {
   const fileKey = String(reference.fileKey || "").trim();
-  const held = fileKey ? nodeGraphSampleFileStore().get(fileKey) : null;
+  let held = fileKey ? nodeGraphSampleFileStore().get(fileKey) : null;
+  if (!held && fileKey && typeof nodeGraphAudioPlayerLibraryFiles === "function") {
+    held = nodeGraphAudioPlayerLibraryFiles().get(fileKey) || null;
+  }
+  if (!held && fileKey) {
+    if (typeof nodeGraphAudioPlayerCacheGet === "function") {
+      held = await nodeGraphAudioPlayerCacheGet(fileKey);
+    }
+    if (!held && typeof nodeGraphAudioPlayerHandleFile === "function") {
+      held = await nodeGraphAudioPlayerHandleFile(fileKey, { ask: false });
+    }
+    if (held) {
+      nodeGraphSampleFileStore().set(fileKey, held);
+      if (typeof nodeGraphAudioPlayerLibraryFiles === "function") {
+        nodeGraphAudioPlayerLibraryFiles().set(fileKey, held);
+      }
+    }
+  }
   if (held) {
     const decoded = await decodeNodeGraphSampleArrayBuffer(await held.arrayBuffer(), reference.name || held.name || "Sample");
     return {
@@ -1847,7 +1872,10 @@ async function nodeGraphDecodedSampleForReference(reference) {
     };
   }
   const sourcePath = String(reference.sourcePath || reference.file?.sourcePath || "").trim();
-  if (!sourcePath) {
+  const browserSource = typeof nodeGraphAudioPlayerSourceIsBrowser === "function"
+    ? nodeGraphAudioPlayerSourceIsBrowser(sourcePath) || nodeGraphAudioPlayerSourceIsBrowser(reference.id)
+    : (sourcePath.startsWith("browser:") || String(reference.id || "").startsWith("browser:"));
+  if (!sourcePath || browserSource) {
     return null;
   }
   const dataUrl = await nodeGraphDataUrlForSampleReference(reference);
@@ -1952,7 +1980,9 @@ async function nodeGraphEnsureLiveSamplesForPlan(plan, patch = nodeGraphMvp.patc
     }
   }
   for (const reference of references) {
-    if (!needed.has(reference.id) || nodeGraphMvp.sampleBuffers?.has?.(reference.id)) {
+    const cached = nodeGraphMvp.sampleBuffers?.get?.(reference.id);
+    const hasPcm = Boolean(cached?.channelData?.[0]?.length || cached?.samples?.length);
+    if (!needed.has(reference.id) || hasPcm) {
       continue;
     }
     try {
@@ -1962,6 +1992,19 @@ async function nodeGraphEnsureLiveSamplesForPlan(plan, patch = nodeGraphMvp.patc
       }
       nodeGraphMvp.sampleBuffers?.set?.(reference.id, decoded);
     } catch (error) {
+      const now = nodeGraphMvp.sampleBuffers?.get?.(reference.id);
+      if (now?.channelData?.[0]?.length || now?.samples?.length) {
+        continue;
+      }
+      const sourcePath = String(reference.sourcePath || reference.file?.sourcePath || reference.id || "");
+      const browserSource = typeof nodeGraphAudioPlayerSourceIsBrowser === "function"
+        ? nodeGraphAudioPlayerSourceIsBrowser(sourcePath)
+        : sourcePath.startsWith("browser:");
+      // Browser tracks restore from the Music Player cache; do not stick a
+      // failed OS-path load on the node.
+      if (browserSource) {
+        continue;
+      }
       const message = String(error?.message || error || "sample reload failed");
       for (const node of patch.nodes || []) {
         if (normalizeNodeGraphSampleId(node?.sample?.id) === reference.id) {

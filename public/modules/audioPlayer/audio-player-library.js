@@ -198,6 +198,43 @@ function nodeGraphAudioPlayerLibraryPlayTokens() {
   return globalThis.nodeGraphAudioPlayerLibraryPlayTokenMap;
 }
 
+function nodeGraphAudioPlayerLibraryBufferHasPcm(buf) {
+  const frames = Math.max(
+    0,
+    buf?.channelData?.[0]?.length || 0,
+    buf?.samples?.length || 0,
+  );
+  return Boolean(buf) && frames > 1;
+}
+
+function nodeGraphAudioPlayerSourceIsBrowser(value) {
+  const typed = String(value || "").trim();
+  return Boolean(typed) && (typed.startsWith("browser:") || /\(browser\)\s*$/i.test(typed));
+}
+
+function nodeGraphAudioPlayerFileSizeFromFileKey(fileKey) {
+  const key = String(fileKey || "").trim();
+  const last = key.lastIndexOf(":");
+  if (last <= 0) {
+    return 0;
+  }
+  const mid = key.lastIndexOf(":", last - 1);
+  if (mid < 0) {
+    return 0;
+  }
+  const size = Number(key.slice(mid + 1, last));
+  return Number.isFinite(size) && size > 0 ? Math.round(size) : 0;
+}
+
+/** Prefer the original file size from fileKey. Decoded PCM RAM size is not a file size. */
+function nodeGraphAudioPlayerPersistedItemBytes(item) {
+  const fileSize = nodeGraphAudioPlayerFileSizeFromFileKey(item?.fileKey);
+  if (fileSize > 0) {
+    return fileSize;
+  }
+  return Math.max(0, Math.round(nodeGraphFiniteNumber(item?.bytes)));
+}
+
 function nodeGraphAudioPlayerLibraryNormalizeCard(raw, index = 0) {
   const source = raw && typeof raw === "object" ? raw : {};
   const path = String(source.path || source.sourcePath || "").trim();
@@ -222,7 +259,7 @@ function nodeGraphAudioPlayerLibraryNormalizeCard(raw, index = 0) {
   return {
     ...(url ? { url } : {}),
     ...host,
-    bytes: Math.max(0, Math.round(nodeGraphFiniteNumber(source.bytes))),
+    bytes: nodeGraphAudioPlayerPersistedItemBytes(source),
     channels: Math.max(0, Math.round(nodeGraphFiniteNumber(source.channels))),
     fileKey,
     frames: Math.max(0, Math.round(nodeGraphFiniteNumber(source.frames))),
@@ -998,13 +1035,16 @@ function nodeGraphAudioPlayerLibraryFindBufferForItem(item) {
   }
   for (const id of nodeGraphAudioPlayerLibraryCandidateSampleIds(item)) {
     const buf = buffers.get(id);
+    // Metadata-only samples[] entries store frames without channelData.
+    // Treating that as loaded skipped decode after refresh.
+    if (!nodeGraphAudioPlayerLibraryBufferHasPcm(buf)) {
+      continue;
+    }
     const frames = Math.max(
       0,
-      Number(buf?.frames) || buf?.channelData?.[0]?.length || buf?.samples?.length || 0,
+      buf?.channelData?.[0]?.length || buf?.samples?.length || 0,
     );
-    if (buf && frames > 0) {
-      return { buf, frames, id };
-    }
+    return { buf, frames, id };
   }
   return null;
 }
@@ -1666,7 +1706,7 @@ async function nodeGraphAudioPlayerLibraryPlayIndex(nodeId, index, { autoplay = 
     ? nodeGraphAudioPlayerPlaylistEstimateBytes(item.sampleId)
     : null;
   if (est?.loaded) {
-    item.bytes = est.bytes || item.bytes;
+    item.bytes = nodeGraphAudioPlayerPersistedItemBytes(item) || est.bytes || item.bytes;
     item.frames = est.frames;
     item.sampleRate = est.sampleRate;
     item.channels = est.channels;
@@ -1925,7 +1965,8 @@ async function nodeGraphAudioPlayerRestoreFromCache() {
     const item = pl?.items?.[pl.index || 0];
     const nodeId = String(node.id || '');
     if (!item?.fileKey) { nodeGraphAudioPlayerRestoreDone.add(nodeId); continue; }
-    if (nodeGraphAudioPlayerLibraryFindBufferForItem(item) || nodeGraphAudioPlayerLibraryFindFileForItem(item)) {
+    // A held File is not a loaded sample. Only skip when decoded PCM is in memory.
+    if (nodeGraphAudioPlayerLibraryFindBufferForItem(item)) {
       nodeGraphAudioPlayerRestored.add(node.id);
       nodeGraphAudioPlayerRestoreDone.add(nodeId);
       nodeGraphAudioPlayerRestorePending.delete(nodeId);

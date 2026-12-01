@@ -10329,12 +10329,11 @@ NodeLiveAudioProcessor.prototype.syncNativeAudioPlayerPcm = function syncNativeA
 
     const sampleId = String(node?.sample?.id || "");
     const sample = sampleId ? this.samples?.get?.(sampleId) : null;
-    // Planar PCM: prefer channelData[0].length. Never pass a TypedArray into
-    // nodeGraphFiniteNumber as a fallback then read `.length` off the result —
-    // a finite frames number has no .length and collapsed to 0 (engine waiting).
+    // Planar PCM only. A metadata-only sample can carry a huge `frames` count
+    // with no channelData; using that allocated empty native buffers and left
+    // the engine waiting / refused set_pcm.
     const frames = Math.max(
       0,
-      Math.round(Number(sample?.frames)) || 0,
       sample?.channelData?.[0]?.length || 0,
       sample?.samples?.length || 0,
     ) | 0;
