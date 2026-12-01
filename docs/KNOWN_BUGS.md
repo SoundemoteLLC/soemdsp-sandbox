@@ -4,9 +4,11 @@ This is the shared list of bugs Argi has reported, kept here for every bot and h
 
 ## Open
 
-### Viewport In changes circuit-builder grid lighting; grid nearly vanishes after removal
+### Viewport In changes circuit-builder grid lighting; grid nearly vanishes after removal — FIXED
 
 - **Reported:** 2026-12-01
+- **Fixed:** 2026-12-01, `25ccc04c`. Root cause: Viewport In turns on the screen-fx composite, which treats the plate canvas as premultiplied (so the GPU grid lights and module glows look correct). The normal 2D present path copied those same premultiplied pixels onto a canvas whose compositor treats them as straight alpha, and the browser multiplied them by alpha again, so the grid nearly vanished once Viewport In was removed. The 2D present path now un-premultiplies alpha-blend batches; face textures stay premultiplied for the composite. The grid looks the same with or without Viewport In, and after it is removed.
+- **Verification:** `scripts/test_viewport_in_grid_light.mjs` (headless Chrome: workspace screenshots before adding Viewport In, with it present, and after removing it; grid halo brightness stays up and the three views match).
 - **Symptoms:** If a Viewport In module is in the circuit builder, the workspace background grid lighting changes. After the Viewport In module is removed, the grid basically disappears.
 - **Notes:** The circuit-builder background grid changes brightness while a Viewport In module exists, and after that module is deleted the grid nearly vanishes. Likely suspects are shared WebGL state that Viewport In changes and does not restore (blend func, framebuffer binding, viewport/scissor, a program uniform such as brightness/exposure/alpha, colour mask), a global lighting or room-dimmer value it sets, or a teardown path that leaves a value at 0. The grid should look the same with or without Viewport In, and be fully restored after removal.
 
