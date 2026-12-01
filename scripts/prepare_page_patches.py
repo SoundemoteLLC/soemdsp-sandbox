@@ -7,12 +7,20 @@ import sys
 from pathlib import Path
 from urllib.parse import quote
 
-from rebuild_page_patches_index import BASE, PATCHES, main as rebuild_index
+from rebuild_page_patches_index import BASE, PATCHES, is_variations_directory, main as rebuild_index
+
+
+def is_variation_file(path: Path) -> bool:
+    return any(is_variations_directory(parent) for parent in path.parents)
 
 
 def patch_files() -> list[Path]:
     return sorted(
-        (path for path in PATCHES.rglob("*.json") if path.name != "index.json"),
+        (
+            path
+            for path in PATCHES.rglob("*.json")
+            if path.name != "index.json" and not is_variation_file(path)
+        ),
         key=lambda path: str(path.relative_to(PATCHES)).lower(),
     )
 

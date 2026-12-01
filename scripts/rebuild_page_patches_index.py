@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from preset_variations import is_variations_directory, list_variation_names  # noqa: E402
+
 PATCHES = ROOT / "patches"
 BASE = "/soemdsp-sandbox/patches"
 
@@ -34,6 +38,13 @@ def read_patch_info(path: Path) -> dict:
     return {}
 
 
+def attach_variations(entry: dict, path: Path) -> dict:
+    names = list_variation_names(path.with_name(path.stem + "__variations"), path.stem)
+    if names:
+        entry["variations"] = names
+    return entry
+
+
 def catalog_entry(path: Path, *, slug: str, folder: str | None, url: str) -> dict:
     info = read_patch_info(path)
     name = str(info.get("name") or "").strip()
@@ -47,17 +58,18 @@ def catalog_entry(path: Path, *, slug: str, folder: str | None, url: str) -> dic
     }
     if folder:
         entry["folder"] = folder
-    return entry
+    return attach_variations(entry, path)
 
 
-def alias_entry(slug: str, rel_path: str) -> dict:
-    path = PATCHES / Path(rel_path)
+def alias_entry(slug: str, rel_path: str, patches_dir: Path | None = None) -> dict:
+    root = patches_dir or PATCHES
+    path = root / Path(rel_path)
     if not path.is_file():
         raise FileNotFoundError(f"PAGE_PATCH_ALIASES target missing: {rel_path}")
     parts = Path(rel_path).parts
     url = BASE + "/" + "/".join(quote(p, safe="") for p in parts)
     info = read_patch_info(path)
-    return {
+    entry = {
         "slug": slug,
         "label": slug,
         "name": str(info.get("name") or "").strip(),
@@ -65,11 +77,20 @@ def alias_entry(slug: str, rel_path: str) -> dict:
         "author": str(info.get("author") or "").strip(),
         "emoji": str(info.get("emoji") or "").strip(),
     }
+    return attach_variations(entry, path)
 
 
-def main() -> None:
+def catalog_folders(patches_dir: Path) -> list[Path]:
+    return sorted(
+        [p for p in patches_dir.iterdir() if p.is_dir() and not is_variations_directory(p)],
+        key=lambda p: p.name.lower(),
+    )
+
+
+def build_catalog(patches_dir: Path | None = None) -> dict:
+    root = patches_dir or PATCHES
     entries: list[dict] = []
-    for path in sorted(PATCHES.glob("*.json"), key=lambda p: p.name.lower()):
+    for path in sorted(root.glob("*.json"), key=lambda p: p.name.lower()):
         if path.name.lower() == "index.json":
             continue
         entries.append(
@@ -80,10 +101,7 @@ def main() -> None:
                 url=f"{BASE}/{quote(path.name, safe='')}",
             )
         )
-    for folder in sorted(
-        [p for p in PATCHES.iterdir() if p.is_dir()],
-        key=lambda p: p.name.lower(),
-    ):
+    for folder in catalog_folders(root):
         for path in sorted(folder.glob("*.json"), key=lambda p: p.name.lower()):
             entries.append(
                 catalog_entry(
@@ -100,8 +118,10 @@ def main() -> None:
     # EVERY folder patch gets a bare /<name> route, generated from disk.
     # livedemos/ wins name clashes, then folders alphabetically; root patches
     # already own their bare slug.
-    folders = sorted([p for p in PATCHES.iterdir() if p.is_dir()],
-                     key=lambda p: (p.name.lower() != "livedemos", p.name.lower()))
+    folders = sorted(
+        catalog_folders(root),
+        key=lambda p: (p.name.lower() != "livedemos", p.name.lower()),
+    )
     for folder in folders:
         for path in sorted(folder.glob("*.json"), key=lambda p: p.name.lower()):
             auto_aliases.append((path.stem, f"{folder.name}/{path.name}"))
@@ -110,7 +130,7 @@ def main() -> None:
         if any(e.get("slug") == slug for e in entries):
             continue
         try:
-            entries.append(alias_entry(slug, rel))
+            entries.append(alias_entry(slug, rel, root))
         except FileNotFoundError as err:
             print(f"skip alias {slug}: {err}")
 
@@ -126,15 +146,20 @@ def main() -> None:
         return (tier, folder.lower(), str(e["label"]).lower())
 
     entries.sort(key=sort_key)
-    catalog = {
+    return {
         "kind": "soundemote-page-patches",
         "version": 1,
         "base": BASE,
         "patches": entries,
     }
-    out = PATCHES / "index.json"
+
+
+def main(patches_dir: Path | None = None) -> None:
+    root = patches_dir or PATCHES
+    catalog = build_catalog(root)
+    out = root / "index.json"
     out.write_text(json.dumps(catalog, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"wrote {out.relative_to(ROOT)} ({len(entries)} patches)")
+    print(f"wrote {out} ({len(catalog['patches'])} patches)")
 
 
 if __name__ == "__main__":
