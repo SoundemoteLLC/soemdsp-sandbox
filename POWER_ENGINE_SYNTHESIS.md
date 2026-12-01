@@ -28,7 +28,7 @@ guess).
 
 ![The spiral generator, mid-turn, scoped in PrettyScope laser mode](docs/media/spiral-generator-engine-shell.png)
 
-That's [Jerobeam Fenderson's Spiral module](public/node-graph-jerobeam-spiral.js)
+That's Jerobeam Fenderson's Spiral module (native_modules/jerobeam_spiral)
 run through a laser-mode oscilloscope. Nobody built it to look like a
 turbine housing or a rifled gun barrel or a piece of a jet intake — it's
 a phasor folded through trisaw shaping and a couple of rotation stages —

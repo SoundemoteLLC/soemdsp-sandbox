@@ -6,8 +6,8 @@
 // The pure r = a * e^(b*theta) equiangular spiral, swept as a periodic,
 // bounded audio-rate X/Y/Z oscillator: `turns` revolutions per cycle while
 // the radius envelope grows exponentially with phase and resets each cycle.
-// See public/node-graph-log-spiral.js for the derivation this is a direct
-// port of.
+// (Ported from the former JS module public/node-graph-log-spiral.js, deleted;
+// this is now the only implementation.)
 
 #include <soemdsp/soemdsp.hpp>
 

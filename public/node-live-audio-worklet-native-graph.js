@@ -7539,11 +7539,8 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       push("amplitude", P.NATIVE_GRAPH_PARAM_AMPLITUDE, cont("amplitude", 1));
       push("outputRange", P.NATIVE_GRAPH_PARAM_MODE, rangeId);
       push("recalculateOnTrigger", P.NATIVE_GRAPH_PARAM_TIMING_MODE, disc("recalculateOnTrigger", 1));
-      // waveform=Mode (0 Envelope / 1 Filter), lfoStyle=Trigger detect (0 Cross 0 / 1 Saw reset).
+      // waveform=Mode (0 Envelope / 1 Filter), lfoAmplitude=Hold. The trigger is the unipolar trigger (no detect option).
       push("mode", P.NATIVE_GRAPH_PARAM_WAVEFORM, disc("mode", 0));
-      push("triggerDetect", P.NATIVE_GRAPH_PARAM_LFO_STYLE, disc("triggerDetect", 0));
-      // Experiment switches: Velocity (diffusionSize), Hold (lfoAmplitude). Follow moved to resonantFollower.
-      push("velocityMode", P.NATIVE_GRAPH_PARAM_DIFFUSION_SIZE, disc("velocityMode", 0));
       push("holdMode", P.NATIVE_GRAPH_PARAM_LFO_AMPLITUDE, disc("holdMode", 0));
       continue;
     }
@@ -7571,7 +7568,7 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
     }
     if (type === "resonantCompressor") {
       // frequency, center=tracking, resonance, timeDen=attack, width=decay, shape=impulse,
-      // level=sensitivity, saturate=depth, mix, amplitude=makeup, lfoStyle=Trigger Detect, lfoAmplitude=Hold.
+      // level=sensitivity, saturate=depth, mix, amplitude=makeup, lfoAmplitude=Hold.
       push("frequency", P.NATIVE_GRAPH_PARAM_FREQUENCY, cont("frequency", 440));
       push("tracking", P.NATIVE_GRAPH_PARAM_CENTER, cont("tracking", 0));
       push("resonance", P.NATIVE_GRAPH_PARAM_RESONANCE, cont("resonance", 0));
@@ -7582,7 +7579,7 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       push("depth", P.NATIVE_GRAPH_PARAM_SATURATE, cont("depth", 1));
       push("mix", P.NATIVE_GRAPH_PARAM_MIX, cont("mix", 1));
       push("makeup", P.NATIVE_GRAPH_PARAM_AMPLITUDE, cont("makeup", 1));
-      push("triggerDetect", P.NATIVE_GRAPH_PARAM_LFO_STYLE, disc("triggerDetect", 5));
+
       push("holdMode", P.NATIVE_GRAPH_PARAM_LFO_AMPLITUDE, disc("holdMode", 0));
       continue;
     }

@@ -575,28 +575,14 @@ function createNodeGraphLiveRuntime(plan, previousRuntime = null) {
   const henonMapStates = new Map();
   const rayBouncerStates = new Map();
   const chuaAttractorStates = new Map();
-  const wirdoSpiralStates = new Map();
-  const blubbStates = new Map();
-  const mushroomStates = new Map();
-  const boingStates = new Map();
-  const torusStates = new Map();
-  const keplerBouwkampStates = new Map();
-  const nyquistShannonStates = new Map();
-  const radarStates = new Map();
-  const chordMemoryStates = new Map();
-  const turingMachineStates = new Map();
   const pitchQuantizerStates = new Map();
-  const surgeOscillatorStates = new Map();
   const softwaveOscStates = new Map();
   const curveOscStates = new Map();
   const snowflakeStates = new Map();
   const textStreamStates = new Map();
   const dsfOscillatorStates = new Map();
-  const robinSupersawStates = new Map();
   const hyperpluckStates = new Map();
   const hypersaw2States = new Map();
-  const chordSequencerStates = new Map();
-  const lutCellStates = new Map();
   const lorenzAttractorStates = new Map();
   const noiseGeneratorStates = new Map();
   const oscillatorLastPhaseIncrements = new Map();
@@ -616,9 +602,6 @@ function createNodeGraphLiveRuntime(plan, previousRuntime = null) {
   const samplePlaybackStates = new Map();
   const samples = new Map((plan.samples || []).map((sample) => [sample.id, sample]));
   const slewLimiterStates = new Map();
-  const spiralStates = new Map();
-  const fractalSpiralStates = new Map();
-  const logSpiralStates = new Map();
   const smoothers = new Map();
   const activeSmoothers = [];
   const activeSmootherKeys = new Set();
@@ -637,15 +620,6 @@ function createNodeGraphLiveRuntime(plan, previousRuntime = null) {
     if (nodeGraphModuleIsRealtimeOscillatorType(node.type)) {
       noiseSeeds.set(node.id, nodeGraphStableSeed(node.id));
     }
-    if (node.type === "spiral") {
-      spiralStates.set(node.id, createJerobeamSpiralState());
-    }
-    if (node.type === "fractalSpiral") {
-      fractalSpiralStates.set(node.id, createFractalSpiralState());
-    }
-    if (node.type === "logSpiral") {
-      logSpiralStates.set(node.id, createLogSpiralState());
-    }
     if (node.type === "lorenzAttractor") {
       lorenzAttractorStates.set(node.id, createNodeGraphLorenzAttractorState());
     }
@@ -661,41 +635,8 @@ function createNodeGraphLiveRuntime(plan, previousRuntime = null) {
     if (node.type === "chuaAttractor") {
       chuaAttractorStates.set(node.id, createNodeGraphChuaAttractorState());
     }
-    if (node.type === "wirdoSpiral") {
-      wirdoSpiralStates.set(node.id, createNodeGraphWirdoSpiralState());
-    }
-    if (node.type === "blubb") {
-      blubbStates.set(node.id, createNodeGraphBlubbState());
-    }
-    if (node.type === "mushroom") {
-      mushroomStates.set(node.id, createNodeGraphMushroomState());
-    }
-    if (node.type === "boing") {
-      boingStates.set(node.id, createNodeGraphBoingState());
-    }
-    if (node.type === "torus") {
-      torusStates.set(node.id, createNodeGraphTorusState());
-    }
-    if (node.type === "keplerBouwkamp") {
-      keplerBouwkampStates.set(node.id, createNodeGraphKeplerBouwkampState());
-    }
-    if (node.type === "nyquistShannon") {
-      nyquistShannonStates.set(node.id, createNodeGraphNyquistShannonState());
-    }
-    if (node.type === "radar") {
-      radarStates.set(node.id, createNodeGraphRadarState());
-    }
-    if (node.type === "chordMemory") {
-      chordMemoryStates.set(node.id, createNodeGraphChordMemoryState());
-    }
-    if (node.type === "turingMachine") {
-      turingMachineStates.set(node.id, createNodeGraphTuringMachineState());
-    }
     if (node.type === "pitchQuantizer") {
       pitchQuantizerStates.set(node.id, createNodeGraphPitchQuantizerState());
-    }
-    if (node.type === "surgeOscillator") {
-      surgeOscillatorStates.set(node.id, createNodeGraphSurgeOscillatorState());
     }
     if (node.type === "softwaveOsc") {
       softwaveOscStates.set(node.id, createNodeGraphSoftwaveOscillatorState());
@@ -712,20 +653,11 @@ function createNodeGraphLiveRuntime(plan, previousRuntime = null) {
     if (node.type === "dsfOscillator" || node.type === "dsfMorphingOsc") {
       dsfOscillatorStates.set(node.id, createNodeGraphDsfOscillatorState());
     }
-    if (node.type === "robinSupersaw") {
-      robinSupersawStates.set(node.id, createNodeGraphRobinSupersawState());
-    }
     if (node.type === "hyperpluck") {
       hyperpluckStates.set(node.id, { lastVoicePhases: [], lastVoiceAmplitudes: [], lastVoicePans: [] });
     }
     if (node.type === "hypersaw2") {
       hypersaw2States.set(node.id, createNodeGraphHypersaw2State());
-    }
-    if (node.type === "chordSequencer") {
-      chordSequencerStates.set(node.id, createNodeGraphChordSequencerState());
-    }
-    if (node.type === "lutCell") {
-      lutCellStates.set(node.id, createNodeGraphLutCellState());
     }
     if (node.type === "passiveFilter") {
       passiveFilterStates.set(node.id, createNodeGraphStereoFilterState(createNodeGraphPassiveFilterState));
@@ -1046,28 +978,14 @@ function createNodeGraphLiveRuntime(plan, previousRuntime = null) {
     henonMapStates,
     rayBouncerStates,
     chuaAttractorStates,
-    wirdoSpiralStates,
-    blubbStates,
-    mushroomStates,
-    boingStates,
-    torusStates,
-    keplerBouwkampStates,
-    nyquistShannonStates,
-    radarStates,
-    chordMemoryStates,
-    turingMachineStates,
     pitchQuantizerStates,
-    surgeOscillatorStates,
     softwaveOscStates,
     curveOscStates,
     snowflakeStates,
     textStreamStates,
     dsfOscillatorStates,
-    robinSupersawStates,
     hyperpluckStates,
     hypersaw2States,
-    chordSequencerStates,
-    lutCellStates,
     lorenzAttractorStates,
     meterCounter: 0,
     meterClipCount: 0,
@@ -1120,9 +1038,6 @@ function createNodeGraphLiveRuntime(plan, previousRuntime = null) {
     smoothers,
     activeSmoothers,
     activeSmootherKeys,
-    spiralStates,
-    fractalSpiralStates,
-    logSpiralStates,
     timing: normalizeNodeGraphPatchTiming(plan.timing),
     triggerCounterStates,
     triangleStates,
@@ -1191,15 +1106,6 @@ function updateNodeGraphLiveRuntimePlan(runtime, plan) {
   }
   if (!runtime.oscillatorStoppedSamples) {
     runtime.oscillatorStoppedSamples = new Map();
-  }
-  if (!runtime.spiralStates) {
-    runtime.spiralStates = new Map();
-  }
-  if (!runtime.fractalSpiralStates) {
-    runtime.fractalSpiralStates = new Map();
-  }
-  if (!runtime.logSpiralStates) {
-    runtime.logSpiralStates = new Map();
   }
   if (!runtime.passiveFilterStates) {
     runtime.passiveFilterStates = new Map();
@@ -1307,41 +1213,8 @@ function updateNodeGraphLiveRuntimePlan(runtime, plan) {
   if (!runtime.chuaAttractorStates) {
     runtime.chuaAttractorStates = new Map();
   }
-  if (!runtime.wirdoSpiralStates) {
-    runtime.wirdoSpiralStates = new Map();
-  }
-  if (!runtime.blubbStates) {
-    runtime.blubbStates = new Map();
-  }
-  if (!runtime.mushroomStates) {
-    runtime.mushroomStates = new Map();
-  }
-  if (!runtime.boingStates) {
-    runtime.boingStates = new Map();
-  }
-  if (!runtime.torusStates) {
-    runtime.torusStates = new Map();
-  }
-  if (!runtime.keplerBouwkampStates) {
-    runtime.keplerBouwkampStates = new Map();
-  }
-  if (!runtime.nyquistShannonStates) {
-    runtime.nyquistShannonStates = new Map();
-  }
-  if (!runtime.radarStates) {
-    runtime.radarStates = new Map();
-  }
-  if (!runtime.chordMemoryStates) {
-    runtime.chordMemoryStates = new Map();
-  }
-  if (!runtime.turingMachineStates) {
-    runtime.turingMachineStates = new Map();
-  }
   if (!runtime.pitchQuantizerStates) {
     runtime.pitchQuantizerStates = new Map();
-  }
-  if (!runtime.surgeOscillatorStates) {
-    runtime.surgeOscillatorStates = new Map();
   }
   if (!runtime.softwaveOscStates) {
     runtime.softwaveOscStates = new Map();
@@ -1356,20 +1229,11 @@ function updateNodeGraphLiveRuntimePlan(runtime, plan) {
   if (!runtime.dsfOscillatorStates) {
     runtime.dsfOscillatorStates = new Map();
   }
-  if (!runtime.robinSupersawStates) {
-    runtime.robinSupersawStates = new Map();
-  }
   if (!runtime.hyperpluckStates) {
     runtime.hyperpluckStates = new Map();
   }
   if (!runtime.hypersaw2States) {
     runtime.hypersaw2States = new Map();
-  }
-  if (!runtime.chordSequencerStates) {
-    runtime.chordSequencerStates = new Map();
-  }
-  if (!runtime.lutCellStates) {
-    runtime.lutCellStates = new Map();
   }
   if (!runtime.clockStates) {
     runtime.clockStates = new Map();
@@ -1485,15 +1349,6 @@ function updateNodeGraphLiveRuntimePlan(runtime, plan) {
     if (nodeGraphModuleIsRealtimeOscillatorType(node.type) && !runtime.noiseSeeds.has(node.id)) {
       runtime.noiseSeeds.set(node.id, nodeGraphStableSeed(node.id));
     }
-    if (node.type === "spiral" && !runtime.spiralStates.has(node.id)) {
-      runtime.spiralStates.set(node.id, createJerobeamSpiralState());
-    }
-    if (node.type === "fractalSpiral" && !runtime.fractalSpiralStates.has(node.id)) {
-      runtime.fractalSpiralStates.set(node.id, createFractalSpiralState());
-    }
-    if (node.type === "logSpiral" && !runtime.logSpiralStates.has(node.id)) {
-      runtime.logSpiralStates.set(node.id, createLogSpiralState());
-    }
     if (node.type === "lorenzAttractor" && !runtime.lorenzAttractorStates.has(node.id)) {
       runtime.lorenzAttractorStates.set(node.id, createNodeGraphLorenzAttractorState());
     }
@@ -1509,41 +1364,8 @@ function updateNodeGraphLiveRuntimePlan(runtime, plan) {
     if (node.type === "chuaAttractor" && !runtime.chuaAttractorStates.has(node.id)) {
       runtime.chuaAttractorStates.set(node.id, createNodeGraphChuaAttractorState());
     }
-    if (node.type === "wirdoSpiral" && !runtime.wirdoSpiralStates.has(node.id)) {
-      runtime.wirdoSpiralStates.set(node.id, createNodeGraphWirdoSpiralState());
-    }
-    if (node.type === "blubb" && !runtime.blubbStates.has(node.id)) {
-      runtime.blubbStates.set(node.id, createNodeGraphBlubbState());
-    }
-    if (node.type === "mushroom" && !runtime.mushroomStates.has(node.id)) {
-      runtime.mushroomStates.set(node.id, createNodeGraphMushroomState());
-    }
-    if (node.type === "boing" && !runtime.boingStates.has(node.id)) {
-      runtime.boingStates.set(node.id, createNodeGraphBoingState());
-    }
-    if (node.type === "torus" && !runtime.torusStates.has(node.id)) {
-      runtime.torusStates.set(node.id, createNodeGraphTorusState());
-    }
-    if (node.type === "keplerBouwkamp" && !runtime.keplerBouwkampStates.has(node.id)) {
-      runtime.keplerBouwkampStates.set(node.id, createNodeGraphKeplerBouwkampState());
-    }
-    if (node.type === "nyquistShannon" && !runtime.nyquistShannonStates.has(node.id)) {
-      runtime.nyquistShannonStates.set(node.id, createNodeGraphNyquistShannonState());
-    }
-    if (node.type === "radar" && !runtime.radarStates.has(node.id)) {
-      runtime.radarStates.set(node.id, createNodeGraphRadarState());
-    }
-    if (node.type === "chordMemory" && !runtime.chordMemoryStates.has(node.id)) {
-      runtime.chordMemoryStates.set(node.id, createNodeGraphChordMemoryState());
-    }
-    if (node.type === "turingMachine" && !runtime.turingMachineStates.has(node.id)) {
-      runtime.turingMachineStates.set(node.id, createNodeGraphTuringMachineState());
-    }
     if (node.type === "pitchQuantizer" && !runtime.pitchQuantizerStates.has(node.id)) {
       runtime.pitchQuantizerStates.set(node.id, createNodeGraphPitchQuantizerState());
-    }
-    if (node.type === "surgeOscillator" && !runtime.surgeOscillatorStates.has(node.id)) {
-      runtime.surgeOscillatorStates.set(node.id, createNodeGraphSurgeOscillatorState());
     }
     if (node.type === "softwaveOsc" && !runtime.softwaveOscStates.has(node.id)) {
       runtime.softwaveOscStates.set(node.id, createNodeGraphSoftwaveOscillatorState());
@@ -1560,20 +1382,11 @@ function updateNodeGraphLiveRuntimePlan(runtime, plan) {
     if ((node.type === "dsfOscillator" || node.type === "dsfMorphingOsc") && !runtime.dsfOscillatorStates.has(node.id)) {
       runtime.dsfOscillatorStates.set(node.id, createNodeGraphDsfOscillatorState());
     }
-    if (node.type === "robinSupersaw" && !runtime.robinSupersawStates.has(node.id)) {
-      runtime.robinSupersawStates.set(node.id, createNodeGraphRobinSupersawState());
-    }
     if (node.type === "hyperpluck" && !runtime.hyperpluckStates.has(node.id)) {
       runtime.hyperpluckStates.set(node.id, { lastVoicePhases: [], lastVoiceAmplitudes: [], lastVoicePans: [] });
     }
     if (node.type === "hypersaw2" && !runtime.hypersaw2States.has(node.id)) {
       runtime.hypersaw2States.set(node.id, createNodeGraphHypersaw2State());
-    }
-    if (node.type === "chordSequencer" && !runtime.chordSequencerStates.has(node.id)) {
-      runtime.chordSequencerStates.set(node.id, createNodeGraphChordSequencerState());
-    }
-    if (node.type === "lutCell" && !runtime.lutCellStates.has(node.id)) {
-      runtime.lutCellStates.set(node.id, createNodeGraphLutCellState());
     }
     if (node.type === "passiveFilter" && !runtime.passiveFilterStates.has(node.id)) {
       runtime.passiveFilterStates.set(node.id, createNodeGraphStereoFilterState(createNodeGraphPassiveFilterState));
@@ -1908,21 +1721,6 @@ function updateNodeGraphLiveRuntimePlan(runtime, plan) {
       runtime.nodeOutputs.delete(id);
     }
   }
-  for (const id of [...runtime.spiralStates.keys()]) {
-    if (!nodeIds.has(id)) {
-      runtime.spiralStates.delete(id);
-    }
-  }
-  for (const id of [...runtime.fractalSpiralStates.keys()]) {
-    if (!nodeIds.has(id)) {
-      runtime.fractalSpiralStates.delete(id);
-    }
-  }
-  for (const id of [...runtime.logSpiralStates.keys()]) {
-    if (!nodeIds.has(id)) {
-      runtime.logSpiralStates.delete(id);
-    }
-  }
   for (const id of [...runtime.lorenzAttractorStates.keys()]) {
     if (!nodeIds.has(id)) {
       runtime.lorenzAttractorStates.delete(id);
@@ -1948,64 +1746,9 @@ function updateNodeGraphLiveRuntimePlan(runtime, plan) {
       runtime.chuaAttractorStates.delete(id);
     }
   }
-  for (const id of [...runtime.wirdoSpiralStates.keys()]) {
-    if (!nodeIds.has(id)) {
-      runtime.wirdoSpiralStates.delete(id);
-    }
-  }
-  for (const id of [...runtime.blubbStates.keys()]) {
-    if (!nodeIds.has(id)) {
-      runtime.blubbStates.delete(id);
-    }
-  }
-  for (const id of [...runtime.mushroomStates.keys()]) {
-    if (!nodeIds.has(id)) {
-      runtime.mushroomStates.delete(id);
-    }
-  }
-  for (const id of [...runtime.boingStates.keys()]) {
-    if (!nodeIds.has(id)) {
-      runtime.boingStates.delete(id);
-    }
-  }
-  for (const id of [...runtime.torusStates.keys()]) {
-    if (!nodeIds.has(id)) {
-      runtime.torusStates.delete(id);
-    }
-  }
-  for (const id of [...runtime.keplerBouwkampStates.keys()]) {
-    if (!nodeIds.has(id)) {
-      runtime.keplerBouwkampStates.delete(id);
-    }
-  }
-  for (const id of [...runtime.nyquistShannonStates.keys()]) {
-    if (!nodeIds.has(id)) {
-      runtime.nyquistShannonStates.delete(id);
-    }
-  }
-  for (const id of [...runtime.radarStates.keys()]) {
-    if (!nodeIds.has(id)) {
-      runtime.radarStates.delete(id);
-    }
-  }
-  for (const id of [...runtime.chordMemoryStates.keys()]) {
-    if (!nodeIds.has(id)) {
-      runtime.chordMemoryStates.delete(id);
-    }
-  }
-  for (const id of [...runtime.turingMachineStates.keys()]) {
-    if (!nodeIds.has(id)) {
-      runtime.turingMachineStates.delete(id);
-    }
-  }
   for (const id of [...runtime.pitchQuantizerStates.keys()]) {
     if (!nodeIds.has(id)) {
       runtime.pitchQuantizerStates.delete(id);
-    }
-  }
-  for (const id of [...runtime.surgeOscillatorStates.keys()]) {
-    if (!nodeIds.has(id)) {
-      runtime.surgeOscillatorStates.delete(id);
     }
   }
   if (runtime.softwaveOscStates) {
@@ -2041,11 +1784,6 @@ function updateNodeGraphLiveRuntimePlan(runtime, plan) {
       runtime.dsfOscillatorStates.delete(id);
     }
   }
-  for (const id of [...runtime.robinSupersawStates.keys()]) {
-    if (!nodeIds.has(id)) {
-      runtime.robinSupersawStates.delete(id);
-    }
-  }
   for (const id of [...(runtime.hyperpluckStates || new Map()).keys()]) {
     if (!nodeIds.has(id)) {
       runtime.hyperpluckStates.delete(id);
@@ -2054,16 +1792,6 @@ function updateNodeGraphLiveRuntimePlan(runtime, plan) {
   for (const id of [...runtime.hypersaw2States.keys()]) {
     if (!nodeIds.has(id)) {
       runtime.hypersaw2States.delete(id);
-    }
-  }
-  for (const id of [...runtime.chordSequencerStates.keys()]) {
-    if (!nodeIds.has(id)) {
-      runtime.chordSequencerStates.delete(id);
-    }
-  }
-  for (const id of [...runtime.lutCellStates.keys()]) {
-    if (!nodeIds.has(id)) {
-      runtime.lutCellStates.delete(id);
     }
   }
   for (const id of [...runtime.passiveFilterStates.keys()]) {

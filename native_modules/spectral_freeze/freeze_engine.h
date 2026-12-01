@@ -6,6 +6,7 @@
 #include <soemdsp/spectral/spec_dual.h>
 #include <soemdsp/spectral/spec_stft.h>
 #include <soemdsp/spectral/spec_fft.h>
+#include <soemdsp/trigger/trigger.h>
 
 namespace soemdsp_spectral_freeze {
 constexpr int maximum = 16384, bins = maximum / 2 + 1, historySize = 2 * maximum; // two analysis windows, so a 1x capture at max size stays in range
@@ -210,16 +211,17 @@ struct Core {
 };
 struct State {
   Core cores[2]; History history; Snapshot requested;
-  int current, desired, warm, desiredOverlap; bool changing, started, captureQueued, lastGate, lastCapture, uiCapture, chain;
+  int current, desired, warm, desiredOverlap; bool changing, started, captureQueued, lastGate, uiCapture, chain;
   double captureBlendMs, refreshHz, recaptureHz, recaptureTimer, lastCount, fade, holdBlend, right, held, lastRate;
+  double prevGate, prevRecapture;  // the unipolar trigger's last sample of Freeze / Recapture
   unsigned long long captures;
   soemdsp::spectral::SpecBus* out;  // where its published frames go (nullptr = nowhere)
   int coreOf[2];                    // chain member: the core that follows each of the head's streams (-1 = none)
   void reset() {
     history.reset(); requested.count = 0;
     for (auto& c : cores) { c.link.clear(); c.overlap = desiredOverlap; c.reset(4096); }
-    current = warm = 0; changing = started = captureQueued = lastGate = lastCapture = uiCapture = chain = false;
-    fade = holdBlend = right = held = lastRate = recaptureTimer = 0;
+    current = warm = 0; changing = started = captureQueued = lastGate = uiCapture = chain = false;
+    fade = holdBlend = right = held = lastRate = recaptureTimer = prevGate = prevRecapture = 0;
     captures = 0;
   }
   void initialize() {  // the pool hands out raw memory
@@ -228,7 +230,9 @@ struct State {
     soemdsp::spectral::fft_prepare(); reset();
   }
   void requestCapture() { captureQueued = true; }
-  // The gate / Recapture / button edges (shared by the audio and the chain paths).
+  // The gate / Recapture / button edges (shared by the audio and the chain paths). Freeze is a held gate (on = gate > 0, the app's
+  // gate_on); a capture is requested on each unipolar-trigger hit of Freeze or Recapture while on (any rise of |x|, or an upward
+  // zero crossing: docs/GATES_TRIGGERS.md), or by the button.
   // While Frozen, Recapture Rate requests a capture every 1/Hz seconds, through the same latch as the button / input.
   // The timer restarts when Freeze turns on. Requests that land during a handoff coalesce (captureQueued is a flag).
   void tickRecaptureRate(bool on) {
@@ -243,11 +247,13 @@ struct State {
     }
   }
   bool gateEdges(double gate, double recapture) {
-    const bool on = gate >= 0.5, hit = recapture >= 0.5;
+    const bool on = soemdsp::math::gate_on(gate);
+    const bool gateHit = soemdsp::math::unipolar_trigger_hit(gate, &prevGate);
+    const bool recaptureHit = soemdsp::math::unipolar_trigger_hit(recapture, &prevRecapture);
     if (on && !lastGate) recaptureTimer = 0;
-    if (on && (!lastGate || (hit && !lastCapture) || uiCapture)) requestCapture();
+    if (on && (gateHit || recaptureHit || uiCapture)) requestCapture();
     tickRecaptureRate(on);
-    uiCapture = false; lastGate = on; lastCapture = hit;
+    uiCapture = false; lastGate = on;
     if (!on) captureQueued = false;
     return on;
   }

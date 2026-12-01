@@ -4,7 +4,8 @@
 // soemdsp-native-kind: jerobeam
 // soemdsp-native-lib: https://github.com/elanhickler/soemdsp/blob/main/include/soemdsp/oscillator/JerobeamSpiral.h
 //
-// Direct port of public/node-graph-jerobeam-spiral.js -- Jerobeam
+// Port of the former JS module public/node-graph-jerobeam-spiral.js (deleted; this is now the only
+// implementation) -- Jerobeam
 // Fenderson's original Spiral patch (the module every other native
 // Jerobeam port here was modeled after). Emits X/Y/Z motion plus a
 // stereo-rendered left/right pair.

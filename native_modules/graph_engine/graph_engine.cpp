@@ -1675,7 +1675,7 @@ extern "C" double soemdsp_resonant_envelope_sample(
   int handle, double input, double freqHz, double attackSec, double decaySec,
   double resonance, double impulse, double tracking, double amplitude,
   double outputRange, double recalculateOnTrigger, double sampleRate,
-  double mode, double triggerDetect, double velocityMode, double holdMode);
+  double mode, double holdMode);
 extern "C" double soemdsp_resonant_envelope_sc(int handle);
 extern "C" int soemdsp_resonant_follower_create();
 extern "C" void soemdsp_resonant_follower_destroy(int handle);
@@ -1691,7 +1691,7 @@ extern "C" double soemdsp_resonant_compressor_sample(
   int handle, double inL, double inR, double sidechain, double stereo,
   double sidechainWired, double freqHz, double tracking, double resonance,
   double attackSec, double decaySec, double impulse, double sensitivity,
-  double depth, double mix, double makeup, double triggerDetect,
+  double depth, double mix, double makeup,
   double holdMode, double sampleRate);
 extern "C" double soemdsp_resonant_compressor_right(int handle);
 extern "C" double soemdsp_resonant_compressor_gain(int handle);
@@ -2787,7 +2787,7 @@ static const int kTypeScript = 220; // emo script: WASM process_block via env im
 static const int kTypeResonantEnvelope = 221; // Resonant Envelope: TPT SVF lowpass at envelope rate
 static const int kTypeResonantFollower = 229; // Resonant Follower: Resonant Envelope Follow path split out
 static const int kTypePulseTrain = 231; // Pulse Train: trigger -> pulses, Spacing Expo/Harmonic/Rational, End out
-static const int kTypeResonantCompressor = 230; // Resonant Compressor: Resonant Envelope (Abs rise) SC as gain
+static const int kTypeResonantCompressor = 230; // Resonant Compressor: Resonant Envelope (unipolar trigger) SC as gain
 static const int kTypeVelvetNoise = 263; // Velvet Noise: random-event generator with Shape + Sign
 static const int kTypeVelvetReverb = 265; // Velvet Reverb: Dark Velvet Noise diffuser (split out of Velvet Noise)
 static const int kTypeCombPluck = 266; // Comb Pluck: strict Trigger + built-in exciter into the Comb Resonator loop (docs/COMB_PLUCK_PLAN.md)
@@ -5072,7 +5072,7 @@ static void init_node_defaults(Node& n, int typeId) {
     (typeId == kTypeRobinSinepulse) ? 1.0 : // Voice Fade On
     (typeId == kTypeFilterMorphOscillator || typeId == kTypeFlowerChildFilterRev3) ? 1.0 : // Dither On (noise band)
     (typeId == kTypePolyBlep) ? 1.0 : // Antialiasing PolyBLEP (0 Off naive / 1 PolyBLEP)
-    (typeId == kTypeResonantCompressor) ? 5.0 : // Trigger Detect Abs rise (Resonant Compressor)
+
     (typeId == kTypeHypersaw2) ? 1.0 // vibratoDistanceSource Division
       : (typeId == kTypeRobinSupersaw) ? 1.0 // jitterSteps Random
       : (typeId == kTypeVibratoGenerator) ? 2.0 // attackShape Exp
@@ -13058,8 +13058,6 @@ static void process_resonant_envelope(Circuit& g, Node& node, int frames) {
       control_effective(node.timingMode),
       sr,
       control_effective(node.waveform),  // Mode: 0 Envelope / 1 Filter
-      control_effective(node.lfoStyle),  // Trigger Detect 0..5 (0 Shared / 1 Saw reset / 2 Cross 0 / 3 Leave silence / 4 Rise / 5 Abs rise)
-      control_effective(node.diffusionSize),    // Velocity: 0 As detected / 1 Fixed 1 / 2 Peak until re-arm
       control_effective(node.lfoAmplitude)      // Hold: 0 Input above 0 / 1 Follows detect
     );
     node.buf[kPortMono][f] = out;
@@ -13112,7 +13110,7 @@ static void process_resonant_follower(Circuit& g, Node& node, int frames) {
 // In R on Right (wired = stereo, linked detector max(|L|, |R|)), Sidechain on
 // the Morph live bus (wired = detector). frequency, center=tracking, resonance,
 // timeDenominator=attack s, width=decay s, shape=impulse, level=sensitivity,
-// saturate=depth, mix, amplitude=makeup, lfoStyle=Trigger Detect, lfoAmplitude=Hold.
+// saturate=depth, mix, amplitude=makeup, lfoAmplitude=Hold.
 // Outs: Out L -> Mono + Left, Out R -> Right, Gain -> Saw, Env -> Square.
 static void process_resonant_compressor(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
@@ -13141,7 +13139,6 @@ static void process_resonant_compressor(Circuit& g, Node& node, int frames) {
       control_audio(g, node.saturate, f),
       control_audio(g, node.mix, f),
       control_audio(g, node.amplitude, f),
-      control_effective(node.lfoStyle),
       control_effective(node.lfoAmplitude),
       sr);
     node.buf[kPortMono][f] = outL;

@@ -52,6 +52,26 @@ for (const sr of [44100, 48000, 96000]) {
   }, i => [i >= sr / 4 ? 1 : 0, i === Math.floor(sr * 1.5) ? 1 : 0, 0, 0, 0, 1]);
   assert.ok(Math.abs(pitch(recapture[0], sr, sr * 2, sr * 3) - 660) < 3, 'one-sample Recapture is retained until hop');
   assert.equal(energy(recapture[1], 0, recapture[1].length), 0, 'no cross-channel leakage');
+  // Unipolar trigger law: a Recapture pulse of any height recaptures (0.3 was ignored below the old 0.5 level) ...
+  x.soemdsp_spectral_freeze_reset(h);
+  const soft = render(h, sr * 3, sr, i => {
+    const hz = i < sr ? 220 : 660, v = Math.sin(2 * Math.PI * hz * i / sr) * 0.1;
+    return [v, 0];
+  }, i => [i >= sr / 4 ? 1 : 0, i === Math.floor(sr * 1.5) ? 0.3 : 0, 0, 0, 0, 1]);
+  assert.ok(Math.abs(pitch(soft[0], sr, sr * 2, sr * 3) - 660) < 3, 'a 0.3 Recapture pulse recaptures (unipolar trigger)');
+  // ... and a rise of the Freeze gate while it is held (0.3 -> 0.6) captures again, a flat gate does not.
+  x.soemdsp_spectral_freeze_reset(h);
+  const swell = render(h, sr * 3, sr, i => {
+    const hz = i < sr ? 220 : 660, v = Math.sin(2 * Math.PI * hz * i / sr) * 0.1;
+    return [v, 0];
+  }, i => [i < sr / 4 ? 0 : i < sr * 1.5 ? 0.3 : 0.6, 0, 0, 0, 0, 1]);
+  assert.ok(Math.abs(pitch(swell[0], sr, sr * 2, sr * 3) - 660) < 3, 'a Freeze gate that rises while held captures again');
+  x.soemdsp_spectral_freeze_reset(h);
+  const flat = render(h, sr * 3, sr, i => {
+    const hz = i < sr ? 220 : 660, v = Math.sin(2 * Math.PI * hz * i / sr) * 0.1;
+    return [v, 0];
+  }, i => [i < sr / 4 ? 0 : 0.3, 0, 0, 0, 0, 1]);
+  assert.ok(Math.abs(pitch(flat[0], sr, sr * 2, sr * 3) - 220) < 3, 'a flat Freeze gate above 0 stays on the first capture');
   x.soemdsp_spectral_freeze_reset(h);
   const decay = render(h, sr * 3, sr, i => [i < sr / 2 ? 0.1 * Math.sin(i * 0.13) : 0, 0],
     i => [i >= sr / 4 ? 1 : 0, 0, 0.5, 0, 0, 1]);
@@ -114,6 +134,7 @@ for (const sr of [44100,48000,96000]) {
   assert.equal(x.soemdsp_spectral_freeze_configure(h,123,20,0,2,0),-1);
   x.soemdsp_spectral_freeze_destroy(h);
 }
+
 {
   const sr = 48000, fft = 512, hop = fft / 4, blend = 0, rateHz = 2, period = Math.round(sr / rateHz);
   const sine = i => [0.1 * Math.sin(2 * Math.PI * 440 * i / sr), 0];

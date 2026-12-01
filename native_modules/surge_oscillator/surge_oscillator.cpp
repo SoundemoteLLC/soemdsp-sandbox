@@ -5,8 +5,10 @@
 
 // Design notes (the "aliasing wars" mission):
 //
-// A hard-sync oscillator forces its own phase back to 0 every time a master
-// signal crosses zero going up. That forced reset is a phase (and usually
+// A hard-sync oscillator forces its own phase back to 0 every time its Sync
+// input fires the app's unipolar trigger (docs/GATES_TRIGGERS.md: any sample where |x|
+// rises, or an upward zero crossing). The built-in internal master fires once per
+// cycle, at its upward zero crossing (its phase wrap). That forced reset is a phase (and usually
 // amplitude) discontinuity injected in the middle of a waveform, and a naive
 // implementation aliases badly -- the classic harsh, digital "zipper" buzz
 // under a sync sweep.
@@ -20,13 +22,15 @@
 // natural or sync-forced -- gets band-limited for free, without a second,
 // sync-specific correction path to get wrong.
 //
-// On top of that, this module estimates *sub-sample* sync timing: instead of
+// On top of that, this module estimates *sub-sample* sync timing at a zero crossing: instead of
 // always resetting phase to exactly 0 (which would place every sync reset at
 // the start of a sample, quantizing sync timing to the sample rate and adding
 // its own jitter/aliasing at high sync ratios), it linearly interpolates the
 // zero-crossing time of the sync input within the current sample and resets
 // phase to `frac * phaseIncrement` -- how far the new cycle would already
-// have progressed had the reset happened at its true, sub-sample instant.
+// have progressed had the reset happened at its true, sub-sample instant. A
+// rise of |x| that is not a zero crossing has no crossing instant, so that
+// reset lands at the start of its sample (one sample of timing resolution).
 // This is the same idea Surge and other analog-modeling synths use for
 // sync-aware oscillators, at a scope appropriate for a sandbox module.
 //
@@ -147,9 +151,9 @@ extern "C" void soemdsp_surge_oscillator_reset(int handle) {
 //   required.
 // syncFrequencyHz: the internal master oscillator's frequency (0-20000 Hz,
 //   same range as the audible frequency). Ignored when hasExternalSync is set.
-// A rising zero-crossing of whichever signal is effective (previous sample
-//   <= 0, current sample > 0) forces this oscillator's phase back toward 0,
-//   sub-sample-interpolated.
+// A unipolar-trigger hit of the Sync input (or, with nothing patched, an upward
+//   zero crossing of the internal master) forces this oscillator's phase back
+//   toward 0; a zero-crossing hit is sub-sample-interpolated.
 // waveform: selects which of the 4 always-computed taps becomes `out`.
 extern "C" void soemdsp_surge_oscillator_sample(
   int handle,
@@ -177,16 +181,24 @@ extern "C" void soemdsp_surge_oscillator_sample(
 
   const double effectiveSyncIn = hasExternalSync ? syncIn : s.internalSyncOut;
 
-  if (s.hasPrevSyncIn && s.prevSyncIn <= 0.0 && effectiveSyncIn > 0.0) {
-    const double denom = effectiveSyncIn - s.prevSyncIn;
-    const double frac = denom > 1.0e-9 ? clamp(-s.prevSyncIn / denom, 0.0, 1.0) : 0.0;
+  const double prevSync = s.prevSyncIn;
+  bool syncHit;
+  if (hasExternalSync) {
+    syncHit = unipolar_trigger_hit(effectiveSyncIn, &s.prevSyncIn);
+  } else {
+    syncHit = s.hasPrevSyncIn && prevSync <= 0.0 && effectiveSyncIn > 0.0;
+    s.prevSyncIn = effectiveSyncIn;
+  }
+  if (syncHit) {
+    const bool crossing = prevSync <= 0.0 && effectiveSyncIn > 0.0;
+    const double denom = effectiveSyncIn - prevSync;
+    const double frac = (crossing && denom > 1.0e-9) ? clamp(-prevSync / denom, 0.0, 1.0) : 0.0;
     // frac is "how far into this sample" the true zero-crossing happened;
     // (1 - frac) of the sample's phase increment has already elapsed since
     // the sync instant, so the new cycle starts that far in, not at exactly 0.
     s.phase = wrap01((1.0 - frac) * increment);
     s.syncedThisSample = true;
   }
-  s.prevSyncIn = effectiveSyncIn;
   s.hasPrevSyncIn = true;
 
   const double phaseCycle = s.phase;
@@ -240,5 +252,5 @@ extern "C" double soemdsp_surge_oscillator_internal_sync(int handle) {
 }
 
 extern "C" int soemdsp_surge_oscillator_version() {
-  return 1;
+  return 2; // 2: Sync input fires on the unipolar trigger (any rise of |x| or an upward crossing); 1: upward zero crossing
 }

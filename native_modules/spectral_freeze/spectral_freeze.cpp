@@ -57,7 +57,7 @@ const char metadata[] = R"json({
       "linearSmoothing": false,
       "displayChoices": true,
       "divideChoicesVisibly": false,
-      "tooltip": "Frozen captures a complete analysis window and sustains its spectrum with evolving phase. Live releases to delayed input. A wired Freeze gate overrides this switch; rising high captures, low releases. Held reports a completed active capture."
+      "tooltip": "Frozen captures a complete analysis window and sustains its spectrum with evolving phase. Live releases to delayed input. A wired Freeze gate overrides this switch: above 0 it is Frozen and each rise of its level (the unipolar trigger) captures; at 0 or below it releases. Held reports a completed active capture."
     },
     {
       "key": "recapture",
@@ -69,7 +69,7 @@ const char metadata[] = R"json({
       "step": "1",
       "control": "number",
       "linearSmoothing": false,
-      "tooltip": "Button action counter: every click requests a new capture while Frozen. Requests are latched until an available FFT capture boundary; rapid requests coalesce. The wired Recapture input remains a rising-edge trigger.",
+      "tooltip": "Button action counter: every click requests a new capture while Frozen. Requests are latched until an available FFT capture boundary; rapid requests coalesce. The wired Recapture input is a unipolar trigger: any rise of its level requests a capture while Frozen.",
       "modulation": false,
       "parameterOutput": false
     },
@@ -177,7 +177,7 @@ extern "C" double soemdsp_spectral_freeze_sample(int h, double l, double r, doub
 extern "C" double soemdsp_spectral_freeze_right(int h) { auto* s = get(h); return s ? s->right : 0; }
 extern "C" double soemdsp_spectral_freeze_held(int h) { auto* s = get(h); return s ? s->held : 0; }
 extern "C" int soemdsp_spectral_freeze_latency() { return 4096; }
-extern "C" int soemdsp_spectral_freeze_version() { return 4; }
+extern "C" int soemdsp_spectral_freeze_version() { return 5; }
 extern "C" const char* soemdsp_spectral_freeze_metadata_json() { return metadata; }
 extern "C" int soemdsp_spectral_freeze_metadata_json_size() { return sizeof(metadata) - 1; }
 extern "C" int soemdsp_spectral_freeze_configure(int h, int length, double blendMs, double refreshHz, double recaptureCount, double recaptureHz) {

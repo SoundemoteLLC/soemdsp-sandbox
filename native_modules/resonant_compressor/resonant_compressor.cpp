@@ -5,8 +5,8 @@
 //
 // Resonant Compressor (Argi's design): the detector is Resonant Envelope
 // itself (native_modules/resonant_envelope), fed audio at its Trigger input.
-// Default Trigger Detect is Abs rise: every sample where |x| rises fires with
-// velocity = the rise, so the envelope is slope / transient weighted. The
+// The envelope's trigger is the unipolar trigger: every sample where |x| rises
+// fires with velocity = the rise, so the envelope is slope / transient weighted. The
 // envelope's SC output clamp(1 - Out / Amplitude, 0, 1) is the gain.
 //
 // Detector input: Sidechain if wired, else the input. Mono: the In L signal
@@ -27,7 +27,7 @@ extern "C" double soemdsp_resonant_envelope_sample(
   int handle, double input, double freqHz, double attackSec, double decaySec,
   double resonance, double impulse, double tracking, double amplitude,
   double outputRange, double recalculateOnTrigger, double sampleRate,
-  double mode, double triggerDetect, double velocityMode, double holdMode);
+  double mode, double holdMode);
 extern "C" double soemdsp_resonant_envelope_sc(int handle);
 
 namespace {
@@ -100,7 +100,6 @@ extern "C" double soemdsp_resonant_compressor_sample(
   double depth,
   double mix,
   double makeup,
-  double triggerDetect,
   double holdMode,
   double sampleRate
 ) {
@@ -122,7 +121,7 @@ extern "C" double soemdsp_resonant_compressor_sample(
   det *= finite_or(sensitivity, 1.0);
   s.envOut = soemdsp_resonant_envelope_sample(
     s.env, det, freqHz, attackSec, decaySec, resonance, impulse, tracking,
-    1.0, 0.0, 1.0, sampleRate, 0.0, triggerDetect, 0.0, holdMode);
+    1.0, 0.0, 1.0, sampleRate, 0.0, holdMode);
   const double sc = soemdsp_resonant_envelope_sc(s.env);
   const double d = finite_or(depth, 1.0);
   double g = sc * d + (1.0 - d);

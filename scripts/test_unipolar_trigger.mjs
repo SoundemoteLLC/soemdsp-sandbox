@@ -75,4 +75,23 @@ const base = firedBy([0, 0, 0, 0, 0]);
 const rises = firedBy([0, 0.3, 0.3, 0.2, 0.9]) - base;
 assert.equal(rises, 2, `Sample & Hold: Clock hits on 0 -> 0.3 and 0.2 -> 0.9 only (got ${rises}, want 2)`);
 
+// Surge Oscillator Sync: fires on the unipolar trigger (a swell of |Sync| hits too); the built-in master fires once per cycle.
+const surge = await load("surge_oscillator");
+const SR = 48000;
+const syncsOf = (sync, syncFreq = 0) => {
+  const h = surge.soemdsp_surge_oscillator_create();
+  let n = 0;
+  for (const v of sync) {
+    surge.soemdsp_surge_oscillator_sample(h, 220, SR, v == null ? 0 : v, v == null ? 0 : 1, syncFreq, 0, 1);
+    if (surge.soemdsp_surge_oscillator_synced(h) > 0.5) n += 1;
+  }
+  surge.soemdsp_surge_oscillator_destroy(h);
+  return n;
+};
+assert.equal(syncsOf([0, 0.5, 0.5, 1, 0.4, 0]), 2, "Surge Sync: a rise 0 -> 0.5 and a swell 0.5 -> 1 each reset (0.4 -> 0 does not)");
+assert.equal(syncsOf([0, -0.5, -1, -0.2, 0]), 2, "Surge Sync: |Sync| growing through negative values resets");
+assert.equal(syncsOf([0, 0, 0, 0]), 0, "Surge Sync: silence never resets");
+const internal = syncsOf(new Array(320).fill(null), SR / 32);
+assert.ok(internal >= 9 && internal <= 11, `Surge internal master resets once per cycle (320 samples at SR/32: ${internal} resets, want 10)`);
+
 console.log("unipolar trigger: ok");

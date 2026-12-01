@@ -8,9 +8,10 @@ Module Browser: Spectral; native type 273, `spectral_freeze` version 2.
 1. Feed voice, music or an instrument into Mono or Left/Right.
 2. Click the Freeze toggle while the wanted sound plays; it lights as Frozen.
 3. Stop the source: the captured spectrum keeps sounding.
-4. Return to Live to release. A wired Freeze gate replaces the switch:
-   rising above 0.5 captures; falling below 0.5 releases.
-5. Click Recapture, or send its input a rising-edge trigger, to replace the held
+4. Return to Live to release. A wired Freeze gate replaces the switch: while it
+   is above 0 the module is Frozen, and each rise of its level (the app's
+   unipolar trigger, docs/GATES_TRIGGERS.md) captures; at 0 or below it releases.
+5. Click Recapture, or send its input a trigger (any rise of its level), to replace the held
    spectrum while Frozen. Requests latch until an available analysis boundary.
    Requests arriving during a transition coalesce into the next capture.
    Recapture Rate, while Frozen, requests a capture on that same path at a

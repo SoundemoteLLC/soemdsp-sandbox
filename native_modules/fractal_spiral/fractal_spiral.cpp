@@ -5,9 +5,8 @@
 //
 // Weierstrass-style self-affine fractal spiral: N rotating copies of the
 // same unit vector, each spun `lacunarity`x faster and scaled by `gain`,
-// summed and normalized onto a logarithmic-spiral envelope. See
-// public/node-graph-fractal-spiral.js for the full derivation this is a
-// direct port of.
+// summed and normalized onto a logarithmic-spiral envelope. (Ported from the
+// former JS module public/node-graph-fractal-spiral.js, deleted; this is now the only implementation.)
 
 #include <soemdsp/soemdsp.hpp>
 

@@ -5,7 +5,7 @@
 //
 // Repeating sinc kernel oscillator. Band-limit mode = Dirichlet kernel with
 // harmonic count clamped under Nyquist. Ideal mode = textbook sin(x)/x
-// (aliases as an oscillator). Matches node-graph-stdlib/node-graph-sinc-kernel.js.
+// (aliases as an oscillator). (The former JS twin node-graph-stdlib/node-graph-sinc-kernel.js is deleted.)
 
 #include <soemdsp/soemdsp.hpp>
 
