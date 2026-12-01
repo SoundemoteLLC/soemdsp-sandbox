@@ -84,15 +84,11 @@ function drawNodeGraphSubpixelFaceItem(_renderer, item) {
       nodeId,
       space: nodeGraphSubpixelReadParam(nodeId, "space", 0),
       pixelSize: nodeGraphSubpixelReadParam(nodeId, "pixelSize", 8),
-      panX: nodeGraphSubpixelReadParam(nodeId, "panX", 0),
-      panY: nodeGraphSubpixelReadParam(nodeId, "panY", 0),
       layout: nodeGraphSubpixelReadParam(nodeId, "layout", 0),
       gap: nodeGraphSubpixelReadParam(nodeId, "gap", 0.2),
       glow: nodeGraphSubpixelReadParam(nodeId, "glow", 0.25),
       scanlines: nodeGraphSubpixelReadParam(nodeId, "scanlines", 0),
       compensate: nodeGraphSubpixelReadParam(nodeId, "compensate", 1),
-      srcWidth: picture?.width > 0 ? picture.width : 0,
-      srcHeight: picture?.height > 0 ? picture.height : 0,
       picture,
     });
   }

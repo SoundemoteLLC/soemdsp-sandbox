@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -54,13 +55,9 @@ assert.match(pixelSize, /step: "1"/);
 assert.match(pixelSize, /tooltip: "/);
 assert.doesNotMatch(register, /key: "zoom"/);
 
-for (const key of ["panX", "panY"]) {
-  const block = paramBlock(key);
-  assert.match(block, /min: "-1"/);
-  assert.match(block, /max: "1"/);
-  assert.match(block, /defaultValue: "0"/);
-  assert.match(block, /tooltip: "/);
-}
+// No Pan: Subpixel pixelates in place and never moves or magnifies the picture.
+assert.doesNotMatch(register, /key: "pan[XY]"/);
+assert.doesNotMatch(register, /kind: "xy"/);
 
 const gap = paramBlock("gap");
 assert.match(gap, /defaultValue: "0.2"/);
@@ -82,6 +79,16 @@ assert.doesNotMatch(display, /graphZoom/);
 assert.doesNotMatch(ui, /nodeGraphZoom/);
 assert.match(ui, /registerNodeGraphChromelessModuleUi\("subpixel"/);
 assert.match(glSrc, /max\(uPixelSize, 1\.0\)/);
+// Output is in the incoming picture's own pixel space: no graph zoom, pan, screen position, or element rects.
+for (const [name, raw] of [["gl", glSrc], ["display", display], ["ui", ui]]) {
+  const src = raw.replace(/^\s*\/\/.*$/gm, ""); // comments may name the things we avoid
+  assert.doesNotMatch(src, /gl_FragCoord|getBoundingClientRect|devicePixelRatio|nodeGraphZoom|nodeGraphPan|nodeGraphCamera|innerWidth|innerHeight/, `${name} must not read screen position or graph camera`);
+}
+assert.doesNotMatch(glSrc, /uPan|uSrcSize|uGraphZoom|uZoom/);
+assert.doesNotMatch(display, /pan[XY]|srcWidth|srcHeight/);
+assert.match(glSrc, /vec2 destPx = vUv \* outSize;/);
+assert.match(glSrc, /vec2 cellF = destPx \/ pixelSize;/);
+assert.match(glSrc, /cellAverage\(\(cell \+ 0\.5\) \* pixelSize, pixelSize\)/);
 assert.doesNotMatch(glSrc, /uGraphZoom/);
 assert.match(glSrc, /smoothstep\(1\.5, 4\.0, pixelSize\)/);
 assert.doesNotMatch(glSrc, /clamp\s*\(\s*col/);
@@ -139,4 +146,80 @@ for (const rel of [
 
 assert.equal(fs.existsSync(path.join(root, "public/modules/pixelGrid")), false);
 
-console.log("test_subpixel: ok (definitions, Pixel Size, no graph zoom, PixelGrid removed)");
+// Behaviour: drive the real display + GL files against a recording fake GL at two graph zooms / pans and compare.
+function runAtGraphView({ zoom, panX, panY }) {
+  const calls = [];
+  const uniforms = {};
+  const constants = { FRAMEBUFFER_COMPLETE: 36053 };
+  let nextId = 1;
+  const gl = new Proxy({}, {
+    get(_t, name) {
+      if (typeof name !== "string") return undefined;
+      if (name === "isContextLost") return () => false;
+      if (name === "checkFramebufferStatus") return () => 36053;
+      if (name === "getUniformLocation") return (_p, u) => ({ uniform: u });
+      if (name === "getAttribLocation") return () => 0;
+      if (name === name.toUpperCase()) return constants[name] ?? (constants[name] = 1000 + Object.keys(constants).length);
+      if (name.startsWith("uniform")) {
+        return (loc, ...v) => { uniforms[loc.uniform] = v.join(","); calls.push(name + ":" + loc.uniform + ":" + v.join(",")); };
+      }
+      return (...a) => {
+        if (name === "viewport" || name === "texImage2D" && a.length > 5) calls.push(name + ":" + a.filter((x) => typeof x === "number").join(","));
+        return { id: nextId++ };
+      };
+    },
+  });
+  const params = { space: 0, pixelSize: 8, layout: 0, gap: 0.2, glow: 0.25, scanlines: 0, compensate: 1 };
+  const published = [];
+  const canvas = {
+    width: Math.round(300 * zoom), height: Math.round(200 * zoom),
+    style: {}, setAttribute() {},
+  };
+  const face = {
+    querySelectorAll: () => [],
+    querySelector: () => canvas,
+    appendChild() {},
+  };
+  const ctx = vm.createContext({
+    console,
+    Uint8Array,
+    Math, Number,
+    SoemGl: { link: () => ({ program: 1 }), quad: () => ({ quad: 1 }) },
+    nodeGraphPictureDevice: () => ({ gl }),
+    nodeGraphPicturePublish: (id, _tex, w, h) => published.push(id + ":" + w + "x" + h),
+    nodeGraphPicturePresent: () => true,
+    nodeGraphPictureParam: (_id, key) => params[key],
+    nodeGraphPictureRead: () => ({ texture: { picture: true }, width: 1920, height: 1080 }),
+    nodeGraphScreenFxState: { active: true },
+    nodeGraphSharedGlPresentTarget: (c) => ({ canvas: c }),
+    nodeGraphDisplayCanvasCreate: () => canvas,
+    nodeGraphDisplayCanvasSize: () => ({ width: canvas.width, height: canvas.height, pixelRatio: 1 }),
+    nodeGraphGlLinesFillBlack() {},
+    nodeGraphModuleScopeMarkScreenLit() {},
+    nodeGraphModuleScopeCustomRenderers: {},
+    // What the graph camera would report; Subpixel must never ask.
+    nodeGraphZoom: () => { throw new Error("Subpixel read the graph zoom"); },
+    nodeGraphPan: () => { throw new Error("Subpixel read the graph pan"); },
+    __view: { zoom, panX, panY },
+  });
+  vm.runInContext(glSrc, ctx, { filename: "subpixel-gl.js" });
+  vm.runInContext(display, ctx, { filename: "subpixel-display.js" });
+  ctx.drawNodeGraphSubpixelFaceItem(null, { slot: { nodeId: 7, scopeElement: face }, force: true });
+  return { calls, uniforms, published };
+}
+
+const viewA = runAtGraphView({ zoom: 1, panX: 0, panY: 0 });
+const viewB = runAtGraphView({ zoom: 3.7, panX: 812, panY: -455 });
+assert.equal(viewA.uniforms.uOutSize, "1920,1080", "shader resolution is the incoming picture, not the face");
+assert.equal(viewA.uniforms.uPixelSize, "8");
+assert.deepEqual(viewB.uniforms, viewA.uniforms, "shader uniforms must be identical at two graph zooms and pans");
+assert.deepEqual(viewB.published, viewA.published, "published picture size must be identical at two graph zooms and pans");
+assert.deepEqual(viewB.published, ["7:1920x1080"]);
+assert.deepEqual(
+  viewB.calls.filter((c) => c.startsWith("viewport:")),
+  viewA.calls.filter((c) => c.startsWith("viewport:")),
+  "render viewport must not depend on graph zoom or pan",
+);
+assert.ok(viewA.calls.some((c) => c === "viewport:0,0,1920,1080"));
+
+console.log("test_subpixel: ok (definitions, Pixel Size, in place, same output at two graph zooms/pans, PixelGrid removed)");

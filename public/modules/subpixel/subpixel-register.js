@@ -1,5 +1,5 @@
-// Subpixel — RGB / CRT subpixel grid. Pixel Size is output pixels per emulated
-// screen pixel and does not follow circuit-builder zoom. 📺 in, 📺 out.
+// Subpixel — RGB / CRT subpixel grid. Pixelates in place in the incoming picture's own pixels; Pixel Size is the
+// cell size in those pixels. Never magnifies or pans, and does not follow circuit-builder zoom or pan. 📺 in, 📺 out.
 registerNodeGraphChromelessModule("subpixel", {
   label: "Subpixel",
   solidModule: false,
@@ -23,8 +23,8 @@ registerNodeGraphChromelessModule("subpixel", {
     face: [
       { kind: "choices", param: "space", labels: ["Display", "Linear"], h: 26 },
       { kind: "choices", param: "layout", labels: ["Stripe RGB", "Stripe BGR", "Stripe RGB H", "PenTile", "Aperture Grille", "Shadow Mask"], h: 44 },
-      { kind: "xy", x: "panX", y: "panY", label: "Pan", cell: ["pixelSize", "Pixel Size"], h: 124 },
-      { kind: "cells", params: [["gap", "Gap"], ["glow", "Glow"], ["scanlines", "Scanlines"], ["compensate", "Compensate"]], h: 80 },
+      { kind: "cells", params: [["pixelSize", "Pixel Size"], ["gap", "Gap"], ["glow", "Glow"]], h: 80 },
+      { kind: "cells", params: [["scanlines", "Scanlines"], ["compensate", "Compensate"]], h: 80 },
     ],
     defaultDisplayMode: "face",
     inputs: ["rgba"],
@@ -79,35 +79,7 @@ registerNodeGraphChromelessModule("subpixel", {
         nonlinearSlider: false,
         step: "1",
         unit: "px",
-        tooltip: "Output pixels per emulated screen pixel. 8 shows a clear RGB triad. 1 is 1:1 and the grid fades out. Whole numbers. Independent of circuit-builder zoom: zooming the graph does not change the grid.",
-      },
-      {
-        bipolar: true,
-        defaultValue: "0",
-        key: "panX",
-        label: "Pan X",
-        linearSmoothing: false,
-        max: "1",
-        mid: "0",
-        min: "-1",
-        nonlinearSlider: false,
-        showSign: true,
-        step: "any",
-        tooltip: "Slide the magnified view left or right. 0 is centred. +1 moves by one source-frame width.",
-      },
-      {
-        bipolar: true,
-        defaultValue: "0",
-        key: "panY",
-        label: "Pan Y",
-        linearSmoothing: false,
-        max: "1",
-        mid: "0",
-        min: "-1",
-        nonlinearSlider: false,
-        showSign: true,
-        step: "any",
-        tooltip: "Slide the magnified view down or up. 0 is centred. +1 moves by one source-frame height.",
+        tooltip: "Size of one emulated screen pixel, in pixels of the incoming picture (for Display In, the display layer). The picture is pixelated in place, never zoomed or moved. 8 shows a clear RGB triad. 1 is 1:1 and the grid fades out. Whole numbers. Independent of circuit-builder zoom and pan.",
       },
       {
         defaultValue: "0.2",
@@ -164,7 +136,7 @@ registerNodeGraphChromelessModule("subpixel", {
     category: "rgba",
     description:
       "See the picture as R, G and B subpixels, like an LCD or CRT up close. "
-      + "Pixel Size is how many output pixels make one emulated screen pixel, and does not follow circuit-builder zoom. "
+      + "Pixel Size is the cell size in the incoming picture's own pixels; the picture is pixelated in place, never zoomed or panned. "
       + "Layouts include LCD stripes, PenTile, aperture grille and shadow mask. A picture module, wired between a \uD83D\uDCFA out and a \uD83D\uDCFA in.",
     notes: ["subpixel", "pixel grid", "lcd", "crt", "aperture grille", "shadow mask", "pentile", "picture", "shader", "LayoutA"],
   },

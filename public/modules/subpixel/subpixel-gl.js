@@ -1,4 +1,4 @@
-const NODE_GRAPH_SUBPIXEL_GL_REV = 2;
+const NODE_GRAPH_SUBPIXEL_GL_REV = 3;
 const NODE_GRAPH_SUBPIXEL_MAX = 4096;
 
 (function initNodeGraphSubpixelGl(global) {
@@ -19,20 +19,19 @@ const NODE_GRAPH_SUBPIXEL_MAX = 4096;
     }
   `;
 
-  // Subpixel: each source pixel becomes a triad (or PenTile / CRT group).
-  // uPixelSize is output pixels per emulated screen pixel (the Pixel Size knob). Circuit-builder
-  // zoom is not used: the grid stays the same when the graph zooms. Below 1.5 px the grid fades
-  // to the ordinary picture; above 4 px it is fully the triad look. No extra clamp: the 8-bit target clips on write.
+  // Subpixel pixelates IN PLACE, in the incoming picture's own pixel space (for Display In that is the display
+  // layer, for Viewport In the screen). The picture is never magnified, panned or moved: the output pixel at
+  // destPx shows the picture at destPx, grouped into cells of Pixel Size x Pixel Size picture pixels, and each
+  // cell is split into R, G and B sites. Nothing here reads graph zoom, graph pan, gl_FragCoord, the face rect
+  // or devicePixelRatio. Below 1.5 px the grid fades to the plain picture; above 4 px it is fully the triad look.
+  // No extra clamp: the 8-bit target clips on write.
   const FRAG = `
     precision highp float;
     varying vec2 vUv;
     uniform sampler2D uPic;
     uniform float uHasPic;
-    uniform vec2 uSrcSize;
     uniform vec2 uOutSize;
     uniform float uPixelSize;
-    uniform float uPanX;
-    uniform float uPanY;
     uniform float uLayout;
     uniform float uGap;
     uniform float uGlow;
@@ -107,7 +106,7 @@ const NODE_GRAPH_SUBPIXEL_MAX = 4096;
       return mask * scanAt(frac.y);
     }
 
-    vec3 layoutMask(vec2 frac, vec2 srcPx) {
+    vec3 layoutMask(vec2 frac, vec2 cell) {
       float id = uLayout;
       if (id < 0.5) return stripeMask(frac, false, false, false);
       if (id < 1.5) return stripeMask(frac, true, false, false);
@@ -115,8 +114,8 @@ const NODE_GRAPH_SUBPIXEL_MAX = 4096;
       if (id < 3.5) return pentileMask(frac);
       if (id < 4.5) return stripeMask(frac, false, false, true);
       // Shadow mask: odd rows shift half a cell so the triads pack as a delta lattice.
-      float stagger = mod(floor(srcPx.y), 2.0) * 0.5;
-      vec2 shifted = vec2(fract(srcPx.x - stagger), frac.y);
+      float stagger = mod(cell.y, 2.0) * 0.5;
+      vec2 shifted = vec2(fract(frac.x - stagger), frac.y);
       return shadowMask(shifted);
     }
 
@@ -134,26 +133,34 @@ const NODE_GRAPH_SUBPIXEL_MAX = 4096;
       return vec3(max(discArea, 1e-4));
     }
 
-    vec3 sampleSrc(vec2 uv, bool outside) {
-      if (outside || uHasPic < 0.5) return vec3(0.0);
+    vec3 sampleAt(vec2 uv) {
+      if (uHasPic < 0.5) return vec3(0.0);
       vec4 t = texture2D(uPic, uv);
       return t.a > 1e-4 ? t.rgb / t.a : vec3(0.0);
     }
 
+    // Average of the picture over one cell (4 x 4 taps) so a cell takes the mean colour, not one point sample.
+    vec3 cellAverage(vec2 centerPx, float size) {
+      vec3 acc = vec3(0.0);
+      for (int j = 0; j < 4; j++) {
+        for (int i = 0; i < 4; i++) {
+          vec2 off = (vec2(float(i), float(j)) + 0.5) / 4.0 - 0.5;
+          acc += sampleAt((centerPx + off * size) / uOutSize);
+        }
+      }
+      return acc / 16.0;
+    }
+
     void main() {
       vec2 outSize = max(uOutSize, vec2(1.0));
-      vec2 srcSize = max(uSrcSize, vec2(1.0));
       float pixelSize = max(uPixelSize, 1.0);
       vec2 destPx = vUv * outSize;
-      vec2 centred = (destPx - 0.5 * outSize) / pixelSize;
-      vec2 srcPx = centred + 0.5 * srcSize - vec2(uPanX, uPanY) * srcSize;
-      bool outside = srcPx.x < 0.0 || srcPx.y < 0.0 || srcPx.x >= srcSize.x || srcPx.y >= srcSize.y;
-      vec2 srcUv = srcPx / srcSize;
-      vec3 filtered = sampleSrc(srcUv, outside);
-      vec2 cell = floor(srcPx);
-      vec2 frac = srcPx - cell;
-      vec3 src = sampleSrc((cell + 0.5) / srcSize, outside);
-      vec3 mask = layoutMask(frac, srcPx);
+      vec2 cellF = destPx / pixelSize;
+      vec2 cell = floor(cellF);
+      vec2 frac = cellF - cell;
+      vec3 filtered = sampleAt(vUv);
+      vec3 src = cellAverage((cell + 0.5) * pixelSize, pixelSize);
+      vec3 mask = layoutMask(frac, cell);
       vec3 comp = mix(vec3(1.0), 1.0 / maskIntegral(), clamp(uCompensate, 0.0, 1.0));
       vec3 gridded = src * mask * comp;
       if (uSpace > 0.5) {
@@ -222,11 +229,8 @@ const NODE_GRAPH_SUBPIXEL_MAX = 4096;
       aPos: gl.getAttribLocation(program, "aPos"),
       uPic: gl.getUniformLocation(program, "uPic"),
       uHasPic: gl.getUniformLocation(program, "uHasPic"),
-      uSrcSize: gl.getUniformLocation(program, "uSrcSize"),
       uOutSize: gl.getUniformLocation(program, "uOutSize"),
       uPixelSize: gl.getUniformLocation(program, "uPixelSize"),
-      uPanX: gl.getUniformLocation(program, "uPanX"),
-      uPanY: gl.getUniformLocation(program, "uPanY"),
       uLayout: gl.getUniformLocation(program, "uLayout"),
       uGap: gl.getUniformLocation(program, "uGap"),
       uGlow: gl.getUniformLocation(program, "uGlow"),
@@ -320,8 +324,6 @@ const NODE_GRAPH_SUBPIXEL_MAX = 4096;
     if (!renderer?.alive) return false;
     const { gl, device } = renderer;
     const picTex = options.picture?.texture || renderer.blackTex;
-    const srcW = options.srcWidth > 0 ? options.srcWidth : renderer.width;
-    const srcH = options.srcHeight > 0 ? options.srcHeight : renderer.height;
     gl.bindFramebuffer(gl.FRAMEBUFFER, renderer.spare.framebuffer);
     gl.viewport(0, 0, renderer.width, renderer.height);
     gl.disable(gl.SCISSOR_TEST);
@@ -334,11 +336,8 @@ const NODE_GRAPH_SUBPIXEL_MAX = 4096;
     gl.bindTexture(gl.TEXTURE_2D, picTex);
     gl.uniform1i(device.uPic, 0);
     gl.uniform1f(device.uHasPic, options.picture?.texture ? 1 : 0);
-    gl.uniform2f(device.uSrcSize, srcW, srcH);
     gl.uniform2f(device.uOutSize, renderer.width, renderer.height);
     gl.uniform1f(device.uPixelSize, Number(options.pixelSize) > 0 ? Number(options.pixelSize) : 8);
-    gl.uniform1f(device.uPanX, Number(options.panX) || 0);
-    gl.uniform1f(device.uPanY, Number(options.panY) || 0);
     gl.uniform1f(device.uLayout, Number(options.layout) || 0);
     gl.uniform1f(device.uGap, Number.isFinite(Number(options.gap)) ? Number(options.gap) : 0.2);
     gl.uniform1f(device.uGlow, Number.isFinite(Number(options.glow)) ? Number(options.glow) : 0.25);

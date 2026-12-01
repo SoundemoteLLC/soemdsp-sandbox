@@ -23,11 +23,34 @@ picture changed wildly while zooming the graph, and the triads were
 hard to read. For now that link is removed. The Zoom knob is replaced
 by **Pixel Size** (`pixelSize`, 1…64 px, step 1, default 8): output
 pixels per emulated screen pixel, independent of `nodeGraphZoom()`.
-Pan X / Y stays, because a large Pixel Size still needs a way to
-inspect a corner. No standing alias from the old `zoom` key
+No standing alias from the old `zoom` key
 (APP_POLICY §1); a saved Zoom value is ignored and Pixel Size starts
 at 8. The `uGraphZoom` uniform lived only in this module and was
 deleted; no shared shader zoom hook was added to core.
+
+### Second follow-up: pixelate in place, no Pan (2026-12-01)
+
+In the chain Display In → Subpixel → Screen Glass → Display Out the
+displays still zoomed and slid as the graph moved. Real cause: the
+shader mapped output to source *around the picture centre*
+(`centred / pixelSize + 0.5 * srcSize - pan`), so Pixel Size was a
+magnification, not a grid size. Display In's picture is the whole
+workspace canvas with every tile placed at its on-screen rect, so at 8
+each tile showed a different part of an 8x enlarged layer, and panning or
+zooming the graph moved the tiles across it. Subpixel now works in the
+incoming picture's own pixels: output pixel `destPx` shows the picture at
+`destPx`, grouped into `Pixel Size` x `Pixel Size` cells (4 x 4 tap
+average per cell), each split into R, G, B. Nothing is magnified, moved,
+or read from the graph camera, `gl_FragCoord`, element rects or
+`devicePixelRatio`. **Pan X / Y removed** (it only existed to inspect a
+magnified corner); no alias.
+
+Known limit, in shared code and not changed: the Display In layer is
+screen-sized by design (`nodeGraphDisplayFxFor` records face rects in
+screen pixels), so the grid is anchored to screen pixels and a tile's
+content slides under it when the graph pans or zooms, exactly like Screen
+Glass bends the whole layer. Anchoring the grid to each tile would need a
+world-space Display In layer; that is a separate core change.
 
 ## Decisions (Argi, 2026-11-30)
 
@@ -45,7 +68,7 @@ Recorded here so the implemented module matches what was agreed:
 - **Automatic low-zoom fade**, no Fade knob. The 1.5–4 px `smoothstep`
   stays.
 - **Zoom** stays in stops, range −1…+6, **default +3**, with built-in
-  **Pan X / Y**.
+  **Pan X / Y**. (Superseded 2026-12-01: Pixel Size, no Pan.)
 - **Circuit-builder zoom does not drive the grid** (revised 2026-12-01;
   see Follow-up above). Pixel Size is a plain 1…64 px control.
 
@@ -129,7 +152,7 @@ Copied from Brightness Contrast and `docs/SHADER_BRIGHTNESS_LENS_PLAN.md`:
   (same "screen FX stays live while the engine is stopped" path
   Brightness Contrast uses).
 - No picture cable: black output, same as the other picture modules.
-- Pixels that leave the frame after Zoom / Pan are black, same as Place.
+- The picture is never shifted or magnified, so nothing leaves the frame.
 
 ---
 
@@ -137,8 +160,7 @@ Copied from Brightness Contrast and `docs/SHADER_BRIGHTNESS_LENS_PLAN.md`:
 
 | Key | Label | Range | Default | Unit | Notes |
 |---|---|---|---|---|---|
-| `pixelSize` | Pixel Size | 1…64, mid 8, step 1 | 8 | px | Output pixels per emulated screen pixel. 8 shows a clear triad. 1 is 1:1 and the grid fades out. Whole numbers. Independent of circuit-builder zoom. |
-| `panX`, `panY` | Pan X / Y | −1…+1, mid 0, bipolar | 0 | — | Shift the magnified view. 0 is centred. ±1 moves by one source-frame width / height. Face as an XY pad if the Place / Kaleidoscope pad is easy to reuse; otherwise two knobs is fine for v1. |
+| `pixelSize` | Pixel Size | 1…64, mid 8, step 1 | 8 | px | Cell size in the incoming picture's own pixels; pixelated in place, never magnified. 8 shows a clear triad. 1 is 1:1 and the grid fades out. Whole numbers. Independent of circuit-builder zoom. |
 | `layout` | Layout | Stripe RGB, Stripe BGR, Stripe RGB H, PenTile, Aperture Grille, Shadow Mask | Stripe RGB | — | Choice. See layouts below. |
 | `gap` | Gap | 0…1, mid 0.5 | 0.2 | — | Black-matrix amount. 0 = subpixels tile the cell (still one channel each). 1 = thin slits or dots with a wide black matrix. |
 | `glow` | Glow | 0…1, mid 0.5 | 0.25 | — | Soft falloff around each subpixel, like a phosphor or filter bleed. In-pass profile, not a second bloom engine. 0 is a hard mask. |
@@ -182,26 +204,23 @@ fullscreen pass. If time gets tight, ship 1–3 and 5 first (the stripe
 family), and leave PenTile and Shadow Mask as a short follow-up rather
 than a half-finished switch.
 
-## How Zoom and the source map to a triad
+## How the picture maps to a triad
 
-Dest-to-source, same shape as Place (undo pan, then zoom, around the
-frame centre):
+In place, in the incoming picture's pixel space (no centre, no pan, no
+zoom):
 
 ```
-pixelSize = max(uPixelSize, 1.0);              // Pixel Size knob, px per emulated pixel
-destPx    = vUv * uOutSize;
-centred   = (destPx - 0.5 * uOutSize) / pixelSize;
-srcPx     = centred + 0.5 * uSrcSize
-            - vec2(uPanX, uPanY) * uSrcSize;
-cell      = floor(srcPx);
-frac      = srcPx - cell;                    // 0..1 inside the virtual pixel
-srcUV     = (cell + 0.5) / uSrcSize;
-src       = sampleSourceCentre(srcUV);       // one RGB for the whole cell
-mask      = layoutMask(frac, uLayout, uGap, uGlow, uScanlines);
+pixelSize = max(uPixelSize, 1.0);              // Pixel Size knob, picture px per cell
+destPx    = vUv * uOutSize;                    // uOutSize == incoming picture size
+cellF     = destPx / pixelSize;
+cell      = floor(cellF);
+frac      = cellF - cell;                      // 0..1 inside the cell
+src       = average of 4x4 taps over the cell at (cell + 0.5) * pixelSize;
+mask      = layoutMask(frac, cell, uLayout, uGap, uGlow, uScanlines);
 comp      = mix(vec3(1.0), 1.0 / max(maskIntegral, eps), uCompensate);
 col       = src * mask * comp;
 fade      = smoothstep(1.5, 4.0, pixelSize);
-filtered  = texture2D(uPic, destToSrcUv);    // LINEAR, the un-gridded picture
+filtered  = texture2D(uPic, vUv);              // LINEAR, the un-gridded picture
 col       = mix(filtered, col, fade);
 ```
 
@@ -225,9 +244,9 @@ extra pass) or a small baked constant per layout if the profile makes a
 closed form ugly. Do not estimate it by sampling the neighbourhood every
 fragment.
 
-Pass `uSrcSize` and `uOutSize` in pixels. If the source texture size is
-not already on the picture publish path, read it from the incoming
-picture the way other modules do; do not hardcode 1.0.
+`uOutSize` is the incoming picture's size in pixels (the renderer is
+created at that size). The shader never uses the face canvas size, graph
+zoom or pan.
 
 Space handling, copied from Brightness Contrast:
 
@@ -261,7 +280,7 @@ Place → Lens Distortion → RGB Subpixel → CRT Raster → Screen Glass → B
 ```
 
 - **Place** in front reframes the picture (its own Zoom is only ±1 st).
-  It does not set how large the LCD pixels are; this module's Zoom does.
+  It does not set how large the LCD pixels are; this module's Pixel Size does.
 - **Lens Distortion** in front warps the picture; the subpixel grid stays
   regular, like a flat screen showing a lensed image. That is the usual
   "picture on a display" look.
@@ -276,14 +295,10 @@ Place → Lens Distortion → RGB Subpixel → CRT Raster → Screen Glass → B
   graph only magnifies the already-rendered picture, same as the other
   picture modules. Use Pixel Size to make the triads coarser or finer.
 
-Pan lives on this module so a high Zoom can inspect a corner without
-requiring Place. Place can still sit in front for rotate / modest zoom /
-a different framing.
-
 ## GPU and performance
 
-- One fullscreen pass, one source sample for the triad path plus one
-  LINEAR sample for the fade path. No dynamic loops, no `constraint: "gpu"`.
+- One fullscreen pass: a fixed 4 x 4 tap cell average plus one LINEAR sample
+  for the fade path. Constant-bound loops only, no `constraint: "gpu"`.
 - Glow is an analytic window, not a separable blur, in v1. If that looks
   too tight, a later pass can add a blur only when Glow > 0. Do not
   start with a bloom pyramid; Bloom & Glow already exists downstream.
@@ -302,7 +317,7 @@ draw of the fragment math.
 
 Manual / GL checks, each once, re-run only failures, 15-minute time box:
 
-- Default face (Zoom +3, Stripe RGB) shows clear vertical R, G, B stripes
+- Default face (Pixel Size 8, Stripe RGB) shows clear vertical R, G, B stripes
   on a known test picture (a white field, a red field, and a 1-px
   checker or photograph).
 - A white field at Compensate = 1 is close in average brightness to the
@@ -316,7 +331,7 @@ Manual / GL checks, each once, re-run only failures, 15-minute time box:
   do not break compensation entirely.
 - Space = Linear vs Display on the same mid-grey / saturated picture:
   both work; Linear glow looks a little more even. No NaNs.
-- Pan at high Zoom reaches a corner; out-of-frame is black.
+- Pixel Size does not move or magnify the picture: a mark stays where it was and only gets blockier.
 - No 📺 cable: black output.
 - Stack smoke (one patch, do not sweep the catalog): Place → RGB
   Subpixel, and RGB Subpixel → CRT Raster. Confirm the grid stays
