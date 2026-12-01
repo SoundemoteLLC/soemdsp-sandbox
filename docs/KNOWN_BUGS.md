@@ -4,6 +4,12 @@ This is the shared list of bugs Argi has reported, kept here for every bot and h
 
 ## Open
 
+### Viewport In changes circuit-builder grid lighting; grid nearly vanishes after removal
+
+- **Reported:** 2026-12-01
+- **Symptoms:** If a Viewport In module is in the circuit builder, the workspace background grid lighting changes. After the Viewport In module is removed, the grid basically disappears.
+- **Notes:** The circuit-builder background grid changes brightness while a Viewport In module exists, and after that module is deleted the grid nearly vanishes. Likely suspects are shared WebGL state that Viewport In changes and does not restore (blend func, framebuffer binding, viewport/scissor, a program uniform such as brightness/exposure/alpha, colour mask), a global lighting or room-dimmer value it sets, or a teardown path that leaves a value at 0. The grid should look the same with or without Viewport In, and be fully restored after removal.
+
 ### Sturmian Grid lines disappear and gridlines go missing depending on zoom
 
 - **Reported:** 2026-12-01
