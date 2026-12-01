@@ -729,6 +729,12 @@ const nodeGraphTraceDisplayActiveControlsByType = Object.freeze({
     toggles: Object.freeze([]),
     choices: Object.freeze([]),
   }),
+  brightnessContrastFace: Object.freeze({
+    fields: Object.freeze([]),
+    colors: Object.freeze([]),
+    toggles: Object.freeze([]),
+    choices: Object.freeze([]),
+  }),
   bloomGlowFace: Object.freeze({
     fields: Object.freeze([]),
     colors: Object.freeze([]),
@@ -3234,6 +3240,7 @@ const nodeGraphDisplaySettingsFormTypeTitles = Object.freeze({
   analogDistortionFace: "Analog Distortion",
   kaleidoscopeFace: "Kaleidoscope",
   chromaColorFace: "Chroma Color",
+  brightnessContrastFace: "Brightness Contrast",
   bloomGlowFace: "Bloom & Glow",
   videoFeedbackFace: "Spectrum Circle",
   rgbFractalFace: "Soft Fractal",

@@ -559,6 +559,8 @@ function drawNodeGraphModuleScopes(options = {}) {
     || it?.slot?.type === "kaleidoscope"
     || nodeGraphModuleDisplayRendererForSlot(it?.slot) === "chromaColorFace"
     || it?.slot?.type === "chromaColor"
+    || nodeGraphModuleDisplayRendererForSlot(it?.slot) === "brightnessContrastFace"
+    || it?.slot?.type === "brightnessContrast"
     || nodeGraphModuleDisplayRendererForSlot(it?.slot) === "bloomGlowFace"
     || it?.slot?.type === "bloomGlow",
   );

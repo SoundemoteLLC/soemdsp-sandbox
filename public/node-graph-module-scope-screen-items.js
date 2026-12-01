@@ -543,6 +543,17 @@ function nodeGraphModuleScopeScreenItems(workspace, canvas, pixelRatio) {
             }, pixelRatio);
           }
         } else if (
+          nodeGraphModuleDisplayRendererForSlot(slot) === "brightnessContrastFace"
+          || slot?.type === "brightnessContrast"
+        ) {
+          if (typeof drawNodeGraphBrightnessContrastFaceItem === "function") {
+            drawNodeGraphBrightnessContrastFaceItem(null, {
+              buffer: null,
+              screenElement: slot.scopeElement,
+              slot,
+            }, pixelRatio);
+          }
+        } else if (
           nodeGraphModuleDisplayRendererForSlot(slot) === "bloomGlowFace"
           || slot?.type === "bloomGlow"
         ) {

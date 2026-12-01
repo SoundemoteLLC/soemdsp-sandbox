@@ -358,6 +358,7 @@ const NODE_GRAPH_EFFICIENT_PRODUCT_OBSERVER_TYPES = Object.freeze([
   "analogDistortion",
   "kaleidoscope",
   "chromaColor",
+  "brightnessContrast",
   "bloomGlow",
   "screenBend",
   "videoDelay",

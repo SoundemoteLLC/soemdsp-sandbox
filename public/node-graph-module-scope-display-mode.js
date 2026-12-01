@@ -264,6 +264,7 @@ function nodeGraphModuleDisplayTypeHasLocalSettings(displayType) {
     "analogDistortionFace",
     "kaleidoscopeFace",
     "chromaColorFace",
+    "brightnessContrastFace",
     "bloomGlowFace",
     "keyboardFace",
     // Pitch Quantizer: enabled / playing / natural / sharp colors.

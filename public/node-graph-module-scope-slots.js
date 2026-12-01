@@ -439,6 +439,7 @@ function nodeGraphModuleScopeHasModelDisplay() {
       renderer === "analogDistortionFace" ||
       renderer === "kaleidoscopeFace" ||
       renderer === "chromaColorFace" ||
+      renderer === "brightnessContrastFace" ||
       renderer === "bloomGlowFace" ||
       nodeGraphModuleScopeIsOscillatorType(slot.type) ||
       (["waterfall", "dotOscilloscope", "valueOscilloscope", "lineBurnOscilloscope", "scope1dTrace", "led"].includes(slot.type) &&
