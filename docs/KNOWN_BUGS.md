@@ -7,7 +7,7 @@ This is the shared list of bugs Argi has reported, kept here for every bot and h
 ### Wire drop target flickers on the outer half of a collapsed IO circle — FIXED
 
 - **Reported:** 2026-11-29, by Argi
-- **Fixed:** 2026-12-01 (hash recorded below). Collapsed IO is the View A pill. Its real jacks and labels are skipped by the GL hit test, and the circle's outer half sits past the module wall with no plate, label or DOM jack under it, so only the inner half resolved. The pill is now one drop target across its whole disk (`nodeGraphGlHitPill`, same square as a jack): `patchPointTargetFromPoint` lands it on the side's first jack, ahead of parameter rows and the empty workspace, and the GL hover element resolves it too. Mid cable, row chrome under the pointer no longer clears the hover verdict before the proximity pass.
+- **Fixed:** 2026-12-01, `aff6daa8`. Collapsed IO is the View A pill. Its real jacks and labels are skipped by the GL hit test, and the circle's outer half sits past the module wall with no plate, label or DOM jack under it, so only the inner half resolved. The pill is now one drop target across its whole disk (`nodeGraphGlHitPill`, same square as a jack): `patchPointTargetFromPoint` lands it on the side's first jack, ahead of parameter rows and the empty workspace, and the GL hover element resolves it too. Mid cable, row chrome under the pointer no longer clears the hover verdict before the proximity pass.
 - **Verification:** `scripts/test_pill_drop_target.mjs` (both halves hit, wrong-side source misses, covered pill misses, hover not cleared mid cable). No browser run: eyes-on check by Argi.
 - **Symptoms:** When dragging a wire onto a collapsed IO, the drop target (hover/snap) appears and disappears if the pointer is over the part of the IO circle that sticks out past the module edge. The inner part (the inlet/outlet plus its label, inside the module) works fine.
 - **Notes:** Looks like two hitboxes: one inside the module (port plus label) and one for the outer half of the circle. The outer half probably fails or alternates with the module-body hit test, so the target toggles every move. The port hit area should cover the whole visible circle, including the part outside the module, and win over the empty workspace. Check the port hit test in `node-graph-wires.js` / `node-graph-gl-graph.js` for collapsed-IO geometry.
@@ -21,13 +21,15 @@ This is the shared list of bugs Argi has reported, kept here for every bot and h
 ### Output module Waterfall draws the zero line during silence (regression) — FIXED
 
 - **Reported:** 2026-11-27, by Argi
-- **Fixed:** 2026-12-01, `7461981b`. The waveform stroke added later (`waveYs`) never got the silence rule the bars already had, so it drew the 0 line for quiet audio. A column whose raw extent is at or below Planck now draws no stroke, using the shared `nodeGraphPlanck()` via `nodeGraphWaterfallExtentIsSilent`.
+- **Fixed:** 2026-12-01, `aff6daa8` (first committed as `7461981b`, since squashed). The waveform stroke added later (`waveYs`) never got the silence rule the bars already had, so it drew the 0 line for quiet audio. A column whose raw extent is at or below Planck now draws no stroke, using the shared `nodeGraphPlanck()` via `nodeGraphWaterfallExtentIsSilent`.
 - **Verification:** `scripts/test_waterfall_silence_stroke.mjs` (silent levels draw nothing, just above Planck still draws, both stroke inks).
 - **Symptoms:** The Waterfall display on the Output module draws its "0 line" when the audio is below the silence threshold. It should stay blank.
 
-### Sturmian grid draws uneven stroke widths
+### Sturmian grid draws uneven stroke widths — FIXED
 
 - **Reported:** 2026-11-27, by Argi
+- **Fixed:** 2026-12-01, `1b57e918`. The cells were already whole-pixel with an integer centered margin (the layout never stretched). The cause was the face texture size: it was `round(css x zoom)` but the GL graph snaps the quad to `round(css x zoom x device scale)` device pixels, so at any devicePixelRatio above 1 the nearest-neighbour copy duplicated or dropped texel rows and the 1 px gutters came out 1 or 2 px. `sturmianScreenSize` now sizes a workspace plate in device pixels (`nodeGraphGlGraphSharpenScale()`), so texture and quad are 1:1.
+- **Verification:** `scripts/test_sturmian_device_pixel_texture.mjs` (texture size equals the compositor snap size at devicePixelRatio 1 to 2 and fractional zooms; fails on the old code). Headless Chrome at devicePixelRatio 1.25: vertical gutters were 1 px / 2 px in a 868 : 281 mix, now 1 px only. Eyes-on check by Argi still wanted.
 - **Symptoms:** At a fixed zoom the Sturmian grid sometimes draws 2-pixel horizontal black strokes and 1-pixel vertical strokes, unevenly and intermittently.
 - **Notes:** Argi's likely fix: let the grid fit itself to whole-pixel cell sizes instead of stretching to fill the display exactly. The outermost edges can be uneven (leftover margin) if needed. Stretching to fill forces fractional cell sizes, so strokes land on half pixels and round to 1 or 2 px.
 
