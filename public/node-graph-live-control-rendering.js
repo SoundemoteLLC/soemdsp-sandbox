@@ -796,10 +796,6 @@ function nodeGraphTransportHandleAction(action, button) {
   }
 }
 
-// One-shot click delay so a left double-click can toggle keep-playing-when-unfocused
-// (same as Ctrl+Space / Ctrl+click) without also firing Play. Not a poll.
-let nodeGraphTransportPlayClickTimer = null;
-
 function bindNodeGraphTransportButtons() {
   bindNodeGraphLiveVolumeControls();
   // Mark under-construction actions; clicks use document delegation below so
@@ -838,27 +834,18 @@ function bindNodeGraphTransportButtons() {
       }
       event.preventDefault();
       if (action === "play" && (event.ctrlKey || event.metaKey)) {
-        if (nodeGraphTransportPlayClickTimer) {
-          window.clearTimeout(nodeGraphTransportPlayClickTimer);
-          nodeGraphTransportPlayClickTimer = null;
-        }
         if (typeof nodeGraphLiveToggleKeepPlayingWhenUnfocused === "function") {
           nodeGraphLiveToggleKeepPlayingWhenUnfocused();
         }
         return;
       }
       if (action === "play") {
-        // detail >= 2 is the second click of a double-click; lock is handled on dblclick.
+        // Second click of a double-click must not toggle play back off.
+        // The left-button dblclick handler below adds the lock.
         if (event.detail >= 2) {
           return;
         }
-        if (nodeGraphTransportPlayClickTimer) {
-          window.clearTimeout(nodeGraphTransportPlayClickTimer);
-        }
-        nodeGraphTransportPlayClickTimer = window.setTimeout(() => {
-          nodeGraphTransportPlayClickTimer = null;
-          nodeGraphTransportHandleAction(action, button);
-        }, 280);
+        nodeGraphTransportHandleAction(action, button);
         return;
       }
       nodeGraphTransportHandleAction(action, button);
@@ -881,10 +868,6 @@ function bindNodeGraphTransportButtons() {
         return;
       }
       event.preventDefault();
-      if (nodeGraphTransportPlayClickTimer) {
-        window.clearTimeout(nodeGraphTransportPlayClickTimer);
-        nodeGraphTransportPlayClickTimer = null;
-      }
       if (typeof nodeGraphLiveToggleKeepPlayingWhenUnfocused === "function") {
         nodeGraphLiveToggleKeepPlayingWhenUnfocused();
       }
