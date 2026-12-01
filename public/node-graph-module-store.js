@@ -1148,7 +1148,7 @@ const nodeGraphModuleStoreCatalog = Object.freeze({
   },
   spectralReverb: {
     category: "spectral", label: "Spectral Reverb",
-    description: "Native STFT reverb with no feedback delay network: each band's energy builds up and decays on its own (Decay, with Damping shortening the highs inside the decay) and comes back as a diffuse wash (noisy bands get fresh random phase; a steady tone keeps a smooth coherent phase, and Motion brings a warble back at a rate in Hz). Hold, Pre-Delay, Build (swell), Width and Motion. Processing delay follows FFT Size; CPU does not grow with Decay.",
+    description: "Native STFT reverb with no feedback delay network: each band's energy builds up and decays on its own (Decay, with Damping shortening the highs inside the decay) and comes back as a diffuse wash (every band keeps a continuously evolving phase that Motion drifts at a set rate in Hz, so tones and noise warble alike at any FFT Size; Motion 0 is smooth for tones but rings metallic on noise, about 20 Hz is a wash, the top of the range is the random-phase wash). Hold, Pre-Delay, Build (swell), Width and Motion. Processing delay follows FFT Size; CPU does not grow with Decay.",
     notes: ["spectral", "STFT", "reverb", "tail", "diffuse", "hold", "ambient", "native"],
   },
   spectralBlur: {

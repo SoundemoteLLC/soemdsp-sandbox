@@ -8880,14 +8880,14 @@ const nodeGraphModuleDefinitions = (
         "key": "motionHz",
         "label": "Motion",
         "kind": "frequency",
-        "defaultValue": "0",
+        "defaultValue": "20",
         "min": "0",
-        "mid": "10",
+        "mid": "20",
         "max": "200",
         "step": "any",
         "unit": "Hz",
         "nonlinearSlider": true,
-        "tooltip": "How fast a steady tone's tail wobbles. At 0 a held note rings as one smooth, steady tone. Raised, each tonal band drifts in frequency by up to this many Hz around the tone, so neighbouring bands beat against each other and the tail shimmers and warbles at about that rate, whatever the FFT Size. Noisy sound is already fully diffuse and does not change."
+        "tooltip": "How fast the tail wobbles. Every band of the tail drifts in frequency by up to this many Hz around where it sits, the drift redrawn at random about this many times a second, so tones and noise alike shimmer and warble at about that rate, whatever the FFT Size (larger sizes top out lower, as their bands are narrower). At 0 the tail is phase-continuous: a held tone rings smooth and steady, but noise rings metallic, repeating every FFT Size. From about 20 Hz the repeat dissolves into a wash; at the top the phase is random every frame, the wash of a random-phase reverb."
       },
       {
         "key": "mix",

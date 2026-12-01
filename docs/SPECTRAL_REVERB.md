@@ -20,37 +20,47 @@ Damping lives inside the decay, not after it: `m(f) = 1 - Damping x f^2 / (f^2 +
 fc^2)` (floor 2%), fc = Damping Frequency. The highs' decay times are shorter,
 so the tail darkens as it rings (air-absorption shape).
 
-## Phase: noise is random, a tone is coherent (version 2)
+## Phase: every bin evolves continuously, Motion drifts it (version 3)
 
 Version 1 gave every bin a fresh random phase every frame. For noise that is the
-smooth, grainless wash. For a steady tone it is not: the tone sits in about three
-bins, and three independent random phases make narrowband noise whose envelope is
-Rayleigh-distributed (modulation index about 0.49) and fluctuates at about the bin
-spacing, so the warble's speed followed FFT Size (median modulation frequency
-44.7 / 22.9 / 13.4 / 6.6 Hz at 1024 / 2048 / 4096 / 8192).
+smooth, grainless wash. For a steady tone it is a warble: the tone sits in about
+three bins, and three independent random phases make narrowband noise whose
+envelope is Rayleigh-distributed (modulation index about 0.49) and fluctuates at
+about the bin spacing, so the warble's speed followed FFT Size (median modulation
+frequency 44.7 / 22.9 / 13.4 / 6.6 Hz at 1024 / 2048 / 4096 / 8192). Version 2
+removed it for tones only, by detecting tonal bins; a tone and noise then
+sounded different, and the warble came and went with the detector.
 
-Version 2 tells the two apart per bin and channel pair:
+Version 3 has no detector. Every bin, tone or noise, is treated the same:
 
-- Tone detector: the input power per bin is averaged over 12 windows (with its
-  square); a steady sinusoid keeps its power (squared variation near 0), noise
-  fluctuates by its own mean (variation 1). Below 0.1 the bin is a tone, above 0.5
-  noise, in between a mix. (A detector on the phase advance alone fails: with
-  4x overlap successive frames of noise agree in phase for about a window.)
 - Tracked phase: `psi` advances by the bin-centre advance (`k / Overlap` turns per
-  frame) plus the average deviation of the input's phase advance (the tone's
-  true frequency), and is pulled to the input's phase by the input's share of the
-  tail's energy, so the bins of a tone's main lobe stay aligned (the Hann lobe
-  is `psi + pi k`) and resynthesise one steady sinusoid.
-- Noise bins add a random phase redrawn every frame (as in version 1) that
-  shrinks to nothing as the bin turns tonal. Right = Left + Width x an offset
-  redrawn with it.
+  frame) plus the average deviation of the input's phase advance, and is pulled
+  to the input's phase by the input's share of the tail's energy (so the bins of
+  a tone's main lobe stay aligned and resynthesise one steady sinusoid, and a
+  decayed tail is left to run on its own).
+- Drift (Motion): each bin's `detune` advances by a random frequency offset
+  `drift` in [-1, 1] times Motion x hop time turns per frame. `drift` is redrawn
+  with probability min(1, Motion x hop time) per frame, i.e. about Motion times a
+  second. The output phase is `psi + detune` (Right adds Width x a fixed offset
+  per bin). From Motion = frame rate / 2 (47 Hz at 2048 and 4x) the phase
+  increments are uniform: a fresh random phase every frame, the original wash.
 - Level: frames with the same phase advance add as amplitude, random ones as
-  power; `coherentGain` (built per FFT Size / Overlap) corrects the magnitude so
-  a tonal tail has the level of a noisy one (within about 1 dB).
-- Motion (Hz, default 0): every tonal band drifts in frequency by up to +-Motion
-  around the tone, the amount redrawn Motion times a second. Neighbouring bands
-  then beat at a rate set by Motion, not by the bin spacing. 0 = steady.
+  power. `levelGain` (from a table over the drift span, built per FFT Size /
+  Overlap) is calibrated for noise-like bins, so the tail keeps Decay 1 s =
+  0 dB at every Motion. There is no per-bin level correction.
 
+The warble is then the same for a tone and for noise, and (up to about 20 Hz)
+does not follow FFT Size. Where it differs is that the tone's lobe bins are
+narrow in frequency: the modulation rate of a tone cannot exceed the width of its
+spectral lobe (a few bins), so above about 20 Hz the larger FFT Sizes saturate
+(5 .. 7 Hz at 8192).
+
+Motion 0 is fully phase-continuous: a tone's tail is perfectly smooth, but the
+tail of noise rings metallic, repeating at the window length (autocorrelation
+0.67 .. 0.85 at 1024 .. 8192) because each bin keeps one fixed phase relation to
+its neighbours. Motion decorrelates it: the ringing is below 0.06 from Motion
+30 Hz at every size, from 20 Hz at 2048 and above (10 Hz at 4096, 5 Hz at 8192;
+at 1024 20 Hz still leaves 0.27). Default Motion 20 Hz.
 The wet path waits half a window (Overlap / 2 hops) on top of Pre-Delay: a
 random-phase frame spreads its energy over the whole window, so without it the
 tail would start half a window before the dry. Pre-Delay 0 = the tail swells up
@@ -89,7 +99,7 @@ input. Latency is the FFT Size (one window), reported for delay compensation.
 | Pre-Delay | 0 .. 300 ms | 20 ms | whole hops |
 | Build | 0 .. 2000 ms | 60 ms | swell, energy kept |
 | Width | 0 .. 100% | 100% | L/R phase decorrelation |
-| Motion | 0 .. 200 Hz | 0 Hz | tone tail drift: 0 steady, higher a warble at that rate |
+| Motion | 0 .. 200 Hz | 20 Hz | phase drift rate: 0 = phase-continuous (smooth tones, metallic noise), about 20 Hz a wash, 200 = random phase every frame |
 | Mix | 0 .. 100% | 40% | dry delayed by FFT Size |
 
 Face: FFT Size / Overlap row, Hold button, then two controls per row.
@@ -97,24 +107,26 @@ Display: the shared WebGL spectral style face (Mini Waterfall default).
 
 ## Measured (scripts/test_spectral_reverb.mjs, 48 kHz)
 
-- Steady white noise at Decay 1 s: 0.00 dB (1024/4x, 2048/2x/4x/8x, 4096/4x, 8192/16x).
-- Decay 1 / 4 / 12 s: measured T60 1.00 / 4.02 / 12.18 s (200-800 Hz), 0.99 / 4.00 / 12.03 s (8-12 kHz), Damping 0.
-- Decay 4 s, Damping Frequency 2500: Damping 30% -> 10 kHz T60 2.88 s (tilt -6.3 dB after 1 s, -14.4 after 2 s);
-  60% -> 1.75 s (-19.8 / -37.4 dB); 100% -> about 0.3 s (highs gone within a second). Lows stay about 3.9 s.
-- Hold: -0.04 dB over 5 s; fed noise for 20 s, +0.12 dB over the last 5 s (settling to the 60 s ceiling).
-- Pre-Delay 0 / 50 / 200 ms: onset 42 / 91 / 242 ms after the input (latency 42.7 ms at 2048).
-- Build 500 ms: energy centre +494 ms, energy within 0.3 dB.
-- Width 0 / 50 / 100%: L/R correlation 1.00 / 0.64 / 0.00 (mono source).
-- Warble of a steady 1 kHz tone (envelope modulation index = std / mean; median = the frequency below which half the modulation power lies),
-  version 1 -> version 2 at Motion 0:
-  1024/4x 0.49 -> 0.000 (median 44.7 Hz), 2048/4x 0.49 -> 0.001 (22.9 Hz), 4096/4x 0.48 -> 0.003 (13.4 Hz), 8192/4x 0.49 -> 0.008 (6.6 Hz),
-  2048/8x 0.49 -> 0.001 (21.2 Hz). Motion 8: index 0.33 .. 0.44, median 2.2 .. 5.1 Hz at every size (a 2.3x spread, against 6.8x before).
-  Motion 2 / 30: median 1.2 / 19 Hz. Motion 200 is the random wash again (index 0.44 .. 0.49).
-- Steady noise tail: no periodicity (largest autocorrelation 0.007 .. 0.010 over lags of 2 .. 300 ms, as in version 1); tonal tail level within
-  1.2 dB of the noisy one (Decay 4 s: +6.0 dB expected).
-- CPU (one core, JS per-sample calls included): 4.3% at 2048/4x, 4.5% 4096/4x, 7.0% 2048/8x, 5.1% 16384/4x, 10.6% 512/16x (version 1: 2.6 / 2.6 / 4.3 / 3.1 / 6.9).
-- Memory: 10.9 MB per instance from the memory pool (two cores; the pre-delay history is 8.9 MB of it), fixed: it does not grow with Decay.
-
+- Steady white noise at Decay 1 s (at the default Motion 20): -0.08 / -0.08 / -0.01 / 0.03 / -0.10 / 0.45 dB (1024/4x, 2048/4x, 2048/8x, 4096/4x, 2048/2x, 8192/16x).
+- Decay 1 / 4 / 12 s: measured T60 0.97 / 4.05 / 12.1 s (200-800 Hz), 1.00 / 3.96 / 12.04 s (8-12 kHz), Damping 0.
+- Decay 4 s, Damping Frequency 2500: Damping 30% -> 10 kHz T60 2.86 s; 60% -> 1.75 s (tilt -19 dB after 1 s, -38 after 2 s);
+  100% -> about 0.3 s (highs gone within a second). Lows stay about 3.9 s.
+- Hold: -0.01 dB over 5 s; fed noise for 20 s, +0.13 dB over the last 5 s (settling to the 60 s ceiling).
+- Pre-Delay 0 / 50 / 200 ms: onset 43 / 99 / 245 ms after the input (latency 42.7 ms at 2048).
+- Build 500 ms: energy centre +490 ms, energy within 0.1 dB.
+- Width 0 / 50 / 100%: L/R correlation 1.00 / 0.63 / -0.02 (mono source).
+- Warble, a steady 1 kHz tone (envelope modulation index = std / mean; median = the frequency below which half the modulation power
+  lies) and steady noise (700 .. 1400 Hz band), the same Motion at 1024 / 2048 / 4096 / 8192 (all 4x):
+  - Motion 0: tone index 0.000 .. 0.001 (smooth); noise rings, autocorrelation 0.85 / 0.82 / 0.78 / 0.67.
+  - Motion 5: tone median 3.4 / 4.2 / 3.9 / 2.2 Hz; noise ringing 0.78 / 0.63 / 0.25 / 0.02.
+  - Motion 20: tone index 0.45 / 0.42 / 0.47 / 0.48, median 10.3 / 9.3 / 7.6 / 6.8 Hz (1.5x spread, against 6.8x in version 1);
+    noise index 0.45 / 0.45 / 0.46 / 0.47 (band modulation about 150 Hz, as the random wash), ringing 0.27 / 0.03 / 0.01 / 0.01.
+  - Motion 30: tone median 18 / 16 / 9.8 / 5.1 Hz, noise ringing 0.03 / 0.01 / 0.01 / 0.01.
+  - Motion 200: tone index 0.46 .. 0.53, noise index 0.45 .. 0.47, no ringing: the random wash.
+- Tail level at Decay 4 s (+6.0 dB expected): noise 5.8 .. 5.9 dB at 1024 / 2048, 5.6 at 4096, 4.2 at 8192 (Motion 20); a tone 4.4 .. 5.9 dB
+  at Motion 20 and 6.9 .. 7.7 dB at Motion 0 (a tone's aligned bins add up more than noise does, so at Motion 0 it is about 1.5 dB louder).
+- CPU (one core, JS per-sample calls included): 3.5% at 2048/4x, 3.6% 4096/4x, 6.0% 2048/8x, 3.8% 16384/4x, 10.0% 512/16x (version 2: 4.3 / 4.5 / 7.0 / 5.1 / 10.6; version 1: 2.6 / 2.6 / 4.3 / 3.1 / 6.9).
+- Memory: 10.4 MB per instance from the memory pool (two cores; the pre-delay history is 8.9 MB of it), fixed: it does not grow with Decay.
 Graph: scripts/test_spectral_chain_engine.mjs (head publishes, member joins with
 one latency, bypassed member passes frames, other Overlap runs).
 Browser: scripts/test_spectral_reverb_browser.mjs (spawn, native audio, UI

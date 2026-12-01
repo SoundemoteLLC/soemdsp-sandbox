@@ -56,7 +56,7 @@ NodeLiveAudioProcessor.prototype.processNativeGraphQuantum=function(...args) {
   const first=await page.evaluate(()=>window.testReverb);
   assert.ok(Math.abs(first.low-3.91)<.05&&Math.abs(first.high-1.74)<.05,'defaults reach the engine: '+JSON.stringify(first));
   assert.equal(first.latency,2048);
-  assert.equal(first.motion,0,'Motion defaults to 0: a steady tone rings steadily');
+  assert.equal(first.motion,20,'Motion defaults to 20 Hz: a warble that is the same for tones and noise');
   const set=(key,value)=>page.evaluate(({id,key,value})=>updateNodeSliderCurrentValue(nodeGraphSliderForParameter(id,key),String(value)),{id:ids.reverb,key,value});
   await set('decaySeconds',10); await set('damping',0);
   await page.waitForFunction(()=>Math.abs(window.testReverb?.low-10)<.01&&Math.abs(window.testReverb?.high-10)<.01,null,{timeout:15000});
