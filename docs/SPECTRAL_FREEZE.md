@@ -18,7 +18,7 @@ Module Browser: Spectral; native type 273, `spectral_freeze` version 2.
 5. Click Recapture, or send its input a trigger (any rise of its level), to replace the held
    spectrum while held. Requests latch until an available analysis boundary.
    Requests arriving during a transition coalesce into the next capture.
-   Recapture Rate, while held, requests a capture on that same path at a
+   Snapshot Rate, while held, requests a capture on that same path at a
    steady Hz rate (0 is off). The timer restarts when a hold begins.
 
 Capture waits for a complete initial selected-size analysis window, then uses the
@@ -43,15 +43,18 @@ in either held mode, 0 when not held or before capture. Recapture while Live
 - Capture Blend: milliseconds, default 20. A new capture or remapped spectrum
   warms its preallocated second core, then smoothstep-crossfades over this time.
   Zero permits an abrupt handoff after warming.
-- Refresh Rate: Hz, default 0 (off). A gradual blend of the frozen sound toward
-  the live input; it does not take a new snapshot. 1 Hz eases about two-thirds of
-  the way toward the live sound in one second. Silent input eventually fades the
-  held sound. For hard periodic snapshots, use Recapture Rate.
-- Recapture Rate: Hz, default 0 (off), 0 to 20. While held (Frozen or Decay),
-  automatically requests a new capture this many times per second, the same as
-  pressing Recapture. The timer restarts when a hold begins. Requests wait for
-  the next FFT capture boundary and crossfade with Capture Blend; requests that
+- Snapshot Rate: Hz, default 0 (off), 0 to 20. While held (Frozen or Decay),
+  jumps to a fresh capture this many times per second, the same as pressing
+  Recapture. The timer restarts when a hold begins. Requests wait for the next
+  FFT capture boundary and are crossfaded by Capture Blend; requests that
   arrive during a blend combine into the next capture.
+- Follow: 0-100% amount, default 0%. How strongly the held spectrum continuously
+  glides toward the live input; it does not take a new snapshot. 0% holds the
+  capture unchanged; 100% is near-live. The slider maps through a cubic taper
+  onto the existing exponential blend rate (1-exp(-dt*Hz)): 40% is 10.24 Hz
+  (about 100 ms to two-thirds), 50% is 20 Hz (about 50 ms), 100% is 160 Hz
+  (each hop almost replaces the held spectrum). Silent input eventually fades
+  the held sound. For hard periodic snapshots, use Snapshot Rate.
 - Decay: T60 in seconds (time for held magnitudes to fall 60 dB), 0.05 to 60,
   default 4, nonlinear time slider. Used only in Decay mode; 0 no longer means
   infinite (Frozen is the infinite hold). Values below 0.05 are clamped to 0.05.
@@ -90,7 +93,7 @@ Invalid/non-finite signal state resets only this module. Held becomes zero.
   and local non-finite recovery. All six sizes retain correct dry latency;
   held-tone pitch survives remapping, counted Recapture requests reach DSP,
   Capture Blend bounds the DC transition slope, Refresh follows live power,
-  Recapture Rate fires hard captures at the requested times (and coalesces when
+  Snapshot Rate fires hard captures at the requested times (and coalesces when
   faster than the achievable capture rate). Additional checks: monotonic decay
   at the 0.05 s T60 minimum, smooth Frozen↔Decay switching with no recapture,
   Live+high-gate holds as Frozen (Decay slider ignored), and Decay's face

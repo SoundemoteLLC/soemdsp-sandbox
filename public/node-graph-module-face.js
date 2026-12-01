@@ -1129,7 +1129,7 @@ function nodeGraphModuleFaceIsBinaryToggleCell(wd, input) {
  *  lit after the first click. Same press events as the Momentary module:
  *  pointerdown increments and lights; pointerup / pointercancel /
  *  lostpointercapture unlights. Events only — no timers or rAF loops.
- *  Wired Recapture / Recapture Rate do not increment this param and have no
+ *  Wired Recapture / Snapshot Rate do not increment this param and have no
  *  existing engine→UI capture event (Held is a 0/1 hold flag; capture_count is wasm-only).
  */
 const nodeGraphModuleFaceIncrementPressed = new WeakSet();
@@ -1745,7 +1745,7 @@ const NODE_GRAPH_FACE_INACTIVE_PARAMS = Object.freeze({
     voices: { anyOf: [{ when: "depth", values: [0] }] },
   }),
   spectralFreeze: Object.freeze({
-    // Decay only applies in Decay mode. Other held controls (Recapture, Recapture Rate, Refresh Rate,
+    // Decay only applies in Decay mode. Other held controls (Recapture, Snapshot Rate, Follow,
     // Capture Blend, Diffusion, Stereo Spread) still work when a wired Freeze gate holds with the
     // button on Live (Live + high gate = Frozen), so they are not marked inactive for Live.
     decaySeconds: { anyOf: [{ when: "freeze", values: [0, 1] }] },

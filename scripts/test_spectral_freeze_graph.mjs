@@ -13,8 +13,9 @@ for (const wiredGate of [false, true]) for (const fftSize of [512, 4096, 16384])
   }
   if (wiredGate) x.soemdsp_graph_connect(g, 1, 10, 2, 24);
   x.soemdsp_graph_connect(g, 1, 3, 2, 19);
+  const follow = 0.5, refreshHz = x.soemdsp_spectral_freeze_follow_to_refresh_hz(follow);
   const params = [[21, wiredGate ? 0 : 1], [52, 0], [42, 0], [1, 1], [40, 1],
-    [22, fftSize], [55, 50], [31, 0.5], [11, 0]];
+    [22, fftSize], [55, 50], [31, follow], [11, 0]];
   for (const [id, value] of params) x.soemdsp_graph_set_param(g, 2, id, value);
   x.soemdsp_graph_snap_controls(g); assert.equal(x.soemdsp_graph_compile(g), 0);
   const buffer = (id, p) => new Float64Array(x.memory.buffer, x.soemdsp_graph_node_port_ptr(g, id, p), N);
@@ -35,7 +36,7 @@ for (const wiredGate of [false, true]) for (const fftSize of [512, 4096, 16384])
     x.soemdsp_graph_process_block(g, N);
     const out = [buffer(2, 1).slice(), buffer(2, 2).slice(), buffer(2, 10).slice()];
     for (let i = 0; i < N; ++i) {
-      x.soemdsp_spectral_freeze_configure(ref, fftSize, 50, 0.5, count, 0);
+      x.soemdsp_spectral_freeze_configure(ref, fftSize, 50, refreshHz, count, 0);
       const l = x.soemdsp_spectral_freeze_sample(ref, inputs[0][i], inputs[1][i],
         wiredGate ? inputs[3][i] : 1, inputs[2][i], 0, 0, 1, 1, sr);
       const r = x.soemdsp_spectral_freeze_right(ref), held = x.soemdsp_spectral_freeze_held(ref);

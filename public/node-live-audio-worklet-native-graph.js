@@ -761,8 +761,8 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphParamId = function mapNativeGraph
     if (k === "fftSize") return P.NATIVE_GRAPH_PARAM_STAGES;
     if (k === "hopMode") return P.NATIVE_GRAPH_PARAM_OVERSAMPLE;
     if (k === "captureBlendMs") return P.NATIVE_GRAPH_PARAM_OFFSET_MS;
-    if (k === "refreshHz") return P.NATIVE_GRAPH_PARAM_WIDTH;
-    if (k === "recaptureHz") return P.NATIVE_GRAPH_PARAM_LFO_RATE;
+    if (k === "follow") return P.NATIVE_GRAPH_PARAM_WIDTH;
+    if (k === "snapshotHz") return P.NATIVE_GRAPH_PARAM_LFO_RATE;
     if (k === "recapture") return P.NATIVE_GRAPH_PARAM_WAVEFORM;
     if (k === "freeze") return P.NATIVE_GRAPH_PARAM_MODE;
     if (k === "decaySeconds") return P.NATIVE_GRAPH_PARAM_TIME_NUMERATOR;
@@ -6462,8 +6462,8 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       push("fftSize", P.NATIVE_GRAPH_PARAM_STAGES, disc("fftSize", 4096));
       push("hopMode", P.NATIVE_GRAPH_PARAM_OVERSAMPLE, disc("hopMode", 4));
       push("captureBlendMs", P.NATIVE_GRAPH_PARAM_OFFSET_MS, cont("captureBlendMs", 20));
-      push("refreshHz", P.NATIVE_GRAPH_PARAM_WIDTH, cont("refreshHz", 0));
-      push("recaptureHz", P.NATIVE_GRAPH_PARAM_LFO_RATE, cont("recaptureHz", 0));
+      push("follow", P.NATIVE_GRAPH_PARAM_WIDTH, cont("follow", 0));
+      push("snapshotHz", P.NATIVE_GRAPH_PARAM_LFO_RATE, cont("snapshotHz", 0));
       push("recapture", P.NATIVE_GRAPH_PARAM_WAVEFORM, disc("recapture", 0));
       push("freeze", P.NATIVE_GRAPH_PARAM_MODE, disc("freeze", 0));
       push("decaySeconds", P.NATIVE_GRAPH_PARAM_TIME_NUMERATOR, cont("decaySeconds", 0));

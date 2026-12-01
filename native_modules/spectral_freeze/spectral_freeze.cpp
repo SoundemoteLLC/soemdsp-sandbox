@@ -90,21 +90,19 @@ const char metadata[] = R"json({
       "tooltip": "Crossfade duration between warmed held states after recapture or an FFT-size edit. Zero switches directly after warm-up. Does not smooth or compress the held sound itself. Rapid requests queue the latest capture."
     },
     {
-      "key": "refreshHz",
-      "label": "Refresh Rate",
-      "kind": "frequency",
+      "key": "follow",
+      "label": "Follow",
       "defaultValue": "0",
       "min": "0",
-      "mid": "1",
-      "max": "20",
+      "mid": "0.5",
+      "max": "1",
       "step": "any",
-      "unit": "Hz",
-      "nonlinearSlider": true,
-      "tooltip": "Gradually blends the frozen sound toward the live input; it does not take a new snapshot. 0 holds the capture unchanged. 1 Hz means it eases about two-thirds of the way toward the live sound in one second. For hard periodic snapshots, use Recapture Rate."
+      "unit": "%",
+      "tooltip": "How strongly the held spectrum continuously glides toward the live input; it does not take a new snapshot. 0% holds the capture unchanged. 100% is near-live. Mid settings give a short fade into the current sound. For hard periodic snapshots, use Snapshot Rate."
     },
     {
-      "key": "recaptureHz",
-      "label": "Recapture Rate",
+      "key": "snapshotHz",
+      "label": "Snapshot Rate",
       "kind": "frequency",
       "defaultValue": "0",
       "min": "0",
@@ -113,7 +111,7 @@ const char metadata[] = R"json({
       "step": "any",
       "unit": "Hz",
       "nonlinearSlider": true,
-      "tooltip": "While held (Frozen or Decay), automatically requests a new capture this many times per second, the same as pressing Recapture. 0 is off. The timer restarts when a hold begins. Each request waits for the next FFT capture boundary and crossfades with Capture Blend; requests that arrive during a blend combine into the next capture."
+      "tooltip": "While held (Frozen or Decay), jumps to a fresh capture this many times per second, the same as pressing Recapture. Each snapshot waits for the next FFT capture boundary and is crossfaded by Capture Blend. 0 is off. The timer restarts when a hold begins. Requests that arrive during a blend combine into the next capture."
     },
     {
       "key": "decaySeconds",
@@ -180,9 +178,12 @@ extern "C" double soemdsp_spectral_freeze_sample(int h, double l, double r, doub
 extern "C" double soemdsp_spectral_freeze_right(int h) { auto* s = get(h); return s ? s->right : 0; }
 extern "C" double soemdsp_spectral_freeze_held(int h) { auto* s = get(h); return s ? s->held : 0; }
 extern "C" int soemdsp_spectral_freeze_latency() { return 4096; }
-extern "C" int soemdsp_spectral_freeze_version() { return 6; }
+extern "C" int soemdsp_spectral_freeze_version() { return 7; }
 extern "C" const char* soemdsp_spectral_freeze_metadata_json() { return metadata; }
 extern "C" int soemdsp_spectral_freeze_metadata_json_size() { return sizeof(metadata) - 1; }
+extern "C" double soemdsp_spectral_freeze_follow_to_refresh_hz(double follow) {
+  return soemdsp_spectral_freeze::follow_to_refresh_hz(follow);
+}
 extern "C" int soemdsp_spectral_freeze_configure(int h, int length, double blendMs, double refreshHz, double recaptureCount, double recaptureHz) {
   auto* s = get(h);
   if (!s || !soemdsp::spectral::valid_size(length)) return -1;

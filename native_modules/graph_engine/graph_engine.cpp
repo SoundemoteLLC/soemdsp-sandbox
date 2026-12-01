@@ -946,6 +946,7 @@ extern "C" double soemdsp_spectral_freeze_sample(int h, double l, double r, doub
 extern "C" double soemdsp_spectral_freeze_right(int h);
 extern "C" double soemdsp_spectral_freeze_held(int h);
 extern "C" int soemdsp_spectral_freeze_configure(int h, int length, double blendMs, double refreshHz, double recaptureCount, double recaptureHz);
+extern "C" double soemdsp_spectral_freeze_follow_to_refresh_hz(double follow);
 extern "C" int soemdsp_spectral_freeze_set_overlap(int h, int overlap);
 extern "C" void soemdsp_spectral_freeze_chain_out(int h, soemdsp::spectral::SpecBus* out);
 extern "C" void soemdsp_spectral_freeze_chain_buffers(int h, float* block);
@@ -5428,12 +5429,13 @@ static void init_node_defaults(Node& n, int typeId) {
   }
   if (typeId == kTypeSpectralFreeze) {
     init_control(n.stages, 4096, true); init_control(n.offsetMs, 20, false);
-    init_control(n.width, 0, false); init_control(n.waveform, 0, true);
+    init_control(n.width, 0, false); // Follow 0-1
+    init_control(n.waveform, 0, true);
     init_control(n.mode, 0, true); init_control(n.timeNumerator, 4, false);
     init_control(n.diffusionAmount, 0, false); init_control(n.pan, 1, false);
     init_control(n.mix, 1, false);
     init_control(n.oversample, 4, true); // Overlap: 4x / 8x (the choice ids)
-    init_control(n.lfoRate, 0, false); // Recapture Rate Hz
+    init_control(n.lfoRate, 0, false); // Snapshot Rate Hz
   }
   if (typeId == kTypeEarlyReflectionConvolution) {
     init_control(n.width,4,false); init_control(n.delaySize,5,false); init_control(n.diffusionSize,2.5,false);
@@ -17148,7 +17150,8 @@ static void process_spectral_freeze(Circuit& g, Node& node, int frames) {
     const double a = stereo_route_feed(route.runMono ? route.feedMono : route.feedL, m, l, r);
     const double b = stereo_route_feed(route.feedR, m, l, r);
     soemdsp_spectral_freeze_configure(node.nativeHandle, (int)control_audio(g, node.stages, f),
-      control_audio(g, node.offsetMs, f), control_audio(g, node.width, f), control_audio(g, node.waveform, f),
+      control_audio(g, node.offsetMs, f), soemdsp_spectral_freeze_follow_to_refresh_hz(control_audio(g, node.width, f)),
+      control_audio(g, node.waveform, f),
       control_audio(g, node.lfoRate, f));
     soemdsp_spectral_freeze_set_overlap(node.nativeHandle, (int)control_audio(g, node.oversample, f));
     const double mode = control_audio(g, node.mode, f);

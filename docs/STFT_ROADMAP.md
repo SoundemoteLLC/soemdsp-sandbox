@@ -103,7 +103,7 @@ them simultaneously. Proposed order follows musical value and implementation ris
   analysis frame. See [SPECTRAL_FREEZE.md](SPECTRAL_FREEZE.md).
 - [x] Sustain with captured phase advance, optional diffusion and stereo spread.
 - [x] Decay including explicit infinite hold, Mix and Held output.
-- [x] FFT sizes 512..16384, Capture Blend (ms), Refresh Rate (Hz), Recapture button.
+- [x] FFT sizes 512..16384, Capture Blend (ms), Follow (0-100%), Snapshot Rate (Hz), Recapture button.
 - [ ] User listening acceptance for size remapping, refresh and recapture blend.
 - [ ] Later: frequency diffusion, pitch/formant controls, capture persistence.
 - Proof: silence remains silent; a captured transient sustains without periodic

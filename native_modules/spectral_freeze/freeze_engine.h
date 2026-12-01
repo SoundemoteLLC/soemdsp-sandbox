@@ -25,6 +25,16 @@ inline double heldDecayT60(bool on, double mode, double decay) {
 }
 using soemdsp::spectral::transform;
 inline double unit(double v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+// Follow (0-1, the face 0-100% amount) maps onto the existing exponential
+// blend rate (1-exp(-dt*Hz)). Cubic taper: 0% is still, 40% is 10.24 Hz
+// (about 100 ms to two-thirds, a short fade), 50% is 20 Hz (the old Refresh
+// Rate max, about 50 ms), 100% is 160 Hz (near-live: each hop almost
+// replaces the held spectrum).
+inline double follow_to_refresh_hz(double follow) {
+  if (!(follow > 0) || !__builtin_isfinite(follow)) return 0;
+  if (follow > 1) follow = 1;
+  return 160.0 * follow * follow * follow;
+}
 inline void normalize(double& r, double& i) { const double n = __builtin_sqrt(r*r + i*i); if (n > 1e-30) { r /= n; i /= n; } else { r = 1; i = 0; } }
 struct Snapshot { float pcm[2][historySize]; int count; };
 struct History {
@@ -247,7 +257,7 @@ struct State {
   // zero crossing: docs/GATES_TRIGGERS.md), or by the button.
   // The button mode (0 Live, 1 Frozen, 2 Decay) is applied after this: both held modes keep `on`, and only Decay applies T60.
   // A Frozen↔Decay change therefore does not recapture; decay starts from the current magnitudes.
-  // While held, Recapture Rate requests a capture every 1/Hz seconds, through the same latch as the button / input.
+  // While held, Snapshot Rate requests a capture every 1/Hz seconds, through the same latch as the button / input.
   // The timer restarts when a hold begins. Requests that land during a handoff coalesce (captureQueued is a flag).
   void tickRecaptureRate(bool on) {
     if (!on || recaptureHz <= 0 || lastRate < 100) { recaptureTimer = 0; return; }

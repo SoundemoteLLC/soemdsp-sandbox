@@ -8920,7 +8920,8 @@ const nodeGraphModuleDefinitions = (
       nodeGraphSpectralChainFftFaceRow(),
       { kind: "choices", param: "freeze", labels: ["Live", "Frozen", "Decay"], h: 26 },
       { kind: "cells", params: [["recapture", "Recapture", "button", { action: "increment" }]], h: 26 },
-      { kind: "cells", params: [["captureBlendMs", "Capture Blend"], ["refreshHz", "Refresh Rate"], ["recaptureHz", "Recapture Rate"]], h: 40 },
+      { kind: "cells", params: [["captureBlendMs", "Capture Blend"]], h: 40 },
+      { kind: "cells", params: [["snapshotHz", "Snapshot Rate"], ["follow", "Follow"]], h: 40 },
       { kind: "cells", params: [["decaySeconds", "Decay"], ["diffusion", "Diffusion"]], h: 40 },
       { kind: "cells", params: [["stereoSpread", "Stereo Spread"], ["mix", "Mix"]], h: 40 },
     ],
@@ -8983,21 +8984,19 @@ const nodeGraphModuleDefinitions = (
         "tooltip": "Crossfade duration between warmed held states after recapture or an FFT-size edit. Zero switches directly after warm-up. Does not smooth or compress the held sound itself. Rapid requests queue the latest capture."
       },
       {
-        "key": "refreshHz",
-        "label": "Refresh Rate",
-        "kind": "frequency",
+        "key": "follow",
+        "label": "Follow",
         "defaultValue": "0",
         "min": "0",
-        "mid": "1",
-        "max": "20",
+        "mid": "0.5",
+        "max": "1",
         "step": "any",
-        "unit": "Hz",
-        "nonlinearSlider": true,
-        "tooltip": "Gradually blends the frozen sound toward the live input; it does not take a new snapshot. 0 holds the capture unchanged. 1 Hz means it eases about two-thirds of the way toward the live sound in one second. For hard periodic snapshots, use Recapture Rate."
+        "unit": "%",
+        "tooltip": "How strongly the held spectrum continuously glides toward the live input; it does not take a new snapshot. 0% holds the capture unchanged. 100% is near-live. Mid settings give a short fade into the current sound. For hard periodic snapshots, use Snapshot Rate."
       },
       {
-        "key": "recaptureHz",
-        "label": "Recapture Rate",
+        "key": "snapshotHz",
+        "label": "Snapshot Rate",
         "kind": "frequency",
         "defaultValue": "0",
         "min": "0",
@@ -9006,7 +9005,7 @@ const nodeGraphModuleDefinitions = (
         "step": "any",
         "unit": "Hz",
         "nonlinearSlider": true,
-        "tooltip": "While held (Frozen or Decay), automatically requests a new capture this many times per second, the same as pressing Recapture. 0 is off. The timer restarts when a hold begins. Each request waits for the next FFT capture boundary and crossfades with Capture Blend; requests that arrive during a blend combine into the next capture."
+        "tooltip": "While held (Frozen or Decay), jumps to a fresh capture this many times per second, the same as pressing Recapture. Each snapshot waits for the next FFT capture boundary and is crossfaded by Capture Blend. 0 is off. The timer restarts when a hold begins. Requests that arrive during a blend combine into the next capture."
       },
       {
         "key": "decaySeconds",
