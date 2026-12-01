@@ -69,7 +69,7 @@ for (const sr of [44100, 48000, 96000]) {
 }
 for (const sr of [44100, 48000, 96000]) for (const length of [512,1024,2048,4096,8192,16384]) {
   const h = x.soemdsp_spectral_freeze_create();
-  assert.equal(x.soemdsp_spectral_freeze_configure(h,length,20,0,0),0);
+  assert.equal(x.soemdsp_spectral_freeze_configure(h,length,20,0,0,0),0);
   const out = render(h,length+1000,sr,i => [Math.sin(i*0.1)*0.1,0],() => [0,0,0,0,0,1]);
   for (let i = length; i < out[0].length; ++i) assert.ok(Math.abs(out[0][i]-Math.sin((i-length)*0.1)*0.1)<1e-8);
   assert.equal(x.soemdsp_spectral_freeze_latency_for_handle(h),length);
@@ -80,7 +80,7 @@ for (const sr of [44100, 48000, 96000]) for (const length of [512,1024,2048,4096
   render(h,sr,sr,i=>[Math.sin(2*Math.PI*440.1*i/sr)*0.1,0],hold);
   const count=x.soemdsp_spectral_freeze_capture_count(h), memory=x.memory.buffer.byteLength;
   for (const length of [512,16384,1024,8192,2048,4096]) {
-    x.soemdsp_spectral_freeze_configure(h,length,20,0,0);
+    x.soemdsp_spectral_freeze_configure(h,length,20,0,0,0);
     const out=render(h,sr*2,sr,()=>[0,0],hold);
     assert.equal(x.soemdsp_spectral_freeze_fft_size(h),length);
     assert.equal(x.soemdsp_spectral_freeze_capture_count(h),count,'FFT edit must not recapture silent live input');
@@ -96,22 +96,99 @@ for (const sr of [44100,48000,96000]) {
   render(h,sr,sr,()=>[0.1,0],hold);
   render(h,20000,sr,()=>[0.3,0],hold);
   const before=x.soemdsp_spectral_freeze_capture_count(h);
-  x.soemdsp_spectral_freeze_configure(h,4096,200,0,1);
+  x.soemdsp_spectral_freeze_configure(h,4096,200,0,1,0);
   const blend=render(h,sr,sr,()=>[0.3,0],hold)[0];
   assert.equal(x.soemdsp_spectral_freeze_capture_count(h),before+1,'UI count requests capture without a down/up pulse');
   let jump=0;
   for (let i=1;i<blend.length;++i) jump=Math.max(jump,Math.abs(blend[i]-blend[i-1]));
   assert.ok(jump < 0.2*1.6/(0.2*sr)+2e-5,`200 ms capture blend ${sr}: ${jump}`);
   assert.ok(Math.abs(blend.at(-1)-0.3)<1e-4);
-  x.soemdsp_spectral_freeze_configure(h,4096,0,0,2);
+  x.soemdsp_spectral_freeze_configure(h,4096,0,0,2,0);
   render(h,Math.floor(sr/2),sr,()=>[0.3,0],hold);
   assert.equal(x.soemdsp_spectral_freeze_capture_count(h),before+2,'successive UI requests all work');
   const unchanged=render(h,sr,sr,()=>[0.05,0],hold)[0];
   assert.ok(Math.abs(unchanged.at(-1)-0.3)<1e-4,'Refresh 0 remains frozen');
-  x.soemdsp_spectral_freeze_configure(h,4096,20,10,2);
+  x.soemdsp_spectral_freeze_configure(h,4096,20,10,2,0);
   const refresh=render(h,sr,sr,()=>[0.05,0],hold)[0];
   assert.ok(Math.abs(refresh.at(-1)-0.05)<0.002,`10 Hz refresh admits current level ${refresh.at(-1)}`);
-  assert.equal(x.soemdsp_spectral_freeze_configure(h,123,20,0,2),-1);
+  assert.equal(x.soemdsp_spectral_freeze_configure(h,123,20,0,2,0),-1);
   x.soemdsp_spectral_freeze_destroy(h);
+}
+{
+  const sr = 48000, fft = 512, hop = fft / 4, blend = 0, rateHz = 2, period = Math.round(sr / rateHz);
+  const sine = i => [0.1 * Math.sin(2 * Math.PI * 440 * i / sr), 0];
+  function captureTimes(h, n, gateAt, recaptureHz) {
+    assert.equal(x.soemdsp_spectral_freeze_configure(h, fft, blend, 0, 0, recaptureHz), 0);
+    const times = [];
+    let prev = 0;
+    for (let i = 0; i < n; ++i) {
+      const [l, r] = sine(i);
+      x.soemdsp_spectral_freeze_sample(h, l, r, i >= gateAt ? 1 : 0, 0, 0, 0, 0, 1, sr);
+      const c = x.soemdsp_spectral_freeze_capture_count(h);
+      if (c !== prev) { times.push(i); prev = c; }
+    }
+    return times;
+  }
+  const gateAt = Math.floor(sr / 4);
+  const h0 = x.soemdsp_spectral_freeze_create();
+  const none = captureTimes(h0, sr * 2, gateAt, 0);
+  assert.equal(none.length, 1, `Recapture Rate 0 only captures on Freeze engage, got ${none}`);
+  assert.ok(none[0] >= gateAt && none[0] < gateAt + hop, `first capture at hop boundary after engage, got ${none[0]}`);
+  x.soemdsp_spectral_freeze_destroy(h0);
+
+  const h = x.soemdsp_spectral_freeze_create();
+  const times = captureTimes(h, sr * 3, gateAt, rateHz);
+  assert.ok(times.length >= 5, `2 Hz over ~2.75 s after engage should recapture several times, got ${times}`);
+  for (let k = 0; k < times.length; ++k) {
+    const due = gateAt + k * period;
+    assert.ok(times[k] >= due && times[k] < due + hop,
+      `capture ${k} should land on the next hop after ${due}, got ${times[k]} (hop ${hop})`);
+  }
+  x.soemdsp_spectral_freeze_destroy(h);
+
+  // Rate faster than warm + Capture Blend: requests coalesce into one capture at a time.
+  const hFast = x.soemdsp_spectral_freeze_create();
+  const fftFast = 4096, blendMs = 200, minGap = fftFast + Math.floor(sr * blendMs / 1000);
+  assert.equal(x.soemdsp_spectral_freeze_configure(hFast, fftFast, blendMs, 0, 0, 20), 0);
+  const fast = [];
+  let prevFast = 0;
+  const fastGate = Math.floor(sr / 4);
+  for (let i = 0; i < sr * 2; ++i) {
+    const [l, r] = sine(i);
+    x.soemdsp_spectral_freeze_sample(hFast, l, r, i >= fastGate ? 1 : 0, 0, 0, 0, 0, 1, sr);
+    const c = x.soemdsp_spectral_freeze_capture_count(hFast);
+    if (c !== prevFast) { fast.push(i); prevFast = c; }
+  }
+  assert.ok(fast.length >= 2 && fast.length <= 8, `20 Hz should coalesce to a handful of captures in 1.75 s, got ${fast.length} at ${fast}`);
+  for (let k = 1; k < fast.length; ++k) {
+    assert.ok(fast[k] - fast[k - 1] >= minGap - fftFast / 4,
+      `coalesced interval ${fast[k] - fast[k - 1]} should be at least about warm+blend (${minGap})`);
+  }
+  x.soemdsp_spectral_freeze_destroy(hFast);
+
+  // Timer phase resets when Freeze is re-engaged, not leftover from the previous hold.
+  const hReset = x.soemdsp_spectral_freeze_create();
+  assert.equal(x.soemdsp_spectral_freeze_configure(hReset, fft, blend, 0, 0, rateHz), 0);
+  const releaseAt = gateAt + Math.floor(period * 0.6);
+  const reengageAt = releaseAt + Math.floor(sr * 0.1);
+  const resetTimes = [];
+  let prevReset = 0;
+  for (let i = 0; i < sr * 2; ++i) {
+    const gate = (i >= gateAt && i < releaseAt) || i >= reengageAt ? 1 : 0;
+    const [l, r] = sine(i);
+    x.soemdsp_spectral_freeze_sample(hReset, l, r, gate, 0, 0, 0, 0, 1, sr);
+    const c = x.soemdsp_spectral_freeze_capture_count(hReset);
+    if (c !== prevReset) { resetTimes.push(i); prevReset = c; }
+  }
+  const afterReengage = resetTimes.filter(t => t >= reengageAt);
+  assert.ok(afterReengage.length >= 2, `re-engage should capture immediately then one period later, got ${resetTimes}`);
+  assert.ok(afterReengage[0] >= reengageAt && afterReengage[0] < reengageAt + hop, `re-engage capture ${afterReengage[0]}`);
+  const due = reengageAt + period;
+  assert.ok(afterReengage[1] >= due && afterReengage[1] < due + hop,
+    `timer reset: next periodic capture should be one period after re-engage (${due}), got ${afterReengage[1]}`);
+  const leftover = gateAt + period;
+  assert.ok(afterReengage[1] > leftover + hop, `must not fire on the leftover pre-release phase at ${leftover}`);
+  x.soemdsp_spectral_freeze_destroy(hReset);
+  console.log('Recapture Rate: 2 Hz lands on hop boundaries, 0 stays quiet, 20 Hz coalesces, Freeze re-engage resets the timer.');
 }
 console.log('All FFT sizes/latencies, held-spectrum remapping, UI Recapture counts, Capture Blend and real-Hz Refresh pass.');

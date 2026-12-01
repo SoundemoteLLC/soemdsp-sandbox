@@ -97,7 +97,20 @@ const char metadata[] = R"json({
       "step": "any",
       "unit": "Hz",
       "nonlinearSlider": true,
-      "tooltip": "Rate at which the held spectrum gradually admits live power and phase-advance estimates. Zero holds the captured material unchanged. Rate 1 Hz means a one-second exponential time constant; this is not periodic hard recapture."
+      "tooltip": "Gradually blends the frozen sound toward the live input; it does not take a new snapshot. 0 holds the capture unchanged. 1 Hz means it eases about two-thirds of the way toward the live sound in one second. For hard periodic snapshots, use Recapture Rate."
+    },
+    {
+      "key": "recaptureHz",
+      "label": "Recapture Rate",
+      "kind": "frequency",
+      "defaultValue": "0",
+      "min": "0",
+      "mid": "2",
+      "max": "20",
+      "step": "any",
+      "unit": "Hz",
+      "nonlinearSlider": true,
+      "tooltip": "While Frozen, automatically requests a new capture this many times per second, the same as pressing Recapture. 0 is off. The timer restarts when Freeze turns on. Each request waits for the next FFT capture boundary and crossfades with Capture Blend; requests that arrive during a blend combine into the next capture."
     },
     {
       "key": "decaySeconds",
@@ -164,14 +177,15 @@ extern "C" double soemdsp_spectral_freeze_sample(int h, double l, double r, doub
 extern "C" double soemdsp_spectral_freeze_right(int h) { auto* s = get(h); return s ? s->right : 0; }
 extern "C" double soemdsp_spectral_freeze_held(int h) { auto* s = get(h); return s ? s->held : 0; }
 extern "C" int soemdsp_spectral_freeze_latency() { return 4096; }
-extern "C" int soemdsp_spectral_freeze_version() { return 3; }
+extern "C" int soemdsp_spectral_freeze_version() { return 4; }
 extern "C" const char* soemdsp_spectral_freeze_metadata_json() { return metadata; }
 extern "C" int soemdsp_spectral_freeze_metadata_json_size() { return sizeof(metadata) - 1; }
-extern "C" int soemdsp_spectral_freeze_configure(int h, int length, double blendMs, double refreshHz, double recaptureCount) {
+extern "C" int soemdsp_spectral_freeze_configure(int h, int length, double blendMs, double refreshHz, double recaptureCount, double recaptureHz) {
   auto* s = get(h);
   if (!s || !soemdsp::spectral::valid_size(length)) return -1;
-  if (!__builtin_isfinite(blendMs) || !__builtin_isfinite(refreshHz) || !__builtin_isfinite(recaptureCount)) return -2;
+  if (!__builtin_isfinite(blendMs) || !__builtin_isfinite(refreshHz) || !__builtin_isfinite(recaptureCount) || !__builtin_isfinite(recaptureHz)) return -2;
   s->desired = length; s->captureBlendMs = blendMs > 0 ? blendMs : 0; s->refreshHz = refreshHz > 0 ? refreshHz : 0;
+  s->recaptureHz = recaptureHz > 0 ? recaptureHz : 0;
   if (recaptureCount != s->lastCount) { s->lastCount = recaptureCount; s->uiCapture = true; }
   return 0;
 }

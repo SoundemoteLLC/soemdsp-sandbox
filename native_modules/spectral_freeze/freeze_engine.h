@@ -211,7 +211,7 @@ struct Core {
 struct State {
   Core cores[2]; History history; Snapshot requested;
   int current, desired, warm, desiredOverlap; bool changing, started, captureQueued, lastGate, lastCapture, uiCapture, chain;
-  double captureBlendMs, refreshHz, lastCount, fade, holdBlend, right, held, lastRate;
+  double captureBlendMs, refreshHz, recaptureHz, recaptureTimer, lastCount, fade, holdBlend, right, held, lastRate;
   unsigned long long captures;
   soemdsp::spectral::SpecBus* out;  // where its published frames go (nullptr = nowhere)
   int coreOf[2];                    // chain member: the core that follows each of the head's streams (-1 = none)
@@ -219,19 +219,34 @@ struct State {
     history.reset(); requested.count = 0;
     for (auto& c : cores) { c.link.clear(); c.overlap = desiredOverlap; c.reset(4096); }
     current = warm = 0; changing = started = captureQueued = lastGate = lastCapture = uiCapture = chain = false;
-    fade = holdBlend = right = held = lastRate = 0;
+    fade = holdBlend = right = held = lastRate = recaptureTimer = 0;
     captures = 0;
   }
   void initialize() {  // the pool hands out raw memory
-    desired = 4096; desiredOverlap = 4; captureBlendMs = 20; refreshHz = lastCount = 0; out = nullptr;
+    desired = 4096; desiredOverlap = 4; captureBlendMs = 20; refreshHz = recaptureHz = lastCount = 0; out = nullptr;
     for (auto& c : cores) c.link.epoch = 0;
     soemdsp::spectral::fft_prepare(); reset();
   }
   void requestCapture() { captureQueued = true; }
   // The gate / Recapture / button edges (shared by the audio and the chain paths).
+  // While Frozen, Recapture Rate requests a capture every 1/Hz seconds, through the same latch as the button / input.
+  // The timer restarts when Freeze turns on. Requests that land during a handoff coalesce (captureQueued is a flag).
+  void tickRecaptureRate(bool on) {
+    if (!on || recaptureHz <= 0 || lastRate < 100) { recaptureTimer = 0; return; }
+    recaptureTimer += 1.0 / lastRate;
+    double hz = recaptureHz; if (hz > lastRate) hz = lastRate;
+    const double period = 1.0 / hz;
+    if (recaptureTimer >= period) {
+      requestCapture();
+      recaptureTimer -= period * __builtin_floor(recaptureTimer / period);
+      if (recaptureTimer >= period) recaptureTimer = 0;
+    }
+  }
   bool gateEdges(double gate, double recapture) {
     const bool on = gate >= 0.5, hit = recapture >= 0.5;
+    if (on && !lastGate) recaptureTimer = 0;
     if (on && (!lastGate || (hit && !lastCapture) || uiCapture)) requestCapture();
+    tickRecaptureRate(on);
     uiCapture = false; lastGate = on; lastCapture = hit;
     if (!on) captureQueued = false;
     return on;

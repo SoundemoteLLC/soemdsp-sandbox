@@ -35,7 +35,7 @@ for (const wiredGate of [false, true]) for (const fftSize of [512, 4096, 16384])
     x.soemdsp_graph_process_block(g, N);
     const out = [buffer(2, 1).slice(), buffer(2, 2).slice(), buffer(2, 10).slice()];
     for (let i = 0; i < N; ++i) {
-      x.soemdsp_spectral_freeze_configure(ref, fftSize, 50, 0.5, count);
+      x.soemdsp_spectral_freeze_configure(ref, fftSize, 50, 0.5, count, 0);
       const l = x.soemdsp_spectral_freeze_sample(ref, inputs[0][i], inputs[1][i],
         wiredGate ? inputs[3][i] : 1, inputs[2][i], 0, 0, 1, 1, sr);
       const r = x.soemdsp_spectral_freeze_right(ref), held = x.soemdsp_spectral_freeze_held(ref);

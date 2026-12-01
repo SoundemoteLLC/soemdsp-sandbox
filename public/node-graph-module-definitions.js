@@ -8919,7 +8919,7 @@ const nodeGraphModuleDefinitions = (
     face: [
       nodeGraphSpectralChainFftFaceRow(),
       { kind: "cells", params: [["freeze", "Freeze", "button", { onLabel: "Frozen" }], ["recapture", "Recapture", "button", { action: "increment" }]], h: 26 },
-      { kind: "cells", params: [["captureBlendMs", "Capture Blend"], ["refreshHz", "Refresh Rate"]], h: 40 },
+      { kind: "cells", params: [["captureBlendMs", "Capture Blend"], ["refreshHz", "Refresh Rate"], ["recaptureHz", "Recapture Rate"]], h: 40 },
       { kind: "cells", params: [["decaySeconds", "Decay"], ["diffusion", "Diffusion"]], h: 40 },
       { kind: "cells", params: [["stereoSpread", "Stereo Spread"], ["mix", "Mix"]], h: 40 },
     ],
@@ -8989,7 +8989,20 @@ const nodeGraphModuleDefinitions = (
         "step": "any",
         "unit": "Hz",
         "nonlinearSlider": true,
-        "tooltip": "Rate at which the held spectrum gradually admits live power and phase-advance estimates. Zero holds the captured material unchanged. Rate 1 Hz means a one-second exponential time constant; this is not periodic hard recapture."
+        "tooltip": "Gradually blends the frozen sound toward the live input; it does not take a new snapshot. 0 holds the capture unchanged. 1 Hz means it eases about two-thirds of the way toward the live sound in one second. For hard periodic snapshots, use Recapture Rate."
+      },
+      {
+        "key": "recaptureHz",
+        "label": "Recapture Rate",
+        "kind": "frequency",
+        "defaultValue": "0",
+        "min": "0",
+        "mid": "2",
+        "max": "20",
+        "step": "any",
+        "unit": "Hz",
+        "nonlinearSlider": true,
+        "tooltip": "While Frozen, automatically requests a new capture this many times per second, the same as pressing Recapture. 0 is off. The timer restarts when Freeze turns on. Each request waits for the next FFT capture boundary and crossfades with Capture Blend; requests that arrive during a blend combine into the next capture."
       },
       {
         "key": "decaySeconds",

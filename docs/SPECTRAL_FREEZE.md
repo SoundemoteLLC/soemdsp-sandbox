@@ -13,6 +13,8 @@ Module Browser: Spectral; native type 273, `spectral_freeze` version 2.
 5. Click Recapture, or send its input a rising-edge trigger, to replace the held
    spectrum while Frozen. Requests latch until an available analysis boundary.
    Requests arriving during a transition coalesce into the next capture.
+   Recapture Rate, while Frozen, requests a capture on that same path at a
+   steady Hz rate (0 is off). The timer restarts when Freeze turns on.
 
 Capture waits for a complete initial selected-size analysis window, then uses the
 latest available frame at the next hop. It may capture silence intentionally;
@@ -31,10 +33,15 @@ there is no undocumented noise gate. Held is 1 after an active capture is ready,
 - Capture Blend: milliseconds, default 20. A new capture or remapped spectrum
   warms its preallocated second core, then smoothstep-crossfades over this time.
   Zero permits an abrupt handoff after warming.
-- Refresh Rate: Hz, default 0 (off). Exponential power-spectrum refresh admits
-  live input gradually and tracks its phase advance without resetting held phase.
-  1 Hz gives an approximately one-second power-following time constant; this is
-  not a periodic retrigger clock. Silent input eventually fades the held sound.
+- Refresh Rate: Hz, default 0 (off). A gradual blend of the frozen sound toward
+  the live input; it does not take a new snapshot. 1 Hz eases about two-thirds of
+  the way toward the live sound in one second. Silent input eventually fades the
+  held sound. For hard periodic snapshots, use Recapture Rate.
+- Recapture Rate: Hz, default 0 (off), 0 to 20. While Frozen, automatically
+  requests a new capture this many times per second, the same as pressing
+  Recapture. The timer restarts when Freeze turns on. Requests wait for the next
+  FFT capture boundary and crossfade with Capture Blend; requests that arrive
+  during a blend combine into the next capture.
 - Decay: magnitude time constant in seconds; 0 means infinite sustain. Positive
   values fade the stored spectrum. Recapture starts again from current input.
 - Diffusion: extra phase excursion, 0..100%, default 0. The captured phase advance
@@ -70,7 +77,9 @@ Invalid/non-finite signal state resets only this module. Held becomes zero.
   one-sample Recapture, release, positive decay, silent capture, no memory growth
   and local non-finite recovery. All six sizes retain correct dry latency;
   held-tone pitch survives remapping, counted Recapture requests reach DSP,
-  Capture Blend bounds the DC transition slope, Refresh follows live power.
+  Capture Blend bounds the DC transition slope, Refresh follows live power,
+  Recapture Rate fires hard captures at the requested times (and coalesces when
+  faster than the achievable capture rate).
 - `test_spectral_freeze_graph.mjs`: switch versus wired-gate override, stereo,
   Recapture, real Held output and continued synthesis match direct native processing.
 - `test_spectral_freeze_browser.mjs`: actual worklet capture/Held, continued sound
