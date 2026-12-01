@@ -6444,7 +6444,7 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       push("fftSize", P.NATIVE_GRAPH_PARAM_STAGES, disc("fftSize", 2048));
       push("hopMode", P.NATIVE_GRAPH_PARAM_MODE, disc("hopMode", 4));
       push("hold", P.NATIVE_GRAPH_PARAM_WAVEFORM, disc("hold", 0));
-      for (const [key, value] of Object.entries({ decaySeconds: 4, damping: .6, dampingHz: 2500, preDelayMs: 20, buildMs: 60, width: 1, motionHz: 20, mix: .4 })) {
+      for (const [key, value] of Object.entries({ decaySeconds: 4, damping: .6, dampingHz: 2500, preDelayMs: 0, buildMs: 60, width: 1, motionHz: 20, mix: .4 })) {
         push(key, this.mapNativeGraphParamId(type, key), cont(key, value));
       }
       continue;

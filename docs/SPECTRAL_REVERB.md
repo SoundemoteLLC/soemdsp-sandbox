@@ -96,7 +96,7 @@ input. Latency is the FFT Size (one window), reported for delay compensation.
 | Decay | 0.1 .. 60 s | 4 s | 60 dB time below Damping Frequency |
 | Damping | 0 .. 100% | 60% | highs decay up to (1 - Damping) x faster |
 | Damping Frequency | 200 .. 16000 Hz | 2500 Hz | |
-| Pre-Delay | 0 .. 300 ms | 20 ms | whole hops |
+| Pre-Delay | 0 .. 300 ms | 0 ms | whole hops |
 | Build | 0 .. 2000 ms | 60 ms | swell, energy kept |
 | Width | 0 .. 100% | 100% | L/R phase decorrelation |
 | Motion | 0 .. 200 Hz | 20 Hz | phase drift rate: 0 = phase-continuous (smooth tones, metallic noise), about 20 Hz a wash, 200 = random phase every frame |

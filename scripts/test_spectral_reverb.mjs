@@ -9,9 +9,10 @@ const call = (k, ...a) => x['soemdsp_spectral_reverb_' + k](...a);
 const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(x.memory.buffer, call('metadata_json'), call('metadata_json_size'))));
 assert.deepEqual(meta.parameters.map(p => p.key), ['fftSize', 'hopMode', 'hold', 'decaySeconds', 'damping', 'dampingHz', 'preDelayMs', 'buildMs', 'width', 'motionHz', 'mix']);
 assert.ok(meta.parameters.every(p => p.tooltip && p.tooltip.length > 40), 'every parameter has a tips-panel description');
+assert.equal(meta.parameters.find(p => p.key === 'preDelayMs').defaultValue, '0');
 assert.equal(call('version'), 3);
 const sr = 48000;
-const defaults = {size: 2048, decay: 4, damping: .6, dampHz: 2500, pre: 20, build: 60, width: 1, motion: 20, hold: 0};
+const defaults = {size: 2048, decay: 4, damping: .6, dampHz: 2500, pre: 0, build: 60, width: 1, motion: 20, hold: 0};
 function setup(h, o) {
   const p = {...defaults, ...o};
   assert.equal(call('configure', h, p.size, p.decay, p.damping, p.dampHz, p.pre, p.build, p.width, p.motion, p.hold, sr), 0);

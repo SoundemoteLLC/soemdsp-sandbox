@@ -8843,7 +8843,7 @@ const nodeGraphModuleDefinitions = (
         "key": "preDelayMs",
         "label": "Pre-Delay",
         "kind": "time",
-        "defaultValue": "20",
+        "defaultValue": "0",
         "min": "0",
         "mid": "60",
         "max": "300",

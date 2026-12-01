@@ -5455,7 +5455,7 @@ static void init_node_defaults(Node& n, int typeId) {
     init_control(n.stages, 2048, true); init_control(n.mode, 4, true); // FFT Size, Overlap (the choice ids)
     init_control(n.waveform, 0, true); // Hold: 0 Decay, 1 Hold
     init_control(n.timeNumerator, 4, false); init_control(n.feedback, .6, false); init_control(n.frequency, 2500, false);
-    init_control(n.offsetMs, 20, false); init_control(n.width, 60, false); init_control(n.pan, 1, false); init_control(n.mix, .4, false);
+    init_control(n.offsetMs, 0, false); init_control(n.width, 60, false); init_control(n.pan, 1, false); init_control(n.mix, .4, false);
     init_control(n.lfoRate, 20, false); // Motion (Hz)
   }
   if(typeId==kTypeMaterialResonator) {

@@ -28,7 +28,7 @@ using soemdsp::spectral::transform;
 using soemdsp::spectral::valid_size;
 
 struct Settings {
-  double decay = 4, damping = .6, dampHz = 2500, preDelayMs = 20, buildMs = 60, width = 1, motion = 0, rate = 48000;
+  double decay = 4, damping = .6, dampHz = 2500, preDelayMs = 0, buildMs = 60, width = 1, motion = 0, rate = 48000;
   bool hold = false;
   bool operator==(const Settings& o) const {
     return decay == o.decay && damping == o.damping && dampHz == o.dampHz && preDelayMs == o.preDelayMs && buildMs == o.buildMs
