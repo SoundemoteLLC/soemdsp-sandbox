@@ -4289,7 +4289,11 @@ void main() {
     // replace: the face texture gets this rect as is (a transparent batch).
     const replace = batch.transparent && batch.keep !== true;
     if (replace && !ctx.facePresentTarget) ctx.clearRect(0, 0, w, h);
-    return global.nodeGraphSharedGlPresent(ctx, w, h, { replace }) !== false;
+    // Alpha-blend batches store premultiplied lights (grid, glows). A 2D
+    // canvas is composited as straight alpha, so un-premultiply on that path
+    // only. Face textures and max/straight batches keep their own format.
+    const unpremultiply = !ctx.facePresentTarget && blend === "alpha";
+    return global.nodeGraphSharedGlPresent(ctx, w, h, { replace, unpremultiply }) !== false;
   }
 
   /** GL unavailable: plain black square (no 2D drawing fallback). */

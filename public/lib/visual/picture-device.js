@@ -21,6 +21,23 @@
       gl_FragColor = texture2D(uTexture, vUv);
     }
   `;
+  // 2D canvases are composited as straight alpha (the shared canvas is
+  // premultipliedAlpha:false). Alpha-blend batches store premultiplied
+  // lights (the workspace grid and module glows). Dividing rgb by alpha
+  // here means drawImage's extra multiply restores the intended colour.
+  // Face textures keep the premultiplied bytes for the screen-fx host.
+  const UNPREMULTIPLY_FS = `
+    precision mediump float;
+    varying vec2 vUv;
+    uniform sampler2D uTexture;
+    uniform vec2 uUvMax;
+    void main() {
+      vec4 c = texture2D(uTexture, vUv * uUvMax);
+      if (c.a > 0.001) c.rgb = c.rgb / c.a;
+      else c.rgb = vec3(0.0);
+      gl_FragColor = c;
+    }
+  `;
 
   function link(gl, vsSrc, fsSrc) {
     return SoemGl.link(gl, vsSrc, fsSrc, "picture-device.js");
@@ -50,6 +67,7 @@
       device = null;
       published.clear();
     });
+    const unpremultiply = link(gl, SoemGl.GLSL_FULLSCREEN_VS, UNPREMULTIPLY_FS);
     device = {
       canvas,
       gl,
@@ -57,6 +75,13 @@
       program,
       aPos: gl.getAttribLocation(program, "aPos"),
       uTexture: gl.getUniformLocation(program, "uTexture"),
+      unpremultiply,
+      uUnpremultiplyTexture: unpremultiply ? gl.getUniformLocation(unpremultiply, "uTexture") : null,
+      uUnpremultiplyUvMax: unpremultiply ? gl.getUniformLocation(unpremultiply, "uUvMax") : null,
+      aUnpremultiplyPos: unpremultiply ? gl.getAttribLocation(unpremultiply, "aPos") : -1,
+      scratch: null,
+      scratchW: 0,
+      scratchH: 0,
     };
     return device;
   }
@@ -691,6 +716,60 @@
     else gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
 
+  /** Rewrite a present rect of the shared canvas from premultiplied to straight alpha. */
+  function unpremultiplyPresentRect(gl, pic, glX, glY, width, height) {
+    const program = pic?.unpremultiply;
+    if (!program || !gl || gl.isContextLost()) return false;
+    const w = Math.max(1, width | 0);
+    const h = Math.max(1, height | 0);
+    const prevProgram = gl.getParameter(gl.CURRENT_PROGRAM);
+    const prevVao = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
+    const prevActive = gl.getParameter(gl.ACTIVE_TEXTURE);
+    const prevViewport = gl.getParameter(gl.VIEWPORT);
+    const prevScissor = gl.isEnabled(gl.SCISSOR_TEST);
+    const prevBlend = gl.isEnabled(gl.BLEND);
+    gl.activeTexture(gl.TEXTURE0);
+    if (!pic.scratch || pic.scratchW < w || pic.scratchH < h) {
+      if (pic.scratch) gl.deleteTexture(pic.scratch);
+      pic.scratchW = Math.max(w, pic.scratchW);
+      pic.scratchH = Math.max(h, pic.scratchH);
+      pic.scratch = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, pic.scratch);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, pic.scratchW, pic.scratchH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    }
+    gl.bindTexture(gl.TEXTURE_2D, pic.scratch);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, glX | 0, glY | 0, w, h);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.disable(gl.BLEND);
+    gl.viewport(glX | 0, glY | 0, w, h);
+    gl.useProgram(program);
+    gl.uniform1i(pic.uUnpremultiplyTexture, 0);
+    gl.uniform2f(pic.uUnpremultiplyUvMax, w / pic.scratchW, h / pic.scratchH);
+    if (gl.bindVertexArray) gl.bindVertexArray(null);
+    gl.bindBuffer(gl.ARRAY_BUFFER, pic.quad);
+    const loc = pic.aUnpremultiplyPos;
+    if (loc >= 0) {
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    }
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    if (loc >= 0) gl.disableVertexAttribArray(loc);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.activeTexture(prevActive);
+    gl.useProgram(prevProgram);
+    if (gl.bindVertexArray) gl.bindVertexArray(prevVao);
+    gl.viewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
+    if (prevScissor) gl.enable(gl.SCISSOR_TEST);
+    if (prevBlend) gl.enable(gl.BLEND);
+    else gl.disable(gl.BLEND);
+    return true;
+  }
+
   /**
    * Land a rectangle of the shared canvas (sx, sy, sw, sh in canvas pixels,
    * top-down, like drawImage) at dx, dy, dw, dh of a present target
@@ -716,6 +795,7 @@
       // On-screen 2D canvas: the browser's canvas blit (HEAD path, upright).
       destCtx.imageSmoothingEnabled = Boolean(smooth);
       if ("imageSmoothingQuality" in destCtx) destCtx.imageSmoothingQuality = smooth ? "medium" : "low";
+      if (options?.unpremultiply) unpremultiplyPresentRect(gl, pic, glX, glY, w, h);
       destCtx.drawImage(srcCanvas, glX, sy | 0, w, h, dx, dy, destW, destH);
       return true;
     }
