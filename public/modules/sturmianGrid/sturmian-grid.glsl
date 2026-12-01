@@ -257,12 +257,14 @@ if (inGrid) {
 
   fx = mod(gridX, cell);
   fy = mod(gridY, cell);
-  // 1-texel gutters when the cell is at least 16 screen pixels. Below that
-  // the 1px stroke is relatively thick, so squares touch. Track-span and
-  // playhead frames are painted later on these same whole-pixel lines.
+  // 1-texel gutters on every cell edge at every zoom (layoutGutter is 1 from
+  // a 4 px cell up; JS decides, so layout and shader never disagree). Only a
+  // cell too small to hold a 1 px line plus a 3 px interior lets squares
+  // touch. Track-span and playhead frames are painted later on these same
+  // whole-pixel lines.
   float colStartDev = floor(col * cell * pr + 1e-4);
   float rowStartDev = floor(row * cell * pr + 1e-4);
-  gutter = cell >= 16.0 && (devX < colStartDev + 1.0 || devY < rowStartDev + 1.0
+  gutter = layoutGutter > 0.5 && (devX < colStartDev + 1.0 || devY < rowStartDev + 1.0
     || devX >= gridEndX - 1.0 || devY >= gridEndY - 1.0);
   if (gutter) base = vec3(0.0);
 } else if (px.y >= gridLimit && px.y < faceH && px.x >= 0.0 && px.x < w) {
@@ -409,8 +411,8 @@ if (inGrid) {
 }
 
 // Playhead wash stays (16% white column). Hits are binary (on/off) and any
-// step that fired since the last frame is on for this paint. Black gutters
-// stay when the cell is at least 16px; below that, squares touch.
+// step that fired since the last frame is on for this paint. Black 1 px
+// gutters stay at every zoom (layoutGutter); only a cell under 4 px touches.
 // Track-span and playhead 1px strokes are drawn after hit fills, on the
 // same whole-pixel cell-edge lines as the grid, not gated on inBar / the
 // current track row (right/bottom often sit on the next cell's gutter).
@@ -431,7 +433,7 @@ if (inGrid && !gutter && trackHit >= 0 && m >= 0.0 && m < 32.0) {
   else bits = hitBits[3];
   if ((bits & bit) != 0u) base = laneColor(trackHit);
 }
-float guttersOn = cell >= 16.0 ? 1.0 : 0.0;
+float guttersOn = layoutGutter > 0.5 ? 1.0 : 0.0;
 if (inGrid) {
   for (int track = 0; track < 4; track++) {
     float trackRow = floor(firstN + float(track) * spreadN - nTop + 1e-4);

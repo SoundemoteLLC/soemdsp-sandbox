@@ -103,7 +103,8 @@ assert(reg.includes("planScopeCapture: true"), "register opts into scope capture
 assert(reg.includes('["reset", "walk", "snap"]'), "Reset After stays in the param band");
 assert(ui.includes('kind === "reset"') && ui.includes("resetCellSize"), "Reset After drag cell on the strip");
 assert(glsl.includes("l0 = 14") && glsl.includes("sturmianFitScale"), "reset label uses fitting strip glyphs");
-assert(glsl.includes("cell >= 16.0"), "gutters only when the cell is at least 16px");
+assert(glsl.includes("layoutGutter > 0.5") && !glsl.includes("cell >= 16.0"), "gutters come from the JS layoutGutter, not a 16px threshold in the shader");
+assert(ui.includes("STURMIAN_GUTTER_MIN_CELL = 4") && ui.includes("gl.uniform1f(gpu.layoutGutter, layout.gutter)"), "1 px gutters from a 4 px cell up, passed to the shader");
 assert(glsl.includes("labelCount = 1") && glsl.includes("labelCount = 0"), "RESET compact forms: R+value then value only");
 const plan = fs.readFileSync(path.join(root, "public/node-graph-execution-plan.js"), "utf8");
 assert(plan.includes("planScopeCapture"), "execution plan honors planScopeCapture");
@@ -147,7 +148,7 @@ for (const width of widths) {
       for (const spread of spreads) {
         const layout = gridLayout(width, height, steps, spread, 1, 14);
         const { playCols, cell, cols, rows, padLeft, ox, oy } = layout;
-        const guttersOn = cell >= 16;
+        const guttersOn = cell >= 4; // STURMIAN_GUTTER_MIN_CELL
         const cellDev = cell;
         const gridEndX = cols * cell;
         const gridEndY = rows * cell;

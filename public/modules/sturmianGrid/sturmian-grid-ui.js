@@ -3,11 +3,12 @@
 // (stable at zoom, no reflow). Cell size is the largest whole-device-pixel
 // square that fits the playable area (Steps columns x Track Spread rows) so
 // a short pattern zooms in; leftover space is packed with dimmed continuation
-// squares, then a centered integer black margin. The
+// squares, then a centered integer black margin (the grid never stretches
+// to fill the face). The
 // face texture is snapped to the integer framebuffer size of the on-screen
-// quad (CSS x workspace zoom; 4096 cap) so every texel is 1:1. Gutters (when
-// the cell is at least 16px), track outline, playhead and lane toggles are
-// integer device pixels. Strip and RESET bitmap text use the largest whole-
+// quad (CSS x workspace zoom; 4096 cap) so every texel is 1:1. Gutters (1
+// device pixel at every zoom, from a 4 px cell up), track outline, playhead
+// and lane toggles are integer device pixels. Strip and RESET bitmap text use the largest whole-
 // pixel scale that fits in the cell (compact "R"/value, then value only, then
 // hide) so glyphs never overflow. The playhead is a 16% white column plus a 1px white frame on the
 // grid's gutter/edge pixels (no extra inset). A triggered step fills its
@@ -17,7 +18,7 @@
 // cell sits to the right of the K/S/H/M toggles and stays in sync with the
 // param-band slider. The shared 2.5x threshold is unchanged; this plate
 // pins nearest and opts into compositor pixel-snap.
-const STURMIAN_SHADER_URL = "./public/modules/sturmianGrid/sturmian-grid.glsl?v=shader-ui-15-stg1-stg3-stg4-stg5-stg6-stg12-stg13-stg16-stg17-stg18-stg19-stg20-stg21-stg23-stg24-stg25-stg26-stg27-stg28-stg29";
+const STURMIAN_SHADER_URL = "./public/modules/sturmianGrid/sturmian-grid.glsl?v=shader-ui-15-stg1-stg3-stg4-stg5-stg6-stg12-stg13-stg16-stg17-stg18-stg19-stg20-stg21-stg23-stg24-stg25-stg26-stg27-stg28-stg29-pp1";
 const STURMIAN_FLOATS = ["alpha", "beta", "rho", "drift", "rate", "steps", "reset", "spread", "walk", "snap", "view", "stepPattern"];
 const STURMIAN_UI_DEFAULT_MASK = 3170;
 let sturmianShaderPromise = null;
@@ -94,6 +95,11 @@ function sturmianBaseCell(values) {
   return Math.max(2, Number.isFinite(n) ? n : 14);
 }
 
+// Smallest cell that still holds a 1 px gutter plus a 3 px interior. Below it
+// the squares touch (nothing sensible to draw). Whole device pixels, so every
+// gutter is exactly 1 px thick at any zoom and device scale.
+const STURMIAN_GUTTER_MIN_CELL = 4;
+
 function sturmianGridLayout(width, height, steps, spread, _zoom, _baseCell) {
   const playCols = Math.max(2, Math.floor(Number(steps) + 0.5) || 2);
   const rowsNeeded = Math.max(1, sturmianRowsNeeded(spread));
@@ -117,6 +123,7 @@ function sturmianGridLayout(width, height, steps, spread, _zoom, _baseCell) {
     // and that stroke are 1 texel of a screen-resolution face texture.
     padLeft: Math.max(0, Math.floor((cols - playCols) * 0.5)),
     cell,
+    gutter: cell >= STURMIAN_GUTTER_MIN_CELL ? 1 : 0,
     ox: Math.floor((width - cols * cell) * 0.5),
     oy: Math.floor((height - rows * cell) * 0.5),
   };
@@ -223,6 +230,7 @@ function sturmianEnsureGpu(shader) {
     + " uniform float stripGapX; uniform float stripGapY; uniform float btnSize;"
     + " uniform float labelW; uniform float innerGap;"
     + " uniform float layoutCell; uniform float layoutCols; uniform float layoutRows;"
+    + " uniform float layoutGutter;"
     + " uniform float layoutOx; uniform float layoutOy; uniform float layoutPadLeft;"
     + " uniform float trackStrokeAlpha; uniform float playheadStrokeAlpha;"
     + " uniform float resetCellX; uniform float resetCellY;"
@@ -262,6 +270,7 @@ function sturmianEnsureGpu(shader) {
     layoutCell: gl.getUniformLocation(program, "layoutCell"),
     layoutCols: gl.getUniformLocation(program, "layoutCols"),
     layoutRows: gl.getUniformLocation(program, "layoutRows"),
+    layoutGutter: gl.getUniformLocation(program, "layoutGutter"),
     layoutOx: gl.getUniformLocation(program, "layoutOx"),
     layoutOy: gl.getUniformLocation(program, "layoutOy"),
     layoutPadLeft: gl.getUniformLocation(program, "layoutPadLeft"),
@@ -595,6 +604,7 @@ function sturmianPaint(face) {
   gl.uniform1f(gpu.layoutCell, layout.cell);
   gl.uniform1f(gpu.layoutCols, layout.cols);
   gl.uniform1f(gpu.layoutRows, layout.rows);
+  gl.uniform1f(gpu.layoutGutter, layout.gutter);
   gl.uniform1f(gpu.layoutOx, layout.ox);
   gl.uniform1f(gpu.layoutOy, layout.oy);
   gl.uniform1f(gpu.layoutPadLeft, layout.padLeft);

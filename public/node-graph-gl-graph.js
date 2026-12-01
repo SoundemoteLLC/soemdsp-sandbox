@@ -3519,7 +3519,7 @@ function nodeGraphGlGraphFit(canvas, cssW, cssH, deviceScale = false) {
     const bh = Math.min(4096, cssH);
     if (canvas.width !== bw) canvas.width = bw;
     if (canvas.height !== bh) canvas.height = bh;
-    if (canvas._glFitStyled) { canvas.style.width = ""; canvas.style.height = ""; canvas._glFitStyled = false; }
+    if (canvas._glFitStyled) { canvas.style.width = ""; canvas.style.height = ""; canvas.style.imageRendering = ""; canvas.style.left = ""; canvas.style.top = ""; canvas._glFitStyled = false; }
     return bw / cssW;
   }
   const dev = nodeGraphGlGraphDeviceScale(cssW, cssH);
@@ -3532,8 +3532,45 @@ function nodeGraphGlGraphFit(canvas, cssW, cssH, deviceScale = false) {
   const sh = `${bh / dev}px`;
   if (canvas.style.width !== sw) canvas.style.width = sw;
   if (canvas.style.height !== sh) canvas.style.height = sh;
+  // At a fractional devicePixelRatio (125% / 150% Windows scaling, browser zoom) the canvas rarely sits on a whole
+  // device pixel, and the compositor then filters it bilinearly: every 1 px line in a pixel-snapped face (Sturmian
+  // Grid gutters, spectrum rows) is smeared over two rows or lost. Nearest sampling keeps each texel whole, and the
+  // canvas is seated just off the half-pixel tie where nearest sampling would still double and drop rows. Both only
+  // while the canvas is 1:1 with the screen (backing = CSS x devicePixelRatio): when the 2x cap scales it up (a 3x
+  // phone) the smooth filter stays.
+  const dpr = Number(window.devicePixelRatio) || 1;
+  const oneToOne = Math.abs(dev - dpr) < 1e-6;
+  const render = oneToOne ? "pixelated" : "";
+  if (canvas.style.imageRendering !== render) canvas.style.imageRendering = render;
+  nodeGraphGlGraphSeatCanvas(canvas, oneToOne ? dpr : 0);
   canvas._glFitStyled = true;
   return dev;
+}
+
+/**
+ * Seat the canvas on a whole device pixel. A host edge at an exact half device pixel (a 105 CSS px toolbar at 150%) makes
+ * the compositor's nearest filter pick rows by a coin flip, doubling one 1 px line and dropping the next. Nudging the
+ * canvas down / right by under one device pixel (rounded up to the 1/64 CSS px layout unit) lands the snap well clear of
+ * that tie. dpr 0 clears the nudge (not 1:1 with the screen). Reads the cached workspace box, no layout read.
+ */
+function nodeGraphGlGraphSeatCanvas(canvas, dpr) {
+  let left = 0;
+  let top = 0;
+  const host = canvas.parentElement;
+  if (dpr > 0 && host && typeof nodeGraphWorkspaceLayoutMetrics === "function") {
+    const box = nodeGraphWorkspaceLayoutMetrics(host);
+    const nudge = (edge) => {
+      const device = edge * dpr;
+      const gap = Math.ceil(device - 1e-6) - device;
+      return gap > 1e-6 ? Math.ceil((gap / dpr) * 64 - 1e-9) / 64 : 0;
+    };
+    left = nudge((box.left || 0) + (box.borderLeft || 0));
+    top = nudge((box.top || 0) + (box.borderTop || 0));
+  }
+  const l = left ? `${left}px` : "";
+  const t = top ? `${top}px` : "";
+  if (canvas.style.left !== l) canvas.style.left = l;
+  if (canvas.style.top !== t) canvas.style.top = t;
 }
 
 // UIDEV "pixelate wires on zoom" (off by default; off = the vector replay
