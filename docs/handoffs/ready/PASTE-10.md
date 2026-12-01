@@ -10,7 +10,7 @@ Rules: no setInterval or polling, no hover text or tooltips, no arrow cursors (`
 2. **Green test suite.** Run one browser at a time on a quiet machine. Fix each failure or triage it:
    - **Spectral Warp** (control row layout) and **Spectrum Circle** (missing `spectrumDbFloor` settings field). Fix the code if the face regressed, or update the test if it's stale. Say which one you did.
    - **`test_graph_overhaul`** errors on load. Find out why and fix it.
-   - **`test_no_arrow_cursors`**: replace the 9 arrow cursors in `styles.css` with the shared mouse dot per §24. **Leave Argi's `cursor: move` (around line 12715) alone**. Argi decides on that one separately. If the test flags it, exempt that one line with a comment pointing to this note.
+   - **`test_no_arrow_cursors`**: replace the 9 arrow cursors in `styles.css` with the shared mouse dot per §24. **Leave Elan's `cursor: move` (around line 12715) alone**. Argi decides on that one separately. If the test flags it, exempt that one line with a comment pointing to this note.
    - **Sturmian rows, t-display collapse, paused display plate:** fix them if they're real regressions, or update the tests if they're stale. Say which.
 
 ## Should fix if cheap

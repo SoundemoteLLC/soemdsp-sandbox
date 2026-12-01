@@ -151,7 +151,7 @@ These were already on the earlier bug log. Fixed items include their commit hash
 - **Status:** open
 - **Notes:** Logged earlier. No detail recorded yet.
 
-### Argi's `cursor: move` breaks the no-arrow-cursor lint
+### Elan's `cursor: move` breaks the no-arrow-cursor lint
 
 - **Status:** open, waiting on Argi's decision
 - **Notes:** `cursor: move` at `styles.css` around line 12715 (`cfbaa592`) breaks the no-arrow-cursor lint (APP_POLICY §24).

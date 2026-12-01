@@ -24,7 +24,7 @@ Do the parts in order and commit each one. Skip anything already done. If two pa
 - Output Mono shows no jacks until Tab is pressed. Fix its initial IO visibility.
 - Refresh doesn't keep the camera view or patch-view visibility. Persist them.
 - Deleting Viewport Out dims or hides the workspace grid. This is MasterBot's viewport area: keep it to the smallest fix and say so in the commit message.
-- Leave Argi's `cursor: move` at `styles.css` ~12715 alone; Argi decides it.
+- Leave Elan's `cursor: move` at `styles.css` ~12715 alone; Argi decides it.
 
 ## Part B: gradient and mutator points and curves
 # Gradients and Mutators: visible points and transition curves
