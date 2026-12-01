@@ -6,6 +6,7 @@
 #include <soemdsp/spectral/spec_stft.h>
 #include <soemdsp/spectral/spec_fft.h>
 #include <soemdsp/spectral/spec_overlap.h>
+#include <soemdsp/spectral/spec_scale.h>
 #include <soemdsp/utility/memory_pool.h>
 
 namespace soemdsp_spectral {
@@ -87,8 +88,8 @@ template<bool Gate> struct Engine {
       double v = 0;
       for (int c = 0; c < 2; ++c) v += (double)re[c][k] * re[c][k] + (double)im[c][k] * im[c][k];
       if (!__builtin_isfinite(v)) return false;
-      // Parseval normalization: sum of one-sided powers is mean stereo power.
-      power[k] = v * (k == 0 || k == size / 2 ? 1 : 2) / (2.0 * size * (3.0 * size / 8));
+      // Parseval normalization: sum of one-sided powers is mean stereo power (spec_scale.h).
+      power[k] = soemdsp::spectral::bin_power_mean(v, k, size);
     }
     const double attack = p.attack > 0 ? soemdsp_maths::dsp_exp(-hopSize / (rate * p.attack * 0.001)) : 0;
     const double release = p.release > 0 ? soemdsp_maths::dsp_exp(-hopSize / (rate * p.release * 0.001)) : 0;

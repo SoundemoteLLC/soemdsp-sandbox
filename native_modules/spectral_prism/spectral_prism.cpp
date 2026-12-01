@@ -6,6 +6,7 @@
 #include <soemdsp/math/exp_log.h>
 #include <soemdsp/spectral/spec_chain.h>
 #include <soemdsp/spectral/spec_dual.h>
+#include <soemdsp/spectral/spec_scale.h>
 #include <soemdsp/spectral/spec_stft.h>
 #include <soemdsp/spectral/spec_fft.h>
 #include <soemdsp/utility/memory_pool.h>
@@ -132,7 +133,7 @@ struct Core {
       const double power=mr*mr+mi*mi, total=outMr*outMr+outMi*outMi+outSr*outSr+outSi*outSi;
       hz[k]=(float)((double)k*s.rate/size); applied[k]=(float)q;
       pan[k]=(float)(total>1e-30?2*(outMr*outSr+outMi*outSi)/total:0);
-      level[k]=(float)(__builtin_sqrt(power)*(k==0||k==size/2?2:4)/size);
+      level[k]=(float)soemdsp::spectral::bin_amp_mid(power,k,size);
       re[k]=(float)(dmR+dsR); im[k]=k==0||k==size/2?0:(float)(dmI+dsI);
       rightRe[k]=(float)(dmR-dsR);rightIm[k]=k==0||k==size/2?0:(float)(dmI-dsI);
       if(!__builtin_isfinite(re[k])||!__builtin_isfinite(im[k])||!__builtin_isfinite(rightRe[k])||!__builtin_isfinite(rightIm[k])) return false;

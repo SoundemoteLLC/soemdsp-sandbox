@@ -37,6 +37,7 @@
 #include <soemdsp/spectral/f0_harmonic_sum.h>
 #include <soemdsp/spectral/spec_chain.h>
 #include <soemdsp/spectral/spec_dual.h>
+#include <soemdsp/spectral/spec_scale.h>
 #include <soemdsp/spectral/spec_stft.h>
 #include <soemdsp/spectral/spec_fft.h>
 #include <soemdsp/utility/memory_pool.h>
@@ -182,7 +183,7 @@ struct Core {
       double v = 0;
       for (int c = 0; c < 2; ++c) v += (double)re[c][k] * re[c][k] + (double)im[c][k] * im[c][k];
       // L/R mean, one-sided, Hann-normalized: a full-scale sine's peak bin reads ~ -3 dB.
-      power[k] = v * (k == 0 || k == size / 2 ? 0.5 : 1) * 4.0 / ((double)size * size);
+      power[k] = soemdsp::spectral::bin_power_lr_sum(v, k, size);
     }
     const double dt = (double)(size / overlap) / rate;
     time += dt;

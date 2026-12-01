@@ -10,6 +10,7 @@
 #pragma once
 #include <soemdsp/spectral/spec_bus.h>
 #include <soemdsp/spectral/spec_overlap.h>
+#include <soemdsp/spectral/spec_scale.h>
 #include <soemdsp/math/exp_log.h>
 
 namespace soemdsp {
@@ -128,7 +129,7 @@ inline float* chain_in_display_db(const ChainLink& link, int size, int displaySi
   static float db[kSpecMaxBins];
   if (!link.member || size < 2 || displaySize < 2 || points < 1 || points > kSpecMaxBins) return nullptr;
   const int bins = size / 2 + 1;
-  const double scale = 1.0 / (size * 0.25);
+  const double scale = sine_peak_amp_scale(size);
   for (int k = 0; k < points; ++k) {
     int lo = (int)((long long)k * size / displaySize), hi = (int)((long long)(k + 1) * size / displaySize);
     if (hi <= lo) hi = lo + 1;
