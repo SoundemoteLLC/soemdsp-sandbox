@@ -7525,7 +7525,8 @@ body.keyboard-debug-hidden .node-keyboard-signal-bar {
   box-shadow: none;
 }
 
-.node-under-construction-view-button {
+.node-under-construction-view-button,
+.node-transport-group button.node-under-construction-view-button {
   background:
     repeating-linear-gradient(
       135deg,
@@ -7536,7 +7537,9 @@ body.keyboard-debug-hidden .node-keyboard-signal-bar {
   color: rgba(160, 167, 176, 0.72);
 }
 
-.node-under-construction-view-button[aria-disabled="true"]:hover {
+.node-under-construction-view-button[aria-disabled="true"]:hover,
+.node-transport-group button.node-under-construction-view-button:hover,
+.node-transport-group button.node-under-construction-view-button:focus-visible {
   border-color: var(--node-front-button-hover-border);
   background: var(--node-front-construction-hover-bg);
   box-shadow: none;
@@ -22463,9 +22466,20 @@ button#nodeScenePasteModuleSettings.settings-paste-mismatch {
   margin: 0;
 }
 
-/* PDC row: label + On/Off value, same look as the neighboring value rows. */
+/* PDC row: label + On/Off + delay readout, same row rules as neighbors.
+   A two-column grid auto-placed the readout under the 18% label, so the
+   delay text wrapped into cramped lines and Off only filled the first
+   implicit row (shorter than neighboring value cells). */
 .scene-context-pdc-control {
-  grid-template-columns: 18% 82%;
+  grid-template-columns: 18% minmax(3.2em, 28%) minmax(0, 1fr);
+}
+
+#nodeSceneDelayCompensationTotal {
+  white-space: normal;
+  line-height: 1.15;
+  padding-inline: 4px;
+  text-align: center;
+  overflow-wrap: break-word;
 }
 
 #nodeSceneContextMenu .scene-context-pdc-control .scene-context-pdc-toggle {
@@ -24091,7 +24105,7 @@ body.node-slider-dragging .node-param-port {
   padding-right: 0;
 }
 
-/* Command Center copy: full-width row under the window control buttons. */
+/* Command Center copy: full-width row just under the module search box. */
 #nodeSceneContextMenu .node-transport-group-command-center,
 .node-scene-context-menu .node-transport-group-command-center {
   display: flex;
@@ -24101,9 +24115,10 @@ body.node-slider-dragging .node-param-port {
   align-items: stretch;
   margin: 0;
   /* Reset toolbar transport's padding-right: 10px (was shoving the row left). */
-  padding: 2px 0 0;
+  padding: 4px 0;
   padding-right: 0;
-  border-top: 1px solid rgba(127, 199, 217, 0.12);
+  border-top: 0;
+  border-bottom: 1px solid rgba(127, 199, 217, 0.12);
   gap: 2px;
 }
 
@@ -24251,14 +24266,11 @@ body.node-slider-dragging .node-param-port {
   background: rgba(17, 20, 24, 1);
 }
 
-.node-transport-group button.under-construction,
 .node-transport-group button:disabled {
   opacity: 0.42;
-  cursor: not-allowed;
   filter: grayscale(0.35);
 }
 
-.node-transport-group button.under-construction:hover,
 .node-transport-group button:disabled:hover {
   background: rgba(17, 20, 24, 0.62);
   color: var(--muted);

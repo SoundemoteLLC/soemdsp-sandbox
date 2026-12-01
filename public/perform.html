@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>soemdsp perform</title>
   <link rel="icon" href="./public/favicon.svg?v=ico-1" type="image/svg+xml">
-  <link rel="stylesheet" href="./public/styles.css?v=gradient-stop-selection1-sampledrag1-iohit1-sampledrag2-cursor-minmax1-ccscroll1-gsnap3-clkdiv1-cursor-minmax2">
+  <link rel="stylesheet" href="./public/styles.css?v=gradient-stop-selection1-sampledrag1-iohit1-sampledrag2-cursor-minmax1-ccscroll1-gsnap3-clkdiv1-cursor-minmax2-cc-pdc-transport1">
   <link rel="stylesheet" href="./public/modules/pitchModWheel/pitch-mod-wheel-face.css?v=wheel-gl-1">
   <link rel="stylesheet" href="./public/perform.css?v=perform-param-io-1">
   <link rel="stylesheet" href="./public/modules/portal/portal-ui.css?v=portal-thru-1">
@@ -2318,6 +2318,17 @@
             aria-label="Module search results"
             hidden></div>
         </div>
+        <div
+          class="node-transport-group node-transport-group-command-center"
+          id="nodeSceneTransportGroup"
+          role="group"
+          aria-label="Transport controls">
+          <button type="button" data-transport-action="restart" title="Restart simulation (full cold boot)" aria-label="Restart simulation">⏮</button>
+          <button class="node-transport-stop is-stopped" type="button" data-transport-action="stop" title="Stopped (engine off)" aria-label="Stopped" data-transport-state="stopped">⏹</button>
+          <button class="node-transport-play" type="button" data-transport-action="play" title="Play" aria-label="Play" data-transport-play data-transport-state="stopped">▶</button>
+          <button type="button" data-transport-action="record" title="Record main output" aria-label="Record main output">⏺</button>
+          <button type="button" data-transport-action="forward" title="Forward (under construction)" aria-label="Forward (under construction)" class="under-construction node-under-construction-view-button">⏭</button>
+        </div>
         <div id="nodeSceneModuleSettingsActionGroup" class="scene-context-button-group scene-context-button-group-5" role="group" aria-label="Module settings actions" hidden>
           <button id="nodeSceneCopyModule" type="button" role="menuitem" hidden>
             <span class="scene-context-button-lines"><span>Copy</span><span>Module</span></span>
@@ -2458,17 +2469,6 @@
               <button id="nodeSceneToggleMiniPerformView" class="scene-context-window-button" type="button" aria-label="Mini Canvas [ Shift+F ]" aria-pressed="false" title="Mini Canvas [ Shift+F ]">
                 <span class="scene-context-window-button-label">Mini Canvas [&nbsp;Shift+F&nbsp;]</span>
               </button>
-            </div>
-            <div
-              class="node-transport-group node-transport-group-command-center"
-              id="nodeSceneTransportGroup"
-              role="group"
-              aria-label="Transport controls">
-              <button type="button" data-transport-action="restart" title="Restart simulation (full cold boot)" aria-label="Restart simulation">⏮</button>
-              <button class="node-transport-stop is-stopped" type="button" data-transport-action="stop" title="Stopped (engine off)" aria-label="Stopped" data-transport-state="stopped">⏹</button>
-              <button class="node-transport-play" type="button" data-transport-action="play" title="Play" aria-label="Play" data-transport-play data-transport-state="stopped">▶</button>
-              <button type="button" data-transport-action="record" title="Record main output" aria-label="Record main output">⏺</button>
-              <button type="button" data-transport-action="forward" title="Forward (under construction)" aria-label="Forward (under construction)" disabled class="under-construction">⏭</button>
             </div>
           </div>
         </div>
@@ -3161,7 +3161,7 @@
           <button id="nodeTransportPlay" class="node-transport-play" type="button" data-transport-action="play" data-transport-play title="Play" aria-label="Play" data-transport-state="stopped">▶</button>
           <button id="nodeTransportPause" class="node-transport-pause" type="button" data-transport-action="pause" title="Pause" aria-label="Pause" data-transport-state="stopped">⏸</button>
           <button id="nodeTransportRecord" type="button" data-transport-action="record" title="Record main output" aria-label="Record main output">⏺</button>
-          <button id="nodeTransportNext" type="button" data-transport-action="forward" title="Forward (under construction)" aria-label="Forward (under construction)" disabled class="under-construction">⏭</button>
+          <button id="nodeTransportNext" type="button" data-transport-action="forward" title="Forward (under construction)" aria-label="Forward (under construction)" class="under-construction node-under-construction-view-button">⏭</button>
         </div>
         <div class="node-render-duration-control" id="nodeRenderDurationControl">
           <button id="nodeRenderButton" type="button"><span>Render</span><span>Sample</span></button>
@@ -3929,7 +3929,7 @@
   <script data-boot-defer type="text/plain" src="./public/node-graph-live-meter-controls.js?v=audio-overrun-meter-2"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-live-input-status.js?v=slider-unit-color-1780307400000"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-live-evidence.js?v=perf4-20261015"></script>
-  <script data-boot-defer type="text/plain" src="./public/node-graph-live-control-rendering.js?v=pp-local-3"></script>
+  <script data-boot-defer type="text/plain" src="./public/node-graph-live-control-rendering.js?v=pp-local-3-cc-playlock1"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-default-patch.js?v=btn-smooth-off-1-mp-hide-face-1-collapse-indep-1"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-module-store.js?v=merge-prism-spectral-20261126-1-hp23-p8store-specren1-fret-quantizer-1-specnotch1-dispio1-subpix1-ncrtail1-sres1-speccat1-clkdiv1-specverb1-specverb2"></script>
   <script data-boot-defer type="text/plain" src="./public/lib/polyphony-voices.js?v=2026.11.11.45"></script>

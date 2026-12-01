@@ -796,6 +796,10 @@ function nodeGraphTransportHandleAction(action, button) {
   }
 }
 
+// One-shot click delay so a left double-click can toggle keep-playing-when-unfocused
+// (same as Ctrl+Space / Ctrl+click) without also firing Play. Not a poll.
+let nodeGraphTransportPlayClickTimer = null;
+
 function bindNodeGraphTransportButtons() {
   bindNodeGraphLiveVolumeControls();
   // Mark under-construction actions; clicks use document delegation below so
@@ -803,8 +807,9 @@ function bindNodeGraphTransportButtons() {
   for (const button of document.querySelectorAll("[data-transport-action]")) {
     const action = button.getAttribute("data-transport-action");
     if (action === "forward") {
-      button.disabled = true;
+      button.disabled = false;
       button.classList.add("under-construction");
+      button.classList.add("node-under-construction-view-button");
     }
     if (action === "record") {
       button.disabled = false;
@@ -827,18 +832,62 @@ function bindNodeGraphTransportButtons() {
       if (!action) {
         return;
       }
-      if (button.disabled || action === "forward") {
+      if (button.disabled) {
         event.preventDefault();
         return;
       }
       event.preventDefault();
       if (action === "play" && (event.ctrlKey || event.metaKey)) {
+        if (nodeGraphTransportPlayClickTimer) {
+          window.clearTimeout(nodeGraphTransportPlayClickTimer);
+          nodeGraphTransportPlayClickTimer = null;
+        }
         if (typeof nodeGraphLiveToggleKeepPlayingWhenUnfocused === "function") {
           nodeGraphLiveToggleKeepPlayingWhenUnfocused();
         }
         return;
       }
+      if (action === "play") {
+        // detail >= 2 is the second click of a double-click; lock is handled on dblclick.
+        if (event.detail >= 2) {
+          return;
+        }
+        if (nodeGraphTransportPlayClickTimer) {
+          window.clearTimeout(nodeGraphTransportPlayClickTimer);
+        }
+        nodeGraphTransportPlayClickTimer = window.setTimeout(() => {
+          nodeGraphTransportPlayClickTimer = null;
+          nodeGraphTransportHandleAction(action, button);
+        }, 280);
+        return;
+      }
       nodeGraphTransportHandleAction(action, button);
+    });
+    document.addEventListener("dblclick", (event) => {
+      if (event.button !== 0) {
+        return;
+      }
+      const button = event.target?.closest?.("[data-transport-action]");
+      if (!button || !(button instanceof HTMLElement)) {
+        return;
+      }
+      if (button.id === "nodeRenderedPlayerPlay") {
+        return;
+      }
+      if (button.getAttribute("data-transport-action") !== "play") {
+        return;
+      }
+      if (button.disabled) {
+        return;
+      }
+      event.preventDefault();
+      if (nodeGraphTransportPlayClickTimer) {
+        window.clearTimeout(nodeGraphTransportPlayClickTimer);
+        nodeGraphTransportPlayClickTimer = null;
+      }
+      if (typeof nodeGraphLiveToggleKeepPlayingWhenUnfocused === "function") {
+        nodeGraphLiveToggleKeepPlayingWhenUnfocused();
+      }
     });
   }
   // Cold boot: engine is off — force red stop / grey play immediately so we
