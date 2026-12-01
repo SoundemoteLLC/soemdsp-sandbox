@@ -3,34 +3,35 @@ import fs from 'node:fs';
 
 const src = fs.readFileSync(new URL('../public/node-graph-module-face.js', import.meta.url), 'utf8');
 
-assert.match(src, /const NODE_GRAPH_FACE_INCREMENT_FLASH_MS = 160;/);
-assert.match(src, /function nodeGraphModuleFaceIncrementFlashLit\(/);
-assert.match(src, /function nodeGraphModuleFaceNoteIncrementFlash\(/);
-assert.match(src, /nodeGraphModuleFaceNoteIncrementFlash\(input\);/);
-assert.match(src, /nodeGraphModuleFaceIncrementFlashLit\(input\)/);
+const helper = src.match(/Lit-while-pressed for increment-action face buttons[\s\S]*?function beginNodeGraphModuleFaceGesture/);
+assert.ok(helper, 'increment press helpers sit just before beginNodeGraphModuleFaceGesture');
+assert.doesNotMatch(helper[0], /NODE_GRAPH_FACE_INCREMENT_FLASH_MS|IncrementFlash|requestAnimationFrame|setTimeout|setInterval/);
+assert.match(src, /function nodeGraphModuleFaceIncrementPressedLit\(/);
+assert.match(src, /function nodeGraphModuleFaceSetIncrementPressed\(/);
+assert.match(src, /function nodeGraphModuleFaceCaptureIncrementPress\(/);
+assert.match(src, /nodeGraphModuleFaceSetIncrementPressed\(input, true\);/);
+assert.match(src, /nodeGraphModuleFaceCaptureIncrementPress\(face, event, input\);/);
+assert.match(src, /nodeGraphModuleFaceIncrementPressedLit\(input\)/);
+assert.match(helper[0], /face\.setPointerCapture/);
+assert.match(helper[0], /"pointerup"/);
+assert.match(helper[0], /"pointercancel"/);
+assert.match(helper[0], /"lostpointercapture"/);
 assert.doesNotMatch(src, /action !== "increment" && nodeGraphModuleFaceValue/);
-assert.match(src, /requestAnimationFrame\(tick\)/);
-assert.doesNotMatch(src, /setInterval\s*\(/);
 
-// The helpers are not an ES module; evaluate just the timing predicate.
-const now = { t: 1000 };
-const until = new WeakMap();
+// The helpers are not an ES module; evaluate the pressed-set predicate.
+const pressed = new WeakSet();
 const input = {};
 function lit() {
-  const u = until.get(input);
-  return Number.isFinite(u) && u > now.t;
+  return Boolean(input) && pressed.has(input);
 }
-assert.equal(lit(), false, 'unclicked increment button is unlit');
-until.set(input, now.t + 160);
-assert.equal(lit(), true, 'lit for the flash window after a click');
-now.t += 159;
-assert.equal(lit(), true, 'still lit just before expiry');
-now.t += 2;
-assert.equal(lit(), false, 'unlit once the flash window has elapsed');
-// A second click restarts the window (counter stays non-zero; flash must not latch).
-until.set(input, now.t + 160);
-assert.equal(lit(), true, 'a later click flashes again');
-now.t += 160;
-assert.equal(lit(), false, 'second flash also expires');
+assert.equal(lit(), false, 'unpressed increment button is unlit');
+pressed.add(input);
+assert.equal(lit(), true, 'lit while pointer is down');
+pressed.delete(input);
+assert.equal(lit(), false, 'unlit on pointerup / pointercancel / lostpointercapture');
+pressed.add(input);
+assert.equal(lit(), true, 'a later press lights again');
+pressed.delete(input);
+assert.equal(lit(), false, 'second release also unlights; the counter does not latch the fill');
 
-console.log('Increment-action face buttons flash 160 ms on press and do not stay lit from the counter.');
+console.log('Increment-action face buttons light while pressed and do not stay lit from the counter.');
