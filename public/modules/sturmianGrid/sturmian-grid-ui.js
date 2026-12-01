@@ -363,6 +363,17 @@ function sturmianViewZoom() {
   return Number.isFinite(z) && z > 0 ? z : 1;
 }
 
+/**
+ * Device pixels per CSS px of a plate in the workspace GL graph (zoom x the
+ * canvas device scale, the factor its compositor snaps the quad with), or 0 for
+ * a plate elsewhere (tiles, solo faces): those keep their client-rect size.
+ */
+function sturmianWorkspaceScale(plate) {
+  if (!plate || typeof plate.closest !== "function" || !plate.closest("#nodeGraphWorkspace")) return 0;
+  const scale = typeof nodeGraphGlGraphSharpenScale === "function" ? nodeGraphGlGraphSharpenScale() : 0;
+  return Number.isFinite(scale) && scale > 0 ? scale : 0;
+}
+
 function sturmianScreenSize(cssW, cssH, plate) {
   const zoom = sturmianViewZoom();
   let rw = 0;
@@ -374,9 +385,16 @@ function sturmianScreenSize(cssW, cssH, plate) {
   }
   let width;
   let height;
-  // Workspace modules stay zoom-1 in the DOM (the GL camera zooms). Tiles and
-  // solo faces already have their on-screen CSS size in the client rect.
-  if (rw > 1 && Math.abs(rw - cssW) <= 2 && Math.abs(cssW * zoom - cssW) > 2) {
+  // A workspace plate is drawn by the GL graph, whose compositor snaps its quad
+  // to round(css x zoom x device scale) whole device pixels. The texture must be
+  // exactly that size, or the nearest-neighbour copy duplicates / drops texel
+  // rows and the 1 px gutters come out 1 or 2 px wide. (It used to be
+  // round(css x zoom): right only at devicePixelRatio 1.)
+  const deviceScale = sturmianWorkspaceScale(plate);
+  if (deviceScale > 0) {
+    width = Math.max(1, Math.round(cssW * deviceScale));
+    height = Math.max(1, Math.round(cssH * deviceScale));
+  } else if (rw > 1 && Math.abs(rw - cssW) <= 2 && Math.abs(cssW * zoom - cssW) > 2) {
     width = Math.max(1, Math.round(cssW * zoom));
     height = Math.max(1, Math.round(cssH * zoom));
   } else if (rw > 1 && rh > 1) {
