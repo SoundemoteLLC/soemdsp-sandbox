@@ -4,6 +4,12 @@ This is the shared list of bugs Argi has reported, kept here for every bot and h
 
 ## Open
 
+### Music Player stopped working
+
+- **Reported:** 2026-12-01
+- **Symptoms:** The Music Player module no longer plays.
+- **Notes:** Repro patch is `patches/bugs/music player stopped working.json`. Check the Music Player script includes in `public/index.html` and `public/perform.html` (those pages were rebuilt from a 1:26 PM snapshot during `7f353428`), the audio decoding and streaming path, unipolar trigger changes in `7f353428`, shared playback code, and whether worktree wasm is leftover from a verification build.
+
 ### Restored view drifts away after a page refresh
 
 - **Reported:** 2026-12-01
