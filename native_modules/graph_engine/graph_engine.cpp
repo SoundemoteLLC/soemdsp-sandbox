@@ -874,6 +874,7 @@ extern "C" int soemdsp_spectral_prism_configure(int h,int size,double rate,doubl
 extern "C" double soemdsp_spectral_prism_sample(int h,double l,double r,double mix,double amplitude);
 extern "C" int soemdsp_spectral_prism_set_overlap(int h,int overlap);
 extern "C" void soemdsp_spectral_prism_chain_out(int h,soemdsp::spectral::SpecBus* out);
+extern "C" void soemdsp_spectral_prism_chain_buffers(int h, float* block);
 extern "C" double soemdsp_spectral_prism_chain_sample(int h,const soemdsp::spectral::SpecBus* inA,int chA,
   const soemdsp::spectral::SpecBus* inB,int chB,int f,double mix,double amplitude,int bypass);
 extern "C" double soemdsp_spectral_prism_right(int h);
@@ -884,6 +885,7 @@ extern "C" int soemdsp_spectral_warp_set_pitch_stereo(int h,double semitones,dou
 extern "C" double soemdsp_spectral_warp_sample(int h,double l,double r,double mix,double gainDb);
 extern "C" int soemdsp_spectral_warp_set_overlap(int h,int overlap);
 extern "C" void soemdsp_spectral_warp_chain_out(int h,soemdsp::spectral::SpecBus* out);
+extern "C" void soemdsp_spectral_warp_chain_buffers(int h, float* block);
 extern "C" double soemdsp_spectral_warp_chain_sample(int h,const soemdsp::spectral::SpecBus* inA,int chA,
   const soemdsp::spectral::SpecBus* inB,int chB,int f,double mix,double gainDb,int bypass);
 extern "C" double soemdsp_spectral_warp_right(int h);
@@ -892,6 +894,7 @@ extern "C" void soemdsp_spectral_cross_synthesis_destroy(int h);
 extern "C" double soemdsp_spectral_cross_synthesis_sample(int h,double vl,double vr,double sl,double sr,double amount,double width,double attack,double release,double mix,double gainDb,double rate);
 extern "C" int soemdsp_spectral_cross_synthesis_set_overlap(int h,int overlap);
 extern "C" void soemdsp_spectral_cross_synthesis_chain_out(int h,soemdsp::spectral::SpecBus* out);
+extern "C" void soemdsp_spectral_cross_synthesis_chain_buffers(int h, float* block);
 extern "C" double soemdsp_spectral_cross_synthesis_chain_sample(int h,const soemdsp::spectral::SpecBus* inA,int chA,
   const soemdsp::spectral::SpecBus* inB,int chB,int f,double vl,double vr,double amount,double width,double attack,double release,
   double mix,double gainDb,double rate,int bypass);
@@ -913,6 +916,7 @@ extern "C" int soemdsp_spectral_delay_configure(int h,int size,double base,doubl
 extern "C" double soemdsp_spectral_delay_sample(int h,double l,double r,double mix);
 extern "C" int soemdsp_spectral_delay_set_overlap(int h,int overlap);
 extern "C" void soemdsp_spectral_delay_chain_out(int h,soemdsp::spectral::SpecBus* out);
+extern "C" void soemdsp_spectral_delay_chain_buffers(int h, float* block);
 extern "C" double soemdsp_spectral_delay_chain_sample(int h,const soemdsp::spectral::SpecBus* inA,int chA,
   const soemdsp::spectral::SpecBus* inB,int chB,int f,double mix,int bypass);
 extern "C" double soemdsp_spectral_delay_right(int h);
@@ -924,6 +928,7 @@ extern "C" int soemdsp_spectral_reverb_configure(int h, int size, double decay, 
 extern "C" double soemdsp_spectral_reverb_sample(int h, double l, double r, double mix);
 extern "C" int soemdsp_spectral_reverb_set_overlap(int h, int overlap);
 extern "C" void soemdsp_spectral_reverb_chain_out(int h, soemdsp::spectral::SpecBus* out);
+extern "C" void soemdsp_spectral_reverb_chain_buffers(int h, float* block);
 extern "C" double soemdsp_spectral_reverb_chain_sample(int h, const soemdsp::spectral::SpecBus* inA, int chA,
   const soemdsp::spectral::SpecBus* inB, int chB, int f, double mix, int bypass);
 extern "C" double soemdsp_spectral_reverb_right(int h);
@@ -943,6 +948,7 @@ extern "C" double soemdsp_spectral_freeze_held(int h);
 extern "C" int soemdsp_spectral_freeze_configure(int h, int length, double blendMs, double refreshHz, double recaptureCount);
 extern "C" int soemdsp_spectral_freeze_set_overlap(int h, int overlap);
 extern "C" void soemdsp_spectral_freeze_chain_out(int h, soemdsp::spectral::SpecBus* out);
+extern "C" void soemdsp_spectral_freeze_chain_buffers(int h, float* block);
 extern "C" double soemdsp_spectral_freeze_chain_sample(int h, const soemdsp::spectral::SpecBus* inA, int chA,
   const soemdsp::spectral::SpecBus* inB, int chB, int f, double gate, double recapture, double decay, double diffusion, double spread,
   double mix, double rate, int bypass);
@@ -954,10 +960,12 @@ extern "C" void soemdsp_spectral_blur_set_stereo(int h, double spread, double mo
 extern "C" int soemdsp_spectral_blur_set_fft_size(int h, int length);
 extern "C" int soemdsp_spectral_blur_set_overlap(int h, int overlap);
 extern "C" void soemdsp_spectral_blur_chain_out(int h, soemdsp::spectral::SpecBus* out);
+extern "C" void soemdsp_spectral_blur_chain_buffers(int h, float* block);
 extern "C" double soemdsp_spectral_blur_chain_sample(int h, const soemdsp::spectral::SpecBus* inA, int chA,
   const soemdsp::spectral::SpecBus* inB, int chB, int f, double mix, double rate, int bypass);
 extern "C" int soemdsp_spectral_warble_set_overlap(int h, int overlap);
 extern "C" void soemdsp_spectral_warble_chain_out(int h, soemdsp::spectral::SpecBus* out);
+extern "C" void soemdsp_spectral_warble_chain_buffers(int h, float* block);
 extern "C" double soemdsp_spectral_warble_chain_sample(int h, const soemdsp::spectral::SpecBus* inA, int chA,
   const soemdsp::spectral::SpecBus* inB, int chB, int f, double mix, double rate, int bypass);
 extern "C" int soemdsp_spectral_warble_create();
@@ -979,17 +987,20 @@ extern "C" void soemdsp_spectral_smear_set_amplitude_smooth(int h, double ms);
 extern "C" void soemdsp_spectral_smear_set_blur_cents(int h, double cents);
 extern "C" int soemdsp_spectral_smear_set_fft_size(int h, int length);
 extern "C" void soemdsp_spectral_smear_chain_out(int h, soemdsp::spectral::SpecBus* out);
+extern "C" void soemdsp_spectral_smear_chain_buffers(int h, float* block);
 extern "C" double soemdsp_spectral_smear_chain_sample(int h, const soemdsp::spectral::SpecBus* inA, int chA,
   const soemdsp::spectral::SpecBus* inB, int chB, int f, double seconds, double hz, double diffusion, double mix, double rate, int bypass);
 extern "C" int soemdsp_spectral_contrast_set_fft_size(int h, int length);
 extern "C" int soemdsp_spectral_contrast_set_overlap(int h, int overlap);
 extern "C" void soemdsp_spectral_contrast_chain_out(int h, soemdsp::spectral::SpecBus* out);
+extern "C" void soemdsp_spectral_contrast_chain_buffers(int h, float* block);
 extern "C" double soemdsp_spectral_contrast_chain_sample(int h, const soemdsp::spectral::SpecBus* inA, int chA,
   const soemdsp::spectral::SpecBus* inB, int chB, int f, double contrast, double scale, double threshold, double ratio,
   double attack, double release, double boost, double gain, double mix, double rate, int bypass);
 extern "C" int soemdsp_spectral_gate_set_fft_size(int h, int length);
 extern "C" int soemdsp_spectral_gate_set_overlap(int h, int overlap);
 extern "C" void soemdsp_spectral_gate_chain_out(int h, soemdsp::spectral::SpecBus* out);
+extern "C" void soemdsp_spectral_gate_chain_buffers(int h, float* block);
 extern "C" double soemdsp_spectral_gate_chain_sample(int h, const soemdsp::spectral::SpecBus* inA, int chA,
   const soemdsp::spectral::SpecBus* inB, int chB, int f, int profileMode, double threshold, double margin, double depth, double attack,
   double release, double smooth, double mix, double rate, int bypass);
@@ -1020,6 +1031,7 @@ extern "C" double soemdsp_spectral_notcher_right(int handle);
 extern "C" int soemdsp_spectral_notcher_set_fft_size(int handle, int size);
 extern "C" int soemdsp_spectral_notcher_set_overlap(int handle, int overlap);
 extern "C" void soemdsp_spectral_notcher_chain_out(int handle, soemdsp::spectral::SpecBus* out);
+extern "C" void soemdsp_spectral_notcher_chain_buffers(int h, float* block);
 extern "C" double soemdsp_spectral_notcher_chain_sample(int handle, const soemdsp::spectral::SpecBus* inA, int chA,
   const soemdsp::spectral::SpecBus* inB, int chB, int f, double pitchHz, double mix, double rate, int bypass,
   double fHz, double freqHz, int flags);
@@ -3148,6 +3160,7 @@ struct Node {
   // it is fed frames (it continues the chain of the module feeding it), so it runs as a chain member; specChainLatency is then the
   // chain's delay (the first module's window).
   soemdsp::spectral::SpecBus* specBus;
+  float* specAn; // the module's chain analysis buffers (spec_chain_reserve): only while it takes part in a chain
   bool specMember;
   int specChainLatency;
   // Acid Sequencer pattern + transport latch (not a native pool).
@@ -3850,7 +3863,13 @@ static void spec_bus_release(Node& n) {
   soemdsp::memory_pool::release(n.specBus);
   n.specBus = nullptr;
 }
+static void spec_an_release(Node& n) {
+  if (!n.specAn) return;
+  soemdsp::memory_pool::release(n.specAn);
+  n.specAn = nullptr;
+}
 static void destroy_node_native(Node& n) {
+  spec_an_release(n);
   spec_bus_release(n);
   // Key destroy off create-time kind so a later typeId retarget cannot leak.
   const int kind = n.nativeKind != 0 ? n.nativeKind : n.typeId;
@@ -4110,6 +4129,7 @@ static void init_node_defaults(Node& n, int typeId) {
   n.fbGroupId = -1;
   n.processedThisSample = 0;
   n.specBus = nullptr; // destroy_node_native released it
+  n.specAn = nullptr;
   n.specMember = false;
   n.specChainLatency = 0;
   n.voiceSlot = -1;
@@ -16824,6 +16844,52 @@ static void spec_chain_plan(Circuit& g) {
     }
   }
 }
+// Hand the module's cores their analysis buffers (spec_chain.h ChainLink::anRe / anIm), or take them away (nullptr).
+static void spec_chain_set_buffers(Node& node, float* block) {
+  const int h = node.nativeHandle;
+  switch (node.typeId) {
+    case kTypeSpectralSmear: soemdsp_spectral_smear_chain_buffers(h, block); break;
+    case kTypeSpectralGate: soemdsp_spectral_gate_chain_buffers(h, block); break;
+    case kTypeSpectralContrast: soemdsp_spectral_contrast_chain_buffers(h, block); break;
+    case kTypeSpectralBlur: soemdsp_spectral_blur_chain_buffers(h, block); break;
+    case kTypeSpectralWarble: soemdsp_spectral_warble_chain_buffers(h, block); break;
+    case kTypeSpectralDelay: soemdsp_spectral_delay_chain_buffers(h, block); break;
+    case kTypeSpectralWarp: soemdsp_spectral_warp_chain_buffers(h, block); break;
+    case kTypeSpectralPrism: soemdsp_spectral_prism_chain_buffers(h, block); break;
+    case kTypeSpectralCrossSynthesis: soemdsp_spectral_cross_synthesis_chain_buffers(h, block); break;
+    case kTypeSpectralNotcher: soemdsp_spectral_notcher_chain_buffers(h, block); break;
+    case kTypeSpectralFreeze: soemdsp_spectral_freeze_chain_buffers(h, block); break;
+    case kTypeSpectralReverb: soemdsp_spectral_reverb_chain_buffers(h, block); break;
+    default: break;
+  }
+}
+// From the plan: a module that takes part in a chain (a cable from it carries frames, or it is fed them) holds the cores' analysis buffers
+// (one pool block, about 256 KiB); every other chain module holds none. Runs with the plan on graph edits (graph_latency_compute), never
+// per sample, so a join or split allocates / releases here and the audio loop only sees the finished state. A module that leaves the
+// chain is detached before its block goes back. If the pool has no room the module stays without (it then runs as a plain module,
+// see ChainLink in spec_chain.h) and the next plan tries again.
+static void spec_chain_reserve(Circuit& g) {
+  bool takesPart[kMaxNodes] = {};
+  for (int ci = 0; ci < g.connCount; ci++) {
+    const Conn& c = g.conns[ci];
+    if (!c.used || !c.specFrames) continue;
+    const int si = find_node(g, c.srcHash), di = find_node(g, c.dstHash);
+    if (si >= 0) takesPart[si] = true;
+    if (di >= 0) takesPart[di] = true;
+  }
+  for (int i = 0; i < g.nodeCount; i++) {
+    Node& node = g.nodes[i];
+    if (!node.used || !spec_chain_type(node.typeId) || node.nativeHandle <= 0) continue;
+    if (takesPart[i] && !node.specAn) {
+      auto* block = static_cast<float*>(soemdsp::memory_pool::alloc((soemdsp::memory_pool::Bytes)soemdsp::spectral::kSpecChainCores
+        * soemdsp::spectral::kSpecAnFloats * sizeof(float)));
+      if (block) { node.specAn = block; spec_chain_set_buffers(node, block); }
+    } else if (!takesPart[i] && node.specAn) {
+      spec_chain_set_buffers(node, nullptr);
+      spec_an_release(node);
+    }
+  }
+}
 // Any cable from this module that carries its frames (spec_chain_plan).
 static bool spec_node_publishes(Circuit& g, const Node& node) {
   for (int ci = 0; ci < g.connCount; ci++) {
@@ -20463,6 +20529,7 @@ static void graph_latency_compute(Circuit& g) {
   g.latencyDirty = false;
   bool changed = false;
   spec_chain_plan(g);
+  spec_chain_reserve(g);
   for (int i = 0; i < g.nodeCount; i++) {
     Node& node = g.nodes[i];
     if (node.used && spec_chain_type(node.typeId) && node.nativeHandle > 0) spec_chain_static_latency(g, node, 0);

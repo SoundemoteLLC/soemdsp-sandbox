@@ -16,6 +16,11 @@
 namespace soemdsp {
 namespace spectral {
 
+// A core's analysis buffers (the frame that came in, for Mix) hold re and im for both channels at the largest FFT Size. They exist only
+// while the module takes part in a chain (it publishes frames or is fed them): the engine reserves one block of kSpecChainCores of these
+// per participating module when the graph's chain plan changes (never in the audio callback's sample loop) and takes it back when the
+// module leaves the chain.
+
 // One core's side of the cable.
 struct ChainLink {
   SpecStream* pubStream;  // where this core's frames go this sample (nullptr = nowhere)
@@ -26,15 +31,23 @@ struct ChainLink {
   unsigned int epoch;     // counts the core's resets, so a member restarts when its head does
   const float* extRe[2];
   const float* extIm[2];
-  float anRe[2][kSpecMaxBins], anIm[2][kSpecMaxBins]; // the frame that came in (for Mix)
+  // The frame that came in (for Mix): anRe[c][k], anIm[c][k]. Both are nullptr until attach() hands the core its buffers (the memory pool
+  // zeroes new State, so a fresh core starts without them) and clear() leaves them alone. A core without buffers is not in a chain:
+  // keepIn() is false, a member finds no frames to take and a head publishes nothing, so its audio is processed as a plain module.
+  float (*anRe)[kSpecMaxBins];
+  float (*anIm)[kSpecMaxBins];
 
+  void attach(float* block) {
+    if (block) { anRe = reinterpret_cast<float (*)[kSpecMaxBins]>(block); anIm = reinterpret_cast<float (*)[kSpecMaxBins]>(block + 2 * kSpecMaxBins); }
+    else anRe = anIm = nullptr;
+  }
   void clear() { pubStream = nullptr; pubOffset = 0; mix = 1; member = kernelOff = false; extRe[0] = extRe[1] = extIm[0] = extIm[1] = zero_bins(); }
-  bool keepIn() const { return member || pubStream; }
+  bool keepIn() const { return (member || pubStream) && anRe; }
   // A frame starts: its slot on the published stream (or -1).
-  int begin() const { return pubStream ? stream_add_frame(*pubStream, pubOffset) : -1; }
+  int begin() const { return pubStream && anRe ? stream_add_frame(*pubStream, pubOffset) : -1; }
   // The analysis of channel c: a member's comes from the cable (bins 0..N/2 into re / im). Returns true when it did.
   bool take(int c, float* re, float* im, int bins) const {
-    if (!member) return false;
+    if (!member || !anRe) return false;
     for (int k = 0; k < bins; ++k) { re[k] = extRe[c][k]; im[k] = extIm[c][k]; }
     return true;
   }
@@ -62,6 +75,13 @@ struct ChainLink {
     }
   }
 };
+
+// A module's cores get their analysis buffers from one block of N * kSpecAnFloats floats (nullptr takes them away).
+template <class Core, int N>
+inline void chain_attach(Core (&cores)[N], float* block) {
+  static_assert(N <= kSpecChainCores, "the engine reserves a block for kSpecChainCores cores");
+  for (int i = 0; i < N; ++i) cores[i].link.attach(block ? block + (long long)i * kSpecAnFloats : nullptr);
+}
 
 // A head, per core and sample: point the core's link at stream s of `out` (nullptr = not wired).
 inline void chain_publish_setup(ChainLink& link, SpecBus* out, int s, int size, int overlap, double mix) {
@@ -127,7 +147,7 @@ double chain_member_sample(Core* cores, unsigned int* slotEpoch, int* slotSize, 
 // member (the face then analyses the input audio as before). Nothing here touches the audio.
 inline float* chain_in_display_db(const ChainLink& link, int size, int displaySize, int points) {
   static float db[kSpecMaxBins];
-  if (!link.member || size < 2 || displaySize < 2 || points < 1 || points > kSpecMaxBins) return nullptr;
+  if (!link.member || !link.anRe || size < 2 || displaySize < 2 || points < 1 || points > kSpecMaxBins) return nullptr;
   const int bins = size / 2 + 1;
   const double scale = sine_peak_amp_scale(size);
   for (int k = 0; k < points; ++k) {

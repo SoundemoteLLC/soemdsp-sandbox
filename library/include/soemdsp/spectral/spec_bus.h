@@ -22,6 +22,9 @@ namespace spectral {
 
 static const int kSpecMaxSize = 16384;                 // the largest FFT Size choice
 static const int kSpecMaxBins = kSpecMaxSize / 2 + 1;
+// A chain module's analysis buffers (spec_chain.h ChainLink): kSpecChainCores cores of kSpecAnFloats floats (anRe[2] and anIm[2] each).
+static const int kSpecChainCores = 2;
+static const int kSpecAnFloats = 4 * kSpecMaxBins;
 static const int kSpecMaxFrames = 4;                   // frames per stream per quantum: hop >= 32 (N >= 512, overlap <= 16), quantum <= 128
 static const int kSpecMaxQuantum = 128;
 

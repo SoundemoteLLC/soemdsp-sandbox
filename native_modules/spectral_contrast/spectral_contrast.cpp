@@ -158,6 +158,8 @@ double contrast, double scale, double threshold, double ratio,
 }
 // Spectral cable: see soemdsp_spectral_gate_chain_out / _chain_sample.
 extern "C" void soemdsp_spectral_contrast_chain_out(int h, soemdsp::spectral::SpecBus* out) { if (auto* s = Pool::get(h)) s->out = out; }
+// The cores' analysis buffers while the module is in a chain (block: kSpecChainCores * kSpecAnFloats floats; nullptr = none), from the engine's chain plan.
+extern "C" void soemdsp_spectral_contrast_chain_buffers(int h, float* block) { if (auto* s = Pool::get(h)) soemdsp::spectral::chain_attach(s->eng, block); }
 extern "C" double soemdsp_spectral_contrast_chain_sample(int h, const soemdsp::spectral::SpecBus* inA, int chA,
   const soemdsp::spectral::SpecBus* inB, int chB, int f, double contrast, double scale, double threshold, double ratio,
   double attack, double release, double boost, double gain, double mix, double rate, int bypass) {

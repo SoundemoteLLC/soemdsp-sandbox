@@ -328,6 +328,8 @@ extern "C" int soemdsp_spectral_cross_synthesis_overlap(int h){auto* s=get(h);re
 // Spectral cable. chain_out: where this module publishes its frames (frame cable wired), nullptr = nowhere. chain_sample: one sample
 // as a chain member (Synth frames on a spectral cable, Voice audio); inA / chA feed its left Synth channel, inB / chB its right.
 extern "C" void soemdsp_spectral_cross_synthesis_chain_out(int h,soemdsp::spectral::SpecBus* out){if(auto* s=get(h))s->out=out;}
+// The cores' analysis buffers while the module is in a chain (block: kSpecChainCores * kSpecAnFloats floats; nullptr = none), from the engine's chain plan.
+extern "C" void soemdsp_spectral_cross_synthesis_chain_buffers(int h, float* block) { if (auto* s = get(h)) soemdsp::spectral::chain_attach(s->cores, block); }
 extern "C" double soemdsp_spectral_cross_synthesis_chain_sample(int h,const soemdsp::spectral::SpecBus* inA,int chA,
   const soemdsp::spectral::SpecBus* inB,int chB,int f,double vl,double vr,double amount,double width,double attack,double release,
   double mix,double gainDb,double rate,int bypass){

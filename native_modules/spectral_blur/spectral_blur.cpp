@@ -79,6 +79,8 @@ extern "C" double soemdsp_spectral_blur_sample(int h, double l, double r, double
 // Spectral cable. chain_out: where this module publishes its frames (frame cable wired), nullptr = nowhere. chain_sample: one sample
 // as a chain member (fed frames on a spectral cable instead of audio); inA / chA feed its left channel, inB / chB its right.
 extern "C" void soemdsp_spectral_blur_chain_out(int h, soemdsp::spectral::SpecBus* out) { if (auto* s = get(h)) s->out = out; }
+// The cores' analysis buffers while the module is in a chain (block: kSpecChainCores * kSpecAnFloats floats; nullptr = none), from the engine's chain plan.
+extern "C" void soemdsp_spectral_blur_chain_buffers(int h, float* block) { if (auto* s = get(h)) soemdsp::spectral::chain_attach(s->cores, block); }
 extern "C" double soemdsp_spectral_blur_chain_sample(int h, const soemdsp::spectral::SpecBus* inA, int chA,
   const soemdsp::spectral::SpecBus* inB, int chB, int f, double mix, double rate, int bypass) {
   auto* s = get(h); if (!s || !inA || f < 0 || f >= soemdsp::spectral::kSpecMaxQuantum) return 0; // safety: a sample outside the quantum has no frame slot
