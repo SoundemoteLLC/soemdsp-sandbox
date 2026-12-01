@@ -29,7 +29,7 @@ const defMax = (() => {
   }
 })();
 
-ok("version 9", x.soemdsp_noise_conv_reverb_version() === 9, String(x.soemdsp_noise_conv_reverb_version()));
+ok("version 10", x.soemdsp_noise_conv_reverb_version() === 10, String(x.soemdsp_noise_conv_reverb_version()));
 ok("max length 12 s", Math.abs(x.soemdsp_noise_conv_reverb_max_length() - 12) < 1e-12, String(x.soemdsp_noise_conv_reverb_max_length()));
 if (defMax != null) {
   ok("definition Length max matches native max", defMax === x.soemdsp_noise_conv_reverb_max_length(), `def ${defMax}`);
@@ -212,6 +212,45 @@ const e12after = energy(imp12.L, Math.floor(12.05 * FS), Math.floor(12.25 * FS))
 ok("12 s tail still has energy near the end", e12late > 0, e12late.toExponential(2));
 ok("12 s energy falls from early to late", e12early > e12late, `early ${e12early.toExponential(2)} late ${e12late.toExponential(2)}`);
 ok("12 s is silent after Length", e12after < e12late * 0.05 + 1e-12, `after ${e12after.toExponential(2)}`);
+
+// Audible T60 (last 50 ms RMS window still at or above -60 dB vs peak RMS)
+// should land at Length, including with the default Start/End Cutoff sweep.
+function t60Seconds(L, R) {
+  const win = Math.max(64, Math.round(0.05 * FS));
+  let peak = 0;
+  const n = Math.min(L.length, R.length);
+  const rms = [];
+  for (let i = 0; i + win <= n; i += win) {
+    let e = 0;
+    for (let k = 0; k < win; k += 1) e += L[i + k] * L[i + k] + R[i + k] * R[i + k];
+    const r = Math.sqrt(e / (2 * win));
+    rms.push(r);
+    if (r > peak) peak = r;
+  }
+  const thresh = peak * 10 ** (-60 / 20);
+  let last = 0;
+  for (let i = 0; i < rms.length; i += 1) {
+    if (rms[i] >= thresh) last = (i + 0.5) * win / FS;
+  }
+  return last;
+}
+function irChannels(h) {
+  const n = x.soemdsp_noise_conv_reverb_ir_length(h);
+  const L = new Float64Array(n), R = new Float64Array(n);
+  for (let i = 0; i < n; i += 1) {
+    L[i] = x.soemdsp_noise_conv_reverb_ir_sample(h, 0, i);
+    R[i] = x.soemdsp_noise_conv_reverb_ir_sample(h, 1, i);
+  }
+  return { L, R };
+}
+const t60_12 = t60Seconds(imp12.L, imp12.R);
+ok("12 s defaults T60 lands at Length", t60_12 >= 11.2 && t60_12 <= 12.05, `T60 ${t60_12.toFixed(3)}s`);
+settle(h, longP, 2048);
+x.soemdsp_noise_conv_reverb_reset(h);
+const imp6b = run(h, Math.ceil(6.3 * FS), { ...longP, mix: 1 }, (i) => (i === 0 ? 1 : 0));
+const t60_6 = t60Seconds(imp6b.L, imp6b.R);
+ok("6 s defaults T60 lands at Length", t60_6 >= 5.5 && t60_6 <= 6.05, `T60 ${t60_6.toFixed(3)}s`);
+ok("12 s T60 is clearly longer than 6 s T60", t60_12 > t60_6 + 4, `${t60_12.toFixed(3)} vs ${t60_6.toFixed(3)}`);
 
 // CPU bench
 function bench(tag, params, inMode, seconds) {

@@ -14,6 +14,10 @@
 //
 // Amp Shape warps a linear-in-dB decay over Length with the Step Graph
 // rational curve (segment_rational01, same sign: + reaches the end sooner).
+// Length is the time the filtered IR falls to -60 dB (T60). The excitation
+// is pre-emphasized so the Start-to-End cutoff sweep darkens the tail
+// without also burying it (otherwise End Cutoff 120 Hz pulled T60 to
+// about 85% of Length, and the last seconds were inaudible rumble).
 // Spectral Shape warps how the lowpass cutoff travels from Start Cutoff
 // to End Cutoff in Hz, same curve. Decorrelate (0 = identical L/R, 1 =
 // independent seeds) is cheap.
@@ -432,6 +436,21 @@ static void build_samples(State& s, int count) {
     const double fc = cutoff_hz(p, u);
     double a = soemdsp_maths::dsp_exp(-twoPi * fc / p.sampleRate);
     if (!(a == a) || a < 0.0) a = 0.0;
+    if (a > 1.0) a = 1.0;
+    // Inverse of the two-pole's white-noise RMS (exact AR(2) variance of
+    // two cascaded one-poles). The dB envelope is then the filtered level,
+    // so End Cutoff can darken without shortening audible T60.
+    if (a < 1.0) {
+      const double a1 = 2.0 * a;
+      const double a2 = -a * a;
+      const double q = 1.0 - a;
+      const double sig2 = q * q * q * q;
+      const double oneMinusA2 = 1.0 - a2;
+      const double den = (1.0 + a2) * (oneMinusA2 * oneMinusA2 - a1 * a1);
+      double var2 = den > 1.0e-30 ? sig2 * oneMinusA2 / den : 0.0;
+      if (!(var2 > 1.0e-20)) var2 = 1.0e-20;
+      env *= soemdsp_maths::dsp_exp(-0.5 * soemdsp_maths::dsp_ln(var2));
+    }
     const float af = (float)a;
     const float g = (float)(1.0 - a);
     const float xL = rng_gauss(s.rngL) * (float)env;
@@ -907,7 +926,7 @@ double soemdsp_noise_conv_reverb_right(int handle) {
   return gOutR[0];
 }
 
-int soemdsp_noise_conv_reverb_version() { return 9; }
+int soemdsp_noise_conv_reverb_version() { return 10; }
 
 double soemdsp_noise_conv_reverb_max_length() { return kMaxLengthSeconds; }
 
