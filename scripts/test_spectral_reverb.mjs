@@ -7,14 +7,14 @@ const wasm = process.argv[2] || new URL('../native_modules/spectral_reverb/spect
 const x = (await WebAssembly.instantiate(fs.readFileSync(wasm), {})).instance.exports;
 const call = (k, ...a) => x['soemdsp_spectral_reverb_' + k](...a);
 const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(x.memory.buffer, call('metadata_json'), call('metadata_json_size'))));
-assert.deepEqual(meta.parameters.map(p => p.key), ['fftSize', 'hopMode', 'hold', 'decaySeconds', 'damping', 'dampingHz', 'preDelayMs', 'buildMs', 'width', 'mix']);
+assert.deepEqual(meta.parameters.map(p => p.key), ['fftSize', 'hopMode', 'hold', 'decaySeconds', 'damping', 'dampingHz', 'preDelayMs', 'buildMs', 'width', 'motionHz', 'mix']);
 assert.ok(meta.parameters.every(p => p.tooltip && p.tooltip.length > 40), 'every parameter has a tips-panel description');
-assert.equal(call('version'), 1);
+assert.equal(call('version'), 2);
 const sr = 48000;
-const defaults = {size: 2048, decay: 4, damping: .6, dampHz: 2500, pre: 20, build: 60, width: 1, hold: 0};
+const defaults = {size: 2048, decay: 4, damping: .6, dampHz: 2500, pre: 20, build: 60, width: 1, motion: 0, hold: 0};
 function setup(h, o) {
   const p = {...defaults, ...o};
-  assert.equal(call('configure', h, p.size, p.decay, p.damping, p.dampHz, p.pre, p.build, p.width, p.hold, sr), 0);
+  assert.equal(call('configure', h, p.size, p.decay, p.damping, p.dampHz, p.pre, p.build, p.width, p.motion, p.hold, sr), 0);
   if (p.overlap) assert.equal(call('set_overlap', h, p.overlap), 0);
   return p;
 }
@@ -189,6 +189,64 @@ assert.ok(report.widthCorrelation[0] > .95 && Math.abs(report.widthCorrelation[1
   setup(h, {}); settle(h);
   assert.equal(call('sample', h, NaN, 0, 1), 0); assert.equal(call('error', h), 1);
   const [l] = render(h, 8192, () => [noise() * .1, 0]); assert.ok(l.every(Number.isFinite));
+}
+
+// 10b. Warble. The tail of a steady tone must not be modulated at a rate that follows FFT Size; Motion brings a warble back at a
+// rate in Hz that does not. Measured on the envelope (Hilbert magnitude) of the wet signal: its modulation index (std / mean),
+// and the frequency below which half of the modulation power lies (0.5 .. 400 Hz).
+function envelope(sig) {
+  const n = sig.length, re = Float64Array.from(sig), im = new Float64Array(n); fft(re, im);
+  for (let k = 1; k < n / 2; ++k) { re[k] *= 2; im[k] *= 2; } for (let k = n / 2 + 1; k < n; ++k) { re[k] = 0; im[k] = 0; }
+  for (let k = 0; k < n; ++k) im[k] = -im[k]; fft(re, im);
+  return Float64Array.from(re, (v, i) => Math.hypot(v, im[i]) / n);
+}
+function modulation(env) { // 1 ms means, then the spectrum of (mean-normalised) envelope
+  const D = 48; let n = 1; while (n * 2 <= Math.floor(env.length / D)) n *= 2;
+  const a = new Float64Array(n); for (let i = 0; i < n; ++i) { let s = 0; for (let j = 0; j < D; ++j) s += env[i * D + j]; a[i] = s / D; }
+  const mean = a.reduce((s, v) => s + v, 0) / n, index = Math.sqrt(a.reduce((s, v) => s + (v / mean - 1) ** 2, 0) / n);
+  const re = new Float64Array(n), im = new Float64Array(n); for (let i = 0; i < n; ++i) re[i] = (a[i] / mean - 1) * (.5 - .5 * Math.cos(2 * Math.PI * i / n)); fft(re, im);
+  const df = sr / D / n, p = []; for (let k = Math.ceil(.5 / df); k * df <= 400; ++k) p.push([k * df, re[k] * re[k] + im[k] * im[k]]);
+  const total = p.reduce((s, q) => s + q[1], 0); let acc = 0, median = 0; for (const [f, v] of p) { acc += v; if (acc >= total / 2) { median = f; break; } }
+  return {index, median};
+}
+function wetEnvelope(o) {
+  setup(h, {decay: 4, damping: 0, pre: 0, build: 0, ...o}); settle(h); call('reset', h);
+  const gen = o.noise ? () => noise() * .3 : i => Math.sin(2 * Math.PI * 1000.7 * i / sr) * .3, warm = sr * 6, n = 1 << 18, out = new Float64Array(n);
+  let wet = 0, dry = 0;
+  for (let i = 0; i < warm + n; ++i) { const v = gen(i), y = call('sample', h, v, v, 1); if (i >= warm) { out[i - warm] = y; wet += y * y; dry += v * v; } }
+  return {...modulation(envelope(out)), levelDb: 10 * Math.log10(wet / dry), out};
+}
+function peakCorrelation(sig, fromLag, toLag) { // largest |autocorrelation| / energy over a range of lags
+  const n = sig.length, re = Float64Array.from(sig), im = new Float64Array(n); fft(re, im);
+  const p = new Float64Array(n); for (let i = 0; i < n; ++i) p[i] = re[i] * re[i] + im[i] * im[i];
+  const q = new Float64Array(n); fft(p, q);
+  let best = 0; for (let lag = fromLag; lag <= toLag; ++lag) best = Math.max(best, Math.abs(p[lag] / p[0])); return best;
+}
+report.warble = {};
+for (const [size, overlap] of [[1024, 4], [2048, 4], [4096, 4], [8192, 4], [2048, 8]]) {
+  const key = `${size}/${overlap}x`, steady = wetEnvelope({size, overlap}), slow = wetEnvelope({size, overlap, motion: 8}), wild = wetEnvelope({size, overlap, motion: 200});
+  report.warble[key] = {steadyIndex: +steady.index.toFixed(3), steadyLevelDb: +steady.levelDb.toFixed(1), motion8Index: +slow.index.toFixed(3), motion8MedianHz: +slow.median.toFixed(1),
+    motion200Index: +wild.index.toFixed(3), motion200MedianHz: +wild.median.toFixed(1)};
+  assert.ok(steady.index < .02, `Motion 0: the tail of a steady tone is steady (${key}: ${steady.index})`);
+  assert.ok(Math.abs(steady.levelDb - 6) < 1.2, `a tonal tail keeps the level of a noisy one (${key}: ${steady.levelDb} dB, expected 6.0 at Decay 4 s)`);
+  assert.ok(wild.index > .3, `Motion 200 is the random-phase wash (${key}: ${wild.index})`);
+}
+{
+  const medians = Object.values(report.warble).map(v => v.motion8MedianHz);
+  report.warble.motion8MedianSpread = +(Math.max(...medians) / Math.min(...medians)).toFixed(2);
+  assert.ok(report.warble.motion8MedianSpread < 2.5, `the warble rate at Motion 8 does not follow FFT Size (${medians})`);
+  const fast = wetEnvelope({motion: 30}), slowest = wetEnvelope({motion: 2});
+  report.warble.medianHzAtMotion2 = +slowest.median.toFixed(1); report.warble.medianHzAtMotion30 = +fast.median.toFixed(1);
+  assert.ok(fast.median > slowest.median * 1.8, 'Motion sets the warble rate');
+}
+// Noise stays a diffuse wash: the tail of steady noise has no periodicity (a repeat at the window length would be a buzz).
+report.noiseTailPeakCorrelation = {};
+for (const [size, overlap] of [[2048, 4], [2048, 8], [8192, 4]]) {
+  const r = wetEnvelope({size, overlap, noise: true});
+  const peak = peakCorrelation(r.out, Math.round(sr * .002), Math.round(sr * .3));
+  report.noiseTailPeakCorrelation[`${size}/${overlap}x`] = +peak.toFixed(3);
+  assert.ok(peak < .06, `noise tail is not periodic (${size}/${overlap}x: ${peak})`);
+  assert.ok(Math.abs(r.levelDb - 6) < 1.2, `noise tail level (${r.levelDb} dB)`);
 }
 
 // 11. CPU (% of one core at 48 kHz) and memory.

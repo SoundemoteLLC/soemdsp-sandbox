@@ -8781,7 +8781,7 @@ const nodeGraphModuleDefinitions = (
       { kind: "cells", params: [["decaySeconds", "Decay"], ["damping", "Damping"]], h: 40 },
       { kind: "cells", params: [["dampingHz", "Damping Frequency"], ["preDelayMs", "Pre-Delay"]], h: 40 },
       { kind: "cells", params: [["buildMs", "Build"], ["width", "Width"]], h: 40 },
-      { kind: "cells", params: [["mix", "Mix"]], h: 40 },
+      { kind: "cells", params: [["motionHz", "Motion"], ["mix", "Mix"]], h: 40 },
     ],
     parameters: [
       ...NODE_GRAPH_SPECTRAL_CHAIN_FFT.spectralReverb,
@@ -8874,7 +8874,20 @@ const nodeGraphModuleDefinitions = (
         "max": "1",
         "step": "any",
         "unit": "%",
-        "tooltip": "Stereo width of the tail. 100% gives Left and Right independent random phases (fully decorrelated, wide even from a mono source); 0 gives both the same phases (a centred tail). Each side keeps its own energy, so a hard-panned source still rings on its side."
+        "tooltip": "Stereo width of the tail. 100% gives Left and Right independent phases (fully decorrelated, wide even from a mono source); 0 gives both the same phases (a centred tail). Each side keeps its own energy, so a hard-panned source still rings on its side."
+      },
+      {
+        "key": "motionHz",
+        "label": "Motion",
+        "kind": "frequency",
+        "defaultValue": "0",
+        "min": "0",
+        "mid": "10",
+        "max": "200",
+        "step": "any",
+        "unit": "Hz",
+        "nonlinearSlider": true,
+        "tooltip": "How fast a steady tone's tail wobbles. At 0 a held note rings as one smooth, steady tone. Raised, each tonal band drifts in frequency by up to this many Hz around the tone, so neighbouring bands beat against each other and the tail shimmers and warbles at about that rate, whatever the FFT Size. Noisy sound is already fully diffuse and does not change."
       },
       {
         "key": "mix",

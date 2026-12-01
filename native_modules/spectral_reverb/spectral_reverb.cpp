@@ -18,7 +18,8 @@ const char metadata[] = R"json({"module":"spectral_reverb","targetType":"spectra
 {"key":"dampingHz","label":"Damping Frequency","kind":"frequency","defaultValue":"2500","min":"200","mid":"2500","max":"16000","step":"any","unit":"Hz","nonlinearSlider":true,"tooltip":"Where Damping starts. At this frequency the decay time is shortened by half of Damping; an octave above, by 80% of it. Below it the decay stays close to Decay."},
 {"key":"preDelayMs","label":"Pre-Delay","kind":"time","defaultValue":"20","min":"0","mid":"60","max":"300","step":"any","unit":"ms","nonlinearSlider":true,"tooltip":"Gap between the dry sound and the start of the tail. At 0 the tail swells up with the dry sound. It moves in whole hops (FFT Size / Overlap: 10.7 ms at 2048 and 4x, 48 kHz)."},
 {"key":"buildMs","label":"Build","kind":"time","defaultValue":"60","min":"0","mid":"200","max":"2000","step":"any","unit":"ms","nonlinearSlider":true,"tooltip":"Swell time of the tail. The input's energy flows into the tail over about this time instead of at once, so long Build values fade the reverb in behind the sound (a bloom). It keeps the total energy, only spreads it in time. 0 is an instant onset."},
-{"key":"width","label":"Width","kind":"decimal","defaultValue":"1","min":"0","mid":"0.5","max":"1","step":"any","unit":"%","tooltip":"Stereo width of the tail. 100% gives Left and Right independent random phases (fully decorrelated, wide even from a mono source); 0 gives both the same phases (a centred tail). Each side keeps its own energy, so a hard-panned source still rings on its side."},
+{"key":"width","label":"Width","kind":"decimal","defaultValue":"1","min":"0","mid":"0.5","max":"1","step":"any","unit":"%","tooltip":"Stereo width of the tail. 100% gives Left and Right independent phases (fully decorrelated, wide even from a mono source); 0 gives both the same phases (a centred tail). Each side keeps its own energy, so a hard-panned source still rings on its side."},
+{"key":"motionHz","label":"Motion","kind":"frequency","defaultValue":"0","min":"0","mid":"10","max":"200","step":"any","unit":"Hz","nonlinearSlider":true,"tooltip":"How fast a steady tone's tail wobbles. At 0 a held note rings as one smooth, steady tone. Raised, each tonal band's phase is redrawn at random about this many times a second, so the tail shimmers and warbles at that rate, whatever the FFT Size. Up to the frame rate (FFT Size / Overlap: 94 Hz at 2048 and 4x) it is a chance per frame; beyond it every frame is redrawn, the fully random phase of the original wash. Noisy sound is already fully diffuse and does not change."},
 {"key":"mix","label":"Mix","defaultValue":"0.4","min":"0","mid":"0.5","max":"1","step":"any","unit":"%","tooltip":"Dry / wet. The dry signal is delayed by FFT Size to line up with the tail. 100% is the tail alone."}
 ]})json";
 }
@@ -34,11 +35,11 @@ extern "C" void soemdsp_spectral_reverb_destroy(int h) { if (auto* s = get(h)) {
 extern "C" void soemdsp_spectral_reverb_reset(int h) { if (auto* s = get(h)) s->reset(); }
 // The ranges live in the parameter definitions. Here only safety guards: a size that is not an FFT Size choice or a rate outside
 // 8 .. 192 kHz is refused (error flag); Decay and Damping Frequency stay above zero, Damping and Width in 0 .. 1 (the decay
-// formula needs it), Pre-Delay and Build not negative; the pre-delay history caps Pre-Delay at what it holds.
+// formula needs it), Pre-Delay, Build and Motion not negative; the pre-delay history caps Pre-Delay at what it holds.
 extern "C" int soemdsp_spectral_reverb_configure(int h, int size, double decay, double damping, double dampHz, double preDelayMs,
-                                                 double buildMs, double width, int hold, double rate) {
+                                                 double buildMs, double width, double motion, int hold, double rate) {
   auto* s = get(h); if (!s) return -1;
-  const double values[] = {decay, damping, dampHz, preDelayMs, buildMs, width, rate};
+  const double values[] = {decay, damping, dampHz, preDelayMs, buildMs, width, motion, rate};
   for (double v : values) if (!__builtin_isfinite(v)) { s->error = 1; return -2; }
   using namespace soemdsp_spectral_reverb;
   if (!valid_size(size) || rate < 8000 || rate > 192000) { s->error = 1; return -2; }
@@ -51,6 +52,7 @@ extern "C" int soemdsp_spectral_reverb_configure(int h, int size, double decay, 
   next.preDelayMs = preDelayMs > 0 ? preDelayMs : 0;
   next.buildMs = buildMs > 0 ? buildMs : 0;
   next.width = soemdsp::math::clamp01(width);
+  next.motion = motion > 0 ? motion : 0;
   next.hold = hold != 0;
   next.rate = rate;
   s->settings = next;
@@ -89,11 +91,12 @@ extern "C" double soemdsp_spectral_reverb_bin_decay_seconds(int h, int bin) {
   if (s->settings.hold) return -1;
   return s->settings.decay * soemdsp_spectral_reverb::damping_multiplier((double)bin * s->settings.rate / c.size, s->settings.damping, s->settings.dampHz);
 }
+extern "C" double soemdsp_spectral_reverb_motion_hz(int h) { auto* s = get(h); return s ? s->settings.motion : 0; }
 extern "C" double soemdsp_spectral_reverb_pre_delay_ms(int h) {
   auto* s = get(h); if (!s) return 0;
   const auto& c = s->cores[s->current];
   return c.dirty ? 0 : (c.preFrames - c.overlap / 2) * (double)(c.size / c.overlap) * 1000.0 / s->settings.rate;
 }
-extern "C" int soemdsp_spectral_reverb_version() { return 1; }
+extern "C" int soemdsp_spectral_reverb_version() { return 2; } // 2: tonal bands keep a coherent phase (Motion); configure takes Motion
 extern "C" const char* soemdsp_spectral_reverb_metadata_json() { return metadata; }
 extern "C" int soemdsp_spectral_reverb_metadata_json_size() { return sizeof(metadata) - 1; }
