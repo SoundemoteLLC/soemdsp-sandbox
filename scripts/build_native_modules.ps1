@@ -13,7 +13,7 @@ if (!(Test-Path -LiteralPath $clang)) {
 # adding one entry here (Name, Exports, and Simd only if it uses <wasm_simd128.h>).
 $modules = @(
   @{ Name = "spectral_prism"; Simd = $false; Exports = @(
-    "soemdsp_spectral_prism_create", "soemdsp_spectral_prism_destroy", "soemdsp_spectral_prism_reset",
+    "soemdsp_spectral_prism_create", "soemdsp_spectral_prism_set_overlap", "soemdsp_spectral_prism_overlap", "soemdsp_spectral_prism_chain_out", "soemdsp_spectral_prism_chain_sample", "soemdsp_spectral_prism_destroy", "soemdsp_spectral_prism_reset",
     "soemdsp_spectral_prism_configure", "soemdsp_spectral_prism_sample", "soemdsp_spectral_prism_right",
     "soemdsp_spectral_prism_error", "soemdsp_spectral_prism_fft_size", "soemdsp_spectral_prism_latency",
     "soemdsp_spectral_prism_latency_for_handle", "soemdsp_spectral_prism_state_bytes",
@@ -23,18 +23,18 @@ $modules = @(
     "soemdsp_spectral_prism_display_hz", "soemdsp_spectral_prism_display_pan", "soemdsp_spectral_prism_display_level", "soemdsp_spectral_prism_display_field"
   ) }
   @{ Name = "spectral_warp"; Simd = $false; Exports = @(
-    "soemdsp_spectral_warp_create", "soemdsp_spectral_warp_destroy", "soemdsp_spectral_warp_reset",
+    "soemdsp_spectral_warp_create", "soemdsp_spectral_warp_set_overlap", "soemdsp_spectral_warp_overlap", "soemdsp_spectral_warp_chain_out", "soemdsp_spectral_warp_chain_sample", "soemdsp_spectral_warp_destroy", "soemdsp_spectral_warp_reset",
     "soemdsp_spectral_warp_configure", "soemdsp_spectral_warp_set_pitch_stereo", "soemdsp_spectral_warp_sample", "soemdsp_spectral_warp_right",
-    "soemdsp_spectral_warp_error", "soemdsp_spectral_warp_fft_size", "soemdsp_spectral_warp_latency",
+    "soemdsp_spectral_warp_error", "soemdsp_spectral_warp_fft_size", "soemdsp_spectral_warp_display_in", "soemdsp_spectral_warp_latency",
     "soemdsp_spectral_warp_latency_for_handle", "soemdsp_spectral_warp_state_bytes",
     "soemdsp_spectral_warp_version", "soemdsp_spectral_warp_metadata_json", "soemdsp_spectral_warp_metadata_json_size"
   ) }
   @{ Name = "spectral_cross_synthesis"; Simd = $false; Exports = @(
-    "soemdsp_spectral_cross_synthesis_create", "soemdsp_spectral_cross_synthesis_destroy", "soemdsp_spectral_cross_synthesis_reset",
+    "soemdsp_spectral_cross_synthesis_create", "soemdsp_spectral_cross_synthesis_set_overlap", "soemdsp_spectral_cross_synthesis_overlap", "soemdsp_spectral_cross_synthesis_chain_out", "soemdsp_spectral_cross_synthesis_chain_sample", "soemdsp_spectral_cross_synthesis_destroy", "soemdsp_spectral_cross_synthesis_reset",
     "soemdsp_spectral_cross_synthesis_sample", "soemdsp_spectral_cross_synthesis_right", "soemdsp_spectral_cross_synthesis_error",
     "soemdsp_spectral_cross_synthesis_latency", "soemdsp_spectral_cross_synthesis_version",
     "soemdsp_spectral_cross_synthesis_metadata_json", "soemdsp_spectral_cross_synthesis_metadata_json_size",
-    "soemdsp_spectral_cross_synthesis_set_fft_size", "soemdsp_spectral_cross_synthesis_fft_size",
+    "soemdsp_spectral_cross_synthesis_set_fft_size", "soemdsp_spectral_cross_synthesis_fft_size", "soemdsp_spectral_cross_synthesis_display_in",
     "soemdsp_spectral_cross_synthesis_latency_for_handle", "soemdsp_spectral_cross_synthesis_set_formant_shift"
   ) }
   @{ Name = "dispersion"; Simd = $false; Exports = @(
@@ -50,9 +50,9 @@ $modules = @(
     "soemdsp_material_resonator_metadata_json", "soemdsp_material_resonator_metadata_json_size"
   ) }
   @{ Name = "spectral_delay"; Simd = $false; Exports = @(
-    "soemdsp_spectral_delay_create", "soemdsp_spectral_delay_destroy", "soemdsp_spectral_delay_reset",
+    "soemdsp_spectral_delay_create", "soemdsp_spectral_delay_set_overlap", "soemdsp_spectral_delay_overlap", "soemdsp_spectral_delay_chain_out", "soemdsp_spectral_delay_chain_sample", "soemdsp_spectral_delay_destroy", "soemdsp_spectral_delay_reset",
     "soemdsp_spectral_delay_configure", "soemdsp_spectral_delay_sample", "soemdsp_spectral_delay_right", "soemdsp_spectral_delay_error",
-    "soemdsp_spectral_delay_fft_size", "soemdsp_spectral_delay_busy", "soemdsp_spectral_delay_latency", "soemdsp_spectral_delay_latency_for_handle",
+    "soemdsp_spectral_delay_fft_size", "soemdsp_spectral_delay_display_in", "soemdsp_spectral_delay_busy", "soemdsp_spectral_delay_latency", "soemdsp_spectral_delay_latency_for_handle",
     "soemdsp_spectral_delay_max_delay_ms", "soemdsp_spectral_delay_state_bytes", "soemdsp_spectral_delay_bin_delay_ms",
     "soemdsp_spectral_delay_feedback_gain",
     "soemdsp_spectral_delay_version", "soemdsp_spectral_delay_metadata_json", "soemdsp_spectral_delay_metadata_json_size"
@@ -68,22 +68,25 @@ $modules = @(
     "soemdsp_spectral_freeze_create", "soemdsp_spectral_freeze_destroy", "soemdsp_spectral_freeze_reset",
     "soemdsp_spectral_freeze_sample", "soemdsp_spectral_freeze_right", "soemdsp_spectral_freeze_held",
     "soemdsp_spectral_freeze_latency", "soemdsp_spectral_freeze_version", "soemdsp_spectral_freeze_metadata_json", "soemdsp_spectral_freeze_metadata_json_size",
-    "soemdsp_spectral_freeze_configure", "soemdsp_spectral_freeze_fft_size", "soemdsp_spectral_freeze_latency_for_handle", "soemdsp_spectral_freeze_capture_count"
+    "soemdsp_spectral_freeze_configure", "soemdsp_spectral_freeze_fft_size", "soemdsp_spectral_freeze_display_in", "soemdsp_spectral_freeze_latency_for_handle", "soemdsp_spectral_freeze_capture_count", "soemdsp_spectral_freeze_set_overlap", "soemdsp_spectral_freeze_overlap", "soemdsp_spectral_freeze_chain_out", "soemdsp_spectral_freeze_chain_sample"
   ) }
   @{ Name = "spectral_blur"; Simd = $false; Exports = @(
-    "soemdsp_spectral_blur_create", "soemdsp_spectral_blur_destroy", "soemdsp_spectral_blur_reset", "soemdsp_spectral_blur_sample", "soemdsp_spectral_blur_right", "soemdsp_spectral_blur_latency", "soemdsp_spectral_blur_version", "soemdsp_spectral_blur_metadata_json", "soemdsp_spectral_blur_metadata_json_size", "soemdsp_spectral_blur_set_fft_size", "soemdsp_spectral_blur_fft_size", "soemdsp_spectral_blur_latency_for_handle", "soemdsp_spectral_blur_set_cloud", "soemdsp_spectral_blur_set_stereo"
+    "soemdsp_spectral_blur_create", "soemdsp_spectral_blur_destroy", "soemdsp_spectral_blur_reset", "soemdsp_spectral_blur_sample", "soemdsp_spectral_blur_right", "soemdsp_spectral_blur_latency", "soemdsp_spectral_blur_version", "soemdsp_spectral_blur_metadata_json", "soemdsp_spectral_blur_metadata_json_size", "soemdsp_spectral_blur_set_fft_size", "soemdsp_spectral_blur_fft_size", "soemdsp_spectral_blur_display_in", "soemdsp_spectral_blur_latency_for_handle", "soemdsp_spectral_blur_set_cloud", "soemdsp_spectral_blur_set_stereo", "soemdsp_spectral_blur_set_overlap", "soemdsp_spectral_blur_overlap", "soemdsp_spectral_blur_chain_out", "soemdsp_spectral_blur_chain_sample"
   ) }
   @{ Name = "spectral_warble"; Simd = $false; Exports = @(
-    "soemdsp_spectral_warble_create", "soemdsp_spectral_warble_destroy", "soemdsp_spectral_warble_reset", "soemdsp_spectral_warble_sample", "soemdsp_spectral_warble_right", "soemdsp_spectral_warble_latency", "soemdsp_spectral_warble_version", "soemdsp_spectral_warble_metadata_json", "soemdsp_spectral_warble_metadata_json_size", "soemdsp_spectral_warble_set_fft_size", "soemdsp_spectral_warble_fft_size", "soemdsp_spectral_warble_latency_for_handle", "soemdsp_spectral_warble_set_warble", "soemdsp_spectral_warble_set_stereo"
+    "soemdsp_spectral_warble_create", "soemdsp_spectral_warble_destroy", "soemdsp_spectral_warble_reset", "soemdsp_spectral_warble_sample", "soemdsp_spectral_warble_right", "soemdsp_spectral_warble_latency", "soemdsp_spectral_warble_version", "soemdsp_spectral_warble_metadata_json", "soemdsp_spectral_warble_metadata_json_size", "soemdsp_spectral_warble_set_fft_size", "soemdsp_spectral_warble_fft_size", "soemdsp_spectral_warble_display_in", "soemdsp_spectral_warble_latency_for_handle", "soemdsp_spectral_warble_set_warble", "soemdsp_spectral_warble_set_stereo", "soemdsp_spectral_warble_set_overlap", "soemdsp_spectral_warble_overlap", "soemdsp_spectral_warble_chain_out", "soemdsp_spectral_warble_chain_sample"
   ) }
   @{ Name = "spectral_smear"; Simd = $false; Exports = @(
-    "soemdsp_spectral_smear_create", "soemdsp_spectral_smear_destroy", "soemdsp_spectral_smear_reset", "soemdsp_spectral_smear_sample", "soemdsp_spectral_smear_right", "soemdsp_spectral_smear_latency", "soemdsp_spectral_smear_version", "soemdsp_spectral_smear_metadata_json", "soemdsp_spectral_smear_metadata_json_size", "soemdsp_spectral_smear_set_fft_size", "soemdsp_spectral_smear_fft_size", "soemdsp_spectral_smear_latency_for_handle", "soemdsp_spectral_smear_set_smoothing", "soemdsp_spectral_smear_set_stereo", "soemdsp_spectral_smear_set_seed", "soemdsp_spectral_smear_set_overlap", "soemdsp_spectral_smear_overlap", "soemdsp_spectral_smear_set_blur_cents"
+    "soemdsp_spectral_smear_create", "soemdsp_spectral_smear_destroy", "soemdsp_spectral_smear_reset", "soemdsp_spectral_smear_sample", "soemdsp_spectral_smear_right", "soemdsp_spectral_smear_latency", "soemdsp_spectral_smear_version", "soemdsp_spectral_smear_metadata_json", "soemdsp_spectral_smear_metadata_json_size", "soemdsp_spectral_smear_set_fft_size", "soemdsp_spectral_smear_fft_size", "soemdsp_spectral_smear_display_in", "soemdsp_spectral_smear_latency_for_handle", "soemdsp_spectral_smear_set_smoothing", "soemdsp_spectral_smear_set_stereo", "soemdsp_spectral_smear_set_seed", "soemdsp_spectral_smear_set_overlap", "soemdsp_spectral_smear_overlap", "soemdsp_spectral_smear_set_blur_cents", "soemdsp_spectral_smear_chain_out", "soemdsp_spectral_smear_chain_sample"
   ) }
   @{ Name = "spectral_contrast"; Simd = $false; Exports = @(
-    "soemdsp_spectral_contrast_create", "soemdsp_spectral_contrast_destroy", "soemdsp_spectral_contrast_reset", "soemdsp_spectral_contrast_sample", "soemdsp_spectral_contrast_right", "soemdsp_spectral_contrast_latency", "soemdsp_spectral_contrast_version", "soemdsp_spectral_contrast_metadata_json", "soemdsp_spectral_contrast_metadata_json_size", "soemdsp_spectral_contrast_display_bins", "soemdsp_spectral_contrast_display_size", "soemdsp_spectral_contrast_display_power", "soemdsp_spectral_contrast_display_gain", "soemdsp_spectral_contrast_display_rate", "soemdsp_spectral_contrast_display_frames"
+    "soemdsp_spectral_contrast_create", "soemdsp_spectral_contrast_destroy", "soemdsp_spectral_contrast_reset", "soemdsp_spectral_contrast_sample", "soemdsp_spectral_contrast_right", "soemdsp_spectral_contrast_latency", "soemdsp_spectral_contrast_version", "soemdsp_spectral_contrast_metadata_json", "soemdsp_spectral_contrast_metadata_json_size", "soemdsp_spectral_contrast_display_bins", "soemdsp_spectral_contrast_display_size", "soemdsp_spectral_contrast_display_power", "soemdsp_spectral_contrast_display_gain", "soemdsp_spectral_contrast_display_rate", "soemdsp_spectral_contrast_display_frames", "soemdsp_spectral_contrast_set_fft_size", "soemdsp_spectral_contrast_set_overlap", "soemdsp_spectral_contrast_fft_size", "soemdsp_spectral_contrast_latency_for_handle", "soemdsp_spectral_contrast_chain_out", "soemdsp_spectral_contrast_chain_sample"
   ) }
   @{ Name = "spectral_gate"; Simd = $false; Exports = @(
-    "soemdsp_spectral_gate_create", "soemdsp_spectral_gate_destroy", "soemdsp_spectral_gate_reset", "soemdsp_spectral_gate_sample", "soemdsp_spectral_gate_right", "soemdsp_spectral_gate_latency", "soemdsp_spectral_gate_version", "soemdsp_spectral_gate_metadata_json", "soemdsp_spectral_gate_metadata_json_size", "soemdsp_spectral_gate_ready", "soemdsp_spectral_gate_profile_frames", "soemdsp_spectral_gate_set_knee", "soemdsp_spectral_gate_set_hold", "soemdsp_spectral_gate_display_bins", "soemdsp_spectral_gate_display_size", "soemdsp_spectral_gate_display_power", "soemdsp_spectral_gate_display_gain", "soemdsp_spectral_gate_display_rate", "soemdsp_spectral_gate_display_frames"
+    "soemdsp_spectral_gate_create", "soemdsp_spectral_gate_destroy", "soemdsp_spectral_gate_reset", "soemdsp_spectral_gate_sample", "soemdsp_spectral_gate_right", "soemdsp_spectral_gate_latency", "soemdsp_spectral_gate_version", "soemdsp_spectral_gate_metadata_json", "soemdsp_spectral_gate_metadata_json_size", "soemdsp_spectral_gate_ready", "soemdsp_spectral_gate_profile_frames", "soemdsp_spectral_gate_set_knee", "soemdsp_spectral_gate_set_hold", "soemdsp_spectral_gate_display_bins", "soemdsp_spectral_gate_display_size", "soemdsp_spectral_gate_display_power", "soemdsp_spectral_gate_display_gain", "soemdsp_spectral_gate_display_rate", "soemdsp_spectral_gate_display_frames", "soemdsp_spectral_gate_set_fft_size", "soemdsp_spectral_gate_set_overlap", "soemdsp_spectral_gate_fft_size", "soemdsp_spectral_gate_overlap", "soemdsp_spectral_gate_latency_for_handle", "soemdsp_spectral_gate_chain_out", "soemdsp_spectral_gate_chain_sample"
+  ) }
+  @{ Name = "spectral_notcher"; Simd = $false; Exports = @(
+    "soemdsp_spectral_notcher_create", "soemdsp_spectral_notcher_set_fft_size", "soemdsp_spectral_notcher_fft_size", "soemdsp_spectral_notcher_latency_for_handle", "soemdsp_spectral_notcher_set_overlap", "soemdsp_spectral_notcher_overlap", "soemdsp_spectral_notcher_chain_out", "soemdsp_spectral_notcher_chain_sample", "soemdsp_spectral_notcher_destroy", "soemdsp_spectral_notcher_reset", "soemdsp_spectral_notcher_set_spacing", "soemdsp_spectral_notcher_set_notches", "soemdsp_spectral_notcher_set_motion", "soemdsp_spectral_notcher_set_curves", "soemdsp_spectral_notcher_sample", "soemdsp_spectral_notcher_right", "soemdsp_spectral_notcher_latency", "soemdsp_spectral_notcher_version", "soemdsp_spectral_notcher_metadata_json", "soemdsp_spectral_notcher_metadata_json_size", "soemdsp_spectral_notcher_display_bins", "soemdsp_spectral_notcher_display_size", "soemdsp_spectral_notcher_display_power", "soemdsp_spectral_notcher_display_gain", "soemdsp_spectral_notcher_display_rate", "soemdsp_spectral_notcher_display_frames", "soemdsp_spectral_notcher_notch_slots", "soemdsp_spectral_notcher_notch_hz", "soemdsp_spectral_notcher_notch_weight", "soemdsp_spectral_notcher_f0"
   ) }
   @{ Name = "vocoder"; Simd = $false; Exports = @(
     "soemdsp_vocoder_create", "soemdsp_vocoder_destroy", "soemdsp_vocoder_reset",
@@ -91,13 +94,13 @@ $modules = @(
     "soemdsp_vocoder_version", "soemdsp_vocoder_metadata_json", "soemdsp_vocoder_metadata_json_size",
     "soemdsp_vocoder_set_bands", "soemdsp_vocoder_bands", "soemdsp_vocoder_display_count", "soemdsp_vocoder_display_hz", "soemdsp_vocoder_display_level", "soemdsp_vocoder_display_weight"
   ) }
-  @{ Name = "convolution_resonator"; Simd = $false; Exports = @(
-    "soemdsp_convolution_resonator_create", "soemdsp_convolution_resonator_destroy",
-    "soemdsp_convolution_resonator_reset", "soemdsp_convolution_resonator_sample",
-    "soemdsp_convolution_resonator_right", "soemdsp_convolution_resonator_latency",
-    "soemdsp_convolution_resonator_version", "soemdsp_convolution_resonator_carrier",
-    "soemdsp_convolution_resonator_set_crunch",
-    "soemdsp_convolution_resonator_probe", "soemdsp_convolution_resonator_probe_buffer"
+  @{ Name = "spectral_resonator"; Simd = $false; Exports = @(
+    "soemdsp_spectral_resonator_create", "soemdsp_spectral_resonator_destroy",
+    "soemdsp_spectral_resonator_reset", "soemdsp_spectral_resonator_sample",
+    "soemdsp_spectral_resonator_right", "soemdsp_spectral_resonator_latency",
+    "soemdsp_spectral_resonator_version", "soemdsp_spectral_resonator_carrier",
+    "soemdsp_spectral_resonator_set_crunch",
+    "soemdsp_spectral_resonator_probe", "soemdsp_spectral_resonator_probe_buffer"
   ) }
   @{ Name = "wall_delay"; Simd = $false; Exports = @("soemdsp_wall_delay_version") }
   @{ Name = "rapt_elliptic_decimator"; Simd = $false; Exports = @(
@@ -167,6 +170,7 @@ $modules = @(
     "soemdsp_graph_set_param_mod", "soemdsp_graph_set_param_domain",
     "soemdsp_graph_clear_param_mod_edges", "soemdsp_graph_add_param_mod_edge",
     "soemdsp_graph_add_param_lut_edge", "soemdsp_graph_param_lut_ptr", "soemdsp_graph_clear_lut_edges",
+    "soemdsp_graph_set_gradient_stop", "soemdsp_graph_set_gradient_stop_count",
     "soemdsp_graph_set_smooth_time", "soemdsp_graph_set_smooth_mode",
     "soemdsp_graph_set_smooth_type",
     "soemdsp_graph_set_global_smooth_time",
@@ -197,7 +201,10 @@ $modules = @(
     "soemdsp_graph_set_mutator_lane", "soemdsp_graph_mutator_lane_add_target", "soemdsp_graph_mutator_lane_lut_ptr", "soemdsp_graph_mutator_playhead_hz",
     "soemdsp_graph_set_yellow_cutoff_strip",
     "soemdsp_graph_yellow_cutoff_strip_ptr",
-    "soemdsp_graph_max_block_frames", "soemdsp_graph_version"
+    "soemdsp_graph_max_block_frames", "soemdsp_graph_version",
+    "soemdsp_graph_latency_serial", "soemdsp_graph_latency_samples", "soemdsp_graph_latency_loop_cables",
+    "soemdsp_graph_node_latency", "soemdsp_graph_node_arrival", "soemdsp_graph_node_skew",
+    "soemdsp_graph_set_delay_compensation", "soemdsp_graph_delay_compensation", "soemdsp_graph_latency_comp_failed"
   ) }
   @{ Name = "fractal_brownian_noise"; Simd = $true; Exports = @("soemdsp_fbm_create", "soemdsp_fbm_destroy", "soemdsp_fbm_reset", "soemdsp_fbm_sample", "soemdsp_fbm_x", "soemdsp_fbm_y", "soemdsp_fbm_z", "soemdsp_fbm_x_raw", "soemdsp_fbm_y_raw", "soemdsp_fbm_z_raw", "soemdsp_fbm_version", "soemdsp_fbm_process_block", "soemdsp_fbm_block_output_x_ptr", "soemdsp_fbm_block_output_y_ptr", "soemdsp_fbm_block_output_z_ptr", "soemdsp_fbm_block_output_x_raw_ptr", "soemdsp_fbm_block_output_y_raw_ptr", "soemdsp_fbm_block_output_z_raw_ptr", "soemdsp_fbm_max_block_frames") }
   @{ Name = "fbm_field"; Simd = $false; Exports = @("soemdsp_fbm_field_create", "soemdsp_fbm_field_destroy", "soemdsp_fbm_field_reset", "soemdsp_fbm_field_sample", "soemdsp_fbm_field_eval_at", "soemdsp_fbm_field_fill_grid", "soemdsp_fbm_field_grid_ptr", "soemdsp_fbm_field_grid_width", "soemdsp_fbm_field_grid_height", "soemdsp_fbm_field_grid_max_width", "soemdsp_fbm_field_grid_max_height", "soemdsp_fbm_field_x", "soemdsp_fbm_field_y", "soemdsp_fbm_field_z", "soemdsp_fbm_field_x_raw", "soemdsp_fbm_field_y_raw", "soemdsp_fbm_field_z_raw", "soemdsp_fbm_field_domain_time", "soemdsp_fbm_field_version") }
@@ -693,7 +700,10 @@ foreach ($module in $modules) {
   # the 48MB default; live audio still loads only the combined binary (512MB).
   if ($module.Name -eq "graph_engine") {
     $clangArgs += "-Wl,--max-memory=134217728"
-  } elseif ($module.Name -in @("soem_reverb", "delay_effect", "sabrina_reverb", "sample_delay", "exponential_delay", "ping_pong_delay", "lookahead_limiter", "wall_delay", "velvet_noise", "velvet_reverb", "noise_conv_reverb", "convolution_resonator", "vocoder", "spectral_contrast", "spectral_gate", "spectral_delay")) {
+  } elseif ($module.Name -eq "noise_conv_reverb") {
+    # 12 s IR buffers at 192 kHz are ~635 MB; 1 GiB leaves room for the static pool.
+    $clangArgs += "-Wl,--max-memory=1073741824"
+  } elseif ($module.Name -in @("soem_reverb", "delay_effect", "sabrina_reverb", "sample_delay", "exponential_delay", "ping_pong_delay", "lookahead_limiter", "wall_delay", "velvet_noise", "velvet_reverb", "spectral_resonator", "vocoder", "spectral_contrast", "spectral_gate", "spectral_delay", "spectral_notcher")) {
     $clangArgs += "-Wl,--max-memory=268435456"
   } else {
     $clangArgs += "-Wl,--max-memory=50331648"

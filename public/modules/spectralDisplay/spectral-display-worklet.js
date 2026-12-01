@@ -9,6 +9,9 @@
 //     Used where the engine rewrites its spectra in place (Blur, Freeze,
 //     Delay, Warp, Cross Synthesis). Display rate, fixed size: cost does not
 //     depend on the module's FFT Size or on the input.
+//   • A chain member (fed on a spectral cable) has no input audio: its input
+//     lane (`inTap`) reads the frames that came in on the cable instead, on the
+//     same grid (*_display_in, soemdsp/spectral/spec_chain.h).
 //
 // Posts (all dB; Hz arrays give each point's centre frequency):
 //   SpectralHz, SpectralA, SpectralB?, SpectralC?, SpectralGain?   Float32Array
@@ -20,14 +23,15 @@ const SPECTRAL_DISPLAY_SOURCES = Object.freeze({
   spectralPrism: Object.freeze({ tap: "prism" }),
   vocoder: Object.freeze({ tap: "vocoder" }),
   spectralGate: Object.freeze({ tap: "stft", prefix: "soemdsp_spectral_gate" }),
+  spectralNotcher: Object.freeze({ tap: "stft", prefix: "soemdsp_spectral_notcher" }),
   spectralContrast: Object.freeze({ tap: "stft", prefix: "soemdsp_spectral_contrast" }),
-  spectralBlur: Object.freeze({ lanes: Object.freeze([["A", "out"], ["B", "In"]]) }),
-  spectralWarble: Object.freeze({ lanes: Object.freeze([["A", "out"], ["B", "In"]]) }),
-  spectralSmear: Object.freeze({ lanes: Object.freeze([["A", "out"], ["B", "In"]]) }),
-  spectralFreeze: Object.freeze({ lanes: Object.freeze([["A", "out"], ["B", "In"]]) }),
-  spectralDelay: Object.freeze({ lanes: Object.freeze([["A", "out"], ["B", "In"]]) }),
-  spectralWarp: Object.freeze({ lanes: Object.freeze([["A", "out"], ["B", "In"]]) }),
-  spectralCrossSynthesis: Object.freeze({ lanes: Object.freeze([["A", "out"], ["B", "Voice L"], ["C", "Synth L"]]) }),
+  spectralBlur: Object.freeze({ lanes: Object.freeze([["A", "out"], ["B", "In"]]), inTap: Object.freeze(["B", "soemdsp_spectral_blur"]) }),
+  spectralWarble: Object.freeze({ lanes: Object.freeze([["A", "out"], ["B", "In"]]), inTap: Object.freeze(["B", "soemdsp_spectral_warble"]) }),
+  spectralSmear: Object.freeze({ lanes: Object.freeze([["A", "out"], ["B", "In"]]), inTap: Object.freeze(["B", "soemdsp_spectral_smear"]) }),
+  spectralFreeze: Object.freeze({ lanes: Object.freeze([["A", "out"], ["B", "In"]]), inTap: Object.freeze(["B", "soemdsp_spectral_freeze"]) }),
+  spectralDelay: Object.freeze({ lanes: Object.freeze([["A", "out"], ["B", "In"]]), inTap: Object.freeze(["B", "soemdsp_spectral_delay"]) }),
+  spectralWarp: Object.freeze({ lanes: Object.freeze([["A", "out"], ["B", "In"]]), inTap: Object.freeze(["B", "soemdsp_spectral_warp"]) }),
+  spectralCrossSynthesis: Object.freeze({ lanes: Object.freeze([["A", "out"], ["B", "Voice L"], ["C", "Synth L"]]), inTap: Object.freeze(["C", "soemdsp_spectral_cross_synthesis"]) }),
 });
 const SPECTRAL_DISPLAY_FFT_SIZE = 2048;
 const SPECTRAL_DISPLAY_ANALYSES_PER_SECOND = 30;
@@ -101,8 +105,8 @@ NodeLiveAudioProcessor.prototype.spectralDisplayStft = function spectralDisplayS
   const rate = fn("display_rate")(h);
   if (!(frames > 0) || !(rate > 0) || frames === state.frames) return;
   state.frames = frames;
-  const bins = fn("display_bins")() | 0;
-  const size = fn("display_size")();
+  const bins = fn("display_bins")(h) | 0; // per instance: Gate / Contrast have an FFT Size
+  const size = fn("display_size")(h);
   const powerPtr = fn("display_power")(h) >>> 0;
   const gainPtr = fn("display_gain")(h) >>> 0;
   if (!powerPtr || !gainPtr || powerPtr % 8 || gainPtr % 8) return;
@@ -128,6 +132,16 @@ NodeLiveAudioProcessor.prototype.spectralDisplayStft = function spectralDisplayS
   dataPorts.push([nodeId, "SpectralB", inDb]);
   dataPorts.push([nodeId, "SpectralGain", gainDb]);
   dataPorts.push([nodeId, "SpectralMeta", new Float32Array([state.serial, 0, 1])]);
+  // Spectral Notcher: one marker per notch slot (Hz, weight 0..1; 0 = silent slot).
+  if (fn("notch_hz") && fn("notch_weight") && fn("notch_slots")) {
+    const slots = fn("notch_slots")() | 0;
+    const hzPtr = fn("notch_hz")(h) >>> 0;
+    const wPtr = fn("notch_weight")(h) >>> 0;
+    if (slots > 0 && hzPtr && wPtr && !(hzPtr % 8) && !(wPtr % 8)) {
+      dataPorts.push([nodeId, "SpectralNotchHz", Float32Array.from(new Float64Array(native.memory.buffer, hzPtr, slots))]);
+      dataPorts.push([nodeId, "SpectralNotchW", Float32Array.from(new Float64Array(native.memory.buffer, wPtr, slots))]);
+    }
+  }
 };
 
 /** Fresh samples of one lane source into its history ring; returns lane state. */
@@ -165,8 +179,21 @@ NodeLiveAudioProcessor.prototype.spectralDisplayFeedLane = function spectralDisp
   return lane;
 };
 
+/** A chain member's input lane: dB of the frames that came in on the cable, on the display grid; null when not a member. */
+NodeLiveAudioProcessor.prototype.spectralDisplayChainIn = function spectralDisplayChainIn(nodeId, prefix, n, half) {
+  const native = this.nativeGraph;
+  const fn = native?.[`${prefix}_display_in`];
+  if (!fn || !native?.memory?.buffer) return null;
+  const h = this.spectralDisplayNativeHandle(nodeId);
+  if (!(h > 0)) return null;
+  const ptr = fn(h, n, half) >>> 0;
+  if (!ptr || ptr % 4) return null;
+  // memory.grow can detach: copy out of the current buffer.
+  return Float32Array.from(new Float32Array(native.memory.buffer, ptr, half));
+};
+
 /** Blur / Freeze / Delay / Warp / Cross: shared-core spectra of out and inputs. */
-NodeLiveAudioProcessor.prototype.spectralDisplayAnalyse = function spectralDisplayAnalyse(nodeId, state, dataPorts, lanes) {
+NodeLiveAudioProcessor.prototype.spectralDisplayAnalyse = function spectralDisplayAnalyse(nodeId, state, dataPorts, lanes, inTap) {
   const rate = Math.max(1, nodeGraphFiniteNumber(this.engineSampleRate, nodeGraphFiniteNumber(sampleRate, 44100)));
   const n = SPECTRAL_DISPLAY_FFT_SIZE;
   let total = 0;
@@ -185,7 +212,13 @@ NodeLiveAudioProcessor.prototype.spectralDisplayAnalyse = function spectralDispl
   }
   const half = n >> 1;
   let any = false;
+  const tapped = inTap ? this.spectralDisplayChainIn(nodeId, inTap[1], n, half) : null;
   for (const [key] of lanes) {
+    if (tapped && key === inTap[0]) {
+      dataPorts.push([nodeId, `Spectral${key}`, tapped]);
+      any = true;
+      continue;
+    }
     const lane = state.lanes.get(key);
     if (!lane || lane.filled < n) continue;
     const re = state.re;
@@ -220,7 +253,7 @@ NodeLiveAudioProcessor.prototype.spectralDisplayCollect = function spectralDispl
   if (source.tap === "prism") this.spectralDisplayPrism(nodeId, state, dataPorts);
   else if (source.tap === "vocoder") this.spectralDisplayVocoder(nodeId, state, dataPorts);
   else if (source.tap === "stft") this.spectralDisplayStft(nodeId, state, dataPorts, source.prefix);
-  else this.spectralDisplayAnalyse(nodeId, state, dataPorts, source.lanes);
+  else this.spectralDisplayAnalyse(nodeId, state, dataPorts, source.lanes, source.inTap);
 };
 
 NodeLiveAudioProcessor.prototype.spectralDisplayPrism = function spectralDisplayPrism(nodeId, state, dataPorts) {

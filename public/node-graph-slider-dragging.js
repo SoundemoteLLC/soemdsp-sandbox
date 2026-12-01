@@ -167,6 +167,7 @@ function syncNodeGraphPatchParameterFromSlider(slider, options = {}) {
     storedDomain = choiceKeys[index] || choiceKeys[0];
   }
   const priorParams = patchNode.params || {};
+  const priorValue = priorParams[key];
   patchNode.paramMeta = {
     ...(patchNode.paramMeta || {}),
     [key]: nextMeta,
@@ -180,6 +181,10 @@ function syncNodeGraphPatchParameterFromSlider(slider, options = {}) {
       patchNode.paramMeta[key],
     ),
   };
+  // Spectral chains: an FFT Size / Overlap edit can join this module to the chain feeding it or split it off.
+  if (patchNode.params[key] !== priorValue && typeof nodeGraphSpectralChainParamChanged === "function") {
+    nodeGraphSpectralChainParamChanged(node, key);
+  }
   if (
     patchNode.type === "pitchMutator"
     && key === "playhead"
@@ -768,6 +773,7 @@ function setNodeChoiceSliderFromPointer(slider, surface, clientX, options = {}) 
 // (wrapNodeSliderDragAtScreenEdge) standing in for "infinite drag".
 function clearNodeSliderDragCursorState() {
   nodeGraphDragDotEnd();
+  if (typeof nodeGraphRangeCursorClearDrag === "function") nodeGraphRangeCursorClearDrag();
 }
 
 // Drag dot: one opt-in for every value drag. body.node-slider-dragging shows
@@ -1740,6 +1746,9 @@ function beginNodeSliderDrag(event) {
     });
   }
   nodeGraphDragDotBegin(surface);
+  if (typeof nodeGraphRangeCursorBeginDragForSlider === "function") {
+    nodeGraphRangeCursorBeginDragForSlider(slider, surface);
+  }
   // soemdspPerformDragBegin
   if (window.soemdspPerformMode && window.soemdspPerform && slider && !nodeSliderValueSink(slider)) {
     const nodeId = window.soemdspPerform._nodeIdFromSlider

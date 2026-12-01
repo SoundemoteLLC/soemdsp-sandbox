@@ -1,11 +1,11 @@
-#include "../../native_modules/convolution_resonator/vocoder_stft.h"
-#include "../../native_modules/convolution_resonator/vocoder_oversampling.h"
+#include "../../native_modules/spectral_resonator/vocoder_stft.h"
+#include "../../native_modules/spectral_resonator/vocoder_oversampling.h"
 #include "../../native_modules/vocoder/filter_bank_vocoder.h"
 namespace {
-convolution_resonator::VocoderStft core{};
-convolution_resonator::CrunchVocoder crunch{};
-convolution_resonator::CrunchVocoder reference{};
-convolution_resonator::OversampledVocoder oversampled{};
+spectral_resonator::VocoderStft core{};
+spectral_resonator::CrunchVocoder crunch{};
+spectral_resonator::CrunchVocoder reference{};
+spectral_resonator::OversampledVocoder oversampled{};
 soemdsp_vocoder::FilterBankVocoder bank{};
 float re[512], im[512];
 }
@@ -16,7 +16,7 @@ extern "C" double test_tick(double left, double right, double carrier, double sh
 extern "C" double test_right() { return core.right; }
 extern "C" float* test_re() { return re; }
 extern "C" float* test_im() { return im; }
-extern "C" void test_fft(int inverse) { convolution_resonator::fft.transform(re, im, inverse != 0); }
+extern "C" void test_fft(int inverse) { spectral_resonator::fft.transform(re, im, inverse != 0); }
 extern "C" void test_crunch_reset() { crunch.reset(); }
 extern "C" double test_crunch_tick(double voice, double carrier, double c, double response, double bandwidth, int unity) {
   return crunch.tick(voice, 0, carrier, 0, c, response, bandwidth, unity != 0);

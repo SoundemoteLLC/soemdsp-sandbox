@@ -662,7 +662,7 @@ NodeLiveAudioProcessor.prototype.applyNativeModuleExports = function applyNative
         });
         return;
       }
-      if (name === "trigger_divider" || targetType === "triggerDivider" || targetType === "clockDivider") {
+      if (name === "trigger_divider" || targetType === "clockDivider") {
         for (const state of this.triggerDividerStates.values()) {
           this.destroyTriggerDividerNativeState(state);
         }

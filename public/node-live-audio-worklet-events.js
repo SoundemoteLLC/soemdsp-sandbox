@@ -226,6 +226,10 @@ NodeLiveAudioProcessor.prototype.setConnections = function setConnections(plan, 
     if (typeof this.applyNativeGraphPitchReference === "function") {
       this.applyNativeGraphPitchReference();
     }
+    if (typeof message.delayCompensation === "boolean") {
+      this.delayCompensation = message.delayCompensation;
+      this.applyNativeGraphDelayCompensation?.();
+    }
     if (Number.isFinite(Number(message.speedLimit))) {
       this.setSpeedLimit(message.speedLimit);
     }

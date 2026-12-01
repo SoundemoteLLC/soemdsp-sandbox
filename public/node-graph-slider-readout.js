@@ -512,6 +512,9 @@ function nodeSliderReadoutFitStack(readout, maxDigits) {
 }
 
 function paintNodeSliderReadout(slider, readout) {
+  if (typeof nodeGraphRangeCursorApplyToReadout === "function") {
+    nodeGraphRangeCursorApplyToReadout(slider, readout);
+  }
   if (!readout.querySelector(".node-slider-readout-value")) {
     readout.textContent = "";
     populateNodeSliderReadoutShell(readout);

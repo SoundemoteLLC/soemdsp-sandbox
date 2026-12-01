@@ -2,6 +2,7 @@
 // soemdsp-native-label: Spectral Freeze
 // soemdsp-native-target: spectralFreeze
 // soemdsp-native-kind: effect
+#include <soemdsp/spectral/spec_meta.h>
 #include "freeze_engine.h"
 #include <soemdsp/utility/memory_pool.h>
 
@@ -29,45 +30,9 @@ const char metadata[] = R"json({
     "Held"
   ],
   "parameters": [
-    {
-      "key": "fftSize",
-      "label": "FFT Size",
-      "kind": "choice",
-      "choices": [
-        "512",
-        "1024",
-        "2048",
-        "4096",
-        "8192",
-        "16384"
-      ],
-      "choiceKeys": [
-        "512",
-        "1024",
-        "2048",
-        "4096",
-        "8192",
-        "16384"
-      ],
-      "choiceIds": [
-        512,
-        1024,
-        2048,
-        4096,
-        8192,
-        16384
-      ],
-      "defaultValue": "4096",
-      "min": "0",
-      "mid": "2.5",
-      "max": "5",
-      "step": "1",
-      "unit": "samples",
-      "linearSmoothing": false,
-      "displayChoices": true,
-      "divideChoicesVisibly": false,
-      "tooltip": "Analysis window and processing delay in samples. Smaller windows capture shorter moments; larger windows resolve bass and harmonics. Edits preserve the held spectrum through remapping, warming and Capture Blend, not a new live capture. Delay follows size; plugin-host compensation is unverified."
+    )json" SOEMDSP_SPEC_META_FFT_SIZE("4096") R"json("Analysis window and processing delay in samples. Smaller windows capture shorter moments; larger windows resolve bass and harmonics. Edits preserve the held spectrum through remapping, warming and Capture Blend, not a new live capture. Delay follows size; plugin-host compensation is unverified."
     },
+    )json" SOEMDSP_SPEC_META_OVERLAP("4") R"json("Analysis frames per window. 8x gives smoother held motion and refresh at about double the CPU; it does not change the delay. Edits remap the held spectrum, warm and use Capture Blend. Match the spectral module feeding this one (FFT Size and Overlap) to continue its chain with no added delay; other settings start a new chain."},
     {
       "key": "freeze",
       "label": "Freeze",
@@ -199,17 +164,35 @@ extern "C" double soemdsp_spectral_freeze_sample(int h, double l, double r, doub
 extern "C" double soemdsp_spectral_freeze_right(int h) { auto* s = get(h); return s ? s->right : 0; }
 extern "C" double soemdsp_spectral_freeze_held(int h) { auto* s = get(h); return s ? s->held : 0; }
 extern "C" int soemdsp_spectral_freeze_latency() { return 4096; }
-extern "C" int soemdsp_spectral_freeze_version() { return 2; }
+extern "C" int soemdsp_spectral_freeze_version() { return 3; }
 extern "C" const char* soemdsp_spectral_freeze_metadata_json() { return metadata; }
 extern "C" int soemdsp_spectral_freeze_metadata_json_size() { return sizeof(metadata) - 1; }
 extern "C" int soemdsp_spectral_freeze_configure(int h, int length, double blendMs, double refreshHz, double recaptureCount) {
   auto* s = get(h);
-  if (!s || !soemdsp_spectral_freeze::validSize(length)) return -1;
+  if (!s || !soemdsp::spectral::valid_size(length)) return -1;
   if (!__builtin_isfinite(blendMs) || !__builtin_isfinite(refreshHz) || !__builtin_isfinite(recaptureCount)) return -2;
   s->desired = length; s->captureBlendMs = blendMs > 0 ? blendMs : 0; s->refreshHz = refreshHz > 0 ? refreshHz : 0;
   if (recaptureCount != s->lastCount) { s->lastCount = recaptureCount; s->uiCapture = true; }
   return 0;
 }
 extern "C" int soemdsp_spectral_freeze_fft_size(int h) { auto* s = get(h); return s ? s->cores[s->current].size : 0; }
+// The input ghost of a chain member: the spectrum that came in on the cable (spec_chain.h); 0 when not a member.
+extern "C" float* soemdsp_spectral_freeze_display_in(int h, int displaySize, int points) { auto* s = get(h); return s ? soemdsp::spectral::chain_in_display_db(s->cores[s->current].link, s->cores[s->current].size, displaySize, points) : nullptr; }
 extern "C" int soemdsp_spectral_freeze_latency_for_handle(int h) { return soemdsp_spectral_freeze_fft_size(h); }
 extern "C" double soemdsp_spectral_freeze_capture_count(int h) { auto* s = get(h); return s ? (double)s->captures : 0; }
+// Overlap (frames per window): the hop is N / overlap. safety: only a power of two from 2 to 16 divides every window size and keeps the
+// overlap-add valid; the definition's choices (1x, 2x, 4x, 8x, 16x) decide which are offered.
+extern "C" int soemdsp_spectral_freeze_set_overlap(int h, int overlap) {
+  auto* s = get(h); if (!s || !soemdsp::spectral::valid_overlap(overlap)) return -1;
+  s->desiredOverlap = overlap; return 0;
+}
+extern "C" int soemdsp_spectral_freeze_overlap(int h) { auto* s = get(h); return s ? s->cores[s->current].overlap : 0; }
+// Spectral cable. chain_out: where this module publishes its frames (frame cable wired), nullptr = nowhere. chain_sample: one sample
+// as a chain member (fed frames on a spectral cable instead of audio); inA / chA feed its left channel, inB / chB its right.
+extern "C" void soemdsp_spectral_freeze_chain_out(int h, soemdsp::spectral::SpecBus* out) { if (auto* s = get(h)) s->out = out; }
+extern "C" double soemdsp_spectral_freeze_chain_sample(int h, const soemdsp::spectral::SpecBus* inA, int chA,
+  const soemdsp::spectral::SpecBus* inB, int chB, int f, double gate, double recapture, double decay, double diffusion, double spread,
+  double mix, double rate, int bypass) {
+  auto* s = get(h); if (!s || !inA || f < 0 || f >= soemdsp::spectral::kSpecMaxQuantum) return 0; // safety: a sample outside the quantum has no frame slot
+  return s->chainSample(*inA, chA & 1, inB, chB & 1, f, gate, recapture, decay, diffusion, spread, mix, rate, bypass != 0);
+}

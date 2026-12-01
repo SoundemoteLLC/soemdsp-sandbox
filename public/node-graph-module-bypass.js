@@ -204,7 +204,6 @@ const NODE_GRAPH_BYPASS_TYPE_OVERRIDES = Object.freeze({
   clockDivider: "silence",
   delayedTrigger: "silence",
   triggerCounter: "silence",
-  triggerDivider: "silence",
   sequencer: "silence",
   turingMachine: "silence",
 
@@ -282,7 +281,7 @@ const NODE_GRAPH_BYPASS_TYPE_OVERRIDES = Object.freeze({
   velvetNoise: "silence",
   velvetReverb: "pass",
   noiseConvReverb: "pass",
-  convolutionResonator: "pass",
+  spectralResonator: "pass",
   vocoder: "pass",
   spectralContrast: "pass",
   spectralBlur: "pass",
@@ -297,6 +296,7 @@ const NODE_GRAPH_BYPASS_TYPE_OVERRIDES = Object.freeze({
   spectralPrism: "pass",
   earlyReflectionConvolution: "pass",
   spectralGate: "pass",
+  spectralNotcher: "pass",
   output: "pass",
   // Nested graph: silence for now (passthrough later)
 

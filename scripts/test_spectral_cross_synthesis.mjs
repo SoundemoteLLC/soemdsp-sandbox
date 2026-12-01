@@ -4,7 +4,8 @@ const x=(await WebAssembly.instantiate(fs.readFileSync(new URL('../native_module
 const call=(s,...args)=>x['soemdsp_spectral_cross_synthesis_'+s](...args);
 const latency=call('latency');assert.equal(latency,2048);
 const meta=JSON.parse(new TextDecoder().decode(new Uint8Array(x.memory.buffer,call('metadata_json'),call('metadata_json_size'))));
-assert.equal(meta.parameters.length,10);assert.ok(meta.parameters.every(p=>p.tooltip));
+assert.deepEqual(meta.parameters.map(p=>p.key),['fftSize','hopMode','amount','widthHz','formantShift','attackMs','releaseMs','mix','gainDb','whitening','transientBlend']);assert.ok(meta.parameters.every(p=>p.tooltip));
+assert.match(meta.parameters[0].tooltip,/Graph delay compensation \(PDC\) lines this delay up/);
 for(const key of ['whitening','transientBlend']) {
  const p=meta.parameters.find(p=>p.key===key);
  assert.equal(p.hidden,true);assert.equal(p.modulation,false);assert.equal(p.parameterOutput,false);

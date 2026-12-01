@@ -2332,7 +2332,9 @@ function nodeGraphWaterfallSmoothAdvance(destCtx, destCanvas, spec, options) {
       columnSpans.push({
         key,
         ys,
-        waveYs: useStroke && mapped
+        // A column that never leaves rest (|x| <= Planck) draws no line, the
+        // same silence rule as the bars: the stroke no longer rides the 0 line.
+        waveYs: useStroke && mapped && !nodeGraphWaterfallExtentIsSilent(acc.min, acc.max)
           ? nodeGraphWaterfallShiftYs(nodeGraphWaterfallWaveYs(acc, ch.buffer, spec.slot, settings, plot.h), plot.top)
           : null,
         prevEdge: connectEdge && edgeMap ? edgeMap[key] : null,

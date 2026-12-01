@@ -1,7 +1,7 @@
 # STFT Modules Roadmap
 
 Updated: 2026-11-18. Planning/tracking document, not a claim of implementation.
-Current code baseline: `codex/convolution-resonator` worktree.
+Current code baseline: `codex/spectral-resonator` worktree.
 
 Status: `[x]` implemented here; `[ ]` proposed; `Decision` needs a bounded
 design/listening proof. Check items only after implementation and verification.
@@ -12,7 +12,7 @@ design/listening proof. Check items only after implementation and verification.
 - Extend working modules deliberately; do not turn every effect into one giant
   spectral processor. Reuse proven FFT/window utilities, not unrelated state.
 - Keep standalone IIR Vocoder separate: see [VOCODER_ROADMAP.md](VOCODER_ROADMAP.md).
-- Convolution Resonator retains its body-colored STFT path. Its temporary raw
+- Spectral Resonator retains its body-colored STFT path. Its temporary raw
   STFT/filter-bank comparison was removed; do not reintroduce it through this plan.
 - No hidden limiter, loudness matching, or arbitrary audio clipping. Expose
   intentional gain bounds/feedback policies and diagnose non-finite failures.
@@ -75,7 +75,7 @@ Proposed controls and tools, in priority order:
 - [ ] Optional invert-mask sound-design mode, separate from the diagnostic
   difference output. Document gain-mask inversion versus audio subtraction.
 
-### Convolution Resonator: STFT Portion
+### Spectral Resonator: STFT Portion
 
 - [x] Body-colored BLIT carrier, Vocoder blend, Crunch, Response, Bandwidth,
   Formant Shift; body controls and pinned IR/kernel GL display.

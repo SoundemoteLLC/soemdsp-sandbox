@@ -3,6 +3,12 @@ import fs from "node:fs";
 import vm from "node:vm";
 const root = new URL("../", import.meta.url), sr = 48000;
 const definitions = fs.readFileSync(new URL("public/node-graph-module-definitions.js", root), "utf8");
+// The definitions use the shared FFT Size / Overlap factory (node-graph-port-types.js) and its per-module table.
+const context = vm.createContext({});
+vm.runInContext(fs.readFileSync(new URL("public/node-graph-port-types.js", root), "utf8"), context);
+const fftTable = definitions.indexOf("const NODE_GRAPH_SPECTRAL_CHAIN_FFT"), fftTableEnd = definitions.indexOf("\n};\n", fftTable) + 4;
+assert.ok(fftTable >= 0 && fftTableEnd > fftTable);
+vm.runInContext(definitions.slice(fftTable, fftTableEnd), context);
 const cases = [
   ["spectral_contrast", "spectralContrast", "spectralGate", ["contrast", "scale", "thresholdDb", "ratio", "attackMs", "releaseMs", "maxBoostDb", "gainDb", "mix"]],
   ["spectral_gate", "spectralGate", "vocoder", ["profileMode", "thresholdDb", "marginDb", "depthDb", "attackMs", "releaseMs", "smooth", "mix"]],
@@ -14,7 +20,7 @@ for (const [snake, type, next, order] of cases) {
   const metadata = JSON.parse(new TextDecoder().decode(new Uint8Array(x.memory.buffer, x[prefix + "metadata_json"](), x[prefix + "metadata_json_size"]())));
   const start = definitions.indexOf(`\n  ${type}: {`), end = definitions.indexOf(`\n  ${next}: {`, start);
   assert.ok(start >= 0 && end > start);
-  const def = vm.runInNewContext(`({${definitions.slice(start, end)}}).${type}`);
+  const def = vm.runInContext(`({${definitions.slice(start, end)}}).${type}`, context);
   assert.deepEqual(JSON.parse(JSON.stringify(def.parameters.filter((p) => !p.displayOnly))), metadata.parameters, `${type} C++ metadata/UI agreement`);
   assert.deepEqual(Array.from(def.outputs), metadata.outputs);
   assert.equal(def.displayType, "spectralStyle");

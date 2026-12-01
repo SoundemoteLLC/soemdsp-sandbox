@@ -106,7 +106,6 @@ const nodeGraphModuleCatalogUnderConstructionSort = Object.freeze([
   "besselThomson",
   "massSpringDamper",
   "wavetable3d",
-  "pixelGrid",
   "image",
   "waveguide",
   "flexGrid",
@@ -206,7 +205,6 @@ const nodeGraphModuleConstructionPlans = Object.freeze({
   canvas: "Composite images, scopes, and shaders. Parked until the shader stack ships.",
   rgbaHsla: "Folded into Chroma Color (RGB gains, hue, saturation, lightness, and more). Use that instead.",
   image: "Patch image asset for textures. Parked until file storage ships.",
-  pixelGrid: "Lo-fi pixel-grid looks. Parked until RGB face pass.",
   asciiscope: "XY character-grid phosphor. Parked; cannot spawn yet.",
 
   animatedTextBox: "Wireable animated text plate. Parked until the text animation pass.",
@@ -671,12 +669,6 @@ const nodeGraphModuleStoreCatalog = Object.freeze({
     description: "Count pulses and wrap—use for bars, loops, or stepped modulation from rhythm.",
     notes: ["count pulses", "wrap output", "reset input"],
   },
-  triggerDivider: {
-    category: "clock",
-    description: "Count Trigger hits and pulse Out every Division. LED shows count | Division.",
-    label: "Trigger Counter",
-    notes: ["trigger counter", "gate_hit", "reset input", "pulse width", "LED"],
-  },
   minMax: {
     category: "math",
     description: "Pick the highest and lowest of several signals—peak tracking, dual-range CV, or selector logic.",
@@ -1114,8 +1106,7 @@ const nodeGraphModuleStoreCatalog = Object.freeze({
     notes: ["room", "early reflections", "convolution", "FFT", "image source", "tiny room", "native"],
   },
   spectralFreeze: {
-    browserEmoji: "🌊",
-    category: "space", label: "Spectral Freeze",
+    category: "spectral", label: "Spectral Freeze",
     description: "Capture and sustain a stereo spectrum with evolving phase. Freeze gate, Recapture trigger, infinite or decaying hold and optional stereo diffusion.",
     notes: ["spectral", "STFT", "freeze", "capture", "ambient", "native"],
   },
@@ -1125,17 +1116,17 @@ const nodeGraphModuleStoreCatalog = Object.freeze({
     notes: ["dispersion", "allpass", "group delay", "chirp", "lattice", "phase", "native"],
   },
   spectralCrossSynthesis: {
-    browserEmoji: "🌊", category: "space", label: "Spectral Cross-Synthesis",
+    category: "spectral", label: "Spectral Cross-Synthesis",
     description: "Voice envelope onto external Synth fine structure and phase. Stereo native STFT with envelope width in Hz, attack/release, transfer and aligned dry/wet.",
     notes: ["spectral", "STFT", "cross synthesis", "voice", "synth", "native"],
   },
   spectralPrism: {
-    browserEmoji: "🌊", category: "space", label: "Spectral Prism",
+    category: "spectral", label: "Spectral Prism",
     description: "Seeded spectral stereo placement, centred bass and an unchanged mono fold-down.",
     notes: ["spectral", "STFT", "stereo", "width", "prism", "native"],
   },
   spectralWarp: {
-    browserEmoji: "🌊", category: "space", label: "Spectral Shift / Warp",
+    category: "spectral", label: "Spectral Shift / Warp",
     description: "Stereo phase-coherent spectral-region shifting and nonlinear frequency warping around a pivot. Shift in Hz, Warp exponent, FFT resolution and aligned dry/wet. Out-of-band regions are rejected.",
     notes: ["spectral", "STFT", "frequency shift", "warp", "metallic", "inharmonic", "native"],
   },
@@ -1146,38 +1137,37 @@ const nodeGraphModuleStoreCatalog = Object.freeze({
     notes: ["material", "modal", "resonator", "wood", "metal", "glass", "body", "native"],
   },
   spectralSmear: {
-    browserEmoji: "🌊",
-    category: "space", label: "Spectral Smear",
+    category: "spectral", label: "Spectral Smear",
     description: "Native STFT smear: Time Smear averages the spectrum over time, Blur spreads each partial by a number of cents (the same musical interval at every pitch), Diffusion scrambles phase and Amplitude Smooth lags each bin. Processing delay follows FFT Size.",
     notes: ["spectral", "STFT", "smear", "blur", "diffusion", "ambient", "native"],
   },
   spectralDelay: {
-    browserEmoji: "🌊",
-    category: "space", label: "Spectral Delay",
+    category: "spectral", label: "Spectral Delay",
     description: "Native stereo STFT delay with frequency-dependent timing, signed spread, pivot, curve and feedback. FFT Size sets the time/frequency resolution and processing latency.",
     notes: ["spectral", "STFT", "delay", "echo", "feedback", "dispersion", "native"],
   },
   spectralBlur: {
-    browserEmoji: "🌊",
-    category: "space", label: "Spectral Cloud",
+    category: "spectral", label: "Spectral Cloud",
     description: "Native STFT cloud: every partial blooms into a soft, diffuse band Fuzz cents wide, centred on its pitch (no detune, no vibrato), with Grain, Voices and its own stereo (Stereo Spread, Mono Bass). Processing delay follows FFT Size.",
     notes: ["spectral", "STFT", "cloud", "fuzz", "diffuse", "texture", "native"],
   },
   spectralWarble: {
-    browserEmoji: "🌊",
-    category: "space", label: "Spectral Warble",
+    category: "spectral", label: "Spectral Warble",
     description: "Native STFT ensemble warble: every partial wobbles in pitch on its own (Depth in cents, Rate, Drunk), sung by several voices spread in stereo. A lush, organic chorus with no noise and no smear. Processing delay follows FFT Size.",
     notes: ["spectral", "STFT", "warble", "chorus", "ensemble", "vibrato", "stereo", "native"],
   },
   spectralContrast: {
-    browserEmoji: "🌊",
-    category: "dynamics", label: "Spectral Contrast",
+    category: "spectral", label: "Spectral Contrast",
     description: "Stereo-linked spectral contrast and compression across overlapping logarithmic regions. Reveal quiet detail or emphasize spectral peaks, with explicit boost limits and no hidden limiter.",
     notes: ["STFT", "spectral", "contrast", "compressor", "native"],
   },
+  spectralNotcher: {
+    category: "spectral", label: "Spectral Notcher",
+    description: "STFT phaser: up to 64 exact-depth notches spaced by Harmonic, Inharmonic, Octave or Frequency law, with endless Drift, Spread, curves, shoulder peaks and pitch tracking.",
+    notes: ["STFT", "spectral", "phaser", "notch", "comb", "native"],
+  },
   spectralGate: {
-    browserEmoji: "🌊",
-    category: "dynamics", label: "Spectral Gate",
+    category: "spectral", label: "Spectral Gate",
     description: "Stereo-linked spectral gate with manual thresholds or an engine-session learned noise profile. Learn a noise-only passage, then Use Profile; Ready reports profile availability.",
     notes: ["STFT", "spectral", "gate", "denoise", "native"],
   },
@@ -1187,17 +1177,16 @@ const nodeGraphModuleStoreCatalog = Object.freeze({
     label: "Vocoder",
     notes: ["vocoder", "filter bank", "voice", "carrier", "ringing", "native"],
   },
-  convolutionResonator: {
-    browserEmoji: "🌊",
-    category: "space",
+  spectralResonator: {
+    category: "spectral",
     description: "Buzz/String/Tube resonator with a body-colored BLIT carrier and 2x-oversampled Crunch STFT vocoder. Filter-bank vocoding lives in the separate Vocoder module.",
-    label: "Convolution Resonator",
-    notes: ["vocoder", "convolution", "robot", "crunch", "resonator", "voice", "native"],
+    label: "Spectral Resonator",
+    notes: ["spectral", "STFT", "vocoder", "convolution", "robot", "crunch", "resonator", "voice", "native"],
   },
   noiseConvReverb: {
     browserEmoji: "🌊",
     category: "space",
-    description: "Reverb from a generated, shaped noise impulse response and zero-latency partitioned convolution. Length and Amp Shape set the decay, Spectral Shape / Darkness / Brightness colour the tail, and Decorrelate spreads L/R.",
+    description: "Reverb from a generated, shaped noise impulse response and zero-latency partitioned convolution. Length and Amp Shape set the decay, Start/End Cutoff colour the impulse, and an optional no-feedback spectral tail (off by default) can continue as a long diffuse wash whose cost does not grow with decay time.",
     label: "Noise Convolution Reverb",
     notes: ["reverb", "convolution", "noise ir", "partitioned convolution", "space", "native"],
   },
@@ -2791,6 +2780,16 @@ const nodeGraphModuleStoreCatalog = Object.freeze({
     description: "Viewport Out: its 📺 in replaces the circuit area on screen. Remove it for the normal view.",
     notes: ["viewport", "viewport out", "screen space", "screen", "feedback", "picture"],
   },
+  displayIn: {
+    category: "rgba",
+    description: "Display In: every module display (scopes, plots, shader previews) as one picture on 📺, one frame behind. Wire it through effects into Display Out; straight In to Out changes nothing.",
+    notes: ["display", "display in", "displays", "screen space", "feedback", "picture"],
+  },
+  displayOut: {
+    category: "rgba",
+    description: "Display Out: its 📺 in replaces what every module display shows, each display its own part. Plates, cables and knobs stay as they are. Hold R to peek at the raw displays.",
+    notes: ["display", "display out", "displays", "screen space", "feedback", "picture"],
+  },
   image: {
     category: "rgb",
     description: "Hold a patch image asset for textures (e.g. phosphor dots). Sits with Image Ghost and Picture in the RGB category.",
@@ -2800,20 +2799,6 @@ const nodeGraphModuleStoreCatalog = Object.freeze({
     category: "rgb",
     description: "Layer images, scopes, and shaders into one composite surface.",
     notes: ["layer compositor", "RGBA output", "shader script"],
-  },
-  pixelGrid: {
-    category: "rgb",
-    description: "Play with pixel-grid looks—strokes, bevels, and lo-fi screen craft.",
-    label: "PixelGrid",
-    notes: [
-      "under construction",
-      "pixel grid",
-      "rgb",
-      "bevel",
-      "stroke",
-      "3d pixel",
-      "pixel experiments",
-    ],
   },
   // led registers its own catalog entry from public/modules/led/led-register.js
   // -- see node-graph-chromeless-module-registry.js.
@@ -3648,8 +3633,8 @@ const nodeGraphJsSourceEntriesByType = Object.freeze({
     sourceUrl: "https://github.com/SoundemoteLLC/soemdsp-sandbox/blob/master/native_modules/clock/clock.cpp",
   },
   clockDivider: {
-    source: "public/modules/clockDivider/clock-divider-live-evaluator.js",
-    sourceUrl: "https://github.com/SoundemoteLLC/soemdsp-sandbox/blob/master/public/modules/clockDivider/clock-divider-live-evaluator.js",
+    source: "native_modules/trigger_divider/trigger_divider.cpp",
+    sourceUrl: "https://github.com/SoundemoteLLC/soemdsp-sandbox/blob/master/native_modules/trigger_divider/trigger_divider.cpp",
   },
   combPluck: {
     source: "native_modules/comb_pluck/comb_pluck.cpp",
@@ -4002,9 +3987,9 @@ const nodeGraphJsSourceEntriesByType = Object.freeze({
     source: "native_modules/noise_conv_reverb/noise_conv_reverb.cpp",
     sourceUrl: "https://github.com/SoundemoteLLC/soemdsp-sandbox/blob/master/native_modules/noise_conv_reverb/noise_conv_reverb.cpp",
   },
-  convolutionResonator: {
-    source: "native_modules/convolution_resonator/convolution_resonator.cpp",
-    sourceUrl: "https://github.com/SoundemoteLLC/soemdsp-sandbox/blob/master/native_modules/convolution_resonator/convolution_resonator.cpp",
+  spectralResonator: {
+    source: "native_modules/spectral_resonator/spectral_resonator.cpp",
+    sourceUrl: "https://github.com/SoundemoteLLC/soemdsp-sandbox/blob/master/native_modules/spectral_resonator/spectral_resonator.cpp",
   },
   vocoder: {
     source: "native_modules/vocoder/vocoder.cpp",
@@ -4053,6 +4038,10 @@ const nodeGraphJsSourceEntriesByType = Object.freeze({
   spectralContrast: {
     source: "native_modules/spectral_contrast/spectral_contrast.cpp",
     sourceUrl: "https://github.com/SoundemoteLLC/soemdsp-sandbox/blob/master/native_modules/spectral_contrast/spectral_contrast.cpp",
+  },
+  spectralNotcher: {
+    source: "native_modules/spectral_notcher/spectral_notcher.cpp",
+    sourceUrl: "https://github.com/SoundemoteLLC/soemdsp-sandbox/blob/master/native_modules/spectral_notcher/spectral_notcher.cpp",
   },
   spectralGate: {
     source: "native_modules/spectral_gate/spectral_gate.cpp",
@@ -4310,6 +4299,14 @@ const nodeGraphJsSourceEntriesByType = Object.freeze({
     source: "public/node-graph-screen-fx.js",
     sourceUrl: "https://github.com/SoundemoteLLC/soemdsp-sandbox/blob/master/public/node-graph-screen-fx.js",
   },
+  displayIn: {
+    source: "public/node-graph-screen-fx.js",
+    sourceUrl: "https://github.com/SoundemoteLLC/soemdsp-sandbox/blob/master/public/node-graph-screen-fx.js",
+  },
+  displayOut: {
+    source: "public/node-graph-screen-fx.js",
+    sourceUrl: "https://github.com/SoundemoteLLC/soemdsp-sandbox/blob/master/public/node-graph-screen-fx.js",
+  },
   shootingStarExplosion: {
     source: "public/modules/shootingStarExplosion/shooting-star-explosion-live-evaluator.js",
     sourceUrl: "https://github.com/SoundemoteLLC/soemdsp-sandbox/blob/master/public/modules/shootingStarExplosion/shooting-star-explosion-live-evaluator.js",
@@ -4429,10 +4426,6 @@ const nodeGraphJsSourceEntriesByType = Object.freeze({
   triggerCounter: {
     source: "native_modules/trigger_counter/trigger_counter.cpp",
     sourceUrl: "https://github.com/SoundemoteLLC/soemdsp-sandbox/blob/master/native_modules/trigger_counter/trigger_counter.cpp",
-  },
-  triggerDivider: {
-    source: "native_modules/trigger_divider/trigger_divider.cpp",
-    sourceUrl: "https://github.com/SoundemoteLLC/soemdsp-sandbox/blob/master/native_modules/trigger_divider/trigger_divider.cpp",
   },
   turingMachine: {
     source: "public/modules/turingMachine/turing-machine-worklet-evaluator.js",

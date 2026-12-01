@@ -6,7 +6,7 @@
 // Look: soundemote-dev experiments/condensed-widgets "Condensed 5".
 //
 // Row kinds (any module opts in with a `face` list in its definition):
-//   choices   { param, labels }                 labeled button row (short names that fit)
+//   choices   { param, labels, cell? }          labeled button row (short names that fit); optional leading cell (switch or horizontal slider) shares the row
 //   group     { label, choices: [{ param, labels }] } thin label + inline choices; shares rail slots with the following row
 //   fraction  { num, den, mode, modeLabels, cell? } musical division: n / d + Normal/Dotted/Triplet (+ optional cell)
 //   lfoStyles { param, labels, seedParam, shapes? }  buttons with waveform snips; shapes maps
@@ -187,6 +187,11 @@ function nodeGraphModuleFaceSpec(type, node = null) {
       const p = defsAll.find((item) => item.key === up.params[0][0]);
       if (Array.isArray(p?.choices) && p.choices.length > 1) return { ...up, h: Math.max(up.h, NODE_GRAPH_FACE_SWITCH_STACKED_H) };
     }
+    // choices + leading cell: if that cell is a choice switch, keep the stacked switch height so the control styling does not shrink.
+    if (NODE_GRAPH_FACE_SWITCH_STACKED && up.kind === "choices" && up.cell) {
+      const p = defsAll.find((item) => item.key === up.cell[0]);
+      if (Array.isArray(p?.choices) && p.choices.length > 1) up = { ...up, h: Math.max(up.h || 0, NODE_GRAPH_FACE_SWITCH_STACKED_H) };
+    }
     if (nodeGraphModuleFaceRowIsContinuousHorizontalSlider(up, defsAll)) {
       up = { ...up, h: NODE_GRAPH_HORIZONTAL_SLIDER_HEIGHT_PX };
     }
@@ -234,6 +239,8 @@ function nodeGraphModuleFaceRowParams(row) {
     case "band": return [row.lo, row.hi];
     case "span": return [...row.handles];
     case "xy": return [row.x, row.y, row.cell?.[0]].filter(Boolean);
+    case "choices":
+    case "lfoStyles": return row.cell ? [row.cell[0], row.param].filter(Boolean) : [row.param];
     default: return [row.param];
   }
 }
@@ -332,7 +339,27 @@ function nodeGraphModuleFaceWidgets(spec, fw, moduleEl = null) {
     } else if (row.kind === "choices" || row.kind === "lfoStyles") {
       const start = Math.max(0, Math.round(Number(row.start) || 0));
       const values = Array.isArray(row.values) ? row.values : null;
-      split(0, w, row.labels.length).forEach(([x, cw], i) => {
+      let choiceX = 0;
+      let choiceW = w;
+      if (row.kind === "choices" && row.cell) {
+        const labelsW = Math.max(80, Math.min(Math.round(w * 0.38), 148));
+        const cellW = Math.max(10, w - labelsW);
+        const mode = row.cell[2] || "horizontal";
+        const input = moduleEl ? nodeGraphModuleFaceInput(moduleEl, row.cell[0]) : null;
+        out.push({
+          ...base, type: "cell", param: row.cell[0], label: nodeGraphModuleFaceCellLabel(row.cell, moduleEl),
+          horizontal: mode === "horizontal" || (mode !== "stack" && mode !== "button"),
+          bipolar: input?.dataset?.bipolar != null ? input.dataset.bipolar === "true" : mode === "bipolar",
+          stack: mode === "stack",
+          button: mode === "button",
+          buttonOn: mode === "button" && row.cell[3] && typeof row.cell[3] === "object" ? row.cell[3] : null,
+          toggle: mode === "toggle" && typeof row.cell[3] === "string" ? row.cell[3] : "",
+          x: 0, w: cellW,
+        });
+        choiceX = cellW;
+        choiceW = labelsW;
+      }
+      split(choiceX, choiceW, row.labels.length).forEach(([x, cw], i) => {
         const raw = values ? Number(values[i]) : start + i;
         const index = Number.isFinite(raw) ? raw : start + i;
         out.push({
@@ -564,7 +591,7 @@ function mountNodeGraphModuleFace(article, type) {
   face.addEventListener("pointerdown", (event) => beginNodeGraphModuleFaceGesture(article, face, nodeGraphModuleFaceSpecForElement(article), event));
   face.addEventListener("pointermove", (event) => nodeGraphModuleFaceHoverCursor(article, face, event));
   face.addEventListener("pointerleave", (event) => {
-    if (!face.hasPointerCapture?.(event.pointerId)) face.style.cursor = "";
+    if (!face.hasPointerCapture?.(event.pointerId)) nodeGraphModuleFaceApplyRangeCursor(face, "");
   });
   face.addEventListener("contextmenu", (event) => openNodeGraphModuleFaceParamOptions(article, face, event));
   if (typeof mountSabrinaPresetBrowser === "function") mountSabrinaPresetBrowser(article, type);
@@ -618,8 +645,25 @@ function nodeGraphModuleFaceLocalPoint(face, event) {
 }
 
 function nodeGraphModuleFaceWidgetAt(spec, face, x, y, faceWidth = face.offsetWidth) {
-  return nodeGraphModuleFaceWidgets(spec, faceWidth, face.closest(".dsp-node"))
-    .find((wd) => wd.type !== "slash" && wd.type !== "groupLabel" && x >= wd.x && x < wd.x + wd.w && y >= wd.y && y < wd.y + wd.h) || null;
+  const el = face.closest(".dsp-node");
+  return nodeGraphModuleFaceWidgets(spec, faceWidth, el)
+    .find((wd) => wd.type !== "slash" && wd.type !== "groupLabel"
+      && x >= wd.x && x < wd.x + wd.w && y >= wd.y && y < wd.y + wd.h) || null;
+}
+
+/**
+ * A choices row's leading cell label. A spectral module's FFT Size cell also shows the delay the module adds when it starts a chain
+ * ("FFT Size +4096 · 85.3 ms": samples, and ms at the running rate); a module continuing the chain feeding it adds none and shows the
+ * plain label. Worked out from the patch on every draw (nodeGraphSpectralChainRefresh repaints a face when it changes).
+ */
+function nodeGraphModuleFaceCellLabel(cell, moduleEl) {
+  const label = cell[1];
+  const id = moduleEl?.dataset?.node;
+  if (cell[0] !== "fftSize" || !id || typeof nodeGraphSpectralChainDelay !== "function") return label;
+  const samples = nodeGraphSpectralChainDelay(id);
+  if (!samples) return label;
+  const ms = (samples * 1000) / nodeGraphSpectralSampleRate();
+  return label + " +" + samples + " · " + (ms >= 100 ? String(Math.round(ms)) : ms.toFixed(1)) + " ms";
 }
 
 /** Wire-drop hit boxes (client px) so a cable dropped on a widget finds its param row. */
@@ -677,16 +721,7 @@ function nodeGraphModuleFaceWidgetKeys(wd) {
 function nodeGraphModuleFaceHoverParamKey(article, wd, x) {
   if (!wd) return "";
   if (wd.type === "filter") {
-    const hpf = nodeGraphModuleFaceInput(article, wd.hpf);
-    const lpf = nodeGraphModuleFaceInput(article, wd.lpf);
-    const th = nodeGraphModuleFaceLogT(nodeGraphModuleFaceValue(hpf));
-    const tl = nodeGraphModuleFaceLogT(nodeGraphModuleFaceValue(lpf));
-    const u0 = (x - wd.x) / Math.max(1, wd.w);
-    const edge = NODE_GRAPH_FACE_FILTER_HANDLE_PX / Math.max(1, wd.w);
-    const lo = Math.min(th, tl);
-    const hi = Math.max(th, tl);
-    const mode = u0 > lo + edge && u0 < hi - edge ? "span"
-      : (Math.abs(u0 - th) <= Math.abs(u0 - tl) ? "hpf" : "lpf");
+    const mode = nodeGraphModuleFaceFilterMode(article, wd, x);
     return mode === "lpf" ? wd.lpf : wd.hpf;
   }
   if (wd.type === "band") {
@@ -836,10 +871,10 @@ function nodeGraphModuleFaceHoverCursor(article, face, event) {
   const spec = nodeGraphModuleFaceSpecForElement(article);
   const p = spec ? nodeGraphModuleFaceLocalPoint(face, event) : null;
   const wd = p ? nodeGraphModuleFaceWidgetAt(spec, face, p.x, p.y) : null;
-  const cursor = wd ? nodeGraphModuleFaceRangeCursorAt(article, wd, p.x) : "";
-  if (face.style.cursor !== cursor) face.style.cursor = cursor;
+  nodeGraphModuleFaceApplyRangeCursor(face, wd ? nodeGraphModuleFaceRangeCursorAt(article, wd, p.x) : "");
 }
 
+/** CSS var for a min or max handle, or "" for the bar between / anything else. */
 function nodeGraphModuleFaceRangeCursorAt(article, wd, x) {
   let cursor = "";
   if (wd && wd.type === "band") {
@@ -852,8 +887,218 @@ function nodeGraphModuleFaceRangeCursorAt(article, wd, x) {
     const grab = nodeGraphModuleFaceSpanGrab(nodeGraphModuleFaceSpanU(wd, x), t, wd.w);
     if (grab.single === 0) cursor = "var(--node-range-min-cursor)";
     else if (grab.single === wd.handles.length - 1) cursor = "var(--node-range-max-cursor)";
+  } else if (wd && wd.type === "filter") {
+    const mode = nodeGraphModuleFaceFilterMode(article, wd, x);
+    if (mode === "hpf") cursor = "var(--node-range-min-cursor)";
+    else if (mode === "lpf") cursor = "var(--node-range-max-cursor)";
   }
   return cursor;
+}
+
+function nodeGraphModuleFaceRangeCursorClass(cursor) {
+  if (cursor === "var(--node-range-min-cursor)") return "node-range-min-cursor";
+  if (cursor === "var(--node-range-max-cursor)") return "node-range-max-cursor";
+  return "";
+}
+
+function nodeGraphModuleFaceRangeDraggingClass(cursor) {
+  if (cursor === "var(--node-range-min-cursor)") return "node-range-min-dragging";
+  if (cursor === "var(--node-range-max-cursor)") return "node-range-max-dragging";
+  return "";
+}
+
+/** Apply the range cursor on the face (class + style). Clears it when cursor is empty. */
+function nodeGraphModuleFaceApplyRangeCursor(face, cursor) {
+  if (!face) return;
+  const next = nodeGraphModuleFaceRangeCursorClass(cursor);
+  face.classList.toggle("node-range-min-cursor", next === "node-range-min-cursor");
+  face.classList.toggle("node-range-max-cursor", next === "node-range-max-cursor");
+  if (face.style.cursor !== cursor) face.style.cursor = cursor;
+}
+
+const NODE_GRAPH_RANGE_PARAM_PAIRS = [
+  ["inLow", "inHigh"],
+  ["outLow", "outHigh"],
+  ["hpfFrequency", "lpfFrequency"],
+  ["pulseStart", "pulseEnd"],
+  ["floorDb", "ceilingDb"],
+  ["lowRange", "highRange"],
+  ["minSeconds", "maxSeconds"],
+  ["minFreq", "maxFreq"],
+  ["minDb", "maxDb"],
+  ["inputMin", "inputMax"],
+  ["outputMin", "outputMax"],
+  ["portaTimeMin", "portaTimeMax"],
+  ["accentLow", "accentHigh"],
+  ["ampStart", "ampEnd"],
+  ["slopeStart", "slopeEnd"],
+  ["startTime", "endTime"],
+  ["loopStart", "loopEnd"],
+  ["start", "end"],
+  ["low", "high"],
+  ["min", "max"],
+];
+const NODE_GRAPH_RANGE_PARAM_SUFFIXES = [
+  ["Min", "Max"], ["min", "max"],
+  ["Start", "End"], ["start", "end"],
+  ["Low", "High"], ["low", "high"],
+];
+
+function nodeGraphRangeParamKeySet(type) {
+  const def = typeof nodeGraphModuleDefinition === "function"
+    ? nodeGraphModuleDefinition(type)
+    : (typeof nodeGraphModuleDefinitions === "object" ? nodeGraphModuleDefinitions?.[type] : null);
+  const keys = new Set();
+  for (const parameter of def?.parameters || []) {
+    if (parameter?.key) keys.add(String(parameter.key));
+  }
+  return { def, keys };
+}
+
+function nodeGraphRangeCursorRoleForKey(keys, key) {
+  if (!key || !keys || !keys.has(key)) return "";
+  for (const [lo, hi] of NODE_GRAPH_RANGE_PARAM_PAIRS) {
+    if (key === lo && keys.has(hi)) return "min";
+    if (key === hi && keys.has(lo)) return "max";
+  }
+  for (const [sa, sb] of NODE_GRAPH_RANGE_PARAM_SUFFIXES) {
+    if (key.endsWith(sa)) {
+      const other = key.slice(0, -sa.length) + sb;
+      if (other !== key && keys.has(other)) return "min";
+    }
+    if (key.endsWith(sb)) {
+      const other = key.slice(0, -sb.length) + sa;
+      if (other !== key && keys.has(other)) return "max";
+    }
+  }
+  return "";
+}
+
+/** "min" / "max" / "" for a param on a module, including face span/band/filter ends. */
+function nodeGraphRangeCursorRoleForTypeKey(type, key) {
+  if (!type || !key) return "";
+  const { def, keys } = nodeGraphRangeParamKeySet(type);
+  for (const row of def?.face || []) {
+    if (row?.kind === "span" && Array.isArray(row.handles) && row.handles.length) {
+      if (key === row.handles[0]) return "min";
+      if (key === row.handles[row.handles.length - 1]) return "max";
+      if (row.handles.includes(key)) return "";
+    }
+    if (row?.kind === "band") {
+      if (key === row.lo) return "min";
+      if (key === row.hi) return "max";
+    }
+    if (row?.kind === "filter") {
+      if (key === row.hpf) return "min";
+      if (key === row.lpf) return "max";
+    }
+  }
+  return nodeGraphRangeCursorRoleForKey(keys, key);
+}
+
+function nodeGraphRangeCursorRoleForElement(el) {
+  if (!(el instanceof Element)) return "";
+  const readout = el.classList?.contains("node-slider-readout")
+    ? el
+    : el.closest?.(".node-slider-readout");
+  const input = el.matches?.("input[data-param]")
+    ? el
+    : (el.closest?.("input[data-param]")
+      || (readout?.dataset?.sliderTarget
+        ? (document.getElementById(readout.dataset.sliderTarget)
+          || document.querySelector(`input[data-param][id="${CSS.escape(readout.dataset.sliderTarget)}"]`))
+        : null));
+  const row = el.closest?.(".node-parameter-row")
+    || readout?.closest?.(".node-parameter-row")
+    || input?.closest?.(".node-parameter-row");
+  const key = row?.dataset?.param || input?.dataset?.param || "";
+  const moduleEl = el.closest?.(".dsp-node")
+    || row?.closest?.(".dsp-node")
+    || input?.closest?.(".dsp-node")
+    || readout?.closest?.(".dsp-node");
+  const nodeId = moduleEl?.dataset?.node || input?.dataset?.node || "";
+  const type = (typeof nodeGraphPatchNode === "function" && nodeId)
+    ? nodeGraphPatchNode(nodeId)?.type
+    : (moduleEl?.dataset?.type || "");
+  return nodeGraphRangeCursorRoleForTypeKey(type, key);
+}
+
+function nodeGraphRangeCursorVarForRole(role) {
+  if (role === "min") return "var(--node-range-min-cursor)";
+  if (role === "max") return "var(--node-range-max-cursor)";
+  return "";
+}
+
+function nodeGraphRangeCursorApplyToReadout(slider, readout) {
+  if (!readout) return;
+  const role = nodeGraphRangeCursorRoleForElement(slider || readout);
+  readout.classList.toggle("node-range-min-cursor", role === "min");
+  readout.classList.toggle("node-range-max-cursor", role === "max");
+}
+
+let nodeGraphRangeCursorDragClass = "";
+
+function nodeGraphRangeCursorBeginDragForSlider(slider, surface) {
+  const cursor = nodeGraphRangeCursorVarForRole(nodeGraphRangeCursorRoleForElement(slider || surface));
+  const cls = typeof nodeGraphModuleFaceRangeDraggingClass === "function"
+    ? nodeGraphModuleFaceRangeDraggingClass(cursor)
+    : "";
+  nodeGraphRangeCursorClearDrag();
+  if (cls) {
+    document.body.classList.add(cls);
+    nodeGraphRangeCursorDragClass = cls;
+  }
+  if (surface && typeof nodeGraphModuleFaceApplyRangeCursor === "function") {
+    nodeGraphModuleFaceApplyRangeCursor(surface, cursor);
+  }
+}
+
+function nodeGraphRangeCursorClearDrag() {
+  if (nodeGraphRangeCursorDragClass) {
+    document.body.classList.remove(nodeGraphRangeCursorDragClass);
+    nodeGraphRangeCursorDragClass = "";
+  }
+}
+
+function nodeGraphRangeCursorClearHover() {
+  document.getElementById("nodeGraphWorkspace")
+    ?.classList.remove("node-range-min-hover", "node-range-max-hover");
+}
+
+function nodeGraphRangeCursorSyncHover(event) {
+  if (event.pointerType && event.pointerType !== "mouse") return;
+  if (event.buttons) return;
+  if (document.body.classList.contains("node-range-min-dragging")
+    || document.body.classList.contains("node-range-max-dragging")) return;
+  const target = event.target;
+  if (target instanceof Element
+    && target.closest(".node-face, .node-clock-face, .node-sample-waveform-display")) {
+    nodeGraphRangeCursorClearHover();
+    return;
+  }
+  let control = target;
+  const workspace = document.getElementById("nodeGraphWorkspace");
+  if (workspace?.classList.contains("gl-graph-on") && typeof nodeGraphGlHitHoverElement === "function") {
+    control = nodeGraphGlHitHoverElement(event) || target;
+  }
+  const role = nodeGraphRangeCursorRoleForElement(control);
+  if (!workspace) return;
+  workspace.classList.toggle("node-range-min-hover", role === "min");
+  workspace.classList.toggle("node-range-max-hover", role === "max");
+}
+
+
+function nodeGraphModuleFaceFilterMode(article, wd, x) {
+  const hpf = nodeGraphModuleFaceInput(article, wd.hpf);
+  const lpf = nodeGraphModuleFaceInput(article, wd.lpf);
+  const th = nodeGraphModuleFaceLogT(nodeGraphModuleFaceValue(hpf));
+  const tl = nodeGraphModuleFaceLogT(nodeGraphModuleFaceValue(lpf));
+  const u0 = (x - wd.x) / Math.max(1, wd.w);
+  const edge = NODE_GRAPH_FACE_FILTER_HANDLE_PX / Math.max(1, wd.w);
+  const lo = Math.min(th, tl);
+  const hi = Math.max(th, tl);
+  return u0 > lo + edge && u0 < hi - edge ? "span"
+    : (Math.abs(u0 - th) <= Math.abs(u0 - tl) ? "hpf" : "lpf");
 }
 
 /** Which end a band press at u (0..1) grabs: inside the span moves both. */
@@ -883,9 +1128,10 @@ function beginNodeGraphModuleFaceGesture(article, face, spec, event) {
   const p = nodeGraphModuleFaceLocalPoint(face, event);
   const wd = nodeGraphModuleFaceWidgetAt(spec, face, p.x, p.y);
   if (!wd) return;
-  if (event.pointerType === "mouse") {
-    face.style.cursor = nodeGraphModuleFaceRangeCursorAt(article, wd, p.x);
-  }
+  const rangeCursor = event.pointerType === "mouse"
+    ? nodeGraphModuleFaceRangeCursorAt(article, wd, p.x)
+    : "";
+  if (event.pointerType === "mouse") nodeGraphModuleFaceApplyRangeCursor(face, rangeCursor);
   // Seed codes are text (e.g. fuckmoth). Open type-in on mouse double-click
   // or touch double-tap before preventDefault so a phone keyboard can appear.
   if (wd.type === "seedNumber") {
@@ -956,6 +1202,7 @@ function beginNodeGraphModuleFaceGesture(article, face, spec, event) {
   const captureOpts = resetOnClick
     ? { resetOnClick: true, onReset: () => nodeGraphModuleFaceResetWidget(article, wd) }
     : {};
+  if (rangeCursor) captureOpts.rangeCursor = rangeCursor;
   if (wd.type === "choice" || wd.type === "lfoStyle" || wd.type === "subChoice") {
     if (resetOnClick) {
       nodeGraphModuleFaceCapture(face, event, () => {}, captureOpts);
@@ -1297,6 +1544,8 @@ function nodeGraphModuleFaceCapture(face, event, onMove, options = {}) {
   const startX = event.clientX;
   const startY = event.clientY;
   const resetOnClick = Boolean(options.resetOnClick);
+  const rangeDrag = nodeGraphModuleFaceRangeDraggingClass(options.rangeCursor || "");
+  if (rangeDrag) document.body.classList.add(rangeDrag);
   let moved = false;
   let dot = false;
   const mv = (ev) => {
@@ -1315,17 +1564,21 @@ function nodeGraphModuleFaceCapture(face, event, onMove, options = {}) {
     }
     onMove(ev, true);
   };
+  const dropRangeCursor = () => {
+    if (rangeDrag) document.body.classList.remove(rangeDrag);
+  };
   const dotEnd = () => {
     if (!dot) return;
     dot = false;
     if (typeof nodeGraphDragDotEnd === "function") nodeGraphDragDotEnd(face);
   };
+  const captureEnd = () => { dotEnd(); dropRangeCursor(); };
   const up = (ev) => {
-    dotEnd();
+    captureEnd();
     face.removeEventListener("pointermove", mv);
     face.removeEventListener("pointerup", up);
     face.removeEventListener("pointercancel", up);
-    face.removeEventListener("lostpointercapture", dotEnd);
+    face.removeEventListener("lostpointercapture", captureEnd);
     if (!moved) {
       moved = typeof nodeGraphPointerDragExceededMoveThreshold === "function"
         ? nodeGraphPointerDragExceededMoveThreshold(startX, startY, ev.clientX, ev.clientY, 1)
@@ -1344,7 +1597,7 @@ function nodeGraphModuleFaceCapture(face, event, onMove, options = {}) {
   face.addEventListener("pointermove", mv);
   face.addEventListener("pointerup", up);
   face.addEventListener("pointercancel", up);
-  face.addEventListener("lostpointercapture", dotEnd);
+  face.addEventListener("lostpointercapture", captureEnd);
 }
 
 // ----------------------------------------------------------------- GL -----

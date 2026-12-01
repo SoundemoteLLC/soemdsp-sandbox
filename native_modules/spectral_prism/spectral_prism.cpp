@@ -2,31 +2,19 @@
 // soemdsp-native-label: Spectral Prism
 // soemdsp-native-target: spectralPrism
 // soemdsp-native-kind: effect
-#include <soemdsp/fft/fft_radix2.h>
+#include <soemdsp/spectral/spec_meta.h>
 #include <soemdsp/math/exp_log.h>
+#include <soemdsp/spectral/spec_chain.h>
+#include <soemdsp/spectral/spec_dual.h>
+#include <soemdsp/spectral/spec_stft.h>
+#include <soemdsp/spectral/spec_fft.h>
 #include <soemdsp/utility/memory_pool.h>
 
 namespace {
 constexpr int maximum = 16384, bins = maximum / 2 + 1, capacity = 64;
 constexpr double pi = 3.14159265358979323846;
-soemdsp::fft::Radix2<512> f512{};
-soemdsp::fft::Radix2<1024> f1024{};
-soemdsp::fft::Radix2<2048> f2048{};
-soemdsp::fft::Radix2<4096> f4096{};
-soemdsp::fft::Radix2<8192> f8192{};
-soemdsp::fft::Radix2<maximum> f16384{};
-bool validSize(int n) { return n == 512 || n == 1024 || n == 2048 || n == 4096 || n == 8192 || n == maximum; }
-void prepare() { f512.ensure(); f1024.ensure(); f2048.ensure(); f4096.ensure(); f8192.ensure(); f16384.ensure(); }
-void transform(int n, float* re, float* im, bool inverse) {
-  switch (n) {
-    case 512: f512.transform(re, im, inverse); break;
-    case 1024: f1024.transform(re, im, inverse); break;
-    case 2048: f2048.transform(re, im, inverse); break;
-    case 4096: f4096.transform(re, im, inverse); break;
-    case 8192: f8192.transform(re, im, inverse); break;
-    default: f16384.transform(re, im, inverse); break;
-  }
-}
+using soemdsp::spectral::transform;
+using soemdsp::spectral::valid_size;
 double unit(double x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
 double smooth(double x) { x = unit(x); return x*x*x*(x*(x*6-15)+10); }
 unsigned hash(unsigned x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; return x ^ (x >> 16); }
@@ -102,23 +90,30 @@ struct Core {
   double evolution = 0, displayEvolution = 0;
   double right = 0;
   bool fault = false;
+  int overlap; // frames per window: hop = N / overlap (4x / 8x); set before reset
+  soemdsp::spectral::ChainLink link; // published frames and chain membership
   void reset(int n) {
+    ++link.epoch;
     size=n; position=hop=0; serial=0; shimmerOffset=displayPosition=right=evolution=displayEvolution=0; fault=false;
-    for (int j=0;j<maximum;++j) {
-      const int k=j<n?(j<n/2?j:n-j)*(maximum/n):0;
-      window[j]=j>=n?0:j==n/2?1:.5f-.5f*f16384.twRe[k];
-      input[0][j]=input[1][j]=ola[0][j]=ola[1][j]=0;
-    }
+    soemdsp::spectral::hann_window(window,n,maximum);
+    for (int j=0;j<maximum;++j) input[0][j]=input[1][j]=ola[0][j]=ola[1][j]=0;
     for(int k=0;k<bins;++k) hz[k]=pan[k]=level[k]=applied[k]=0;
   }
   bool frame(const Settings& s) {
     displayPosition=shimmerOffset;
     displayEvolution=evolution;
+    const int pubIndex=link.begin();
     for(int c=0;c<2;++c) {
-      for(int j=0;j<size;++j) { re[j]=input[c][(position+1+j)%size]*window[j]; im[j]=0; }
-      transform(size,re,im,false);
+      if(!link.take(c,re,im,size/2+1)) {
+        soemdsp::spectral::stft_gather(re,im,input[c],window,position,size);
+        transform(size,re,im,false);
+      }
       if(c==0) for(int k=0;k<=size/2;++k) { midRe[k]=re[k]; midIm[k]=im[k]; }
     }
+    // (midRe / midIm hold the left frame, re / im the right one.)
+    link.keep(0,midRe,midIm,size/2+1); link.keep(1,re,im,size/2+1);
+    // Overlap-add gain for Hann analysis x Hann synthesis: the squared windows sum to 3 overlap / 8.
+    const double olaGain=8.0/(3*overlap);
     double sn=0,cs=1;
     soemdsp_maths::dsp_sin_cos(s.phase*pi*.5,&sn,&cs);
     for(int k=0;k<=size/2;++k) {
@@ -143,6 +138,22 @@ struct Core {
       if(!__builtin_isfinite(re[k])||!__builtin_isfinite(im[k])||!__builtin_isfinite(rightRe[k])||!__builtin_isfinite(rightIm[k])) return false;
       if(k>0&&k<size/2) { re[size-k]=re[k]; im[size-k]=-im[k]; }
     }
+    if(link.keepIn()) {
+      // re / rightRe hold the change (wet - dry) per side: publish in + Mix x change; a member resynthesises that whole frame.
+      float* pub[2][2]={{nullptr,nullptr},{nullptr,nullptr}};
+      if(pubIndex>=0) for(int c=0;c<2;++c) { pub[c][0]=link.pubStream->re[pubIndex][c]; pub[c][1]=link.pubStream->im[pubIndex][c]; }
+      const float m=link.kernelOff?0.0f:link.mix;
+      for(int k=0;k<=size/2;++k) {
+        const float lr=link.anRe[0][k]+m*re[k], li=link.anIm[0][k]+m*im[k];
+        const float rr=link.anRe[1][k]+m*rightRe[k], ri=link.anIm[1][k]+m*rightIm[k];
+        if(pub[0][0]) { pub[0][0][k]=lr; pub[0][1][k]=li; pub[1][0][k]=rr; pub[1][1][k]=ri; }
+        if(link.member) {
+          const bool edge=k==0||k==size/2;
+          re[k]=lr; im[k]=edge?0:li; rightRe[k]=rr; rightIm[k]=edge?0:ri;
+          if(!edge) { re[size-k]=re[k]; im[size-k]=-im[k]; }
+        }
+      }
+    }
     for(int c=0;c<2;++c){
       if(c==1)for(int k=0;k<=size/2;++k){
         re[k]=rightRe[k];im[k]=rightIm[k];
@@ -150,13 +161,13 @@ struct Core {
       }
       transform(size,re,im,true);
       for(int j=0;j<size;++j) {
-        const double y=(double)re[j]*window[j]*(2.0/3.0);
+        const double y=(double)re[j]*window[j]*olaGain;
         if(!__builtin_isfinite(y)) return false;
         ola[c][(position+1+j)%size]+=(float)y;
       }
     }
-    shimmerOffset+=s.shimmerSpeed*((size/4)/s.rate);
-    evolution+=s.evolveRate*((size/4)/s.rate);
+    shimmerOffset+=s.shimmerSpeed*((size/overlap)/s.rate);
+    evolution+=s.evolveRate*((size/overlap)/s.rate);
     if(!__builtin_isfinite(shimmerOffset)||!__builtin_isfinite(evolution)) return false;
     ++serial; return true;
   }
@@ -164,7 +175,15 @@ struct Core {
     fault=false;
     const double out=ola[0][position];right=ola[1][position];ola[0][position]=ola[1][position]=0;
     input[0][position]=(float)l; input[1][position]=(float)r;
-    if(++hop==size/4) { hop=0; if(!frame(s)) { reset(size); fault=true; return 0; } }
+    if(++hop==size/overlap) { hop=0; if(!frame(s)) { reset(size); fault=true; return 0; } }
+    position=(position+1)%size; return out;
+  }
+  // A chain member's sample: the same read / overlap-add timing as tick, with the frame (when the head analysed one this sample) from
+  // the cable. The output is the resynthesis alone: the dry path is the head's, and Mix was applied to the frames.
+  double chainTick(bool frameNow,const Settings& s) {
+    fault=false;
+    const double out=ola[0][position];right=ola[1][position];ola[0][position]=ola[1][position]=0;
+    if(frameNow&&!frame(s)) { reset(size); fault=true; return 0; }
     position=(position+1)%size; return out;
   }
 };
@@ -173,24 +192,32 @@ struct State {
   int desired=2048,current=0,warm=0,dryPosition=0;
   bool started=false,changing=false; int configError=0;
   double fade=0,right=0,error=0; unsigned serial=0;
+  int desiredOverlap; bool chain;
+  soemdsp::spectral::SpecBus* out; // where its published frames go (nullptr = nowhere)
+  unsigned int slotEpoch[2]; int slotSize[2], slotOverlap[2];
   void reset() {
-    for(auto& c:cores) c.reset(desired);
+    for(auto& c:cores) { c.link.clear(); c.overlap=desiredOverlap; c.reset(desired); }
+    chain=false;
     for(auto& c:dry) for(auto& x:c) x=0;
     current=warm=dryPosition=0; started=changing=false; fade=right=error=0; ++serial;
   }
-  void initialize() { prepare(); settings=Settings{}; desired=2048; configError=0; serial=0; reset(); }
+  void initialize() { soemdsp::spectral::fft_prepare(); settings=Settings{}; desired=2048; desiredOverlap=4; configError=0; serial=0; out=nullptr; for(auto& c:cores) c.link.epoch=0; reset(); } // the pool hands out raw memory
   double dryAt(int c,int n) const { return dry[c][(dryPosition+maximum+1-n)%(maximum+1)]; }
   double tick(double l,double r,double mix,double amplitude) {
     // Reject non-finite/unrepresentable input before float ring storage, not ordinary signal levels.
     if(!__builtin_isfinite((float)l)||!__builtin_isfinite((float)r)||!__builtin_isfinite(mix)||!__builtin_isfinite(amplitude)) { reset(); error=1; return 0; }
+    if(chain) reset(); // leaving a chain starts this module's own analysis afresh
     if(!started) { cores[current].reset(desired); started=true; }
-    if(!changing&&cores[current].size!=desired) {
-      cores[1-current].reset(desired);
+    if(!changing&&(cores[current].size!=desired||cores[current].overlap!=desiredOverlap)) {
+      cores[1-current].overlap=desiredOverlap; cores[1-current].reset(desired);
       cores[1-current].shimmerOffset=cores[current].shimmerOffset;
       cores[1-current].evolution=cores[current].evolution;
       warm=desired; fade=0; changing=true;
     }
     dry[0][dryPosition]=(float)l; dry[1][dryPosition]=(float)r;
+    using namespace soemdsp::spectral;
+    const int followed=current; double published=0; // the output's crossfade towards the other core, for the chain
+    chain_publish_setup(cores[current].link,out,current,cores[current].size,cores[current].overlap,mix);
     const unsigned before=cores[current].serial;
     const double delta=cores[current].tick(l,r,settings);
     double outL=dryAt(0,cores[current].size)+mix*delta;
@@ -198,20 +225,39 @@ struct State {
     if(before!=cores[current].serial) ++serial;
     error=configError||cores[current].fault?1:0;
     if(changing) {
+      chain_publish_setup(cores[1-current].link,out,1-current,cores[1-current].size,cores[1-current].overlap,mix);
       const double next=cores[1-current].tick(l,r,settings);
       if(cores[1-current].fault) error=1;
       if(warm>0) --warm;
       else {
-        const double g=fade*fade*(3-2*fade);
+        const double g=soemdsp::spectral::dual_gain(fade);
         outL+=g*(dryAt(0,cores[1-current].size)+mix*next-outL);
         outR+=g*(dryAt(1,cores[1-current].size)+mix*cores[1-current].right-outR);
-        fade+=1/(.05*settings.rate);
+        published=g;
+        fade+=soemdsp::spectral::dual_fade_step(settings.rate);
         if(fade>=1) { current=1-current; changing=false; ++serial; }
       }
     }
+    chain_publish_mix(out,followed,published,cores[current].size);
     dryPosition=(dryPosition+1)%(maximum+1);outL*=amplitude;right=outR*amplitude;
     if(!__builtin_isfinite(outL)||!__builtin_isfinite(right)) { reset(); error=1; return 0; }
     return outL;
+  }
+  // Chain member, one sample f of the quantum (see soemdsp::spectral::chain_member_sample); Amp applies to the output as usual.
+  double chainSample(const soemdsp::spectral::SpecBus& inA,int chA,const soemdsp::spectral::SpecBus* inB,int chB,int f,double mix,double amplitude,bool bypass) {
+    using namespace soemdsp::spectral;
+    if(!chain) { chain=true; changing=false; started=true; slotEpoch[0]=slotEpoch[1]=~0u; slotSize[0]=slotSize[1]=slotOverlap[0]=slotOverlap[1]=0; ++serial; }
+    if(!__builtin_isfinite(mix)||!__builtin_isfinite(amplitude)) { reset(); error=1; return 0; }
+    const unsigned before=cores[0].serial+cores[1].serial;
+    double y=chain_member_sample(cores,slotEpoch,slotSize,slotOverlap,out,inA,chA,inB,chB,f,unit(mix),bypass,right,
+      [](Core& c,int n,int ov) { c.overlap=ov; c.reset(n); },
+      [this](Core& c,bool frameNow) { return c.chainTick(frameNow,settings); });
+    if(current!=(inA.a[f]&1) || before!=cores[0].serial+cores[1].serial) ++serial;
+    current=inA.a[f]&1;
+    error=configError||cores[0].fault||cores[1].fault?1:0;
+    y*=amplitude; right*=amplitude;
+    if(!__builtin_isfinite(y)||!__builtin_isfinite(right)) { reset(); error=1; return 0; }
+    return y;
   }
 };
 State* pool[capacity]{};
@@ -220,7 +266,8 @@ const char metadata[]=R"json({
   "module":"spectral_prism","targetType":"spectralPrism","label":"Spectral Prism","kind":"effect",
   "inputs":["In","Left","Right"],"outputs":["Mono","Left","Right","Error"],
   "parameters":[
-    {"key":"fftSize","label":"FFT Size","kind":"choice","choices":["512","1024","2048","4096","8192","16384"],"choiceKeys":["512","1024","2048","4096","8192","16384"],"choiceIds":[512,1024,2048,4096,8192,16384],"defaultValue":"2048","min":"0","mid":"2.5","max":"5","step":"1","unit":"samples","linearSmoothing":false,"displayChoices":true,"divideChoicesVisibly":false,"tooltip":"STFT window and reference delay in samples; hop is one quarter. Size edits warm a second engine then crossfade for 50 ms. Latest size request wins. No automatic host delay compensation."},
+    )json" SOEMDSP_SPEC_META_FFT_SIZE("2048") R"json("STFT window and reference delay in samples; hop is size / Overlap. Size edits warm a second engine then crossfade for 50 ms. Latest size request wins. Graph delay compensation (PDC) lines this delay up with parallel paths."},
+    )json" SOEMDSP_SPEC_META_OVERLAP("4") R"json("Analysis frames per window. 8x gives smoother pattern motion and fewer overlap artefacts at about double the CPU. It does not change the FFT Size latency. Edits warm and crossfade. Match the spectral module feeding this one (FFT Size and Overlap) to continue its chain with no added delay; other settings start a new chain."},
     {"key":"centreDb","label":"Centre","defaultValue":"0","min":"-60","mid":"-12","max":"0","step":"any","unit":"dB","tooltip":"Attenuate the rotated mid after side generation. 0 dB leaves it unchanged; lower values reduce the centre and mono fold-down without turning up the sides. Not output amplitude."},
     {"key":"spread","label":"Spread","defaultValue":"1","min":"0","mid":"1","max":"40","step":"any","tooltip":"Energy-normalized spectral stereo rotation. Zero leaves stereo placement unchanged; larger values move more mid into side without the old Width boost. Stereo power is preserved per bin before Centre attenuation. Mono fold-down changes."},
     {"key":"fold","label":"Fold","defaultValue":"0","min":"0","mid":"1","max":"12","step":"any","tooltip":"Triangle-fold the seeded pattern before Spread. Zero preserves the original pattern; higher values reflect it repeatedly to create more alternating spectral structure. Does not fold the audio waveform."},
@@ -250,7 +297,7 @@ extern "C" int soemdsp_spectral_prism_configure(int h,int size,double rate,doubl
   const double values[]={rate,spread,bass,tilt,smoothCents,phase,shimmerSpeed,shimmerDepth,seed,quantize,centreDb,fold,evolveRate,evolveDepth,evolveTransition};
   for(double x:values) if(!__builtin_isfinite(x)) { s->configError=1; return -2; }
   // Positive rate, bass and correlation length are logarithm/division domains, not musical limits.
-  if(!validSize(size)||rate<=0||bass<=0||smoothCents<=0) { s->configError=1; return -2; }
+  if(!valid_size(size)||rate<=0||bass<=0||smoothCents<=0) { s->configError=1; return -2; }
   s->desired=size; if(s->settings.rate!=rate)s->reset();
   const double rounded=__builtin_floor(seed+.5);
   const double wrapped=rounded-__builtin_floor(rounded/4294967296.0)*4294967296.0;
@@ -262,13 +309,28 @@ extern "C" int soemdsp_spectral_prism_configure(int h,int size,double rate,doubl
   s->settings={rate,spread,bass,tilt,smoothCents,phase,shimmerSpeed,shimmerDepth,quantize,centre,fold,evolveRate,evolveDepth,evolveTransition,seed32}; s->configError=0; return 0;
 }
 extern "C" double soemdsp_spectral_prism_sample(int h,double l,double r,double mix,double amplitude) { auto* s=get(h); return s?s->tick(l,r,mix,amplitude):0; }
+// Overlap (frames per window): the hop is N / overlap. safety: only a power of two from 2 to 16 divides every window size and keeps the
+// overlap-add valid; the definition's choices (1x, 2x, 4x, 8x, 16x) decide which are offered.
+extern "C" int soemdsp_spectral_prism_set_overlap(int h,int overlap){
+  auto* s=get(h);if(!s||!soemdsp::spectral::valid_overlap(overlap))return -1;
+  s->desiredOverlap=overlap;return 0;
+}
+extern "C" int soemdsp_spectral_prism_overlap(int h){auto* s=get(h);return s?s->cores[s->current].overlap:0;}
+// Spectral cable. chain_out: where this module publishes its frames (frame cable wired), nullptr = nowhere. chain_sample: one sample
+// as a chain member (fed frames on a spectral cable instead of audio); inA / chA feed its left channel, inB / chB its right.
+extern "C" void soemdsp_spectral_prism_chain_out(int h,soemdsp::spectral::SpecBus* out){if(auto* s=get(h))s->out=out;}
+extern "C" double soemdsp_spectral_prism_chain_sample(int h,const soemdsp::spectral::SpecBus* inA,int chA,
+  const soemdsp::spectral::SpecBus* inB,int chB,int f,double mix,double amplitude,int bypass){
+  auto* s=get(h);if(!s||!inA||f<0||f>=soemdsp::spectral::kSpecMaxQuantum)return 0; // safety: a sample outside the quantum has no frame slot
+  return s->chainSample(*inA,chA&1,inB,chB&1,f,mix,amplitude,bypass!=0);
+}
 extern "C" double soemdsp_spectral_prism_right(int h) { auto* s=get(h); return s?s->right:0; }
 extern "C" double soemdsp_spectral_prism_error(int h) { auto* s=get(h); return s?s->error:1; }
 extern "C" int soemdsp_spectral_prism_fft_size(int h) { auto* s=get(h); return s?(s->started?s->cores[s->current].size:s->desired):0; }
 extern "C" int soemdsp_spectral_prism_latency() { return 2048; }
 extern "C" int soemdsp_spectral_prism_latency_for_handle(int h) { return soemdsp_spectral_prism_fft_size(h); }
 extern "C" double soemdsp_spectral_prism_state_bytes() { return sizeof(State); }
-extern "C" int soemdsp_spectral_prism_version() { return 1; }
+extern "C" int soemdsp_spectral_prism_version() { return 2; }
 extern "C" const char* soemdsp_spectral_prism_metadata_json() { return metadata; }
 extern "C" int soemdsp_spectral_prism_metadata_json_size() { return sizeof(metadata)-1; }
 extern "C" int soemdsp_spectral_prism_display_count(int h) { auto* s=get(h); return s&&s->started?s->cores[s->current].size/2+1:0; }

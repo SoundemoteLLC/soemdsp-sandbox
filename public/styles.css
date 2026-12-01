@@ -5644,7 +5644,8 @@ body.keyboard-debug-hidden .node-keyboard-signal-bar {
 #nodeGradientsBody .node-gradient-duplicate-stop,
 #nodeGradientsBody .node-gradient-delete-stop,
 #nodeGradientsBody .node-gradient-delete-gradient,
-#nodeGradientsBody .node-gradient-rename {
+#nodeGradientsBody .node-gradient-rename,
+#nodeGradientsBody .node-gradient-snap {
   box-sizing: border-box;
   flex: 0 0 30px;
   width: 30px;
@@ -5707,7 +5708,10 @@ body.keyboard-debug-hidden .node-keyboard-signal-bar {
 #nodeGradientsBody .node-gradient-duplicate-stop,
 #nodeGradientsBody .node-gradient-delete-stop,
 #nodeGradientsBody .node-gradient-delete-gradient,
-#nodeGradientsBody .node-gradient-rename { font:20px/1 sans-serif; }
+#nodeGradientsBody .node-gradient-rename,
+#nodeGradientsBody .node-gradient-snap { font:20px/1 sans-serif; }
+#nodeGradientsBody .node-gradient-snap { display:inline-flex; align-items:center; justify-content:center; }
+#nodeGradientsBody .node-gradient-snap svg { display:block; pointer-events:none; }
 #nodeGradientsBody .node-gradient-stop-colors { grid-template-columns:minmax(100px,220px); padding:0; }
 #nodeGradientsBody .node-gradient-stop-color-row { grid-template-columns:auto minmax(64px,1fr); }
 #nodeGradientsBody .node-gradient-stop-color-widget { height:34px; }
@@ -17986,6 +17990,31 @@ body.node-slider-dragging * {
   cursor: var(--node-slider-dot-cursor) !important;
 }
 
+/* Range handle cursors must win over the drag-dot body rule above. */
+.node-range-min-cursor,
+.node-range-min-cursor *,
+body.node-range-min-dragging,
+body.node-range-min-dragging * {
+  cursor: var(--node-range-min-cursor) !important;
+}
+
+.node-range-max-cursor,
+.node-range-max-cursor *,
+body.node-range-max-dragging,
+body.node-range-max-dragging * {
+  cursor: var(--node-range-max-cursor) !important;
+}
+
+/* GL graph hover: the workspace is the hit target, so the cursor lives on it (no *). */
+#nodeGraphWorkspace.node-range-min-hover,
+.node-graph-workspace.node-range-min-hover {
+  cursor: var(--node-range-min-cursor) !important;
+}
+#nodeGraphWorkspace.node-range-max-hover,
+.node-graph-workspace.node-range-max-hover {
+  cursor: var(--node-range-max-cursor) !important;
+}
+
 .node-slider-readout:hover,
 .node-slider-readout:focus,
 .node-slider-readout:focus-visible,
@@ -21076,10 +21105,15 @@ button#nodeScenePasteModuleSettings.settings-paste-mismatch {
 }
 
 /* Home controls stack — never stretch; that left giant empty gaps under transport. */
+/* Home stack is the Command Center scroll body: it shrinks to the capped shell and scrolls (wheel via the
+   floating-window wheel guard, which scrolls the nearest scrollport) instead of being clipped by the shell. */
 #nodeSceneContextMenu > #nodeSceneWindowControls {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   min-height: 0;
-  overflow: visible;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(127, 199, 217, 0.45) transparent;
 }
 
 /* Search: compact field; results only claim height when open. */
@@ -22427,6 +22461,37 @@ button#nodeScenePasteModuleSettings.settings-paste-mismatch {
   appearance: none;
   -webkit-appearance: none;
   margin: 0;
+}
+
+/* PDC row: label + On/Off value, same look as the neighboring value rows. */
+.scene-context-pdc-control {
+  grid-template-columns: 18% 82%;
+}
+
+#nodeSceneContextMenu .scene-context-pdc-control .scene-context-pdc-toggle {
+  display: grid;
+  place-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid rgba(69, 100, 110, 0.55);
+  border-radius: 0;
+  background: rgba(4, 8, 10, 0.95);
+  color: #b7f2ff;
+  font-family: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+}
+
+#nodeSceneContextMenu .scene-context-pdc-control .scene-context-pdc-toggle[aria-pressed="false"] {
+  color: rgba(243, 241, 236, 0.55);
 }
 
 .scene-context-timing-controls {
@@ -26468,4 +26533,27 @@ body[data-io-strip="1"] .dsp-node:is(.chrome-layout-b, .solid-module-layout) > .
 
 body[data-io-view="B"] .node-io-compact-label {
   display: none !important;
+}
+
+/* Clock Divider (and any later face) display-style dropdown in the old title slot. */
+.node-trace-display-settings-popover .metadata-section-title.node-trace-display-style-title {
+  display: grid;
+  place-items: stretch;
+  padding: 0;
+}
+.node-trace-display-settings-popover .metadata-section-title.node-trace-display-style-title select {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: inherit;
+  line-height: 1;
+  text-align: center;
+  text-align-last: center;
+  cursor: pointer;
 }

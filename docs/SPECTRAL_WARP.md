@@ -1,6 +1,6 @@
 # Spectral Shift / Warp
 
-Native stereo module `spectralWarp`, type ID 279, Space category, wave badge,
+Native stereo module `spectralWarp`, type ID 279, Spectral category, wave badge,
 7 GU default width. No samples/IRs, lookahead, JavaScript DSP or private renderer.
 
 ## Listening

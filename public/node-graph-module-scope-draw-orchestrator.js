@@ -92,7 +92,6 @@ const nodeGraphModuleScopeCustomRenderers = {
   clockFace: () => {},
   clockDividerFace: () => {},
   logicLampsFace: () => {},
-  triggerDividerFace: () => {},
   pulseExplosionFace: () => {},
   pulseTrainFace: () => {},
   roundingErrorFace: () => {},
@@ -561,6 +560,8 @@ function drawNodeGraphModuleScopes(options = {}) {
     || it?.slot?.type === "chromaColor"
     || nodeGraphModuleDisplayRendererForSlot(it?.slot) === "brightnessContrastFace"
     || it?.slot?.type === "brightnessContrast"
+    || nodeGraphModuleDisplayRendererForSlot(it?.slot) === "subpixelFace"
+    || it?.slot?.type === "subpixel"
     || nodeGraphModuleDisplayRendererForSlot(it?.slot) === "bloomGlowFace"
     || it?.slot?.type === "bloomGlow",
   );

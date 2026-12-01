@@ -735,6 +735,12 @@ const nodeGraphTraceDisplayActiveControlsByType = Object.freeze({
     toggles: Object.freeze([]),
     choices: Object.freeze([]),
   }),
+  subpixelFace: Object.freeze({
+    fields: Object.freeze([]),
+    colors: Object.freeze([]),
+    toggles: Object.freeze([]),
+    choices: Object.freeze([]),
+  }),
   bloomGlowFace: Object.freeze({
     fields: Object.freeze([]),
     colors: Object.freeze([]),
@@ -1104,12 +1110,13 @@ const nodeGraphTraceDisplayActiveControlsByType = Object.freeze({
     toggles: Object.freeze([]),
     choices: Object.freeze([]),
   }),
-  // Clock Divider: Background / Ring / Count / Tick / Fire HBS lamps, ring thickness, line blur.
+  // Clock Divider: displayStyle (title slot), Background / Ring / Count / Tick / Fire HBS,
+  // ring thickness, line blur. Logic lamps reuse this schema but never show displayStyle.
   clockDividerFace: Object.freeze({
     fields: Object.freeze(["lineThickness", "lineSmoothing"]),
     colors: Object.freeze([]),
     toggles: Object.freeze([]),
-    choices: Object.freeze([]),
+    choices: Object.freeze(["displayStyle"]),
   }),
   // Pulse Explosion: Background / Line (stems) / Dot (tops) / Playhead / Lit HBS lamps, stem + dot size.
   pulseExplosionFace: Object.freeze({
@@ -1417,6 +1424,7 @@ const nodeGraphTraceDisplaySectionControls = Object.freeze({
       "outerPlate",
       "circularHeadMode",
       "lightBlend",
+      "displayStyle",
       "faceView",
       "window",
       "overlap",
@@ -2959,6 +2967,15 @@ const nodeGraphDisplaySettingsChoiceMeta = Object.freeze({
       Object.freeze({ value: "time", label: "Time" }),
     ]),
   }),
+  displayStyle: Object.freeze({
+    label: "Style",
+    aria: "Display style",
+    id: "nodeTraceDisplayStyle",
+    options: Object.freeze([
+      Object.freeze({ value: "digital", label: "Digital Readout" }),
+      Object.freeze({ value: "stepDots", label: "Step Dots" }),
+    ]),
+  }),
   faceView: Object.freeze({
     label: "View",
     aria: "Robin Sinepulse face view",
@@ -3241,6 +3258,7 @@ const nodeGraphDisplaySettingsFormTypeTitles = Object.freeze({
   kaleidoscopeFace: "Kaleidoscope",
   chromaColorFace: "Chroma Color",
   brightnessContrastFace: "Brightness Contrast",
+  subpixelFace: "Subpixel",
   bloomGlowFace: "Bloom & Glow",
   videoFeedbackFace: "Spectrum Circle",
   rgbFractalFace: "Soft Fractal",

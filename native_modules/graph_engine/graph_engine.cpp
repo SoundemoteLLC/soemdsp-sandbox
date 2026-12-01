@@ -18,6 +18,8 @@
 #include <soemdsp/math/scalar_helpers.h>
 #include <soemdsp/routing/stereo_route.h>
 #include <soemdsp/utility/memory_pool.h>
+#include <soemdsp/spectral/spec_bus.h>
+#include <soemdsp/spectral/spec_overlap.h>
 #include "euclidean_sequencer.h"
 #include "divider_sequencer.h"
 #include "../shared/signed_gain.h"
@@ -829,19 +831,35 @@ extern "C" void soemdsp_velvet_reverb_set_precision(int handle, double mode);
 extern "C" double soemdsp_velvet_reverb_right(int handle);
 extern "C" int soemdsp_velvet_reverb_version();
 extern "C" int soemdsp_noise_conv_reverb_create(double sampleRate);
-extern "C" int soemdsp_convolution_resonator_create();
-extern "C" void soemdsp_convolution_resonator_destroy(int handle);
-extern "C" void soemdsp_convolution_resonator_set_crunch(int handle, double crunch, double response, double bandwidth);
-extern "C" double soemdsp_convolution_resonator_sample(int handle, double left, double right,
+extern "C" int soemdsp_spectral_resonator_create();
+extern "C" void soemdsp_spectral_resonator_destroy(int handle);
+extern "C" void soemdsp_spectral_resonator_set_crunch(int handle, double crunch, double response, double bandwidth);
+extern "C" double soemdsp_spectral_resonator_sample(int handle, double left, double right,
   double frequency, double periods, double mix, double sampleRate, double fadeMs, double body, double decay,
   double vocoderMix, double formantShift);
-extern "C" double soemdsp_convolution_resonator_right(int handle);
+extern "C" double soemdsp_spectral_resonator_right(int handle);
 extern "C" int soemdsp_vocoder_create();
 extern "C" void soemdsp_vocoder_destroy(int handle);
 extern "C" void soemdsp_vocoder_set_bands(int handle, int count);
 extern "C" double soemdsp_vocoder_sample(int handle, double modL, double modR,
   double carL, double carR, double width, double followerSeconds, double shift, double mix, double rate);
 extern "C" double soemdsp_vocoder_right(int handle);
+// Fixed output latency in samples (STFT plan Phase 1 readout; docs/STFT_CHAIN_AND_PDC_PLAN.md §3.1). Read by node_latency_samples only.
+extern "C" int soemdsp_vocoder_latency();
+extern "C" int soemdsp_spectral_blur_latency_for_handle(int h);
+extern "C" int soemdsp_spectral_warble_latency_for_handle(int h);
+extern "C" int soemdsp_spectral_smear_latency_for_handle(int h);
+extern "C" int soemdsp_spectral_warp_latency_for_handle(int h);
+extern "C" int soemdsp_spectral_prism_latency_for_handle(int h);
+extern "C" int soemdsp_spectral_cross_synthesis_latency_for_handle(int h);
+extern "C" int soemdsp_spectral_freeze_latency_for_handle(int h);
+extern "C" int soemdsp_spectral_delay_latency_for_handle(int h);
+extern "C" int soemdsp_spectral_contrast_latency_for_handle(int h);
+extern "C" int soemdsp_spectral_gate_latency_for_handle(int h);
+extern "C" int soemdsp_spectral_notcher_latency();
+extern "C" int soemdsp_spectral_notcher_latency_for_handle(int h);
+extern "C" int soemdsp_spectral_resonator_latency();
+extern "C" int soemdsp_early_reflection_convolution_latency();
 extern "C" int soemdsp_spectral_blur_create();
 extern "C" int soemdsp_spectral_freeze_create();
 extern "C" int soemdsp_spectral_delay_create();
@@ -853,16 +871,29 @@ extern "C" int soemdsp_spectral_prism_create();
 extern "C" void soemdsp_spectral_prism_destroy(int h);
 extern "C" int soemdsp_spectral_prism_configure(int h,int size,double rate,double spread,double bass,double tilt,double smooth,double phase,double shimmerSpeed,double shimmerDepth,double seed,double quantize,double centreDb,double fold,double evolveRate,double evolveDepth,double evolveTransition);
 extern "C" double soemdsp_spectral_prism_sample(int h,double l,double r,double mix,double amplitude);
+extern "C" int soemdsp_spectral_prism_set_overlap(int h,int overlap);
+extern "C" void soemdsp_spectral_prism_chain_out(int h,soemdsp::spectral::SpecBus* out);
+extern "C" double soemdsp_spectral_prism_chain_sample(int h,const soemdsp::spectral::SpecBus* inA,int chA,
+  const soemdsp::spectral::SpecBus* inB,int chB,int f,double mix,double amplitude,int bypass);
 extern "C" double soemdsp_spectral_prism_right(int h);
 extern "C" double soemdsp_spectral_prism_error(int h);
 extern "C" void soemdsp_spectral_warp_destroy(int h);
 extern "C" int soemdsp_spectral_warp_configure(int h,int size,double shift,double warp,double pivot,double rate);
 extern "C" int soemdsp_spectral_warp_set_pitch_stereo(int h,double semitones,double stereoHz);
 extern "C" double soemdsp_spectral_warp_sample(int h,double l,double r,double mix,double gainDb);
+extern "C" int soemdsp_spectral_warp_set_overlap(int h,int overlap);
+extern "C" void soemdsp_spectral_warp_chain_out(int h,soemdsp::spectral::SpecBus* out);
+extern "C" double soemdsp_spectral_warp_chain_sample(int h,const soemdsp::spectral::SpecBus* inA,int chA,
+  const soemdsp::spectral::SpecBus* inB,int chB,int f,double mix,double gainDb,int bypass);
 extern "C" double soemdsp_spectral_warp_right(int h);
 extern "C" double soemdsp_spectral_warp_error(int h);
 extern "C" void soemdsp_spectral_cross_synthesis_destroy(int h);
 extern "C" double soemdsp_spectral_cross_synthesis_sample(int h,double vl,double vr,double sl,double sr,double amount,double width,double attack,double release,double mix,double gainDb,double rate);
+extern "C" int soemdsp_spectral_cross_synthesis_set_overlap(int h,int overlap);
+extern "C" void soemdsp_spectral_cross_synthesis_chain_out(int h,soemdsp::spectral::SpecBus* out);
+extern "C" double soemdsp_spectral_cross_synthesis_chain_sample(int h,const soemdsp::spectral::SpecBus* inA,int chA,
+  const soemdsp::spectral::SpecBus* inB,int chB,int f,double vl,double vr,double amount,double width,double attack,double release,
+  double mix,double gainDb,double rate,int bypass);
 extern "C" double soemdsp_spectral_cross_synthesis_right(int h);
 extern "C" double soemdsp_spectral_cross_synthesis_error(int h);
 extern "C" int soemdsp_spectral_cross_synthesis_set_fft_size(int h,int length);
@@ -879,6 +910,10 @@ extern "C" double soemdsp_material_resonator_error(int h);
 extern "C" void soemdsp_spectral_delay_destroy(int h);
 extern "C" int soemdsp_spectral_delay_configure(int h,int size,double base,double spread,double pivot,double curve,double feedback,double rate,double tiltDb,double crossfeed);
 extern "C" double soemdsp_spectral_delay_sample(int h,double l,double r,double mix);
+extern "C" int soemdsp_spectral_delay_set_overlap(int h,int overlap);
+extern "C" void soemdsp_spectral_delay_chain_out(int h,soemdsp::spectral::SpecBus* out);
+extern "C" double soemdsp_spectral_delay_chain_sample(int h,const soemdsp::spectral::SpecBus* inA,int chA,
+  const soemdsp::spectral::SpecBus* inB,int chB,int f,double mix,int bypass);
 extern "C" double soemdsp_spectral_delay_right(int h);
 extern "C" double soemdsp_spectral_delay_error(int h);
 extern "C" int soemdsp_early_reflection_convolution_create();
@@ -895,12 +930,25 @@ extern "C" double soemdsp_spectral_freeze_sample(int h, double l, double r, doub
 extern "C" double soemdsp_spectral_freeze_right(int h);
 extern "C" double soemdsp_spectral_freeze_held(int h);
 extern "C" int soemdsp_spectral_freeze_configure(int h, int length, double blendMs, double refreshHz, double recaptureCount);
+extern "C" int soemdsp_spectral_freeze_set_overlap(int h, int overlap);
+extern "C" void soemdsp_spectral_freeze_chain_out(int h, soemdsp::spectral::SpecBus* out);
+extern "C" double soemdsp_spectral_freeze_chain_sample(int h, const soemdsp::spectral::SpecBus* inA, int chA,
+  const soemdsp::spectral::SpecBus* inB, int chB, int f, double gate, double recapture, double decay, double diffusion, double spread,
+  double mix, double rate, int bypass);
 extern "C" void soemdsp_spectral_blur_destroy(int h);
 extern "C" double soemdsp_spectral_blur_sample(int h, double l, double r, double mix, double rate);
 extern "C" double soemdsp_spectral_blur_right(int h);
 extern "C" void soemdsp_spectral_blur_set_cloud(int h, double fuzzCents, double grainDb, double voices, double seed);
 extern "C" void soemdsp_spectral_blur_set_stereo(int h, double spread, double monoBassHz);
 extern "C" int soemdsp_spectral_blur_set_fft_size(int h, int length);
+extern "C" int soemdsp_spectral_blur_set_overlap(int h, int overlap);
+extern "C" void soemdsp_spectral_blur_chain_out(int h, soemdsp::spectral::SpecBus* out);
+extern "C" double soemdsp_spectral_blur_chain_sample(int h, const soemdsp::spectral::SpecBus* inA, int chA,
+  const soemdsp::spectral::SpecBus* inB, int chB, int f, double mix, double rate, int bypass);
+extern "C" int soemdsp_spectral_warble_set_overlap(int h, int overlap);
+extern "C" void soemdsp_spectral_warble_chain_out(int h, soemdsp::spectral::SpecBus* out);
+extern "C" double soemdsp_spectral_warble_chain_sample(int h, const soemdsp::spectral::SpecBus* inA, int chA,
+  const soemdsp::spectral::SpecBus* inB, int chB, int f, double mix, double rate, int bypass);
 extern "C" int soemdsp_spectral_warble_create();
 extern "C" void soemdsp_spectral_warble_destroy(int h);
 extern "C" double soemdsp_spectral_warble_sample(int h, double l, double r, double mix, double rate);
@@ -919,6 +967,21 @@ extern "C" double soemdsp_spectral_smear_right(int h);
 extern "C" void soemdsp_spectral_smear_set_amplitude_smooth(int h, double ms);
 extern "C" void soemdsp_spectral_smear_set_blur_cents(int h, double cents);
 extern "C" int soemdsp_spectral_smear_set_fft_size(int h, int length);
+extern "C" void soemdsp_spectral_smear_chain_out(int h, soemdsp::spectral::SpecBus* out);
+extern "C" double soemdsp_spectral_smear_chain_sample(int h, const soemdsp::spectral::SpecBus* inA, int chA,
+  const soemdsp::spectral::SpecBus* inB, int chB, int f, double seconds, double hz, double diffusion, double mix, double rate, int bypass);
+extern "C" int soemdsp_spectral_contrast_set_fft_size(int h, int length);
+extern "C" int soemdsp_spectral_contrast_set_overlap(int h, int overlap);
+extern "C" void soemdsp_spectral_contrast_chain_out(int h, soemdsp::spectral::SpecBus* out);
+extern "C" double soemdsp_spectral_contrast_chain_sample(int h, const soemdsp::spectral::SpecBus* inA, int chA,
+  const soemdsp::spectral::SpecBus* inB, int chB, int f, double contrast, double scale, double threshold, double ratio,
+  double attack, double release, double boost, double gain, double mix, double rate, int bypass);
+extern "C" int soemdsp_spectral_gate_set_fft_size(int h, int length);
+extern "C" int soemdsp_spectral_gate_set_overlap(int h, int overlap);
+extern "C" void soemdsp_spectral_gate_chain_out(int h, soemdsp::spectral::SpecBus* out);
+extern "C" double soemdsp_spectral_gate_chain_sample(int h, const soemdsp::spectral::SpecBus* inA, int chA,
+  const soemdsp::spectral::SpecBus* inB, int chB, int f, int profileMode, double threshold, double margin, double depth, double attack,
+  double release, double smooth, double mix, double rate, int bypass);
 extern "C" int soemdsp_spectral_contrast_create();
 extern "C" void soemdsp_spectral_contrast_destroy(int handle);
 extern "C" double soemdsp_spectral_contrast_sample(int h, double l, double r, double contrast,
@@ -934,6 +997,21 @@ extern "C" double soemdsp_spectral_gate_sample(int h, double l, double r, int pr
   double smooth, double mix, double rate);
 extern "C" double soemdsp_spectral_gate_right(int handle);
 extern "C" double soemdsp_spectral_gate_ready(int handle);
+// Spectral Notcher (docs/handoffs/ready/SPECTRAL-NOTCHER-1.md).
+extern "C" int soemdsp_spectral_notcher_create();
+extern "C" void soemdsp_spectral_notcher_destroy(int handle);
+extern "C" void soemdsp_spectral_notcher_set_spacing(int handle, double mode, double stretch, double baseHz, double perOctave, double offsetHz, double spacingHz);
+extern "C" void soemdsp_spectral_notcher_set_notches(int handle, double sweep, double count, double width, double depth, double shape, double invert);
+extern "C" void soemdsp_spectral_notcher_set_motion(int handle, double spread, double drift, double glide, double stereo, double envFollow, double edge);
+extern "C" void soemdsp_spectral_notcher_set_curves(int handle, double spreadCurve, double depthCurve, double widthCurve, double tiltCurve, double driftCurve);
+extern "C" double soemdsp_spectral_notcher_sample(int handle, double left, double right, double pitchHz, double mix, double rate, double fHz, double freqHz, int flags);
+extern "C" double soemdsp_spectral_notcher_right(int handle);
+extern "C" int soemdsp_spectral_notcher_set_fft_size(int handle, int size);
+extern "C" int soemdsp_spectral_notcher_set_overlap(int handle, int overlap);
+extern "C" void soemdsp_spectral_notcher_chain_out(int handle, soemdsp::spectral::SpecBus* out);
+extern "C" double soemdsp_spectral_notcher_chain_sample(int handle, const soemdsp::spectral::SpecBus* inA, int chA,
+  const soemdsp::spectral::SpecBus* inB, int chB, int f, double pitchHz, double mix, double rate, int bypass,
+  double fHz, double freqHz, int flags);
 extern "C" void soemdsp_noise_conv_reverb_destroy(int handle);
 extern "C" void soemdsp_noise_conv_reverb_reset(int handle);
 extern "C" void soemdsp_noise_conv_reverb_set_seed(int handle, double seed);
@@ -945,6 +1023,7 @@ extern "C" void soemdsp_noise_conv_reverb_process_block(
   const double* mix,
   double length, double ampShape, double spectralShape,
   double endCutoffHz, double startCutoffHz, double decorrelate,
+  double tailLevel, double tailDecay, double tailDamping,
   double sampleRate
 );
 extern "C" int soemdsp_noise_conv_reverb_version();
@@ -2691,7 +2770,7 @@ static const int kTypeVelvetNoise = 263; // Velvet Noise: random-event generator
 static const int kTypeVelvetReverb = 265; // Velvet Reverb: Dark Velvet Noise diffuser (split out of Velvet Noise)
 static const int kTypeCombPluck = 266; // Comb Pluck: strict Trigger + built-in exciter into the Comb Resonator loop (docs/COMB_PLUCK_PLAN.md)
 static const int kTypeNoiseConvReverb = 267; // Noise Convolution Reverb: shaped noise IR, zero-latency partitioned convolution
-static const int kTypeConvolutionResonator = 268;
+static const int kTypeSpectralResonator = 268;
 static const int kTypeVocoder = 269;
 static const int kTypeSpectralBlur = 272; // Spectral Cloud (type key spectralBlur): Fuzz, Grain, Stereo Spread, Mono Bass, Voices, Seed
 static const int kTypeSpectralWarble = 281; // Spectral Warble: per-partial pitch wobble (Depth, Rate, Drunk, Voices, Stereo Spread, Mono Bass, Seed)
@@ -2701,6 +2780,7 @@ static const int kTypeSpectralWarp = 279;
 static const int kTypeSpectralPrism = 283;
 static const int kTypePitchMutator = 280; // Pitch Mutator: log2(Hz) LUT -> Freq Out
 static const int kTypeGradient = 286; // Gradient (HP-23): playhead (knob + In) on Phase01 for gradient lanes; Out = In (thru)
+static const int kMaxGradSnapStops = 128; // Gradient Snap: stop positions a Gradient node can snap its playhead to
 static const int kTypeSpectralFreeze = 273;
 static const int kTypeEarlyReflectionConvolution = 274;
 static const int kTypeSpectralDelay = 275;
@@ -2708,6 +2788,7 @@ static const int kTypeMaterialResonator = 276;
 static const int kTypeDispersion = 277;
 static const int kTypeSpectralContrast = 270;
 static const int kTypeSpectralGate = 271;
+static const int kTypeSpectralNotcher = 297;  // STFT notch / phaser (docs/handoffs/ready/SPECTRAL-NOTCHER-1.md)
 
 static const int kPortMono = 0;
 static const int kPortLeft = 1;
@@ -3047,6 +3128,17 @@ struct Node {
   unsigned char processedThisSample;
   // Compile-time SCC id for multi-node feedback (-1 = not in a group).
   int fbGroupId;
+  // Latency readout (STFT plan Phase 1, read-only: nothing delays audio with these). Filled by graph_latency_compute.
+  int latencySamples; // this node's own fixed output delay (node_latency_samples)
+  int latencyArrive;  // latest arrival over its audio inputs: max over cables of (source arrive + source latency)
+  int latencySkew;    // latest minus earliest arrival over its audio inputs (what delay compensation lines up here)
+  int compBypassLine; // delay compensation line for this latent module's bypass path (-1 none)
+  // Spectral chain (Phase 3). specBus: the frames this module publishes (allocated while a cable from it carries frames). specMember:
+  // it is fed frames (it continues the chain of the module feeding it), so it runs as a chain member; specChainLatency is then the
+  // chain's delay (the first module's window).
+  soemdsp::spectral::SpecBus* specBus;
+  bool specMember;
+  int specChainLatency;
   // Acid Sequencer pattern + transport latch (not a native pool).
   unsigned int acidPack[32];
   int acidLastStep;
@@ -3100,6 +3192,13 @@ struct Node {
   int mutatorLaneTargetCount;
   unsigned int mutatorLaneTargets[33]; // target node hashes: the module and up to 32 voice clones
   double mutatorPlayheadHz; // the playhead's final (smoothed) Hz at the last frame of the last block; -1 until it has run
+  // Gradient (type 286) Snap: the gradient's stop positions (0..1, sorted; the host sets them) and the smoother that runs on the snapped
+  // playhead with the Playhead knob's own smoothing (type, mode and time copied from offset), so jumps glide or step like the knob.
+  float gradStops[kMaxGradSnapStops];
+  int gradStopCount;
+  Control gradSnapSmooth;
+  unsigned char gradSnapPrimed; // 0 = Snap was off: the next snapped sample starts from the unsnapped playhead
+  double gradSnapGlobal; // g.globalTimeSamples the smoother last resolved with
 };
 
 enum SinkKind : unsigned char { kSinkPort = 0, kSinkControl = 1 };
@@ -3121,6 +3220,37 @@ struct Conn {
   int dstPort;
   bool used;
   bool namedPortal; // compile-owned bus edge (not a drawn cable)
+  int compLine; // delay compensation line serving this cable (-1 none); set by graph_latency_compute, checked by identity on read
+  bool specFrames; // carries its source's frames: the destination continues the source's spectral chain (spec_chain_plan)
+  signed char specChannel; // with specFrames: the source's frame channel this jack's audio is (0 left / mono core, 1 right core)
+};
+
+// Delay compensation (STFT plan Phase 2, docs/STFT_CHAIN_AND_PDC_PLAN.md section 3). One line per audio cable that arrives early at
+// its destination (delay = destination arrival - this cable's arrival), plus one per latent module so its bypass path carries the
+// same delay as the module (A/B by bypass stays aligned). Rings come from the shared memory pool, sized to the delay they serve.
+// A line that changes delay holds the old tap until the ring holds the new delay, then crossfades 50 ms (smoothstep), like an
+// FFT size change. In steady state the output is an exact copy of the input n samples ago (no interpolation, no gain).
+static const int kMaxCompLines = 256;
+static const int kCompBypassChannels = 3; // bypass writes Mono / Left / Right (process_bypass generic path)
+struct CompLine {
+  bool used;
+  bool seen;               // wanted by the latest graph_latency_compute
+  bool bypass;             // false: an audio cable; true: a latent module's bypass path
+  unsigned int srcHash;    // cable identity (bypass: the module's hash in both)
+  unsigned int dstHash;
+  int srcPort;
+  int dstPort;
+  double* ring;            // memory pool; bypass: kCompBypassChannels rings of `capacity` back to back
+  int capacity;            // power of two, larger than every delay this line serves
+  int write;
+  int age;                 // samples written since the line started (saturates at capacity)
+  int target;              // delay wanted by the latest compute
+  int delay;               // delay served (phase 0) or being moved to (phase 1, 2)
+  int prevDelay;           // delay being moved from
+  int phase;               // 0 steady, 1 holding prevDelay until the ring holds `delay` samples, 2 crossfading
+  double fade;
+  unsigned long long preparedAt; // block number whose `out` is valid (cables)
+  double out[kMaxBlockFrames];   // cable: this quantum's delayed block
 };
 
 // Audio-rate param MOD: src node audio port → dst Control (sample-accurate).
@@ -3236,6 +3366,18 @@ struct Circuit {
   int fbFrame;
   int fbActiveGroup;
   double fbTape[kMaxFbGroupNodes][kChannels][kMaxBlockFrames];
+  // Latency readout (STFT plan Phase 1). Recomputed only after an event: a cable / node / compile change sets latencyDirty, and a
+  // node whose latency moved (an FFT size crossfade finished, bypass) is noticed once per quantum in graph_latency_refresh.
+  bool latencyDirty;
+  int latencySerial;      // +1 each time any reported number changes; the host re-reads the numbers only then
+  int latencyTotal;       // arrival at Output: the patch's total delay
+  int latencyLoopCables;  // audio cables left out because they close a feedback loop (a loop's delay is the sound)
+  // Delay compensation (Phase 2). pdcOn is the patch setting (host sends it; default On).
+  bool pdcOn;
+  int compLineCount;      // lines in use (0 = the audio path is exactly the uncompensated one)
+  int compFailed;         // lines that could not get memory or a slot (those cables stay uncompensated)
+  unsigned long long latencyBlocks; // quanta processed since the last clear (0 = nothing played yet)
+  CompLine compLines[kMaxCompLines];
 };
 
 // Morph ZOH: one sample per quantum. additiveCv = knob + Morph[0] (softwave-style);
@@ -3407,8 +3549,8 @@ static void destroy_native_kind_handle(int kind, int handle) {
     soemdsp_velvet_reverb_destroy(handle);
   } else if (kind == kTypeNoiseConvReverb) {
     soemdsp_noise_conv_reverb_destroy(handle);
-  } else if (kind == kTypeConvolutionResonator) {
-    soemdsp_convolution_resonator_destroy(handle);
+  } else if (kind == kTypeSpectralResonator) {
+    soemdsp_spectral_resonator_destroy(handle);
   } else if (kind == kTypeSpectralWarp) {
     soemdsp_spectral_warp_destroy(handle);
   } else if (kind == kTypeSpectralPrism) {
@@ -3437,6 +3579,8 @@ static void destroy_native_kind_handle(int kind, int handle) {
     soemdsp_spectral_contrast_destroy(handle);
   } else if (kind == kTypeSpectralGate) {
     soemdsp_spectral_gate_destroy(handle);
+  } else if (kind == kTypeSpectralNotcher) {
+    soemdsp_spectral_notcher_destroy(handle);
   } else if (kind == kTypeVelvetNoise) {
     soemdsp_velvet_noise_destroy(handle);
   } else if (kind == kTypeSoftpopOscillator) {
@@ -3687,7 +3831,14 @@ static void destroy_native_kind_handle(int kind, int handle) {
   }
 }
 
+static void spec_bus_release(Node& n) {
+  if (!n.specBus) return;
+  soemdsp::memory_pool::release(n.specBus->storage);
+  soemdsp::memory_pool::release(n.specBus);
+  n.specBus = nullptr;
+}
 static void destroy_node_native(Node& n) {
+  spec_bus_release(n);
   // Key destroy off create-time kind so a later typeId retarget cannot leak.
   const int kind = n.nativeKind != 0 ? n.nativeKind : n.typeId;
   destroy_native_kind_handle(kind, n.nativeHandle);
@@ -3945,6 +4096,9 @@ static void init_node_defaults(Node& n, int typeId) {
   n.scopeTapPorts = 0;
   n.fbGroupId = -1;
   n.processedThisSample = 0;
+  n.specBus = nullptr; // destroy_node_native released it
+  n.specMember = false;
+  n.specChainLatency = 0;
   n.voiceSlot = -1;
   n.voiceSilent = true;
   n.nativeHandle = 0;
@@ -4035,7 +4189,7 @@ static void init_node_defaults(Node& n, int typeId) {
           || typeId == kTypeResonatorFilter || typeId == kTypeChaoticPhaseLockingFilter)
         ? 0.5
       : (typeId == kTypeModeResonator) ? 440.0
-      : (typeId == kTypeCombResonator || typeId == kTypeCombPluck || typeId == kTypeConvolutionResonator) ? 110.0
+      : (typeId == kTypeCombResonator || typeId == kTypeCombPluck || typeId == kTypeSpectralResonator) ? 110.0
       : (typeId == kTypeInertialFilter) ? 20000.0 // attack Hz
       : (typeId == kTypeRobinSinepulse) ? 10000.0 // highFreq Hz
       : (typeId == kTypeElectroSnare || typeId == kTypeModalSnare) ? 180.0 // tune Hz
@@ -4140,6 +4294,7 @@ static void init_node_defaults(Node& n, int typeId) {
   init_control(
     n.amplitude,
     (typeId == kTypePurr) ? 0.9 : // Amplitude (Purr)
+    (typeId == kTypeSpectralNotcher) ? 100.0 : // Frequency Hz (f0 when Source is Frequency)
     (typeId == kTypePulseTrain) ? 1.0 : // amplitude (Pulse Train)
     (typeId == kTypeResonantCompressor) ? 1.0 : // Makeup (Resonant Compressor)
     (typeId == kTypeXyPad) ? 1.0 // X Amplitude
@@ -4162,7 +4317,7 @@ static void init_node_defaults(Node& n, int typeId) {
   );
   init_control(
     n.shape,
-    (typeId == kTypeConvolutionResonator) ? 0.0 : // Body: Buzz
+    (typeId == kTypeSpectralResonator) ? 0.0 : // Body: Buzz
     (typeId == kTypeCombPluck) ? 0.2 : // damping (Comb Pluck)
     (typeId == kTypePurr) ? 1.0 : // Unevenness (Purr)
     (typeId == kTypePulseTrain) ? 3.0 : // curve (Pulse Train)
@@ -4252,7 +4407,7 @@ static void init_node_defaults(Node& n, int typeId) {
   init_control(
     n.resonance,
     (typeId == kTypeFretQuantizer) ? 0.0 : // Up Feel
-    (typeId == kTypeConvolutionResonator) ? 0.0 : // Vocoder blend; body-only remains default
+    (typeId == kTypeSpectralResonator) ? 0.0 : // Vocoder blend; body-only remains default
     (typeId == kTypePurr) ? 2.5 : // Softness (Purr)
     (typeId == kTypeDsfMorphingOsc) ? 0.0 : // Rotate (DSF Morphing Osc)
     (typeId == kTypeResonantCompressor) ? 0.0 : // Resonance (Resonant Compressor)
@@ -4359,7 +4514,7 @@ static void init_node_defaults(Node& n, int typeId) {
     // Freq Manager octave lives on mode and stays continuous (step is the snap).
     typeId != kTypePll && typeId != kTypeFm
   );
-  // Ladder stages default 4; robinSupersaw = voices; triggerDivider = division;
+  // Ladder stages default 4; robinSupersaw = voices; clockDivider = division;
   // triggerCounter = counts;
   // antisaw = reflections; archimedes = profile dtShift;
   // additiveOsc = harmonics; hypersaw2 = voices; sinc = lobes;
@@ -4431,12 +4586,12 @@ static void init_node_defaults(Node& n, int typeId) {
       && typeId != kTypeFm
       && typeId != kTypeDsfMorphingOsc
       && typeId != kTypeDsfOscillator
-      && typeId != kTypePulseTrain && typeId != kTypeConvolutionResonator)
+      && typeId != kTypePulseTrain && typeId != kTypeSpectralResonator)
   );
   init_control(
     n.center,
     (typeId == kTypeFretQuantizer) ? 0.0 : // Down Feel
-    (typeId == kTypeConvolutionResonator) ? 0.25 : // Crunch
+    (typeId == kTypeSpectralResonator) ? 0.25 : // Crunch
     (typeId == kTypeCombPluck) ? 0.3 : // exciter Soft (Comb Pluck)
     (typeId == kTypeModeResonator) ? 0.5 : // exciter Soft (Mode Ping)
     (typeId == kTypePurr) ? 0.35 : // Body (Purr)
@@ -4499,7 +4654,7 @@ static void init_node_defaults(Node& n, int typeId) {
   // bradley2a = freqOffset; snowflake = angleÂ°.
   init_control(
     n.width,
-    (typeId == kTypeConvolutionResonator) ? 0.0 : // Response trim
+    (typeId == kTypeSpectralResonator) ? 0.0 : // Response trim
     (typeId == kTypeSpectralOsc) ? 0.0 : // Gibbs (Spectral Osc: 0 = smooth taper)
     (typeId == kTypeCombPluck || typeId == kTypeModeResonator) ? 0.5 : // exciter Width x period (Comb Pluck / Mode Ping)
     (typeId == kTypePurr) ? 2.5 : // Body Ratio (Purr)
@@ -4609,7 +4764,7 @@ static void init_node_defaults(Node& n, int typeId) {
       : (typeId == kTypeFilterMorphOscillator || typeId == kTypeFlowerChildFilterRev3 || typeId == kTypeFluvNoise) ? 1.0 // Amount (dither depth at Full)
       : (typeId == kTypePumpCurve) ? 1.0 // Mix wet
       : (typeId == kTypeVelvetNoise || typeId == kTypeVelvetReverb) ? 1.0 // Mix wet / gain
-      : (typeId == kTypeConvolutionResonator || typeId == kTypeVocoder) ? 1.0 // Mix
+      : (typeId == kTypeSpectralResonator || typeId == kTypeVocoder) ? 1.0 // Mix
       : (typeId == kTypeNoiseConvReverb) ? 0.5 // Mix
       : (typeId == kTypeDsfOscillator) ? 0.5 // Square↔Saw blend
       : (typeId == kTypeBradley2a) ? 0.0 // interfLevel
@@ -4734,6 +4889,7 @@ static void init_node_defaults(Node& n, int typeId) {
   );
   init_control(
     n.feedback,
+    (typeId == kTypeNoiseConvReverb) ? 0.45 : // Tail Damping
     (typeId == kTypeVocoder) ? 0.75 : // filter-bank octave bandwidth
     (typeId == kTypePulseTrain) ? 0.0 : // Curve polarity + (0) / - (1)
     (typeId == kTypeDsfMorphingOsc) ? 0.0 : // Odd/Even (0 all, 1 odd only)
@@ -4756,6 +4912,7 @@ static void init_node_defaults(Node& n, int typeId) {
   );
   init_control(
     n.level,
+    (typeId == kTypeNoiseConvReverb) ? 0.0 : // Tail Level off
     (typeId == kTypeResonantCompressor) ? 8.0 : // Sensitivity (Resonant Compressor)
     (typeId == kTypeModalSnare) ? 0.3 : // click (Modal Snare)
     (typeId == kTypeElectroSnare) ? 0.4 : // Click (Electro Snare)
@@ -4766,11 +4923,11 @@ static void init_node_defaults(Node& n, int typeId) {
     false
   );
   // Ping-pong beat fraction; slew = up/down; sampleDelay = time/samples;
-  // triggerDivider pulseTime; delayedTrigger delay/pulseTime;
+  // delayedTrigger delay/pulseTime;
   // bradley2a = hitDuration.
   init_control(
     n.timeNumerator,
-    (typeId == kTypeConvolutionResonator) ? 0.08 : // String decay time constant, seconds
+    (typeId == kTypeSpectralResonator) ? 0.08 : // String decay time constant, seconds
     (typeId == kTypePurr) ? 1.6 : // Inhale Time s (Purr)
     (typeId == kTypePulseExplosion) ? 0.0 // startTime
       : (typeId == kTypeSlewLimiter) ? 0.05
@@ -4808,6 +4965,7 @@ static void init_node_defaults(Node& n, int typeId) {
   );
   init_control(
     n.timeDenominator,
+    (typeId == kTypeNoiseConvReverb) ? 4.0 : // Tail Decay s
     (typeId == kTypePurr) ? 1.2 : // Exhale Time s (Purr)
     (typeId == kTypePulseTrain) ? 1.0 : // Frequency Hz (Pulse Train)
     (typeId == kTypeResonantCompressor) ? 0.01 : // Attack s (Resonant Compressor)
@@ -4860,7 +5018,7 @@ static void init_node_defaults(Node& n, int typeId) {
     n.offsetMs,
     (typeId == kTypeVelvetReverb) ? 1.0 : // Min Gap ms (Dark Velvet Reverb)
     (typeId == kTypePulseTrain) ? 0.0 : // Stretch -1..+1 (0 = span multiplier 1)
-    (typeId == kTypeConvolutionResonator) ? 20.0 : // Buzz filter transition ms
+    (typeId == kTypeSpectralResonator) ? 20.0 : // Buzz filter transition ms
     (typeId == kTypeModalSnare) ? 2.0 : // clickDecay ms (Modal Snare)
     (typeId == kTypePulseExplosion) ? 0.002 : // hold seconds
     (typeId == kTypeRobinSinepulse) ? 2.0 : // Fade Time ms (Robin Sinepulse)
@@ -4954,7 +5112,7 @@ static void init_node_defaults(Node& n, int typeId) {
   init_control(n.tempoBpm, 120.0, false);
   init_control(
     n.offset,
-    (typeId == kTypeConvolutionResonator) ? 0.0 : // Bandwidth trim
+    (typeId == kTypeSpectralResonator) ? 0.0 : // Bandwidth trim
     (typeId == kTypePurr) ? 0.15 : // Rumble Floor (Purr)
     (typeId == kTypeXyPad) ? 0.5 // pad X unit
       : (typeId == kTypeHypersaw2) ? 20.0 // jitterFilter Hz at middle C
@@ -5141,6 +5299,11 @@ static void init_node_defaults(Node& n, int typeId) {
     init_control(n.width, 21.0, false);
     init_control(n.mode, 0.0, true);
   }
+  if (typeId == kTypeGradient) init_control(n.mode, 0.0, true); // Snap: Off
+  n.gradStopCount = 0;
+  n.gradSnapPrimed = 0;
+  n.gradSnapGlobal = -1.0;
+  init_control(n.gradSnapSmooth, 0.0, false);
   n.phase = 0.0;
   n.lastReset = 0.0;
   n.singleActive = false;
@@ -5204,6 +5367,7 @@ static void init_node_defaults(Node& n, int typeId) {
     init_control(n.oversample, 3, true);      // voices (discrete)
     init_control(n.seed, 0, true);            // seed (discrete)
     init_control(n.mix, 1, false);
+    init_control(n.mode, 8, true);            // Overlap: 4x / 8x (the choice ids)
   }
   if (typeId == kTypeSpectralWarble) {
     init_control(n.stages, 4096, true);
@@ -5215,6 +5379,7 @@ static void init_node_defaults(Node& n, int typeId) {
     init_control(n.frequency, 120, false);    // mono bass (Hz)
     init_control(n.seed, 0, true);            // seed (discrete)
     init_control(n.mix, 1, false);
+    init_control(n.mode, 8, true);            // Overlap: 4x / 8x (the choice ids)
   }
   if (typeId == kTypeSpectralSmear) {
     init_control(n.stages, 4096, true);
@@ -5227,7 +5392,7 @@ static void init_node_defaults(Node& n, int typeId) {
     init_control(n.diffusionSize, 0, false);  // amplitude smooth (ms)
     init_control(n.lfoRate, 30, false);       // diffusion speed (Hz)
     init_control(n.lfoBaseSpeed, 120, false); // mono bass (Hz)
-    init_control(n.mode, 4, true);            // hop: the overlap itself, 4 Normal / 8 Smooth (the choice ids)
+    init_control(n.mode, 4, true);            // Overlap: 4x / 8x (the choice ids)
     init_control(n.seed, 0, true);            // seed (discrete)
     init_control(n.mix, 1, false);
   }
@@ -5237,6 +5402,7 @@ static void init_node_defaults(Node& n, int typeId) {
     init_control(n.mode, 0, true); init_control(n.timeNumerator, 0, false);
     init_control(n.diffusionAmount, 0, false); init_control(n.pan, 1, false);
     init_control(n.mix, 1, false);
+    init_control(n.oversample, 4, true); // Overlap: 4x / 8x (the choice ids)
   }
   if (typeId == kTypeEarlyReflectionConvolution) {
     init_control(n.width,4,false); init_control(n.delaySize,5,false); init_control(n.diffusionSize,2.5,false);
@@ -5250,6 +5416,7 @@ static void init_node_defaults(Node& n, int typeId) {
     init_control(n.stages,4096,true); init_control(n.offsetMs,120,false); init_control(n.width,180,false);
     init_control(n.frequency,1000,false); init_control(n.shape,0,false); init_control(n.feedback,.35,false); init_control(n.mix,1,false);
     init_control(n.center,0,false); init_control(n.pan,0,false);
+    init_control(n.mode,4,true); // Overlap: 4x / 8x (the choice ids)
   }
   if(typeId==kTypeMaterialResonator) {
     init_control(n.mode,1,true);init_control(n.stages,32,true);init_control(n.frequency,220,false);
@@ -5260,17 +5427,20 @@ static void init_node_defaults(Node& n, int typeId) {
     init_control(n.stages,2048,true);init_control(n.phaseParam,0,false);
     init_control(n.shape,1,false);init_control(n.width,300,false);init_control(n.diffusionAmount,5,false);
     init_control(n.feedback,50,false);init_control(n.mix,1,false);init_control(n.gainDb,0,false);
+    init_control(n.mode,4,true); // Overlap: 4x / 8x (the choice ids)
   }
   if(typeId==kTypeSpectralWarp){
     init_control(n.frequency,0,false);init_control(n.width,0,false);
     init_control(n.stages,1024,true);init_control(n.phaseParam,0,false);init_control(n.shape,1,false);
     init_control(n.center,1000,false);init_control(n.mix,1,false);init_control(n.gainDb,0,false);
+    init_control(n.mode,4,true); // Overlap: 4x / 8x (the choice ids)
   }
   if(typeId==kTypeSpectralPrism){
     init_control(n.stages,2048,true);init_control(n.width,.7,false);init_control(n.center,120,false);
     init_control(n.shape,0,false);init_control(n.diffusionAmount,300,false);init_control(n.phaseParam,.25,false);
     init_control(n.lfoRate,0,false);init_control(n.lfoVariation,.5,false);init_control(n.seed,1,true);init_control(n.mix,1,false);
     init_control(n.feedback,0,false);
+    init_control(n.mode,4,true); // Overlap: 4x / 8x (the choice ids)
   }
   if(typeId==kTypeDispersion){init_control(n.frequency,300,false);init_control(n.stages,50,true);init_control(n.width,2,false);init_control(n.shape,0,false);init_control(n.mode,0,true);init_control(n.pan,0,false);init_control(n.mix,1,false);
    init_control(n.waveform,1,true);init_control(n.timingMode,1,true);init_control(n.center,15,false);init_control(n.lpfFrequency,8000,false);init_control(n.diffusionAmount,0,false);init_control(n.resonance,1,false);init_control(n.feedback,1,false);init_control(n.lfoVariation,0,false);init_control(n.gainDb,0,false);
@@ -5288,6 +5458,36 @@ static void init_node_defaults(Node& n, int typeId) {
     init_control(n.level, 0, false);
     init_control(n.mix, 1, false);
     init_control(n.mode, 0, true);
+    init_control(n.stages, 1024, true);  // FFT Size (the choice ids)
+    init_control(n.waveform, 4, true);   // Overlap: 4x / 8x (the choice ids)
+  }
+  if (typeId == kTypeSpectralNotcher) {
+    init_control(n.mode, 0, true);                // Spacing
+    init_control(n.shape, 0.5, false);            // Stretch
+    init_control(n.frequency, 100, false);        // Base Hz
+    init_control(n.stages, 3, false);             // Per Octave
+    init_control(n.lpfFrequency, 100, false);     // Offset Hz
+    init_control(n.hpfFrequency, 200, false);     // Spacing Hz
+    init_control(n.phaseParam, 0, false);         // Sweep
+    init_control(n.center, 8, false);             // Count
+    init_control(n.width, 4, false);              // Width (bins)
+    init_control(n.diffusionAmount, 1, false);    // Depth
+    init_control(n.resonance, 0.5, false);        // Shape
+    init_control(n.feedback, -1, false);          // Invert
+    init_control(n.lfoVariation, 0, false);       // Spread
+    init_control(n.lfoRate, 0, false);            // Drift
+    init_control(n.mix, 1, false);
+    init_control(n.inLow, 0, false);              // Spread curve
+    init_control(n.inHigh, 0, false);             // Depth curve
+    init_control(n.outLow, 0, false);             // Width curve
+    init_control(n.outHigh, 0, false);            // Tilt
+    init_control(n.gainLeftDb, 0, false);         // Drift curve
+    init_control(n.diffusionSize, 0, false);      // Edge
+    init_control(n.offsetMs, 0, false);           // Glide
+    init_control(n.tapOffsetMs, 0, false);        // Stereo
+    init_control(n.gainRightDb, 0, false);        // Env follow
+    init_control(n.waveform, 2048, true);         // FFT Size (512 .. 16384, the choice ids)
+    init_control(n.oversample, 4, true);          // Overlap: 4x / 8x (the choice ids)
   }
 }
 
@@ -6112,7 +6312,7 @@ static int create_native_for_type(int typeId, float sampleRate) {
   if (typeId == kTypeVelvetNoise) return soemdsp_velvet_noise_create();
   if (typeId == kTypeVelvetReverb) return soemdsp_velvet_reverb_create((double)sampleRate);
   if (typeId == kTypeNoiseConvReverb) return soemdsp_noise_conv_reverb_create((double)sampleRate);
-  if (typeId == kTypeConvolutionResonator) return soemdsp_convolution_resonator_create();
+  if (typeId == kTypeSpectralResonator) return soemdsp_spectral_resonator_create();
   if (typeId == kTypeVocoder) return soemdsp_vocoder_create();
   if (typeId == kTypeSpectralCrossSynthesis) return soemdsp_spectral_cross_synthesis_create();
   if (typeId == kTypeSpectralWarp) return soemdsp_spectral_warp_create();
@@ -6127,6 +6327,7 @@ static int create_native_for_type(int typeId, float sampleRate) {
   if(typeId==kTypeDispersion)return soemdsp_dispersion_create();
   if (typeId == kTypeSpectralContrast) return soemdsp_spectral_contrast_create();
   if (typeId == kTypeSpectralGate) return soemdsp_spectral_gate_create();
+  if (typeId == kTypeSpectralNotcher) return soemdsp_spectral_notcher_create();
   if (typeId == kTypeSoftpopOscillator) return soemdsp_softpop_oscillator_create();
   if (typeId == kTypeSoftpopFilter) return soemdsp_softpop_filter_create();
   if (typeId == kTypeSoftpop2) return soemdsp_softpop2_create();
@@ -6290,16 +6491,31 @@ static void release_node_papoulis_controls(Node& n) {
     &n.gainDb, &n.gainLeftDb, &n.gainRightDb, &n.gainMonoSum,
     &n.laneVol[0], &n.laneVol[1], &n.laneVol[2], &n.laneVol[3],
     &n.laneBias[0], &n.laneBias[1], &n.laneBias[2], &n.laneBias[3],
-    &n.bleed2, &n.bleed3, &n.bleed4
+    &n.bleed2, &n.bleed3, &n.bleed4, &n.gradSnapSmooth
   };
   for (unsigned i = 0; i < sizeof(slots) / sizeof(slots[0]); i++) {
     if (slots[i]) control_release_papoulis(*slots[i]);
   }
 }
 
+// Delay compensation lines give their rings back to the memory pool (Phase 2).
+static void comp_release(Circuit& g, CompLine& L) {
+  if (!L.used) return;
+  soemdsp::memory_pool::release(L.ring);
+  L.ring = nullptr;
+  L.used = false;
+  g.compLineCount -= 1;
+}
+static void comp_release_all(Circuit& g) {
+  for (int i = 0; i < kMaxCompLines; i++) comp_release(g, g.compLines[i]);
+  g.compLineCount = 0;
+}
 static void clear_graph_contents(Circuit& g) {
   g.overflow = 0;
   g.compiled = false;
+  g.latencyDirty = true;
+  comp_release_all(g);
+  g.latencyBlocks = 0;
   g.pitchReferenceMidiNote = 69.0;
   g.speedLimitHz = 20000.0;
   const int oldCount = g.nodeCount;
@@ -6392,6 +6608,16 @@ static void pan_gains(float pan, float* left, float* right) {
   *right = (float)R;
 }
 
+// Delayed block for a compensated cable, or nullptr (read the source directly). The line is matched by identity, and only a
+// block prepared this quantum is used, so a stale index after an edit can never read the wrong cable.
+static inline const double* comp_cable_block(const Circuit& g, const Conn& c) {
+  if (g.compLineCount == 0 || c.compLine < 0 || c.compLine >= kMaxCompLines) return nullptr;
+  const CompLine& L = g.compLines[c.compLine];
+  if (!L.used || L.bypass || L.preparedAt != g.latencyBlocks || L.srcHash != c.srcHash || L.dstHash != c.dstHash
+      || L.srcPort != c.srcPort || L.dstPort != c.dstPort) return nullptr;
+  return L.out;
+}
+
 static void mix_node_inputs(Circuit& g, const Node& node, int frames) {
   zero_buf(g.mixMono, frames);
   zero_buf(g.mixLeft, frames);
@@ -6404,12 +6630,19 @@ static void mix_node_inputs(Circuit& g, const Node& node, int frames) {
     if (is_graph_port(dp)) continue; // Yellow Graph data-plane
     if (find_node(g, c.srcHash) < 0) continue;
     const int sp = clamp_src_port(c.srcPort);
-    if (is_graph_port(sp)) continue;
+    if (is_graph_port(sp)) continue; // data plane, not audio
     double* dstAcc = nullptr;
     if (dp == kPortMono) dstAcc = g.mixMono;
     else if (dp == kPortLeft) dstAcc = g.mixLeft;
     else if (dp == kPortRight) dstAcc = g.mixRight;
     else continue;
+    if (const double* comp = comp_cable_block(g, c)) {
+      for (int f = 0; f < frames; f++) {
+        const int srcF = g.fbSampleMajor ? g.fbFrame : f;
+        dstAcc[g.fbSampleMajor ? 0 : f] += comp[srcF];
+      }
+      continue;
+    }
     for (int f = 0; f < frames; f++) {
       const int srcF = g.fbSampleMajor ? g.fbFrame : f;
       const int dstF = g.fbSampleMajor ? 0 : f;
@@ -6444,6 +6677,14 @@ static bool mix_live_port(Circuit& g, const Node& node, int livePort, int frames
     if (clamp_dst_port(c.dstPort) != livePort) continue;
     if (find_node(g, c.srcHash) < 0) continue;
     const int sp = clamp_src_port(c.srcPort);
+    if (const double* comp = comp_cable_block(g, c)) {
+      for (int f = 0; f < frames; f++) {
+        const int srcF = g.fbSampleMajor ? g.fbFrame : f;
+        dest[g.fbSampleMajor ? 0 : f] += comp[srcF];
+      }
+      any = true;
+      continue;
+    }
     for (int f = 0; f < frames; f++) {
       const int srcF = g.fbSampleMajor ? g.fbFrame : f;
       const int dstF = g.fbSampleMajor ? 0 : f;
@@ -7490,6 +7731,54 @@ static inline double mutator_lane_offset(const Node& node, double note) {
 // smoother) + the summed In cables, every sample, on port Phase01; the gradient's lanes (ParamModEdge with a LUT) read it there, so the
 // engine orders this node before every target. Out passes In straight through (a thru: chain it or feed it back). No clamp here: the
 // lanes hold the gradient's ends.
+//
+// Snap (the gradient's own setting, the host pushes it on mode; Off = exactly the plain path): the playhead (the knob's target with its MOD, + In) goes to the NEAREST stop: the
+// same halfway rule the gradient already uses for choice / step params (below the midpoint between two stops keeps the lower one, from it
+// on the upper one; outside the end stops the end stop). Then the Playhead knob's own smoothing (its type, mode and time) runs on that
+// snapped playhead, so with smoothing the jumps glide and at 0 they are hard steps. The lanes read only stop positions at rest.
+static double gradient_snap_position(const Node& node, double x) {
+  const int n = node.gradStopCount;
+  const float* s = node.gradStops;
+  if (!(x == x)) x = 0.0;
+  if (x <= (double)s[0]) return (double)s[0];
+  if (x >= (double)s[n - 1]) return (double)s[n - 1];
+  int i = 0;
+  while (i + 2 < n && (double)s[i + 1] <= x) i++;
+  const double a = (double)s[i];
+  const double b = (double)s[i + 1];
+  return (x - a) < (b - x) ? a : b;
+}
+
+static double gradient_snap_smooth(Circuit& g, Node& node, double snapped, double unsnapped) {
+  Control& s = node.gradSnapSmooth;
+  const Control& k = node.offset;
+  if (s.type != k.type || s.mode != k.mode || s.timeSamples != k.timeSamples || node.gradSnapGlobal != g.globalTimeSamples) {
+    if (s.type == kSmoothTypePapoulis && k.type != kSmoothTypePapoulis) control_release_papoulis(s);
+    s.type = k.type;
+    s.mode = k.mode;
+    s.timeSamples = k.timeSamples;
+    node.gradSnapGlobal = g.globalTimeSamples;
+    s.dirty = true;
+  }
+  if (!node.gradSnapPrimed) {
+    // Snap just came on (or the node is new): glide from where the playhead is.
+    node.gradSnapPrimed = 1;
+    s.target = unsnapped;
+    s.out = unsnapped;
+    s.stage1 = unsnapped;
+    s.stage2 = unsnapped;
+    s.besselZ = unsnapped;
+    if (s.papHandle > 0) soemdsp_papoulis_filter_snap(s.papHandle, unsnapped);
+    s.dirty = true;
+  }
+  if (s.target != snapped) {
+    s.target = snapped;
+    s.dirty = true; // a Linear ramp restarts from here toward the new stop
+  }
+  control_step(s, g);
+  return s.out;
+}
+
 static void process_gradient(Circuit& g, Node& node, int frames) {
   mix_node_inputs(g, node, frames);
   for (int f = 0; f < frames; f++) {
@@ -7498,6 +7787,16 @@ static void process_gradient(Circuit& g, Node& node, int frames) {
     node.buf[kPortMono][f] = in;
     double playhead = in + control_audio(g, node.offset, f);
     if (!(playhead == playhead)) playhead = 0.0;
+    if (node.gradStopCount > 0 && control_audio(g, node.mode, f) >= 0.5) {
+      Control knob = node.offset; // the knob's target with its MOD: the snap comes before the smoothing
+      knob.out = node.offset.target;
+      double raw = in + control_effective(knob);
+      if (!(raw == raw)) raw = 0.0;
+      playhead = gradient_snap_smooth(g, node, gradient_snap_position(node, raw), playhead);
+      if (!(playhead == playhead)) playhead = 0.0;
+    } else {
+      node.gradSnapPrimed = 0;
+    }
     node.buf[kPortPhase01][f] = playhead;
   }
 }
@@ -7969,7 +8268,7 @@ static void process_trigger_divider(Circuit& g, Node& node, int frames) {
 }
 
 // Clock divider (type 29, timingMode≥0.5): Clock→Trigger port + Reset (gate_hit);
-// duty×division×measured Clock period → pulse (same kernel as triggerDivider).
+// duty×division×measured Clock period → pulse (trigger_divider clock path).
 static void process_clock_divider(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasClock = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
@@ -15930,7 +16229,7 @@ static void process_trigger_counter(Circuit& g, Node& node, int frames) {
     const double threshold = control_audio(g, node.center, f);
     const double increment = control_audio(g, node.width, f);
     const double pulseTime = control_audio(g, node.timeNumerator, f);
-    const double level = control_audio(g, node.amplitude, f);
+    const double amplitude = control_audio(g, node.amplitude, f);
     const double pulse = soemdsp_trigger_counter_sample(
       node.nativeHandle,
       hasTrig ? g.mixTrigger[f] : 0.0,
@@ -15939,7 +16238,7 @@ static void process_trigger_counter(Circuit& g, Node& node, int frames) {
       countMax,
       increment,
       pulseTime,
-      level,
+      amplitude,
       sr
     );
     node.buf[kPortMono][f] = pulse;
@@ -16413,7 +16712,186 @@ static void process_velvet_noise(Circuit& g, Node& node, int frames) {
 //   node.mix: Dry / Wet (0 .. 1)
 //   node.timeNumerator: Decay (dB/s); node.timeDenominator: Tail Darkness (0 = off)
 // Buzz Body: frequency = Hz, stages = finite train periods, mix = dry/wet.
-static void process_convolution_resonator(Circuit& g, Node& node, int frames) {
+// --- Spectral cables (Phase 3, implied chains) -----------------------------------------------------------------------------
+// The modules that can publish and take frames.
+static bool spec_chain_type(int typeId) {
+  return typeId == kTypeSpectralSmear || typeId == kTypeSpectralGate || typeId == kTypeSpectralContrast
+    || typeId == kTypeSpectralBlur || typeId == kTypeSpectralWarble || typeId == kTypeSpectralDelay
+    || typeId == kTypeSpectralWarp || typeId == kTypeSpectralPrism || typeId == kTypeSpectralCrossSynthesis
+    || typeId == kTypeSpectralNotcher || typeId == kTypeSpectralFreeze;
+}
+// Which feed a spectral cable on input jack dp is: 0 In (both sides), 1 left, 2 right, -1 none. Cross-Synthesis takes the chain on its
+// Synth (carrier) jacks; its Voice jacks stay audio.
+static int spec_chain_slot(const Node& node, int dp) {
+  if (node.typeId == kTypeSpectralCrossSynthesis) return dp == kPortDryL ? 1 : dp == kPortDryR ? 2 : -1;
+  return dp == kPortMono ? 0 : dp == kPortLeft ? 1 : dp == kPortRight ? 2 : -1;
+}
+// Tell the module where its published frames go (nullptr = nowhere).
+static void spec_chain_set_out(Node& node, soemdsp::spectral::SpecBus* bus) {
+  const int h = node.nativeHandle;
+  switch (node.typeId) {
+    case kTypeSpectralSmear: soemdsp_spectral_smear_chain_out(h, bus); break;
+    case kTypeSpectralGate: soemdsp_spectral_gate_chain_out(h, bus); break;
+    case kTypeSpectralContrast: soemdsp_spectral_contrast_chain_out(h, bus); break;
+    case kTypeSpectralBlur: soemdsp_spectral_blur_chain_out(h, bus); break;
+    case kTypeSpectralWarble: soemdsp_spectral_warble_chain_out(h, bus); break;
+    case kTypeSpectralDelay: soemdsp_spectral_delay_chain_out(h, bus); break;
+    case kTypeSpectralWarp: soemdsp_spectral_warp_chain_out(h, bus); break;
+    case kTypeSpectralPrism: soemdsp_spectral_prism_chain_out(h, bus); break;
+    case kTypeSpectralCrossSynthesis: soemdsp_spectral_cross_synthesis_chain_out(h, bus); break;
+    case kTypeSpectralNotcher: soemdsp_spectral_notcher_chain_out(h, bus); break;
+    case kTypeSpectralFreeze: soemdsp_spectral_freeze_chain_out(h, bus); break;
+    default: break;
+  }
+}
+// The two controls holding a chain module's FFT Size and Overlap (their values are the size and the overlap themselves).
+static void spec_chain_dims_controls(const Node& n, const Control** size, const Control** overlap) {
+  *size = n.typeId == kTypeSpectralNotcher ? &n.waveform : &n.stages;
+  *overlap = n.typeId == kTypeSpectralNotcher || n.typeId == kTypeSpectralFreeze ? &n.oversample
+    : n.typeId == kTypeSpectralGate || n.typeId == kTypeSpectralContrast ? &n.waveform : &n.mode;
+}
+// A chain module's FFT Size and Overlap as set (the knobs); false when either is not one of the choices.
+static bool spec_chain_dims(const Node& n, int* size, int* overlap) {
+  const Control* s; const Control* o;
+  spec_chain_dims_controls(n, &s, &o);
+  *size = (int)s->target; *overlap = (int)o->target;
+  return soemdsp::spectral::valid_size(*size) && soemdsp::spectral::valid_overlap(*overlap);
+}
+// Which of the source's two frame channels a cable from its output jack srcPort carries, the same side that jack's audio is: 0 its
+// left (or mono) core, 1 its right core. -1 when that jack is a mix of both sides (the Out of a module running both, Prism /
+// Cross-Synthesis Out), which one channel of frames cannot carry, or not an audio output: that cable stays audio.
+static int spec_out_channel(Circuit& g, const Node& src, int srcPort) {
+  using namespace soemdsp::routing;
+  if (srcPort != kPortMono && srcPort != kPortLeft && srcPort != kPortRight) return -1;
+  if (src.typeId == kTypeSpectralPrism || src.typeId == kTypeSpectralCrossSynthesis)
+    return srcPort == kPortLeft ? 0 : srcPort == kPortRight ? 1 : -1; // fixed outputs, Out = 0.5 (Left + Right)
+  const StereoRoute r = stereo_route(probe_stereo_route_wiring(g, src));
+  const StereoRouteOut o = srcPort == kPortLeft ? r.outLeft : srcPort == kPortRight ? r.outRight : r.outMono;
+  return o == StereoRouteOut::AverageLR ? -1 : o == StereoRouteOut::RightFilter ? 1 : 0;
+}
+// Implied chains, join rule (Argi, 2026-12-01). A module continues the chain of the spectral module feeding its main input when its
+// own FFT Size and Overlap match that module's: the cable then carries frames (no analysis of its own, no added delay). Anything else
+// starts a new chain: the cable carries audio like any cable and the module analyses it at its own settings (its own window of delay).
+// The main input is In / Left / Right (Cross-Synthesis: Synth L / Synth R) fed by nothing but that one module: one cable on In, or one
+// cable each on Left and / or Right. A cable that closes a feedback loop never carries frames. Worked out on every graph edit (cables,
+// modules, an FFT Size or Overlap change) from graph_latency_compute, never per sample.
+static void spec_chain_plan(Circuit& g) {
+  for (int ci = 0; ci < g.connCount; ci++) { g.conns[ci].specFrames = false; g.conns[ci].specChannel = 0; }
+  for (int i = 0; i < g.nodeCount; i++) {
+    const Node& node = g.nodes[i];
+    int size = 0, overlap = 0;
+    if (!node.used || !spec_chain_type(node.typeId) || node.nativeHandle <= 0 || !spec_chain_dims(node, &size, &overlap)) continue;
+    int feed = -1, cable[3] = {-1, -1, -1}, channel[3] = {0, 0, 0};
+    bool joins = true;
+    for (int ci = 0; ci < g.connCount && joins; ci++) {
+      const Conn& c = g.conns[ci];
+      if (!c.used || c.dstHash != node.idHash) continue;
+      const int slot = spec_chain_slot(node, clamp_dst_port(c.dstPort));
+      if (slot < 0) continue;
+      const int si = find_node(g, c.srcHash);
+      if (si < 0) continue;
+      const Node& src = g.nodes[si];
+      int srcSize = 0, srcOverlap = 0;
+      const bool loop = si == i || (node.fbGroupId >= 0 && src.fbGroupId == node.fbGroupId); // feedback: never frames
+      const int ch = loop || !src.used || !spec_chain_type(src.typeId) || src.nativeHandle <= 0
+        || !spec_chain_dims(src, &srcSize, &srcOverlap) || srcSize != size || srcOverlap != overlap ? -1 : spec_out_channel(g, src, c.srcPort);
+      joins = ch >= 0 && cable[slot] < 0 && (feed < 0 || feed == si);
+      feed = si; cable[slot] = ci; channel[slot] = ch;
+    }
+    if (!joins || feed < 0 || (cable[0] >= 0 && (cable[1] >= 0 || cable[2] >= 0))) continue;
+    for (int k = 0; k < 3; k++) {
+      if (cable[k] < 0) continue;
+      g.conns[cable[k]].specFrames = true;
+      g.conns[cable[k]].specChannel = (signed char)channel[k];
+    }
+  }
+}
+// Any cable from this module that carries its frames (spec_chain_plan).
+static bool spec_node_publishes(Circuit& g, const Node& node) {
+  for (int ci = 0; ci < g.connCount; ci++) {
+    const Conn& c = g.conns[ci];
+    if (c.used && c.specFrames && c.srcHash == node.idHash && find_node(g, c.dstHash) >= 0) return true;
+  }
+  return false;
+}
+static soemdsp::spectral::SpecBus* spec_bus_ensure(Node& node) {
+  using namespace soemdsp::spectral;
+  if (node.specBus) return node.specBus;
+  auto* b = static_cast<SpecBus*>(soemdsp::memory_pool::alloc(sizeof(SpecBus)));
+  auto* storage = static_cast<float*>(soemdsp::memory_pool::alloc((soemdsp::memory_pool::Bytes)kSpecBusFloats * sizeof(float)));
+  if (!b || !storage) {
+    if (b) soemdsp::memory_pool::release(b);
+    if (storage) soemdsp::memory_pool::release(storage);
+    return nullptr;
+  }
+  bus_attach(*b, storage);
+  node.specBus = b;
+  return b;
+}
+// Per sample of the quantum, before the module runs it: the block offset frames published now are stamped with, and the module's
+// output level there (1 unless the module has one: spec_bus_gain).
+static inline void spec_bus_stamp(Node& node, int at) {
+  if (!node.specBus) return;
+  node.specBus->sampleIndex = at;
+  if (at >= 0 && at < soemdsp::spectral::kSpecMaxQuantum) node.specBus->gain[at] = 1.0f;
+}
+// The module's output level at sample at (Amplitude / Output Gain), which its audio gets after the overlap-add and its frames get
+// from bus_apply_gain after it ran. A bypassed module has none: its frames are its input's.
+static inline void spec_bus_gain(Node& node, int at, double gain) {
+  if (node.specBus && !node.bypassed && at >= 0 && at < soemdsp::spectral::kSpecMaxQuantum) node.specBus->gain[at] = (float)gain;
+}
+static inline double spec_db_gain(double db) { return soemdsp_maths::dsp_exp(db * 0.11512925464970229); }
+// After a module ran its samples: its output level onto the frames it published in them.
+static inline void spec_bus_after(Circuit& g, Node& node, int frames) {
+  if (!node.specBus) return;
+  const int base = g.fbSampleMajor ? g.fbFrame : 0;
+  soemdsp::spectral::bus_apply_gain(*node.specBus, base, base + frames);
+}
+struct SpecChainIn {
+  const soemdsp::spectral::SpecBus* a; int chA; // feeds this module's left channel (and its timing)
+  const soemdsp::spectral::SpecBus* b; int chB; // feeds its right channel
+};
+// The frames feeding this module: the cables spec_chain_plan marked, from a chain module that already published this quantum (it is
+// earlier in the order). In feeds both channels; Left / Right feed one each, and one alone feeds both.
+static bool spec_chain_resolve(Circuit& g, const Node& node, SpecChainIn* in) {
+  const soemdsp::spectral::SpecBus* bus[3] = {nullptr, nullptr, nullptr};
+  int ch[3] = {0, 0, 0};
+  for (int ci = 0; ci < g.connCount; ci++) {
+    const Conn& c = g.conns[ci];
+    if (!c.used || !c.specFrames || c.dstHash != node.idHash) continue;
+    const int si = find_node(g, c.srcHash);
+    if (si < 0) continue;
+    const Node& src = g.nodes[si];
+    if (!src.used || !src.specBus) continue;
+    const int slot = spec_chain_slot(node, clamp_dst_port(c.dstPort));
+    if (slot < 0 || bus[slot]) continue;
+    bus[slot] = src.specBus;
+    ch[slot] = c.specChannel;
+  }
+  if (bus[0]) { in->a = in->b = bus[0]; in->chA = in->chB = ch[0]; return true; }
+  if (bus[1] && bus[2]) { in->a = bus[1]; in->chA = ch[1]; in->b = bus[2]; in->chB = ch[2]; return true; }
+  const int one = bus[1] ? 1 : bus[2] ? 2 : -1;
+  if (one < 0) return false;
+  in->a = in->b = bus[one]; in->chA = in->chB = ch[one];
+  return true;
+}
+// A spectral module's quantum starts here: publish when a cable from it carries frames (the bus is cleared at the quantum's first sample),
+// tell the module where its frames go, and find out whether it is fed frames (a chain member, then `in` holds the feed). *base is the
+// block offset of this call's first sample (sample-major feedback groups run one sample at a time).
+static bool spec_chain_enter(Circuit& g, Node& node, SpecChainIn* in, int* base) {
+  *base = g.fbSampleMajor ? g.fbFrame : 0;
+  soemdsp::spectral::SpecBus* bus = nullptr;
+  if (spec_node_publishes(g, node)) bus = spec_bus_ensure(node);
+  else spec_bus_release(node);
+  if (bus && *base == 0) soemdsp::spectral::bus_begin(*bus);
+  spec_chain_set_out(node, bus);
+  const bool member = spec_chain_resolve(g, node, in);
+  if (member != node.specMember) { node.specMember = member; g.latencyDirty = true; }
+  if (member && in->a->latency != node.specChainLatency) node.specChainLatency = in->a->latency; // noticed by graph_latency_refresh
+  return member;
+}
+
+static void process_spectral_resonator(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   using namespace soemdsp::routing;
   const StereoRoute route = stereo_route(probe_stereo_route_wiring(g, node));
@@ -16425,16 +16903,16 @@ static void process_convolution_resonator(Circuit& g, Node& node, int frames) {
     const double m = g.mixMono[f], l = g.mixLeft[f], r = g.mixRight[f];
     const double a = stereo_route_feed(route.runMono ? route.feedMono : route.feedL, m, l, r);
     const double b = stereo_route_feed(route.feedR, m, l, r);
-    soemdsp_convolution_resonator_set_crunch(node.nativeHandle, control_audio(g, node.center, f),
+    soemdsp_spectral_resonator_set_crunch(node.nativeHandle, control_audio(g, node.center, f),
       control_audio(g, node.width, f), control_audio(g, node.offset, f));
-    const double y = soemdsp_convolution_resonator_sample(node.nativeHandle,
+    const double y = soemdsp_spectral_resonator_sample(node.nativeHandle,
       route.runMono || route.runL ? a : 0.0, route.runR ? b : 0.0,
       resolve_osc_hz(g, f, liveF, false, node.frequency, 0.0, sr),
       control_audio(g, node.stages, f), control_audio(g, node.mix, f), sr,
       control_audio(g, node.offsetMs, f), control_audio(g, node.shape, f),
       control_audio(g, node.timeNumerator, f), control_audio(g, node.resonance, f),
       control_audio(g, node.phaseParam, f));
-    const double yr = soemdsp_convolution_resonator_right(node.nativeHandle);
+    const double yr = soemdsp_spectral_resonator_right(node.nativeHandle);
     node.buf[kPortMono][f] = stereo_route_out(route.outMono, y, y, yr);
     node.buf[kPortLeft][f] = stereo_route_out(route.outLeft, y, y, yr);
     node.buf[kPortRight][f] = stereo_route_out(route.outRight, y, y, yr);
@@ -16478,16 +16956,28 @@ static void process_spectral_delay(Circuit& g,Node& node,int frames) {
   if(node.nativeHandle<=0) return;
   using namespace soemdsp::routing;
   const StereoRoute route=stereo_route(probe_stereo_route_wiring(g,node));
-  mix_node_inputs(g,node,frames);
+  // Spectral cable: a chain member takes the head's frames (audio inputs ignored); a bypassed head still publishes (Mix 0) and its
+  // outputs are the ordinary bypass (the caller runs it); with no cable carrying its frames a bypassed module does not run, as before.
+  SpecChainIn in{}; int base=0;
+  const bool member=spec_chain_enter(g,node,&in,&base);
+  const bool bypassedHead=node.bypassed && !member;
+  if(bypassedHead && !node.specBus) return;
+  if(!member) mix_node_inputs(g,node,frames);
   for(int f=0;f<frames;++f) {
     control_frame(g,node,f);
+    spec_bus_stamp(node,base+f);
     soemdsp_spectral_delay_configure(node.nativeHandle,(int)control_audio(g,node.stages,f),
       control_audio(g,node.offsetMs,f),control_audio(g,node.width,f),control_audio(g,node.frequency,f),
       control_audio(g,node.shape,f),control_audio(g,node.feedback,f),g.sampleRate,control_audio(g,node.center,f),control_audio(g,node.pan,f));
-    const double m=g.mixMono[f],l=g.mixLeft[f],r=g.mixRight[f];
-    const double a=stereo_route_feed(route.runMono?route.feedMono:route.feedL,m,l,r);
-    const double b=stereo_route_feed(route.feedR,m,l,r);
-    const double y=soemdsp_spectral_delay_sample(node.nativeHandle,a,b,control_audio(g,node.mix,f));
+    soemdsp_spectral_delay_set_overlap(node.nativeHandle,(int)control_audio(g,node.mode,f));
+    double y;
+    if(member) y=soemdsp_spectral_delay_chain_sample(node.nativeHandle,in.a,in.chA,in.b,in.chB,base+f,control_audio(g,node.mix,f),node.bypassed?1:0);
+    else {
+      const double m=g.mixMono[f],l=g.mixLeft[f],r=g.mixRight[f];
+      const double a=stereo_route_feed(route.runMono?route.feedMono:route.feedL,m,l,r);
+      const double b=stereo_route_feed(route.feedR,m,l,r);
+      y=soemdsp_spectral_delay_sample(node.nativeHandle,a,b,bypassedHead?0.0:control_audio(g,node.mix,f));
+    }
     const double yr=soemdsp_spectral_delay_right(node.nativeHandle);
     node.buf[kPortMono][f]=stereo_route_out(route.outMono,y,y,yr);
     node.buf[kPortLeft][f]=stereo_route_out(route.outLeft,y,y,yr);
@@ -16526,21 +17016,33 @@ static void process_spectral_freeze(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   using namespace soemdsp::routing;
   const StereoRoute route = stereo_route(probe_stereo_route_wiring(g, node));
+  // Spectral cable: a chain member takes the head's frames (audio inputs ignored; Freeze / Recapture stay control inputs); a bypassed
+  // head still publishes (Mix 0) and its outputs are the ordinary bypass (the caller runs it); with no cable carrying its frames a
+  // bypassed module does not run, as before.
+  SpecChainIn in{}; int base = 0;
+  const bool member = spec_chain_enter(g, node, &in, &base);
+  const bool bypassedHead = node.bypassed && !member;
+  if (bypassedHead && !node.specBus) return;
   const bool liveGate = mix_live_port(g, node, kPortPhaseCv, frames, g.mixPhaseCv);
   const bool liveCapture = mix_live_port(g, node, kPortReset, frames, g.mixReset);
-  mix_node_inputs(g, node, frames);
+  if (!member) mix_node_inputs(g, node, frames);
   for (int f = 0; f < frames; ++f) {
     control_frame(g, node, f);
+    spec_bus_stamp(node, base + f);
     const double m = g.mixMono[f], l = g.mixLeft[f], r = g.mixRight[f];
     const double a = stereo_route_feed(route.runMono ? route.feedMono : route.feedL, m, l, r);
     const double b = stereo_route_feed(route.feedR, m, l, r);
     soemdsp_spectral_freeze_configure(node.nativeHandle, (int)control_audio(g, node.stages, f),
       control_audio(g, node.offsetMs, f), control_audio(g, node.width, f), control_audio(g, node.waveform, f));
-    const double y = soemdsp_spectral_freeze_sample(node.nativeHandle, a, b,
-      liveGate ? g.mixPhaseCv[f] : control_audio(g, node.mode, f),
-      liveCapture ? g.mixReset[f] : 0, control_audio(g, node.timeNumerator, f),
-      control_audio(g, node.diffusionAmount, f), control_audio(g, node.pan, f),
-      control_audio(g, node.mix, f), g.sampleRate);
+    soemdsp_spectral_freeze_set_overlap(node.nativeHandle, (int)control_audio(g, node.oversample, f));
+    const double gate = liveGate ? g.mixPhaseCv[f] : control_audio(g, node.mode, f), hit = liveCapture ? g.mixReset[f] : 0;
+    const double y = member
+      ? soemdsp_spectral_freeze_chain_sample(node.nativeHandle, in.a, in.chA, in.b, in.chB, base + f, gate, hit,
+          control_audio(g, node.timeNumerator, f), control_audio(g, node.diffusionAmount, f), control_audio(g, node.pan, f),
+          control_audio(g, node.mix, f), g.sampleRate, node.bypassed ? 1 : 0)
+      : soemdsp_spectral_freeze_sample(node.nativeHandle, a, b, gate, hit, control_audio(g, node.timeNumerator, f),
+          control_audio(g, node.diffusionAmount, f), control_audio(g, node.pan, f),
+          bypassedHead ? 0.0 : control_audio(g, node.mix, f), g.sampleRate);
     const double yr = soemdsp_spectral_freeze_right(node.nativeHandle);
     node.buf[kPortMono][f] = stereo_route_out(route.outMono, y, y, yr);
     node.buf[kPortLeft][f] = stereo_route_out(route.outLeft, y, y, yr);
@@ -16549,14 +17051,119 @@ static void process_spectral_freeze(Circuit& g, Node& node, int frames) {
   }
 }
 
+// A chain member's quantum: the frames come from the cable, audio inputs are ignored. Bypassed, it passes the frames through, so the
+// chain behind it keeps its one delay (a bypassed member gets no bypass line: its Out is the chain's resynthesis, as late as the chain).
+static void process_spec_member(Circuit& g, Node& node, int frames, const SpecChainIn& in, int base) {
+  using namespace soemdsp::routing;
+  const StereoRoute route = stereo_route(probe_stereo_route_wiring(g, node));
+  const int h = node.nativeHandle, bypass = node.bypassed ? 1 : 0;
+  for (int f = 0; f < frames; ++f) {
+    control_frame(g, node, f);
+    const int at = base + f;
+    spec_bus_stamp(node, at);
+    double y, yr;
+    if (node.typeId == kTypeSpectralBlur) {
+      soemdsp_spectral_blur_set_fft_size(h, (int)control_audio(g, node.stages, f)); // kept for when it leaves the chain
+      soemdsp_spectral_blur_set_overlap(h, (int)control_audio(g, node.mode, f));
+      soemdsp_spectral_blur_set_cloud(h, control_audio(g, node.center, f), control_audio(g, node.level, f),
+        control_audio(g, node.oversample, f), control_audio(g, node.seed, f));
+      soemdsp_spectral_blur_set_stereo(h, control_audio(g, node.pan, f), control_audio(g, node.frequency, f));
+      y = soemdsp_spectral_blur_chain_sample(h, in.a, in.chA, in.b, in.chB, at, control_audio(g, node.mix, f), g.sampleRate, bypass);
+      yr = soemdsp_spectral_blur_right(h);
+      if (!bypass) {
+        const double amp = soemdsp_signed_gain(control_audio(g, node.amplitude, f), 1.0);
+        y *= amp; yr *= amp;
+        spec_bus_gain(node, at, amp);
+      }
+    } else if (node.typeId == kTypeSpectralWarble) {
+      soemdsp_spectral_warble_set_fft_size(h, (int)control_audio(g, node.stages, f)); // kept for when it leaves the chain
+      soemdsp_spectral_warble_set_overlap(h, (int)control_audio(g, node.mode, f));
+      soemdsp_spectral_warble_set_warble(h, control_audio(g, node.shape, f), control_audio(g, node.lfoRate, f),
+        control_audio(g, node.lfoVariation, f), control_audio(g, node.oversample, f), control_audio(g, node.seed, f));
+      soemdsp_spectral_warble_set_stereo(h, control_audio(g, node.pan, f), control_audio(g, node.frequency, f));
+      y = soemdsp_spectral_warble_chain_sample(h, in.a, in.chA, in.b, in.chB, at, control_audio(g, node.mix, f), g.sampleRate, bypass);
+      yr = soemdsp_spectral_warble_right(h);
+      if (!bypass) {
+        const double amp = soemdsp_signed_gain(control_audio(g, node.amplitude, f), 1.0);
+        y *= amp; yr *= amp;
+        spec_bus_gain(node, at, amp);
+      }
+    } else if (node.typeId == kTypeSpectralSmear) {
+      soemdsp_spectral_smear_set_fft_size(h, (int)control_audio(g, node.stages, f)); // kept for when it leaves the chain
+      soemdsp_spectral_smear_set_overlap(h, (int)control_audio(g, node.mode, f));
+      soemdsp_spectral_smear_set_smoothing(h, control_audio(g, node.offsetMs, f), control_audio(g, node.diffusionSize, f));
+      soemdsp_spectral_smear_set_stereo(h, control_audio(g, node.pan, f), control_audio(g, node.lfoBaseSpeed, f), control_audio(g, node.lfoRate, f));
+      soemdsp_spectral_smear_set_seed(h, control_audio(g, node.seed, f));
+      soemdsp_spectral_smear_set_blur_cents(h, control_audio(g, node.frequency, f));
+      y = soemdsp_spectral_smear_chain_sample(h, in.a, in.chA, in.b, in.chB, at, control_audio(g, node.timeNumerator, f),
+        control_audio(g, node.width, f), control_audio(g, node.diffusionAmount, f), control_audio(g, node.mix, f), g.sampleRate, bypass);
+      yr = soemdsp_spectral_smear_right(h);
+      if (!bypass) {
+        const double amp = soemdsp_signed_gain(control_audio(g, node.amplitude, f), 1.0);
+        y *= amp; yr *= amp;
+        spec_bus_gain(node, at, amp);
+      }
+    } else if (node.typeId == kTypeSpectralGate) {
+      soemdsp_spectral_gate_set_fft_size(h, (int)control_audio(g, node.stages, f));
+      soemdsp_spectral_gate_set_overlap(h, (int)control_audio(g, node.waveform, f));
+      soemdsp_spectral_gate_set_knee(h, control_audio(g, node.resonance, f));
+      soemdsp_spectral_gate_set_hold(h, control_audio(g, node.diffusionSize, f));
+      y = soemdsp_spectral_gate_chain_sample(h, in.a, in.chA, in.b, in.chB, at,
+        (int)control_audio(g, node.mode, f), control_audio(g, node.center, f),
+        control_audio(g, node.width, f), control_audio(g, node.feedback, f),
+        control_audio(g, node.offsetMs, f), control_audio(g, node.diffusionAmount, f),
+        control_audio(g, node.shape, f), control_audio(g, node.mix, f), g.sampleRate, bypass);
+      yr = soemdsp_spectral_gate_right(h);
+      node.buf[kPortPhase01][f] = soemdsp_spectral_gate_ready(h);
+    } else {
+      soemdsp_spectral_contrast_set_fft_size(h, (int)control_audio(g, node.stages, f));
+      soemdsp_spectral_contrast_set_overlap(h, (int)control_audio(g, node.waveform, f));
+      y = soemdsp_spectral_contrast_chain_sample(h, in.a, in.chA, in.b, in.chB, at,
+        control_audio(g, node.shape, f), control_audio(g, node.width, f),
+        control_audio(g, node.center, f), control_audio(g, node.resonance, f),
+        control_audio(g, node.offsetMs, f), control_audio(g, node.diffusionAmount, f),
+        control_audio(g, node.feedback, f), bypass ? 0.0 : control_audio(g, node.level, f),
+        control_audio(g, node.mix, f), g.sampleRate, bypass);
+      yr = soemdsp_spectral_contrast_right(h);
+      spec_bus_gain(node, at, spec_db_gain(control_audio(g, node.level, f)));
+    }
+    node.buf[kPortMono][f] = stereo_route_out(route.outMono, y, y, yr);
+    node.buf[kPortLeft][f] = stereo_route_out(route.outLeft, y, y, yr);
+    node.buf[kPortRight][f] = stereo_route_out(route.outRight, y, y, yr);
+  }
+}
+
 static void process_stft_dynamics(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   using namespace soemdsp::routing;
+  const bool gate = node.typeId == kTypeSpectralGate;
+  // Spectral chain: publish this quantum's frames when a cable from it carries them; run as a chain member when fed frames.
+  const bool chainType = spec_chain_type(node.typeId);
+  const int base = g.fbSampleMajor ? g.fbFrame : 0;
+  if (chainType) {
+    soemdsp::spectral::SpecBus* bus = nullptr;
+    if (spec_node_publishes(g, node)) bus = spec_bus_ensure(node);
+    else spec_bus_release(node);
+    if (bus && base == 0) soemdsp::spectral::bus_begin(*bus);
+    spec_chain_set_out(node, bus);
+    SpecChainIn in{};
+    const bool member = spec_chain_resolve(g, node, &in);
+    if (member != node.specMember) { node.specMember = member; g.latencyDirty = true; }
+    if (member) {
+      if (in.a->latency != node.specChainLatency) node.specChainLatency = in.a->latency; // noticed by graph_latency_refresh
+      process_spec_member(g, node, frames, in, base);
+      return;
+    }
+  }
+  // A bypassed head still publishes its input's frames (Mix 0); its own outputs are the ordinary bypass (the caller runs it).
+  // With no cable carrying its frames a bypassed module does not run at all, as before.
+  const bool bypassedHead = node.bypassed;
+  if (bypassedHead && !node.specBus) return;
   const StereoRoute route = stereo_route(probe_stereo_route_wiring(g, node));
   mix_node_inputs(g, node, frames);
-  const bool gate = node.typeId == kTypeSpectralGate;
   for (int f = 0; f < frames; ++f) {
     control_frame(g, node, f);
+    spec_bus_stamp(node, base + f);
     const double m = g.mixMono[f], l = g.mixLeft[f], r = g.mixRight[f];
     const double a = stereo_route_feed(route.runMono ? route.feedMono : route.feedL, m, l, r);
     const double b = stereo_route_feed(route.feedR, m, l, r);
@@ -16565,17 +17172,19 @@ static void process_stft_dynamics(Circuit& g, Node& node, int frames) {
     double y, yr;
     if (node.typeId == kTypeSpectralBlur) {
       soemdsp_spectral_blur_set_fft_size(node.nativeHandle, (int)control_audio(g, node.stages, f));
+      soemdsp_spectral_blur_set_overlap(node.nativeHandle, (int)control_audio(g, node.mode, f));
       soemdsp_spectral_blur_set_cloud(node.nativeHandle, control_audio(g, node.center, f), control_audio(g, node.level, f),
         control_audio(g, node.oversample, f), control_audio(g, node.seed, f));
       soemdsp_spectral_blur_set_stereo(node.nativeHandle, control_audio(g, node.pan, f), control_audio(g, node.frequency, f));
-      y = soemdsp_spectral_blur_sample(node.nativeHandle, left, right, control_audio(g, node.mix, f), g.sampleRate);
+      y = soemdsp_spectral_blur_sample(node.nativeHandle, left, right, bypassedHead ? 0.0 : control_audio(g, node.mix, f), g.sampleRate);
       yr = soemdsp_spectral_blur_right(node.nativeHandle);
     } else if (node.typeId == kTypeSpectralWarble) {
       soemdsp_spectral_warble_set_fft_size(node.nativeHandle, (int)control_audio(g, node.stages, f));
+      soemdsp_spectral_warble_set_overlap(node.nativeHandle, (int)control_audio(g, node.mode, f));
       soemdsp_spectral_warble_set_warble(node.nativeHandle, control_audio(g, node.shape, f), control_audio(g, node.lfoRate, f),
         control_audio(g, node.lfoVariation, f), control_audio(g, node.oversample, f), control_audio(g, node.seed, f));
       soemdsp_spectral_warble_set_stereo(node.nativeHandle, control_audio(g, node.pan, f), control_audio(g, node.frequency, f));
-      y = soemdsp_spectral_warble_sample(node.nativeHandle, left, right, control_audio(g, node.mix, f), g.sampleRate);
+      y = soemdsp_spectral_warble_sample(node.nativeHandle, left, right, bypassedHead ? 0.0 : control_audio(g, node.mix, f), g.sampleRate);
       yr = soemdsp_spectral_warble_right(node.nativeHandle);
     } else if (node.typeId == kTypeSpectralSmear) {
       soemdsp_spectral_smear_set_fft_size(node.nativeHandle, (int)control_audio(g, node.stages, f));
@@ -16585,26 +17194,31 @@ static void process_stft_dynamics(Circuit& g, Node& node, int frames) {
       soemdsp_spectral_smear_set_overlap(node.nativeHandle, (int)control_audio(g, node.mode, f));
       soemdsp_spectral_smear_set_blur_cents(node.nativeHandle, control_audio(g, node.frequency, f));
       y = soemdsp_spectral_smear_sample(node.nativeHandle, left, right, control_audio(g, node.timeNumerator, f),
-        control_audio(g, node.width, f), control_audio(g, node.diffusionAmount, f), control_audio(g, node.mix, f), g.sampleRate);
+        control_audio(g, node.width, f), control_audio(g, node.diffusionAmount, f), bypassedHead ? 0.0 : control_audio(g, node.mix, f), g.sampleRate);
       yr = soemdsp_spectral_smear_right(node.nativeHandle);
     } else if (gate) {
+      soemdsp_spectral_gate_set_fft_size(node.nativeHandle, (int)control_audio(g, node.stages, f));
+      soemdsp_spectral_gate_set_overlap(node.nativeHandle, (int)control_audio(g, node.waveform, f));
       soemdsp_spectral_gate_set_knee(node.nativeHandle, control_audio(g, node.resonance, f));
       soemdsp_spectral_gate_set_hold(node.nativeHandle, control_audio(g, node.diffusionSize, f));
       y = soemdsp_spectral_gate_sample(node.nativeHandle, left, right,
         (int)control_audio(g, node.mode, f), control_audio(g, node.center, f),
         control_audio(g, node.width, f), control_audio(g, node.feedback, f),
         control_audio(g, node.offsetMs, f), control_audio(g, node.diffusionAmount, f),
-        control_audio(g, node.shape, f), control_audio(g, node.mix, f), g.sampleRate);
+        control_audio(g, node.shape, f), bypassedHead ? 0.0 : control_audio(g, node.mix, f), g.sampleRate);
       yr = soemdsp_spectral_gate_right(node.nativeHandle);
       node.buf[kPortPhase01][f] = soemdsp_spectral_gate_ready(node.nativeHandle);
     } else {
+      soemdsp_spectral_contrast_set_fft_size(node.nativeHandle, (int)control_audio(g, node.stages, f));
+      soemdsp_spectral_contrast_set_overlap(node.nativeHandle, (int)control_audio(g, node.waveform, f));
       y = soemdsp_spectral_contrast_sample(node.nativeHandle, left, right,
         control_audio(g, node.shape, f), control_audio(g, node.width, f),
         control_audio(g, node.center, f), control_audio(g, node.resonance, f),
         control_audio(g, node.offsetMs, f), control_audio(g, node.diffusionAmount, f),
         control_audio(g, node.feedback, f), control_audio(g, node.level, f),
-        control_audio(g, node.mix, f), g.sampleRate);
+        bypassedHead ? 0.0 : control_audio(g, node.mix, f), g.sampleRate);
       yr = soemdsp_spectral_contrast_right(node.nativeHandle);
+      spec_bus_gain(node, base + f, spec_db_gain(control_audio(g, node.level, f)));
     }
     if (node.typeId == kTypeSpectralBlur || node.typeId == kTypeSpectralWarble || node.typeId == kTypeSpectralSmear) {
       // Amplitude: the module's output level, after Mix, one signed multiply (HP-24 rule: negative inverts, no clamp). Its Control is smoothed like
@@ -16612,7 +17226,61 @@ static void process_stft_dynamics(Circuit& g, Node& node, int frames) {
       const double amp = soemdsp_signed_gain(control_audio(g, node.amplitude, f), 1.0);
       y *= amp;
       yr *= amp;
+      spec_bus_gain(node, base + f, amp);
     }
+    node.buf[kPortMono][f] = stereo_route_out(route.outMono, y, y, yr);
+    node.buf[kPortLeft][f] = stereo_route_out(route.outLeft, y, y, yr);
+    node.buf[kPortRight][f] = stereo_route_out(route.outRight, y, y, yr);
+  }
+}
+
+// Spectral Notcher: stereo STFT notch / phaser. Pitch (MIDI note) sets f0 for the
+// Harmonic / Inharmonic spacings; unpatched, the module estimates f0 itself.
+static void process_spectral_notcher(Circuit& g, Node& node, int frames) {
+  if (node.nativeHandle <= 0) return;
+  using namespace soemdsp::routing;
+  const StereoRoute route = stereo_route(probe_stereo_route_wiring(g, node));
+  // Spectral cable: a chain member takes the head's frames (audio inputs ignored; Pitch and ƒ stay audio); a bypassed head still publishes
+  // (Mix 0) and its outputs are the ordinary bypass (the caller runs it); with no cable carrying its frames a bypassed module does not
+  // run, as before.
+  SpecChainIn in{}; int base = 0;
+  const bool member = spec_chain_enter(g, node, &in, &base);
+  const bool bypassedHead = node.bypassed && !member;
+  if (bypassedHead && !node.specBus) return;
+  if (!member) mix_node_inputs(g, node, frames);
+  const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
+  const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
+  const int h = node.nativeHandle;
+  for (int f = 0; f < frames; ++f) {
+    control_frame(g, node, f);
+    spec_bus_stamp(node, base + f);
+    soemdsp_spectral_notcher_set_fft_size(h, (int)control_audio(g, node.waveform, f));
+    soemdsp_spectral_notcher_set_overlap(h, (int)control_audio(g, node.oversample, f));
+    const double m = g.mixMono[f], l = g.mixLeft[f], r = g.mixRight[f];
+    const double left = stereo_route_feed(route.runMono ? route.feedMono : route.feedL, m, l, r);
+    const double right = stereo_route_feed(route.feedR, m, l, r);
+    soemdsp_spectral_notcher_set_spacing(h, control_audio(g, node.mode, f), control_audio(g, node.shape, f),
+      control_audio(g, node.frequency, f), control_audio(g, node.stages, f),
+      control_audio(g, node.lpfFrequency, f), control_audio(g, node.hpfFrequency, f));
+    soemdsp_spectral_notcher_set_notches(h, control_audio(g, node.phaseParam, f), control_audio(g, node.center, f),
+      control_audio(g, node.width, f), control_audio(g, node.diffusionAmount, f),
+      control_audio(g, node.resonance, f), control_audio(g, node.feedback, f));
+    soemdsp_spectral_notcher_set_motion(h, control_audio(g, node.lfoVariation, f), control_audio(g, node.lfoRate, f),
+      control_audio(g, node.offsetMs, f), control_audio(g, node.tapOffsetMs, f),
+      control_audio(g, node.gainRightDb, f), control_audio(g, node.diffusionSize, f));
+    soemdsp_spectral_notcher_set_curves(h, control_audio(g, node.inLow, f), control_audio(g, node.inHigh, f),
+      control_audio(g, node.outLow, f), control_audio(g, node.outHigh, f), control_audio(g, node.gainLeftDb, f));
+    // ƒ (absolute Hz) > Pitch (♯/♭ MIDI) > Frequency knob if Source is Frequency > estimate.
+    int flags = 0;
+    double fHz = 0.0, freqHz = 0.0, pitchArg = 0.0;
+    if (liveF) { flags |= 1; fHz = g.mixF[f]; }
+    if (livePitch) { flags |= 2; pitchArg = g.mixPitch[f]; }
+    if (control_audio(g, node.timingMode, f) >= 0.5) { flags |= 4; freqHz = control_audio(g, node.amplitude, f); }
+    const double y = member
+      ? soemdsp_spectral_notcher_chain_sample(h, in.a, in.chA, in.b, in.chB, base + f, pitchArg, control_audio(g, node.mix, f),
+          g.sampleRate, node.bypassed ? 1 : 0, fHz, freqHz, flags)
+      : soemdsp_spectral_notcher_sample(h, left, right, pitchArg, bypassedHead ? 0.0 : control_audio(g, node.mix, f), g.sampleRate, fHz, freqHz, flags);
+    const double yr = soemdsp_spectral_notcher_right(h);
     node.buf[kPortMono][f] = stereo_route_out(route.outMono, y, y, yr);
     node.buf[kPortLeft][f] = stereo_route_out(route.outLeft, y, y, yr);
     node.buf[kPortRight][f] = stereo_route_out(route.outRight, y, y, yr);
@@ -16623,18 +17291,31 @@ static void process_spectral_prism(Circuit& g,Node& node,int frames){
   if(node.nativeHandle<=0)return;
   using namespace soemdsp::routing;
   const StereoRoute route=stereo_route(probe_stereo_route_wiring(g,node));
-  mix_node_inputs(g,node,frames);
+  // Spectral cable: a chain member takes the head's frames (audio inputs ignored); a bypassed head still publishes (Mix 0) and its
+  // outputs are the ordinary bypass (the caller runs it); with no cable carrying its frames a bypassed module does not run, as before.
+  SpecChainIn in{};int base=0;
+  const bool member=spec_chain_enter(g,node,&in,&base);
+  const bool bypassedHead=node.bypassed&&!member;
+  if(bypassedHead&&!node.specBus)return;
+  if(!member)mix_node_inputs(g,node,frames);
   for(int f=0;f<frames;++f){
     control_frame(g,node,f);
+    spec_bus_stamp(node,base+f);spec_bus_gain(node,base+f,control_audio(g,node.amplitude,f));
     soemdsp_spectral_prism_configure(node.nativeHandle,(int)control_audio(g,node.stages,f),g.sampleRate,
       control_audio(g,node.width,f),control_audio(g,node.center,f),control_audio(g,node.shape,f),
       control_audio(g,node.diffusionAmount,f),control_audio(g,node.phaseParam,f),control_audio(g,node.lfoRate,f),
       control_audio(g,node.lfoVariation,f),control_audio(g,node.seed,f),control_audio(g,node.feedback,f),
       control_audio(g,node.gainDb,f),control_audio(g,node.saturate,f),
       control_audio(g,node.lfoBaseSpeed,f),control_audio(g,node.lfoAmplitude,f),control_audio(g,node.diffusionSize,f));
-    const double m=g.mixMono[f],l=g.mixLeft[f],r=g.mixRight[f];
-    const double a=stereo_route_feed(route.feedL,m,l,r),b=stereo_route_feed(route.feedR,m,l,r);
-    const double y=soemdsp_spectral_prism_sample(node.nativeHandle,a,b,control_audio(g,node.mix,f),control_audio(g,node.amplitude,f));
+    soemdsp_spectral_prism_set_overlap(node.nativeHandle,(int)control_audio(g,node.mode,f));
+    double y;
+    if(member)y=soemdsp_spectral_prism_chain_sample(node.nativeHandle,in.a,in.chA,in.b,in.chB,base+f,control_audio(g,node.mix,f),
+      control_audio(g,node.amplitude,f),node.bypassed?1:0);
+    else{
+      const double m=g.mixMono[f],l=g.mixLeft[f],r=g.mixRight[f];
+      const double a=stereo_route_feed(route.feedL,m,l,r),b=stereo_route_feed(route.feedR,m,l,r);
+      y=soemdsp_spectral_prism_sample(node.nativeHandle,a,b,bypassedHead?0.0:control_audio(g,node.mix,f),control_audio(g,node.amplitude,f));
+    }
     const double yr=soemdsp_spectral_prism_right(node.nativeHandle);
     // A stereo generator always publishes both sides, including when only Mono is observed.
     node.buf[kPortMono][f]=.5*(y+yr);node.buf[kPortLeft][f]=y;node.buf[kPortRight][f]=yr;
@@ -16646,15 +17327,28 @@ static void process_spectral_warp(Circuit& g,Node& node,int frames){
   if(node.nativeHandle<=0)return;
   using namespace soemdsp::routing;
   const StereoRoute route=stereo_route(probe_stereo_route_wiring(g,node));
-  mix_node_inputs(g,node,frames);
+  // Spectral cable: a chain member takes the head's frames (audio inputs ignored); a bypassed head still publishes (Mix 0) and its
+  // outputs are the ordinary bypass (the caller runs it); with no cable carrying its frames a bypassed module does not run, as before.
+  SpecChainIn in{};int base=0;
+  const bool member=spec_chain_enter(g,node,&in,&base);
+  const bool bypassedHead=node.bypassed&&!member;
+  if(bypassedHead&&!node.specBus)return;
+  if(!member)mix_node_inputs(g,node,frames);
   for(int f=0;f<frames;++f){
     control_frame(g,node,f);
+    spec_bus_stamp(node,base+f);spec_bus_gain(node,base+f,spec_db_gain(control_audio(g,node.gainDb,f)));
     soemdsp_spectral_warp_configure(node.nativeHandle,(int)control_audio(g,node.stages,f),
       control_audio(g,node.phaseParam,f),control_audio(g,node.shape,f),control_audio(g,node.center,f),g.sampleRate);
     soemdsp_spectral_warp_set_pitch_stereo(node.nativeHandle,control_audio(g,node.frequency,f),control_audio(g,node.width,f));
-    const double m=g.mixMono[f],l=g.mixLeft[f],r=g.mixRight[f];
-    const double a=stereo_route_feed(route.runMono?route.feedMono:route.feedL,m,l,r),b=stereo_route_feed(route.feedR,m,l,r);
-    const double y=soemdsp_spectral_warp_sample(node.nativeHandle,a,b,control_audio(g,node.mix,f),control_audio(g,node.gainDb,f));
+    soemdsp_spectral_warp_set_overlap(node.nativeHandle,(int)control_audio(g,node.mode,f));
+    double y;
+    if(member)y=soemdsp_spectral_warp_chain_sample(node.nativeHandle,in.a,in.chA,in.b,in.chB,base+f,control_audio(g,node.mix,f),
+      control_audio(g,node.gainDb,f),node.bypassed?1:0);
+    else{
+      const double m=g.mixMono[f],l=g.mixLeft[f],r=g.mixRight[f];
+      const double a=stereo_route_feed(route.runMono?route.feedMono:route.feedL,m,l,r),b=stereo_route_feed(route.feedR,m,l,r);
+      y=soemdsp_spectral_warp_sample(node.nativeHandle,a,b,bypassedHead?0.0:control_audio(g,node.mix,f),control_audio(g,node.gainDb,f));
+    }
     const double yr=soemdsp_spectral_warp_right(node.nativeHandle);
     node.buf[kPortMono][f]=stereo_route_out(route.outMono,y,y,yr);
     node.buf[kPortLeft][f]=stereo_route_out(route.outLeft,y,y,yr);
@@ -16665,17 +17359,31 @@ static void process_spectral_warp(Circuit& g,Node& node,int frames){
 
 static void process_spectral_cross_synthesis(Circuit& g, Node& node, int frames) {
   if(node.nativeHandle<=0)return;
+  // Spectral cable on Synth L / Synth R: a chain member takes the head's frames as its Synth (Voice stays audio); a bypassed head still
+  // publishes (Mix 0) and its outputs are the ordinary bypass (the caller runs it); with no cable carrying its frames a bypassed module
+  // does not run, as before.
+  SpecChainIn in{};int base=0;
+  const bool member=spec_chain_enter(g,node,&in,&base);
+  const bool bypassedHead=node.bypassed&&!member;
+  if(bypassedHead&&!node.specBus)return;
   double vl[kMaxBlockFrames],vr[kMaxBlockFrames],sl[kMaxBlockFrames],sr[kMaxBlockFrames];
   const bool a=mix_live_port(g,node,kPortLeft,frames,vl),b=mix_live_port(g,node,kPortRight,frames,vr);
-  const bool c=mix_live_port(g,node,kPortDryL,frames,sl),d=mix_live_port(g,node,kPortDryR,frames,sr);
+  const bool c=!member&&mix_live_port(g,node,kPortDryL,frames,sl),d=!member&&mix_live_port(g,node,kPortDryR,frames,sr);
   for(int f=0;f<frames;++f) {
     control_frame(g,node,f);
+    spec_bus_stamp(node,base+f);spec_bus_gain(node,base+f,spec_db_gain(control_audio(g,node.gainDb,f)));
     soemdsp_spectral_cross_synthesis_set_fft_size(node.nativeHandle,(int)control_audio(g,node.stages,f));
     soemdsp_spectral_cross_synthesis_set_formant_shift(node.nativeHandle,control_audio(g,node.phaseParam,f));
-    const double left=soemdsp_spectral_cross_synthesis_sample(node.nativeHandle,
-      a?vl[f]:b?vr[f]:0,b?vr[f]:a?vl[f]:0,c?sl[f]:d?sr[f]:0,d?sr[f]:c?sl[f]:0,
-      control_audio(g,node.shape,f),control_audio(g,node.width,f),control_audio(g,node.diffusionAmount,f),
-      control_audio(g,node.feedback,f),control_audio(g,node.mix,f),control_audio(g,node.gainDb,f),g.sampleRate);
+    soemdsp_spectral_cross_synthesis_set_overlap(node.nativeHandle,(int)control_audio(g,node.mode,f));
+    const double voiceL=a?vl[f]:b?vr[f]:0,voiceR=b?vr[f]:a?vl[f]:0;
+    const double left=member
+      ?soemdsp_spectral_cross_synthesis_chain_sample(node.nativeHandle,in.a,in.chA,in.b,in.chB,base+f,voiceL,voiceR,
+        control_audio(g,node.shape,f),control_audio(g,node.width,f),control_audio(g,node.diffusionAmount,f),
+        control_audio(g,node.feedback,f),control_audio(g,node.mix,f),control_audio(g,node.gainDb,f),g.sampleRate,node.bypassed?1:0)
+      :soemdsp_spectral_cross_synthesis_sample(node.nativeHandle,
+        voiceL,voiceR,c?sl[f]:d?sr[f]:0,d?sr[f]:c?sl[f]:0,
+        control_audio(g,node.shape,f),control_audio(g,node.width,f),control_audio(g,node.diffusionAmount,f),
+        control_audio(g,node.feedback,f),bypassedHead?0.0:control_audio(g,node.mix,f),control_audio(g,node.gainDb,f),g.sampleRate);
     const double right=soemdsp_spectral_cross_synthesis_right(node.nativeHandle);
     node.buf[kPortLeft][f]=left;node.buf[kPortRight][f]=right;node.buf[kPortMono][f]=.5*(left+right);
     node.buf[kPortIsIdle][f]=soemdsp_spectral_cross_synthesis_error(node.nativeHandle);
@@ -16736,13 +17444,17 @@ static void process_noise_conv_reverb(Circuit& g, Node& node, int frames) {
   const double endCutoffHz = control_audio(g, node.width, 0);
   const double startCutoffHz = control_audio(g, node.center, 0);
   const double decorrelate = control_audio(g, node.diffusionAmount, 0);
+  const double tailLevel = control_audio(g, node.level, 0);
+  const double tailDecay = control_audio(g, node.timeDenominator, 0);
+  const double tailDamping = control_audio(g, node.feedback, 0);
   soemdsp_noise_conv_reverb_process_block(
     node.nativeHandle,
     inL, inR,
     node.buf[kPortLeft], node.buf[kPortRight],
     n, mixA,
     length, ampShape, spectralShape,
-    endCutoffHz, startCutoffHz, decorrelate, sr
+    endCutoffHz, startCutoffHz, decorrelate,
+    tailLevel, tailDecay, tailDamping, sr
   );
   for (int f = 0; f < n; f++) {
     node.buf[kPortMono][f] = 0.5 * (node.buf[kPortLeft][f] + node.buf[kPortRight][f]);
@@ -17754,6 +18466,7 @@ extern "C" int soemdsp_graph_create() {
       gPool[i].previewVoiceSlot = -1;
       gPool[i].busEarProtectHandle = soemdsp_speaker_protector2_create();
       gPool[i].busEarGain = 1.0;
+      gPool[i].pdcOn = true; // delay compensation default On (patches without the field load as On)
       clear_graph_contents(gPool[i]);
       return i + 1;
     }
@@ -17792,6 +18505,7 @@ extern "C" int soemdsp_graph_remove_node(int handle, unsigned int nodeIdHash) {
   if (nodeIdHash == 0) return -2;
   const int idx = find_node(*g, nodeIdHash);
   if (idx < 0) return -3;
+  g->latencyDirty = true;
   Node& n = g->nodes[idx];
   if (n.typeId == kTypePitchMutator) mutator_lane_release(*g, n);
   release_node_papoulis_controls(n);
@@ -17876,6 +18590,7 @@ extern "C" int soemdsp_graph_clear_connections(int handle) {
   Circuit* g = get(handle);
   if (!g) return -1;
   const bool wasCompiled = g->compiled;
+  g->latencyDirty = true;
   g->connCount = 0;
   g->edgeCount = 0;
   g->paramModEdgeCount = 0;
@@ -18197,7 +18912,7 @@ static bool type_needs_native(int typeId) {
     || typeId == kTypeVelvetNoise
     || typeId == kTypeVelvetReverb
     || typeId == kTypeNoiseConvReverb
-    || typeId == kTypeConvolutionResonator
+    || typeId == kTypeSpectralResonator
     || typeId == kTypeVocoder
     || typeId == kTypeSpectralCrossSynthesis
     || typeId == kTypeSpectralWarp
@@ -18207,6 +18922,7 @@ static bool type_needs_native(int typeId) {
     || typeId == kTypeMaterialResonator
     || typeId == kTypeDispersion
     || typeId == kTypeSpectralContrast || typeId == kTypeSpectralGate || typeId == kTypeSpectralBlur || typeId == kTypeSpectralWarble || typeId == kTypeSpectralSmear || typeId == kTypeSpectralFreeze
+    || typeId == kTypeSpectralNotcher
     || typeId == kTypeSampleHold
     || typeId == kTypeMinMax
     || typeId == kTypeClock
@@ -18371,8 +19087,9 @@ static bool type_needs_native(int typeId) {
 // Adding or removing one makes the host rebuild the engine, and their capacity is the node count
 // (limited by memory, not by a slot count).
 static bool type_uses_pool(int typeId) {
-  if (typeId == kTypeSpectralPrism || typeId == kTypeSpectralWarp || typeId == kTypeSpectralCrossSynthesis || typeId == kTypeDispersion || typeId == kTypeMaterialResonator || typeId == kTypeSpectralDelay || typeId == kTypeEarlyReflectionConvolution || typeId == kTypeConvolutionResonator || typeId == kTypeVocoder
+  if (typeId == kTypeSpectralPrism || typeId == kTypeSpectralWarp || typeId == kTypeSpectralCrossSynthesis || typeId == kTypeDispersion || typeId == kTypeMaterialResonator || typeId == kTypeSpectralDelay || typeId == kTypeEarlyReflectionConvolution || typeId == kTypeSpectralResonator || typeId == kTypeVocoder
     || typeId == kTypeSpectralContrast || typeId == kTypeSpectralGate || typeId == kTypeSpectralBlur || typeId == kTypeSpectralWarble || typeId == kTypeSpectralSmear || typeId == kTypeSpectralFreeze) return true;
+  if (typeId == kTypeSpectralNotcher) return true;
   return typeId == kTypeVelvetNoise || typeId == kTypeVelvetReverb || typeId == kTypeNoiseConvReverb
     || typeId == kTypeSoemReverb || is_sabrina_type(typeId)
     || typeId == kTypeSampleDelay || typeId == kTypeExponentialDelay || typeId == kTypeDelayEffect
@@ -18570,6 +19287,7 @@ extern "C" int soemdsp_graph_connect(
 ) {
   Circuit* g = get(handle);
   if (!g) return -1;
+  g->latencyDirty = true;
   // Do not uncompile. A bulk rewire calls soemdsp_graph_compile once at the end.
   // One new edge on an already-running order still mixes; hist covers a source
   // that has not run yet this block, until that compile refreshes order.
@@ -18643,6 +19361,7 @@ extern "C" int soemdsp_graph_disconnect(
   Circuit* g = get(handle);
   if (!g) return -1;
   if (srcHash == 0 || dstHash == 0) return -2;
+  g->latencyDirty = true;
   const int sp = clamp_src_port(srcPort);
   const int dp = clamp_dst_port(dstPort);
   int removed = 0;
@@ -18889,7 +19608,15 @@ extern "C" int soemdsp_graph_set_param(int handle, unsigned int nodeHash, int pa
   }
   Control* c = control_for_param(g->nodes[idx], paramId);
   if (!c) return 0;
+  const double before = c->target;
   control_set_target(*g, *c, value);
+  // An FFT Size or Overlap edit can join a spectral module to the chain feeding it or split it off (spec_chain_plan): the cables are
+  // worked out again before the next quantum.
+  if (spec_chain_type(n.typeId) && c->target != before) {
+    const Control* s; const Control* o;
+    spec_chain_dims_controls(n, &s, &o);
+    if (c == s || c == o) g->latencyDirty = true;
+  }
   return 0;
 }
 
@@ -19493,6 +20220,298 @@ extern "C" int soemdsp_graph_limit(int bit) {
   return 0;
 }
 
+// ---------------------------------------------------------------------------
+// Latency readout (STFT plan Phase 1, docs/STFT_CHAIN_AND_PDC_PLAN.md §3). Report only: nothing here delays or changes audio.
+//
+// node_latency_samples: the fixed delay a node puts on its whole output, in samples. Only modules whose delay is fixed, known and
+// checked against an impulse (scripts/test_graph_latency.mjs) are listed; their Mix is aligned internally (dry is read from the
+// same input ring), so dry and wet both come out this late. Everything else is 0: IIR group delay is phase, not latency, and the
+// Brickwall Limiter's look-ahead is part of its sound (its definition says so). A bypassed node runs process_bypass, which passes
+// the input straight through, so it reports 0 while bypassed. No native instance means no output at all, so 0.
+static int node_native_latency(const Node& node);
+// With delay compensation on, a bypassed latent module keeps its latency: its bypass path runs through a line of that length.
+// With it off, bypass passes the input straight through (the old behaviour), so the module reports 0 while bypassed.
+static int node_latency_samples(const Node& node, bool pdcOn) {
+  if (node.bypassed && !pdcOn && !node.specMember) return 0; // a bypassed chain member is still the chain's resynthesis
+  return node_native_latency(node);
+}
+static int node_native_latency(const Node& node) {
+  const int h = node.nativeHandle;
+  if (h <= 0) return 0;
+  if (node.specMember) return node.specChainLatency; // the chain's one window, counted from the head's input
+  switch (node.typeId) {
+    case kTypeSpectralBlur: return soemdsp_spectral_blur_latency_for_handle(h);
+    case kTypeSpectralWarble: return soemdsp_spectral_warble_latency_for_handle(h);
+    case kTypeSpectralSmear: return soemdsp_spectral_smear_latency_for_handle(h);
+    case kTypeSpectralWarp: return soemdsp_spectral_warp_latency_for_handle(h);
+    case kTypeSpectralPrism: return soemdsp_spectral_prism_latency_for_handle(h);
+    case kTypeSpectralCrossSynthesis: return soemdsp_spectral_cross_synthesis_latency_for_handle(h);
+    case kTypeSpectralFreeze: return soemdsp_spectral_freeze_latency_for_handle(h);
+    case kTypeSpectralDelay: return soemdsp_spectral_delay_latency_for_handle(h); // FFT size only: the band delays are the effect
+    case kTypeSpectralContrast: return soemdsp_spectral_contrast_latency_for_handle(h);
+    case kTypeSpectralGate: return soemdsp_spectral_gate_latency_for_handle(h);
+    case kTypeSpectralNotcher: return soemdsp_spectral_notcher_latency_for_handle(h);
+    case kTypeVocoder: return soemdsp_vocoder_latency();
+    case kTypeSpectralResonator: return soemdsp_spectral_resonator_latency();
+    case kTypeEarlyReflectionConvolution: return soemdsp_early_reflection_convolution_latency();
+    default: return 0;
+  }
+}
+
+// --- Delay compensation lines --------------------------------------------------------------------------------------------
+// Grow the ring so it holds `need` samples of history (capacity > need), keeping what it already holds. false = no memory.
+static bool comp_ensure_capacity(CompLine& L, int need) {
+  if (L.ring && L.capacity > need) return true;
+  int cap = 8192; // the pool hands out whole 64 KB pages, so smaller rings would save nothing
+  while (cap <= need) cap <<= 1; // need is a sum of module latencies, far below 2^30
+  const int channels = L.bypass ? kCompBypassChannels : 1;
+  double* ring = (double*)soemdsp::memory_pool::alloc((soemdsp::memory_pool::Bytes)cap * channels * sizeof(double));
+  if (!ring) return false;
+  if (L.ring) {
+    const int oldMask = L.capacity - 1, mask = cap - 1;
+    for (int c = 0; c < channels; c++)
+      for (int k = 1; k <= L.capacity; k++) ring[c * cap + ((L.write - k) & mask)] = L.ring[c * L.capacity + ((L.write - k) & oldMask)];
+    soemdsp::memory_pool::release(L.ring);
+  }
+  L.ring = ring;
+  L.capacity = cap;
+  return true;
+}
+// Wanted delay for a cable or bypass path. Creates the line when needed (when nothing has played yet it starts at the target
+// at once; while playing it starts at 0 and moves there like any other change). false = no slot or memory.
+static bool comp_want(Circuit& g, bool bypass, unsigned int srcHash, int srcPort, unsigned int dstHash, int dstPort, int delay, int* index) {
+  *index = -1;
+  int freeSlot = -1;
+  for (int i = 0; i < kMaxCompLines; i++) {
+    CompLine& L = g.compLines[i];
+    if (!L.used) { if (freeSlot < 0) freeSlot = i; continue; }
+    if (L.bypass != bypass || L.srcHash != srcHash || L.dstHash != dstHash || L.srcPort != srcPort || L.dstPort != dstPort) continue;
+    const int need = delay > L.delay ? delay : L.delay;
+    if (!comp_ensure_capacity(L, need > L.prevDelay ? need : L.prevDelay)) { g.compFailed += 1; L.target = L.delay; }
+    else L.target = delay;
+    L.seen = true;
+    *index = i;
+    return true;
+  }
+  if (delay <= 0) return true; // nothing to delay and no line yet
+  if (freeSlot < 0) { g.compFailed += 1; return false; }
+  CompLine& L = g.compLines[freeSlot];
+  L.used = true; L.seen = true; L.bypass = bypass;
+  L.srcHash = srcHash; L.dstHash = dstHash; L.srcPort = srcPort; L.dstPort = dstPort;
+  L.ring = nullptr; L.capacity = 0; L.write = 0; L.age = 0; L.fade = 0; L.preparedAt = ~0ULL;
+  g.compLineCount += 1;
+  if (!comp_ensure_capacity(L, delay)) { comp_release(g, L); g.compFailed += 1; return false; }
+  L.target = delay;
+  if (g.latencyBlocks == 0) { L.delay = delay; L.prevDelay = delay; L.phase = 0; }
+  else { L.delay = 0; L.prevDelay = 0; L.phase = 0; }
+  *index = freeSlot;
+  return true;
+}
+// Once per quantum per line: start moving to a new target.
+static void comp_begin_block(CompLine& L) {
+  if (L.phase == 0 && L.target != L.delay) {
+    L.prevDelay = L.delay;
+    L.delay = L.target;
+    L.phase = 1;
+  }
+}
+// Write `in`, read the delayed `out` (in == out is fine: each sample is read before it is written).
+static void comp_run(CompLine& L, int channels, double* const* in, double* const* out, int frames, double sampleRate) {
+  const int mask = L.capacity - 1;
+  const double fadeStep = 1.0 / (0.05 * (sampleRate > 100.0 ? sampleRate : 48000.0)); // 50 ms, as the spectral size crossfade
+  for (int f = 0; f < frames; f++) {
+    const int w = L.write;
+    for (int c = 0; c < channels; c++) L.ring[c * L.capacity + w] = in[c][f];
+    if (L.age < L.capacity) L.age += 1;
+    if (L.phase == 1 && L.age > L.delay) { L.phase = 2; L.fade = 0; }
+    const int tap = L.phase == 1 ? L.prevDelay : L.delay;
+    const double g = L.fade * L.fade * (3.0 - 2.0 * L.fade);
+    for (int c = 0; c < channels; c++) {
+      const double* r = L.ring + c * L.capacity;
+      double y = r[(w - tap) & mask];
+      if (L.phase == 2) {
+        const double old = r[(w - L.prevDelay) & mask];
+        y = old + g * (y - old);
+      }
+      out[c][f] = y;
+    }
+    if (L.phase == 2) { L.fade += fadeStep; if (L.fade >= 1.0) { L.phase = 0; L.prevDelay = L.delay; } }
+    L.write = (w + 1) & mask;
+  }
+}
+// Before a node runs: delay this quantum of every compensated cable into it (sources have already run: compiled order).
+static void comp_prepare_node(Circuit& g, Node& node, int frames) {
+  for (int i = 0; i < kMaxCompLines; i++) {
+    CompLine& L = g.compLines[i];
+    if (!L.used || L.bypass || L.dstHash != node.idHash || L.preparedAt == g.latencyBlocks) continue;
+    double in[kMaxBlockFrames];
+    const int si = find_node(g, L.srcHash);
+    for (int f = 0; f < frames; f++) in[f] = si >= 0 ? edge_read_node(g, g.nodes[si], clamp_src_port(L.srcPort), f, false) : 0.0;
+    comp_begin_block(L);
+    double* ins[1] = {in};
+    double* outs[1] = {L.out};
+    comp_run(L, 1, ins, outs, frames, g.sampleRate);
+    L.preparedAt = g.latencyBlocks;
+    if (L.phase == 0 && L.delay == 0 && L.target == 0) comp_release(g, L); // finished moving to no delay: readers go direct
+  }
+}
+static void comp_prepare(Circuit& g, Node& node, int frames) {
+  if (node.fbGroupId < 0 || node.fbGroupId >= g.fbGroupCount) { comp_prepare_node(g, node, frames); return; }
+  if (node.processedThisBlock) return;
+  const int first = g.fbGroupFirst[node.fbGroupId], len = g.fbGroupLen[node.fbGroupId];
+  for (int i = 0; i < len; i++) {
+    const int ni = g.fbGroupOrder[first + i];
+    if (ni >= 0 && ni < g.nodeCount && g.nodes[ni].used) comp_prepare_node(g, g.nodes[ni], frames);
+  }
+}
+// After a latent module runs. Bypassed: its Mono / Left / Right go through the line, so the bypass path is as late as the module.
+// Not bypassed: the line is fed what bypass would output (the generic bypass mix), so switching bypass on is aligned at once.
+static void comp_bypass_after(Circuit& g, Node& node, int frames) {
+  const int i = node.compBypassLine;
+  if (g.compLineCount == 0 || i < 0 || i >= kMaxCompLines) return;
+  CompLine& L = g.compLines[i];
+  if (!L.used || !L.bypass || L.srcHash != node.idHash) return;
+  if (!g.fbSampleMajor || g.fbFrame == 0) comp_begin_block(L);
+  if (node.bypassed) {
+    double* io[kCompBypassChannels] = {node.buf[kPortMono], node.buf[kPortLeft], node.buf[kPortRight]};
+    comp_run(L, kCompBypassChannels, io, io, frames, g.sampleRate);
+  } else {
+    mix_node_inputs(g, node, frames);
+    double m[kMaxBlockFrames], l[kMaxBlockFrames], r[kMaxBlockFrames], scratch[kMaxBlockFrames];
+    for (int f = 0; f < frames; f++) {
+      m[f] = g.mixMono[f] + g.mixLeft[f] + g.mixRight[f];
+      l[f] = g.mixMono[f] + g.mixLeft[f];
+      r[f] = g.mixMono[f] + g.mixRight[f];
+    }
+    double* ins[kCompBypassChannels] = {m, l, r};
+    double* outs[kCompBypassChannels] = {scratch, scratch, scratch};
+    comp_run(L, kCompBypassChannels, ins, outs, frames, g.sampleRate);
+  }
+  if (L.phase == 0 && L.delay == 0 && L.target == 0) comp_release(g, L);
+}
+
+// Per-path arrival over the compiled order (sources before destinations):
+//   arrive(n) = max over audio cables s->n of (arrive(s) + latency(s));  skew(n) = that max minus the min over the same cables.
+// Audio cables only: the audio bus ports 0..kChannels-1 and Named Portal buses. Live CV jacks (f, Pitch, Reset, Trigger, Morph,
+// Phase CV), the Yellow Graph data plane and param MOD edges are left out (plan defaults: only audio is compensated). A cable that
+// closes a feedback loop (inside one feedback group, or a node feeding itself) is left out and counted: a loop cannot be lined up.
+// Chain membership from the plan (spec_chain_plan), before a quantum has run, so a newly joined member's latency and bypass line are
+// right at once (the quantum then confirms it in spec_chain_enter). A member's latency is its chain's one window, counted from the
+// chain's first module's input: that module's latency, followed up the frame cables. Returns the node's latency.
+static int spec_chain_static_latency(Circuit& g, Node& node, int depth) {
+  int feed = -1;
+  for (int ci = 0; ci < g.connCount && feed < 0; ci++) {
+    const Conn& c = g.conns[ci];
+    if (c.used && c.specFrames && c.dstHash == node.idHash) feed = find_node(g, c.srcHash);
+  }
+  node.specMember = feed >= 0 && depth < 32; // safety: a chain longer than any patch holds is cut, never recursed without end
+  if (node.specMember) node.specChainLatency = spec_chain_static_latency(g, g.nodes[feed], depth + 1);
+  return node_native_latency(node);
+}
+
+static void graph_latency_compute(Circuit& g) {
+  g.latencyDirty = false;
+  bool changed = false;
+  spec_chain_plan(g);
+  for (int i = 0; i < g.nodeCount; i++) {
+    Node& node = g.nodes[i];
+    if (node.used && spec_chain_type(node.typeId) && node.nativeHandle > 0) spec_chain_static_latency(g, node, 0);
+  }
+  int newLatency[kMaxNodes], arrive[kMaxNodes], earliest[kMaxNodes];
+  bool hasInput[kMaxNodes];
+  for (int i = 0; i < g.nodeCount; i++) {
+    newLatency[i] = g.nodes[i].used ? node_latency_samples(g.nodes[i], g.pdcOn) : 0;
+    arrive[i] = 0;
+    earliest[i] = 0;
+    hasInput[i] = false;
+  }
+  // Resolve each audio cable to node indices once.
+  int src[kMaxConnections], dst[kMaxConnections], connOf[kMaxConnections];
+  bool spectral[kMaxConnections];
+  int cableCount = 0, loopCables = 0;
+  for (int c = 0; c < g.connCount; c++) {
+    Conn& conn = g.conns[c];
+    conn.compLine = -1;
+    if (!conn.used || conn.dstPort < 0 || conn.dstPort >= kChannels) continue;
+    const int s = find_node(g, conn.srcHash), d = find_node(g, conn.dstHash);
+    if (s < 0 || d < 0) continue;
+    if (s == d || (g.nodes[s].fbGroupId >= 0 && g.nodes[s].fbGroupId == g.nodes[d].fbGroupId)) { loopCables += 1; continue; }
+    src[cableCount] = s;
+    dst[cableCount] = d;
+    connOf[cableCount] = c;
+    spectral[cableCount] = conn.specFrames;
+    cableCount += 1;
+  }
+  for (int oi = 0; oi < g.orderCount; oi++) {
+    const int n = g.order[oi];
+    if (n < 0 || n >= g.nodeCount || !g.nodes[n].used) continue;
+    for (int c = 0; c < cableCount; c++) {
+      if (dst[c] != n) continue;
+      // A frame cable carries the source's frames, not its output: the chain's delay is the member's own latency (one window).
+      const int t = arrive[src[c]] + (spectral[c] ? 0 : newLatency[src[c]]);
+      if (!hasInput[n]) { arrive[n] = earliest[n] = t; hasInput[n] = true; }
+      else { if (t > arrive[n]) arrive[n] = t; if (t < earliest[n]) earliest[n] = t; }
+    }
+  }
+  for (int i = 0; i < g.nodeCount; i++) {
+    Node& node = g.nodes[i];
+    const int skew = arrive[i] - earliest[i];
+    if (node.latencySamples != newLatency[i] || node.latencyArrive != arrive[i] || node.latencySkew != skew) changed = true;
+    node.latencySamples = newLatency[i];
+    node.latencyArrive = arrive[i];
+    node.latencySkew = skew;
+  }
+  const int out = g.outputNodeIndex;
+  const int total = (out >= 0 && out < g.nodeCount && g.nodes[out].used) ? arrive[out] : 0;
+  if (total != g.latencyTotal || loopCables != g.latencyLoopCables) changed = true;
+  g.latencyTotal = total;
+  g.latencyLoopCables = loopCables;
+
+  // Compensation lines (Phase 2). Each audio cable gets (destination arrival - its own arrival); each latent module gets a bypass
+  // line of its own latency. With compensation off every target is 0, so existing lines glide out and are released; no new ones.
+  // Loop cables, live CV jacks, param MOD and the Yellow Graph plane never get a line (they are not in the cable list above).
+  const int failedBefore = g.compFailed;
+  g.compFailed = 0;
+  for (int i = 0; i < kMaxCompLines; i++) g.compLines[i].seen = false;
+  for (int c = 0; c < cableCount; c++) {
+    Conn& conn = g.conns[connOf[c]];
+    if (spectral[c]) continue; // frames are never delayed: the chain aligns itself
+    const int want = g.pdcOn ? arrive[dst[c]] - (arrive[src[c]] + newLatency[src[c]]) : 0;
+    int index = -1;
+    comp_want(g, false, conn.srcHash, conn.srcPort, conn.dstHash, conn.dstPort, want, &index);
+    conn.compLine = index;
+  }
+  for (int i = 0; i < g.nodeCount; i++) {
+    Node& node = g.nodes[i];
+    node.compBypassLine = -1;
+    if (!node.used) continue;
+    const int want = g.pdcOn && !node.specMember ? node_native_latency(node) : 0; // a chain member's bypass is the chain itself
+    int index = -1;
+    comp_want(g, true, node.idHash, -1, node.idHash, -1, want, &index);
+    node.compBypassLine = index;
+  }
+  for (int i = 0; i < kMaxCompLines; i++) {
+    CompLine& L = g.compLines[i];
+    if (L.used && !L.seen) comp_release(g, L); // its cable or module is gone
+  }
+  if (g.compFailed != failedBefore) changed = true;
+  if (changed) g.latencySerial += 1;
+}
+
+// Once per quantum, before the DSP: a node's latency moves only when its own state changed (an FFT size or hop crossfade finished,
+// bypass toggled). Compare each node's number with the last one and recompute the paths only when one moved or the graph was edited.
+static void graph_latency_refresh(Circuit& g) {
+  if (!g.compiled) return;
+  if (!g.latencyDirty) {
+    for (int oi = 0; oi < g.orderCount; oi++) {
+      const int n = g.order[oi];
+      if (n < 0 || n >= g.nodeCount || !g.nodes[n].used) continue;
+      if (node_latency_samples(g.nodes[n], g.pdcOn) != g.nodes[n].latencySamples) { g.latencyDirty = true; break; }
+    }
+  }
+  if (g.latencyDirty) graph_latency_compute(g);
+}
+
 extern "C" int soemdsp_graph_compile(int handle) {
   Circuit* g = get(handle);
   if (!g) return -1;
@@ -19597,6 +20616,7 @@ extern "C" int soemdsp_graph_compile(int handle) {
   rebuild_mod_lists(*g);
 
   g->compiled = true;
+  g->latencyDirty = true;
   return 0;
 }
 
@@ -19895,6 +20915,19 @@ static void dispatch_process_node(Circuit& g, Node& node, int frames) {
       return;
     }
 
+    if (node.bypassed && spec_chain_type(node.typeId) && node.nativeHandle > 0) {
+      // Spectral chain: a bypassed head still analyses (its frame cables carry its input's frames, Mix 0) and outputs the ordinary
+      // bypass; a bypassed chain member passes the frames through.
+      if (node.typeId == kTypeSpectralDelay) process_spectral_delay(g, node, frames);
+      else if (node.typeId == kTypeSpectralWarp) process_spectral_warp(g, node, frames);
+      else if (node.typeId == kTypeSpectralPrism) process_spectral_prism(g, node, frames);
+      else if (node.typeId == kTypeSpectralCrossSynthesis) process_spectral_cross_synthesis(g, node, frames);
+      else if (node.typeId == kTypeSpectralNotcher) process_spectral_notcher(g, node, frames);
+      else if (node.typeId == kTypeSpectralFreeze) process_spectral_freeze(g, node, frames);
+      else process_stft_dynamics(g, node, frames);
+      if (!node.specMember) process_bypass(g, node, frames);
+      return;
+    }
     if (node.bypassed) {
       process_bypass(g, node, frames);
       return;
@@ -19990,8 +21023,9 @@ static void dispatch_process_node(Circuit& g, Node& node, int frames) {
       process_stft_dynamics(g, node, frames);
       return;
     }
-    if (node.typeId == kTypeConvolutionResonator) {
-      process_convolution_resonator(g, node, frames);
+    if (node.typeId == kTypeSpectralNotcher) { process_spectral_notcher(g, node, frames); return; }
+    if (node.typeId == kTypeSpectralResonator) {
+      process_spectral_resonator(g, node, frames);
       return;
     }
     if (node.typeId == kTypeSampleHold) {
@@ -20051,7 +21085,7 @@ static void dispatch_process_node(Circuit& g, Node& node, int frames) {
       return;
     }
     if (node.typeId == kTypeTriggerDivider) {
-      // timingModeâ‰¥0.5 → clockDivider (duty/period); else triggerDivider.
+      // timingModeâ‰¥0.5 → clockDivider (duty/period); else unused trigger path.
       if (control_effective(node.timingMode) >= 0.5) {
         process_clock_divider(g, node, frames);
       } else {
@@ -20853,6 +21887,8 @@ static void run_feedback_group(Circuit& g, int groupId, int frames) {
         node.voiceSilent = false;
       }
       dispatch_process_node(g, node, 1);
+      spec_bus_after(g, node, 1);
+      if (node.compBypassLine >= 0) comp_bypass_after(g, node, 1);
       node.processedThisSample = 1;
       for (int c = 0; c < kChannels; c++) {
         double s = node.buf[c][0];
@@ -20902,6 +21938,9 @@ extern "C" int soemdsp_graph_process_block(int handle, int n) {
     }
   }
 
+  // Latency and compensation are brought up to date before the audio runs, so an edit is compensated in its first quantum.
+  graph_latency_refresh(*g);
+
   for (int oi = 0; oi < g->orderCount; oi++) {
     const int ni = g->order[oi];
     if (ni < 0 || ni >= g->nodeCount || !g->nodes[ni].used) continue;
@@ -20931,6 +21970,8 @@ extern "C" int soemdsp_graph_process_block(int handle, int n) {
       node.voiceSilent = false;
     }
 
+    if (g->compLineCount > 0) comp_prepare(*g, node, frames);
+
     if (node.fbGroupId >= 0) {
       if (!node.processedThisBlock) {
         run_feedback_group(*g, node.fbGroupId, frames);
@@ -20947,6 +21988,8 @@ extern "C" int soemdsp_graph_process_block(int handle, int n) {
     }
 
     dispatch_process_node(*g, node, frames);
+    spec_bus_after(*g, node, frames);
+    if (node.compBypassLine >= 0) comp_bypass_after(*g, node, frames);
     node.processedThisBlock = 1;
     node_update_hist_last(node, frames);
 
@@ -20987,6 +22030,8 @@ extern "C" int soemdsp_graph_process_block(int handle, int n) {
     }
   }
 
+  g->latencyBlocks += 1; // compensation lines prepared this quantum carry the old number
+
   g->masterSamples += (double)frames;
   {
     const double sr = g->sampleRate < 1.0f ? 44100.0 : (double)g->sampleRate;
@@ -21005,6 +22050,64 @@ extern "C" void soemdsp_graph_request_reset(int handle) {
 extern "C" double soemdsp_graph_ear_protect_gain(int handle) {
   Circuit* g = get(handle);
   return g ? g->busEarGain : 1.0;
+}
+
+// Latency readout exports (STFT plan Phase 1, read-only). The host reads soemdsp_graph_latency_serial after each block and re-reads
+// the numbers only when it moved. Each getter brings the numbers up to date first if the graph was edited since the last block.
+static Circuit* latency_circuit(int handle) {
+  Circuit* g = get(handle);
+  if (g && g->compiled && g->latencyDirty) graph_latency_compute(*g);
+  return g;
+}
+extern "C" int soemdsp_graph_latency_serial(int handle) {
+  Circuit* g = latency_circuit(handle);
+  return g ? g->latencySerial : 0;
+}
+// The patch's total delay: arrival at Output, in samples (0 when nothing latent reaches Output).
+extern "C" int soemdsp_graph_latency_samples(int handle) {
+  Circuit* g = latency_circuit(handle);
+  return g ? g->latencyTotal : 0;
+}
+extern "C" int soemdsp_graph_latency_loop_cables(int handle) {
+  Circuit* g = latency_circuit(handle);
+  return g ? g->latencyLoopCables : 0;
+}
+// Per node (-1 = no such node): its own latency, its input arrival, and its input skew.
+extern "C" int soemdsp_graph_node_latency(int handle, unsigned int nodeHash) {
+  Circuit* g = latency_circuit(handle);
+  const int i = g ? find_node(*g, nodeHash) : -1;
+  return i >= 0 ? g->nodes[i].latencySamples : -1;
+}
+extern "C" int soemdsp_graph_node_arrival(int handle, unsigned int nodeHash) {
+  Circuit* g = latency_circuit(handle);
+  const int i = g ? find_node(*g, nodeHash) : -1;
+  return i >= 0 ? g->nodes[i].latencyArrive : -1;
+}
+// Delay compensation on/off (the patch setting; default On). Off = the uncompensated sound exactly: lines glide out and are freed.
+extern "C" int soemdsp_graph_set_delay_compensation(int handle, int on) {
+  Circuit* g = get(handle);
+  if (!g) return -1;
+  const bool next = on != 0;
+  if (g->pdcOn != next) {
+    g->pdcOn = next;
+    g->latencyDirty = true;
+    g->latencySerial += 1; // the readout shows the setting too
+  }
+  return 0;
+}
+extern "C" int soemdsp_graph_delay_compensation(int handle) {
+  Circuit* g = get(handle);
+  return g && g->pdcOn ? 1 : 0;
+}
+// Cables / bypass paths that wanted compensation but got no line (out of memory budget or line slots).
+extern "C" int soemdsp_graph_latency_comp_failed(int handle) {
+  Circuit* g = latency_circuit(handle);
+  return g ? g->compFailed : 0;
+}
+extern "C" int soemdsp_graph_node_skew(int handle, unsigned int nodeHash) {
+  Circuit* g = latency_circuit(handle);
+  const int i = g ? find_node(*g, nodeHash) : -1;
+  return i >= 0 ? g->nodes[i].latencySkew : -1;
 }
 
 extern "C" double* soemdsp_graph_block_output_left_ptr(int handle) {
@@ -21211,6 +22314,38 @@ extern "C" int soemdsp_graph_set_mutator_gate(int handle, unsigned int nodeHash,
   return 1;
 }
 
+// Gradient Snap: the stop positions (0..1) of the gradient a Gradient node plays. Set each stop, then the count (sorted here; 0 = no
+// stops, Snap does nothing). The host sends them with the lanes on every param sync.
+extern "C" int soemdsp_graph_set_gradient_stop(int handle, unsigned int nodeHash, int index, double pos) {
+  Circuit* g = get(handle);
+  if (!g) return 0;
+  const int idx = find_node(*g, nodeHash);
+  if (idx < 0) return 0;
+  Node& node = g->nodes[idx];
+  if (node.typeId != kTypeGradient || index < 0 || index >= kMaxGradSnapStops) return 0;
+  if (!(pos == pos)) pos = 0.0;
+  node.gradStops[index] = (float)(pos < 0.0 ? 0.0 : pos > 1.0 ? 1.0 : pos);
+  return 1;
+}
+
+extern "C" int soemdsp_graph_set_gradient_stop_count(int handle, unsigned int nodeHash, int count) {
+  Circuit* g = get(handle);
+  if (!g) return 0;
+  const int idx = find_node(*g, nodeHash);
+  if (idx < 0) return 0;
+  Node& node = g->nodes[idx];
+  if (node.typeId != kTypeGradient) return 0;
+  const int n = count < 0 ? 0 : count > kMaxGradSnapStops ? kMaxGradSnapStops : count;
+  for (int i = 1; i < n; i++) {
+    const float v = node.gradStops[i];
+    int j = i - 1;
+    while (j >= 0 && node.gradStops[j] > v) { node.gradStops[j + 1] = node.gradStops[j]; j--; }
+    node.gradStops[j + 1] = v;
+  }
+  node.gradStopCount = n;
+  return 1;
+}
+
 // Knob lane of a Pitch Mutator. paramId is the target Control's param on every target node; targetHash is the first target (the module).
 // Idempotent: the host calls this on every param sync, and an unchanged lane keeps its targets and its running offset (no glitch).
 // valid=0 clears the lane and every target's offset. More targets (voice clones) follow with soemdsp_graph_mutator_lane_add_target.
@@ -21328,5 +22463,5 @@ extern "C" int soemdsp_graph_version() {
   // 170: EQ Filter ZDF ƒ input (resolve_osc_hz)
   // 171: ƒ on Ladder/303/Mode/Cookbook/IIR/Papoulis/ZDF filters + soemdsp_graph_node_effective_hz
   // 174: live add/remove/connect/disconnect keep compiled and other nodes' native handles
-  return 363; // 363: Comb Pluck / Mode Ping exciter Shape is Bump 0 / Noise 1 / Edge 2 (Triangle / Saw dropped; Comb Pluck default Bump). was 362: Comb Pluck / Mode Resonator exciter Shape 4 Edge (Rational-curve ramp + Soft drop) and Curve (saturate slot); soemdsp_comb_pluck_sample / soemdsp_mode_resonator_sample gained curve. was 361: Comb Pluck / Mode Resonator Seed (seed slot) + Noise Hit New / Same (lfoStyle slot) for the Noise exciter (soemdsp_comb_pluck_sample / soemdsp_mode_resonator_sample gained seed, noiseHit). was 360: Comb Resonator / Comb Pluck Low Cut (hpfFrequency slot; Comb Resonator: input highpass, Comb Pluck: zero-phase highpass on the exciter burst, both outside the loop) and a DC trap in the + polarity feedback loop (writes y - mean of the last loop period); the exciter renders each burst into a table (soemdsp_comb_pluck_sample / soemdsp_comb_resonator_sample gained lowCut). was 359: Comb Resonator is a strict effect (Trigger jack removed, no raw Trigger fold into Mono); Comb Pluck (266): strict rising-edge Trigger + built-in zero-DC exciter into the shared comb loop; Mode Resonator is a strict triggered generator (audio inputs removed, same exciter / Stack-Choke / velocity); pluck face taps __Elapsed / __Peak / __Vel / __Hits on Phase01 / Saw / Ramp / Square. was 358: Sturmian Grid Pitch Source + Pitch Range (Classic/Tile/Height/X, span in st). was 357: Sturmian Grid Semitone Offset transposes melody pitch and ƒ (MIDI note + integer st, then midi_to_hz). was 356: Sturmian Grid: waveform (alpha) is continuous so face values are not rounded to 0 (Kick tile-1 bits were muted). was 355: Dark Velvet Reverb Tail Random (center slot, 0 = smooth Darkness->Tail Darkness widths, 1 = previous per-tap randomness) and Density Skew is -1..+1. was 354: Sturmian Grid Rate is Hz, ƒ jack sets step rate, Adv still wins. was 353: Dark Velvet Reverb has no Tap Count (Density x Decay sets the taps; soemdsp_velvet_reverb_sample lost its tapCount argument). was 352: Dark Velvet Reverb (velvet_reverb v2) Darkness / Tail Darkness are continuous: fractional pulse widths (n whole samples + one at weight f); Decay is the tail length in seconds (RT60), taps span it and fall to -60 dB (no gated tails). was 351: Velvet Reverb split out of Velvet Noise (new type 265, the diffuser; Velvet Noise is the event generator with Shape and Sign, no pool memory). was 350: Ellipsoid AD: Attack, Attack / Decay Morph offsets, Free / Latch, speed as a rate, position out (__EnvPos). was 349: Hyperbolic Decay has an Attack stage (Attack, Attack Shape) and its speed is a rate (phase accumulators), so changing Decay mid-envelope no longer moves it; position out (__EnvPos). was 348: RMS Meter has one set of outs (RMS, dB, Env Inverted, Gate); stereo in is metered as the average of the channel powers; one native instance per node again. was 347: RMS Meter is the merged stereo meter (Left/Right, Hold, Threshold Gate, RMS Avg / dB Avg on a third instance); capacity counts 3 handles per RMS Meter / Sample&Hold, 2 per Random Walk. was 346: shared memory pool (soemdsp_memory_stat, soemdsp_memory_set_budget_mb, soemdsp_graph_type_uses_pool; Velvet Noise buffers come from it; overflow bit 256 = out of memory budget). was 345: soemdsp_graph_type_capacity (slots per module type) and more soemdsp_graph_limit values for the startup print. was 344: Amp<->dB (kTypeAmpDb) had the same type id (180) as Wavetable 2D, so an Amp<->dB node ran the wavetable code; it has its own id now (264). Pluck Envelope latches Amplitude with Update On Trigger (module v5). was 343: hard limits are never silent: add_node / connect / add_param_mod_edge / native instance pools record an overflow, compile returns -10 and the engine stops until rebuilt (soemdsp_graph_overflow, soemdsp_graph_limit); feedback loop capacity = node capacity (128), the block-rate fallback for oversized loops is gone. was 342: compile orders the graph as a DAG of loops (strongly connected components placed as one unit), so a node downstream of a feedback loop always runs after it instead of a block late when it was created first; compile_feedback_groups shares compute_sccs. was 341: soemdsp_graph_connect_live (add a cable to a running graph; tells the caller whether a re-sort is needed). was 340: disconnect_param_mod clears the destination's hasParamMods and rebuilds the mod lists (clears the removed edge's live mod) when a modulation is removed (used by the worklet's in-place modulation disconnect). was 339: control_frame steps only the node's chasing Controls (Node::chasing[]) instead of walking all slots. was 338: control_frame skips the per-sample Control walk on nodes with no chasing Control (Node::chaseCount, kept by smoother_add / smoother_clean / smoother_snap_all). was 337: ParamModEdge compiled into per-node ModEntry lists (no per-sample edge scan / hash lookup / full clear walk); removing every mod edge now clears the live modulation instead of leaving it stuck. was 336: merge of Velvet Noise (263) and Sturmian Grid (262). was 335: Velvet Noise Decay (timeNumerator, T60 s): Diffuser taps weighted by exp(-6.9 t / T60), level-normalised; 0 = flat as before. was 334: Velvet Noise Trigger + / Trigger - outs (kPortSaw / kPortRamp): one sample per Left impulse, split by sign, in both modes. was 333: Velvet Noise (263): real-time velvet noise generator + Dark Velvet Noise (DVN) O(1) boxcar FIR diffuser. was 332: MIDI CC: pitch bend is 0..1 (was -1..+1), and the 0-1 out is clamped to 0..1 after Bias and after Amp (0-127 out tops at 127). was 331: Host BPM T out (Tri): one sample on every division line of the beat grid; soemdsp_graph_set_host_playing (a stopped host holds the beat position). was 330: Rectifier (261): Full / Half + / Half - with a Soft knee. was 329: Rounding Error Sequencer (260) Loop Shift (laneBias[0]): Rotate moves by Loop Shift at every loop wrap; the shift so far on kPortPhase01 (__LoopShift) for the face. was 328: Vactrol Amp latched with the knobs on Retrigger (Latch). 327: Rounding Error Sequencer (260): Advance in, Velocity / Step outs. 326: BLIT Trigger (260): band-limited gate at a fixed 48 kHz internal rate. 325: Formant Voice (244): Trigger jack fires plosives; Glottal wave, Jitter / Shimmer (inHigh / outLow), Breath (inLow), Plosive / Fricative switches (timeNumerator / timeDenominator), Fric level (outHigh). was 324: BLIT Formant Mono / Left / Right inputs ADD to the internal osc (no longer replace it; Osc / Sub 0 = input only); PW (laneBias[3]), Sub Oct (bleed3), Sub Direct (bleed2), Noise Tone (lpfFrequency); noise bypasses Drive. was 323: BLIT Formant (244) drops the Vowel / Shift jacks (Ext M / Ext L / Ext R stereo kept); Shift knob -4..+7 oct with bands fading out at Nyquist / 20 Hz instead of clamping; internal source has stereo noise (shared saw into the L / R banks, each with its own noise; Mono = (L+R)/2). was 322: Formant Filter (type 244: internal BLIT saw at Frequency / ƒ / Reset, Sub, Noise, or Ext In when wired; 5 constant-peak SVF bandpasses on vowel paths, Body lowpass, Drive); DSF Formant (243) removed. was 321: DSF Formant published effective Hz (soemdsp_graph_node_effective_hz) while ƒ is wired, for its formant face. was 320: high-res MIDI ingest (soemdsp_graph_push_midi_hr: 0-1 CC/pressure, -1..+1 32-bit bend). 319: MIDI CC is 7-bit only (14-bit coarse/fine CC pairs and Fine CC# removed); Pitch Bend stays 14-bit. 317: Pitch Manager 0-1 input (increment bus): f = Low * (High / Low)^x (hpfFrequency / lpfFrequency Hz), pitch jack adds semitones on top; face taps __Unit (Phase01) / __InPitch (Saw). was 316: Vactrol Light display tap (clamped 0..1 on Square). was 315: Vactrol drops Model A/B (always former Model B). was 314: Vactrol Amp/Flt Curve independent; memory m on Ramp display tap. was 313: Amp Curve uses Step Graph shapes + Skew (replaces Lin/Exp). was 312: Vactrol drops Sens (Light is unipolar, no input gain). was 311: DSF Oscillator / Morphing Osc / Formant Reset trigger (gate_hit height; phase toward 0 so Out lands on the Phase knob). was 310: Vactrol drops Ping / Strike / Width (gate into Light). was 309: DSF Formant Body + Sweep paths (A O U / I E / A E / O E / Y U) + low-pitch widening + output trim. was 308: Vactrol Model B default, memory/span knobs, Ping + Tone. was 307: DSF Formant (243) four pitch-locked Moorer bands + vowel A-E-I-O-U morph. was 306: DSF Oscillator Partials (stages) Control no longer snaps (fractional partials reach the oscillator). was 305: shared project beat position (Circuit::projectBeats); Host BPM outs BPM / ƒ / pitch / Beat gate / Phase with a Numer/Denom + Normal/Dotted/Triplet division, 120 BPM when the project has no tempo. was 304: Pulse Train negative ƒ plays backwards (pulse_train v40 reverse); wired ƒ replaces Frequency at any value (0 pauses instead of falling back to the knob). was 303: Pulse Train at ƒ <= 0 pauses (Shape holds, no pulses) instead of outputting 0; Clock v8 Rate 0 pauses. was 302: ƒ replaces BPM on jacks: Transport ƒ in is the beat rate in Hz (BPM = ƒ x 60); Host BPM stays raw BPM. was 301: Flower Child Filter Rev3 uses the shared stereo route (Mono in -> Out runs the Mono core only; no more L+R average of independently dithered cores). was 300: Pulse Train Edge Fade (resonance slot, 0 Off / 1 On; pulse_train v38): the last pulse before the cutoff fades by where the edge sits between it and the next. was 299: Robin Leaky Envelope (238; Start / End Decay T60 + Transition glide); Pulse Train Count stages Control no longer snaps. was 298: Pulse Train Count is continuous (pulse_train v37, fading last pulse); __Count is the plain Count. was 297: Pulse Train Duty removed (timeNumerator unused); the schedule spans m cycles from Stretch alone (= old Duty 1; pulse_train v36). was 296: Pulse Train Stretch is -1..+1 (default 0): span multiplier m = 0 at -1 (all pulses at once), (1+s)^2 below 0, 1 at 0, Count^s above (one pulse at +1); old 1..8 patches convert on load (pulse_train v35). was 295: Pulse Train Antialiasing is 0 Quant (default) / 1 Rand / 2 Dither; Quant (was 3 None; patch loader maps 3 / 4 to 0) plays the old Off sample grid again (whole-sample Loop cycle, pulses on the first sample at or after their time); Free Frequency changes still keep the fractional cycle position (pulse_train v34). was 294: Pulse Train Antialiasing Random / Dither / None (1..3, default None; Off and PolyBLEP removed, load as None). Free mode keeps the cycle position as a 0..1 fraction on a live Frequency change (sub-sample remainder kept; no stall / restart while the frequency smooths; pulse_train v33). was 293: Pulse Train Antialiasing 3 None (fractional Loop wrap, no sample-quantized cycle) / 4 PolyBLEP (same + step BLEP on grain edges; pulse_train v32). was 292: Pulse Train Stretch (offsetMs) lengthens the schedule past 1/f; window stays Frequency. was 291: Pulse Train polarity − is a vertical invert (same times, amp flipped around start/end). was 290: Pulse Train Fwd-Rev walks peak start-middle-end; polarity inverts peak to trough. was 289: Pulse Train Spacing Expo/Harmonic/Rational (curve 0 = linear in every family). was 288: Output/Input host channels 3-8 (bus outAux). was 287: Fluv Noise (236) fluvNoise + Pump Curve (237). was 286: Fluv Noise (236) + Pump Curve (237). was 285: Pulse Train Fwd-Rev + polarity (attack / peak right; - is the opposite). was 284: Flower Child Filter Rev3 always runs L/R cores with independent dither. was 283: Flower Child Filter Rev3 dither is Filter Morph noise band (Start/Full/Amount). was 282: Flower Child Filter Rev3 ƒ (kPortF) replaces Frequency via resolve_osc_hz. was 281: Flower Child Filter Rev3 (235) Hz Frequency + Robin phasor dither. was 280: Pulse Train Fwd-Rev is a continuous 0..1 bias (0 Forward, 0.5 out-and-back, 1 Rev-Fwd). was 279: Filter Morph Osc Wave L / Wave R are two voices (R = L + 90 deg, own dither; Wave jack removed). was 278: Attenuverter / Range / Slew / Sabrina mix-size-recycle-LFO / Pump / Noise Gate / Lookahead sample-accurate while chasing. was 277: Noise Generator Mean/Deviation/Shape/Amplitude sample-accurate while chasing. was 276: Noise Gate (234) Open/Close hysteresis, Attack/Hold/Release/Range, stereo-linked peak + optional SC. was 275: Logic (233) AND/OR/XOR/NAND/NOR/XNOR/NOT + Thru, gate_on. was 274: Robin Sinusoid Reset trigger height (partial_reset_phase; robin_sinusoid v2). was 273: Robin Sinepulse __Elapsed on kPortPhase01 (seconds since newest hit, -1 idle) for the kick-body face playhead (robin_sinepulse v9 preview). was 272: Filter Morph Osc Knee Tri (waveform 3, was Triangle; index unchanged) + Reset trigger height (partial_reset_phase; filter_morph_oscillator v13). was 271: Pulse Train Shape TriSaw (was Tri) / Pulse Left / Center / Right / Rect Sine + Morph (mix slot, default 0.5; Morph 0.5 = old shapes bit-identical; pulse_train v22); Rect Sine = shared soemdsp_maths::rect_sine (math/rect_sine.h). was 270: Reset trigger height on Basic Shape + Sine Warp (in-module gate_hit_height + partial_reset_phase; Sine Warp keeps its reset BLEP). was 269: Reset trigger height (partial_reset_phase) on SinCos4 / SinCos, Softwave, Theremin, Hypersaw2 (master + vibrato phase, voices not reseeded), Robin Oscillator, Vibrato Generator, Wow & Flutter, Softpop Oscillator, Softpop 2: |h|=1 full reset as before, else soemdsp_*_partial_reset. was 268: Oscillator Reset is a trigger input with height h (-1..1): phase moves |h| of the way to the reset point (shortest wrapped path, h<0 the long way; |h|=1 hard reset incl. native state clear, h=0 none) via soemdsp::math::partial_reset_phase + gate_hit_height (trigger.h) on PolyBLEP / BLIT / RoundShape / Ellipsoid. was 267: Sample & Hold Trigger level = latched value, signed (Ext if wired else Left; Polarity + Amplitude; sample_hold v7). was 266: Pulse Train Pulse Mode 3 Reverse-Forward (Forward-Reverse rotated half a trip: return leg then out leg, amps End->Start->End; pulse_train v21). was 265: Pulse Train Loop Reverse amps run Amp End -> Amp Start (t=0 pulse no longer an Amp Start spike; pulse_train v20). was 264: f out (kPortSaw, Hz) on Electro Kick / Snare / Tom / Hat / Clap and Modal Snare (kick/tom/snare = body pitch incl. Bend; hat = main filter centre; clap = burst band-pass centre). was 263: Electro Snare Noise Q (resonance) + Click (level) on every algorithm: 808 / 909 / FM get a Q bell (q/2-1)*constPeakBP on their noise and Click (909 scales its click by c/0.4; 808 / FM add the Simmons click above 0.4); defaults bit-identical (electro_snare v7). was 262: Pulse Explosion stereo XY fireworks (Left=X Right=Y Out=(L+R)/2; spread around x0/y0; hold; gate_hit; pulse_explosion v5). was 261: Filter Morph Osc waveform Sine (index 7; filter_morph_oscillator v9). was 260: Trigger Divider (Trigger Counter) drops Threshold, gate_hit, LED count|division via __Count. was 259: Clock Divider Clock/Reset use gate_hit (trigger_divider v5); Clock in is white Trigger chrome. was 258: Filter Morph Osc Dither is a pitch-tracked noise band (2-pole HP at ƒ, 2-pole LP at 4ƒ) mixed Start→Full; locked PolyBLEP phasor (filter_morph_oscillator v8). was 257: Filter Morph Osc Dither Start / Full / Amount (hpfFrequency / lpfFrequency / mix; log-Hz ramp; filter_morph_oscillator v7). was 256: Filter Morph Osc Dither is HP-noise FM (sizzle toward Nyquist; filter_morph_oscillator v6). was 255: Pulse Train Frequency (timeDenominator, Hz) + Duty (timeNumerator, pulsing fraction) replace Time / End Delay; cycle = 1/ƒ; __Count = count + Pulse Mode/4, __Delay on isIdle. was 254: DSF Morphing Osc Spacing (stages, default 1) + Odd/Even (feedback, 0 all / 1 odd); dsf v22. Type 46 stays harmonic-only. was 253: Filter Morph Osc PolyBLEP jumps / PolyBLAMP corners before the filter + Dither Off/On (lfoStyle, default On; filter_morph_oscillator v5). was 252: Pulse Train ƒ scales the Count→End Delay cycle into 1/ƒ; Loop / Recalc Off / Shape Saw defaults (pulse_train v18). was 251: Pulse Train ƒ is period lock (1/ƒ wrap), Time is the grain window (pulse_train v17). was 250: Pulse Train End Delay bipolar (negative ends early; pulse_train v16). was 249: Pulse Train Pulse Mode Forward / Forward-Reverse / Reverse (lfoStyle; pulse_train v15). was 248: DSF Morphing Osc Morph/Symmetry/Width/Rotate/Slice (dsf v21); DSF Oscillator harmonic SineSaw kit, no Spacing/Odd-Even. was 247: Pulse Train Shape (Mono green) + Trigger (Right) + End (Left); pulse_train v14. was 246: Pulse Train Shape Trigger/Gate/Saw/Ramp/Tri/Sine (oversample slot) + AA Robin1/Robin2 (waveform 3/4); pulse_train v13. was 245: Pulse Train AA Off/Fixed/Dither/Robin (waveform 0..3): Dither = stack 0/+1 re-roll; Robin = Schmidt ±1 re-roll; End Delay in both; pulse_train v12. was 244: Pulse Train Dither is Robin ±1 (short/mid/long around round(t*sr)); End Delay / Loop wrap use the same land; Fixed unchanged stack 0/+1; pulse_train v11. was 243: Pulse Train Antialiasing Off / Fixed / Dither (waveform 0/1/2): Fixed = seed-locked stack 0/+1; Dither = same but epoch bumps on Trigger/Loop; pulse_train v10. was 242: Pulse Train Antialiasing is stack-gated + Seed-locked (waveform + seed slots, default Off / Seed 0): only pulses that would share a sample are 2-level rounded; isolated pulses stay exact; retrigger keeps offsets until Seed changes; pulse_train v9. was 241: Pulse Train Antialiasing Off/On (waveform slot, default Off): unbiased 2-level stochastic rounding of t_i*sr; pulse_train v8. was 240: Robin Sinepulse Voices is fade-stack depth (one live kick; robin_sinepulse v8). was 239: Pulse Train Dual (lfoStyle) + End Delay (timeNumerator); antialiasing/dither removed; Robin Sinepulse Voice Fade On/Off (lfoStyle, default On; Off = Fade Time 0 hard cut). pulse_train v7. was 238: Robin Sinepulse Voices (stages slot, 1..8, default 1) + Fade Time (offsetMs slot, ms, default 2; 0 = hard cut): a retrigger steals the oldest voice and fades it out instead of cutting it (robin_sinepulse v7). was 237: Pulse Train Dither (lfoStyle slot, default On): unbiased 2-level stochastic rounding of t_i*sr so dense trains don't stack on the sample grid; pulse_train v6. was 236: DSF Morphing Osc (type 232) keeps Spacing/Odd-Even; DSF Oscillator is harmonic-only; Square↔Saw blend label; dsf v20. was 235: DSF Oscillator Spacing back to a pitch-tracking ratio (partial k at f*(1+(k-1)*Spacing)); dsf v19. was 234: DSF Oscillator Spacing frequency-compensated (ratio at 440 Hz); dsf v18. was 233: DSF Oscillator saw-to-sine restored from SineSaw.cxx (original leak/amp/kernel, floor(n) with top-partial fade); dsf v17. was 232: DSF Oscillator Spacing (center slot, partial k at f*(1+(k-1)*Spacing), 1 harmonic) + Odd/Even (resonance slot, 0 all / 1 odd only); dsf v16. was 231: DSF Oscillator top partial fades with a continuous partial count (no click when the count steps; dsf v15). was 230: PolyBLEP Antialiasing (lfoStyle slot): 0 Off (naive waveforms, no BLEP/BLAMP) / 1 PolyBLEP (default, unchanged). was 229: Pulse Train Reset input removed (single Trigger input restarts the train / Loop cycle, abs-rise velocity; pulse_train v4). was 228: Pulse Train Recalculate On Trigger (mode slot, 1 On default = old latch / 0 Off live schedule) + params in effect on Saw/Ramp/Square/Tri/Sine/Trisaw/CenterSquare for the face. was 227: combined rebuild with Modal Snare Recalculate On Trigger latching Tune / Tone / Snappy (3f7831f1). was 226: Pulse Train Mode (timingMode slot): 0 One shot (default) / 1 Loop (free-run, cycle = Time or 1/f, u_i = i/N); no 12 s Time cap. was 225: Pulse Train ƒ input (kPortF): wired and > 0, End Time = 1/ƒ s (latched at trigger, 12 s cap); ƒ <= 0 uses End Time; __End on kPortRamp. was 224: Pulse Train (231) lands (Trigger/Reset, gaps t_i = End*E_k(u_i), Out / End, __Elapsed; was reserved as 222). was 223: Clock gate compared in fractional phase (clock v7): Start 0 / End 1 never drops low at fractional periods (222 reserved: Pulse Train). was 221: Pulse Explosion Timing removed (Random only; timingMode slot unused). was 220: Pulse Explosion __Elapsed on kPortPhase01 (seconds since trigger, -1 idle) for the face playhead. was 219: Modal Snare Recalculate On Trigger also latches Body / Noise. was 218: Pulse Explosion Timing (timingMode slot): 0 Random (default, unchanged) / 1 Exp / 2 Log / 3 Lin. was 217: Modal Snare Body / Noise (mix slot, -1 body only .. 0 unchanged .. +1 noise = wires + click only). was 216: Clock ƒ input (kPortF, absolute Hz) replaces Rate while wired; Clock Amplitude latched per pulse (Digital at gate rise, Analog at cycle start, T at tick). was 215: drum Ring2 resonator is a rotating phasor (Electro Kick / Snare / Tom, Modal Snare): a pitch change (Bend) no longer pumps energy, fast retriggers with Bend no longer run away; single hits keep their level. was 214: PolyBLEP Cycle (timingMode slot): 0 Free run (default, unchanged) / 1 Single trigger (one cycle per Reset hit, silent otherwise). was 213: Recalculate On Trigger (timingMode slot, 0 Off default) on Electro Kick / Snare / Tom / Hat / Clap, Modal Snare, Robin Sinepulse: On latches the decay params on each hit. was 212: Resonant Compressor (230): Resonant Envelope Abs-rise detector, SC as gain; In L/R + Sidechain (Morph), outs Out L/R, Gain (Saw), Env (Square). was 211: Resonant Follower (229) split from Resonant Envelope Follow (In on Morph bus; Follow Source diffusionAmount, Follow Detect lfoVariation); Resonant Envelope Follow jack / switches removed (Trigger path bit-identical). was 210: Ping Pong Delay HPF / LPF Shelf (center / shape slots, 0..100 %, 100 = full filter). was 209: Resonant Envelope Hold (lfoAmplitude slot; 0 Input above 0 / 1 Follows detect: Shared/Rise/Abs rise hold only while their detect is true). was 208: Clock Pulse Start (center) / Pulse End (shape) replace duty; clock __Phase on kPortPhase01. was 207: Electro Snare Simmons Noise Q (resonance, 0.5..4, default 2) + Simmons Click (level, default 0.4); defaults bit-identical. was 206: Modal Snare (228) split from Electro Snare Modal, + Noise Freq (lpfFrequency) / Noise Q (resonance) / Click (level) / Click Decay ms (offsetMs) / Noise Tilt (saturate); Electro Snare Modal option removed (id 3 plays as 808). was 205: Ping Pong Delay Amplitude unclamped (was hidden clamp 0..2 in DSP). was 204: Ping Pong Delay separate HPF Poles (stages slot) and LPF Poles (waveform slot), 1..4 each. was 203: Resonant Envelope experiment switches (Trigger Detect 0..5 local, Velocity diffusionSize, Follow Source diffusionAmount, Follow Detect lfoVariation). was 202: Ping Pong Delay feedback filter Poles 1..4 (stages slot; 1 = original one-pole, 2..4 cascaded TPT). was 201: 201: EXPERIMENT gate_hit = every absolute positive change (|x| rises; velocity = |x[n]|-|x[n-1]|). was 200: RMS Meter stereo: L (id In) + R inputs, R outs (RMS R Right, dB R Square, Env Inverted R Tri), nativeHandleR meters R when wired. was 199: RMS Meter (227): one-pole mean square; RMS / dB (-120 floor) / Env Inverted. was 198: Resonant Envelope Mode (Envelope / Filter, waveform slot) + Trigger detect (Cross 0 / Saw reset, lfoStyle slot). was 197: Amp <-> dB reads |amp| in Amp->dB mode (bipolar audio no longer floors to -120). was 196: Resonant Envelope SC out (kPortSaw, clamp(1 - Out/Amplitude, 0, 1)). was 195: gate_hit / gate_on back to the original law (hit = first sample > 0 after <= 0; on = x > 0); Resonant Envelope Follow = rising-sample step latch. was 194: Resonant Envelope Follow input (Morph live bus, |x| is the SVF target). was 193: DSF Oscillator face playhead (__Phase on kPortPhase01). was 192: Resonant Envelope Frequency knob (unwired f uses it for Tracking). was 191: Electro Clap (226). was 190: Mode Resonator / Random Clock / Turing Machine / Degree Turing back to their original mono outs (stereo R removed). was 189: fBm back to its 3 outs Out X / Out Y / Out Z (stereo R axes removed). was 188: Electro Hat (223) / Electro Tom (224) / Electro Kick (225). was 187: stereo L/R outs: Bradley 2A, fBm (X/Y/Z R on Tri/Sine/Trisaw), Mode Resonator (R quadrature), Random Clock / Turing Machine / Degree Turing (R Seed lane), Softpop 2 R Pitch Mod. was 186: Electro Snare stereo (Snare L -> Left, Snare R -> Right, Env -> Mono). was 185: Electro Snare (type 222). was 184: Robin Sinepulse 0–1 jack is log sweep position (L = max(Low, 20 Hz)). was 183: Flower Child ƒ input removed (Cutoff knob only again). was 182: SinCos / SinCos4 Polarity (center 0 Bipolar / 1 Unipolar). was 181: Flower Child ƒ in (resonance-pitch Hz replaces Cutoff). was 180: Robin Sinepulse 0–1 jack is sweep position (High=1, Low=0). was 179: Resonant Envelope (221) was // 334: Sturmian Grid (262): no hard-coded limits in the DSP (steps >= 1 only, no alpha/beta/rate clamps, one step per sample max), own Adv latch. was 333: Sturmian Grid (262): native sample-accurate 2D Sturmian sequence source with four trigger lanes and held pentatonic pitch. was 332: MIDI CC: pitch bend is 0..1 (was -1..+1), and the 0-1 out is clamped to 0..1 after Bias and after Amp (0-127 out tops at 127). was 331: Host BPM T out (Tri): one sample on every division line of the beat grid; soemdsp_graph_set_host_playing (a stopped host holds the beat position). was 330: Rectifier (261): Full / Half + / Half - with a Soft knee. was 329: Rounding Error Sequencer (260) Loop Shift (laneBias[0]): Rotate moves by Loop Shift at every loop wrap; the shift so far on kPortPhase01 (__LoopShift) for the face. was 328: Vactrol Amp latched with the knobs on Retrigger (Latch). 327: Rounding Error Sequencer (260): Advance in, Velocity / Step outs. 326: BLIT Trigger (260): band-limited gate at a fixed 48 kHz internal rate. 325: Formant Voice (244): Trigger jack fires plosives; Glottal wave, Jitter / Shimmer (inHigh / outLow), Breath (inLow), Plosive / Fricative switches (timeNumerator / timeDenominator), Fric level (outHigh). was 324: BLIT Formant Mono / Left / Right inputs ADD to the internal osc (no longer replace it; Osc / Sub 0 = input only); PW (laneBias[3]), Sub Oct (bleed3), Sub Direct (bleed2), Noise Tone (lpfFrequency); noise bypasses Drive. was 323: BLIT Formant (244) drops the Vowel / Shift jacks (Ext M / Ext L / Ext R stereo kept); Shift knob -4..+7 oct with bands fading out at Nyquist / 20 Hz instead of clamping; internal source has stereo noise (shared saw into the L / R banks, each with its own noise; Mono = (L+R)/2). was 322: Formant Filter (type 244: internal BLIT saw at Frequency / ƒ / Reset, Sub, Noise, or Ext In when wired; 5 constant-peak SVF bandpasses on vowel paths, Body lowpass, Drive); DSF Formant (243) removed. was 321: DSF Formant published effective Hz (soemdsp_graph_node_effective_hz) while ƒ is wired, for its formant face. was 320: high-res MIDI ingest (soemdsp_graph_push_midi_hr: 0-1 CC/pressure, -1..+1 32-bit bend). 319: MIDI CC is 7-bit only (14-bit coarse/fine CC pairs and Fine CC# removed); Pitch Bend stays 14-bit. 317: Pitch Manager 0-1 input (increment bus): f = Low * (High / Low)^x (hpfFrequency / lpfFrequency Hz), pitch jack adds semitones on top; face taps __Unit (Phase01) / __InPitch (Saw). was 316: Vactrol Light display tap (clamped 0..1 on Square). was 315: Vactrol drops Model A/B (always former Model B). was 314: Vactrol Amp/Flt Curve independent; memory m on Ramp display tap. was 313: Amp Curve uses Step Graph shapes + Skew (replaces Lin/Exp). was 312: Vactrol drops Sens (Light is unipolar, no input gain). was 311: DSF Oscillator / Morphing Osc / Formant Reset trigger (gate_hit height; phase toward 0 so Out lands on the Phase knob). was 310: Vactrol drops Ping / Strike / Width (gate into Light). was 309: DSF Formant Body + Sweep paths (A O U / I E / A E / O E / Y U) + low-pitch widening + output trim. was 308: Vactrol Model B default, memory/span knobs, Ping + Tone. was 307: DSF Formant (243) four pitch-locked Moorer bands + vowel A-E-I-O-U morph. was 306: DSF Oscillator Partials (stages) Control no longer snaps (fractional partials reach the oscillator). was 305: shared project beat position (Circuit::projectBeats); Host BPM outs BPM / ƒ / pitch / Beat gate / Phase with a Numer/Denom + Normal/Dotted/Triplet division, 120 BPM when the project has no tempo. was 304: Pulse Train negative ƒ plays backwards (pulse_train v40 reverse); wired ƒ replaces Frequency at any value (0 pauses instead of falling back to the knob). was 303: Pulse Train at ƒ <= 0 pauses (Shape holds, no pulses) instead of outputting 0; Clock v8 Rate 0 pauses. was 302: ƒ replaces BPM on jacks: Transport ƒ in is the beat rate in Hz (BPM = ƒ x 60); Host BPM stays raw BPM. was 301: Flower Child Filter Rev3 uses the shared stereo route (Mono in -> Out runs the Mono core only; no more L+R average of independently dithered cores). was 300: Pulse Train Edge Fade (resonance slot, 0 Off / 1 On; pulse_train v38): the last pulse before the cutoff fades by where the edge sits between it and the next. was 299: Robin Leaky Envelope (238; Start / End Decay T60 + Transition glide); Pulse Train Count stages Control no longer snaps. was 298: Pulse Train Count is continuous (pulse_train v37, fading last pulse); __Count is the plain Count. was 297: Pulse Train Duty removed (timeNumerator unused); the schedule spans m cycles from Stretch alone (= old Duty 1; pulse_train v36). was 296: Pulse Train Stretch is -1..+1 (default 0): span multiplier m = 0 at -1 (all pulses at once), (1+s)^2 below 0, 1 at 0, Count^s above (one pulse at +1); old 1..8 patches convert on load (pulse_train v35). was 295: Pulse Train Antialiasing is 0 Quant (default) / 1 Rand / 2 Dither; Quant (was 3 None; patch loader maps 3 / 4 to 0) plays the old Off sample grid again (whole-sample Loop cycle, pulses on the first sample at or after their time); Free Frequency changes still keep the fractional cycle position (pulse_train v34). was 294: Pulse Train Antialiasing Random / Dither / None (1..3, default None; Off and PolyBLEP removed, load as None). Free mode keeps the cycle position as a 0..1 fraction on a live Frequency change (sub-sample remainder kept; no stall / restart while the frequency smooths; pulse_train v33). was 293: Pulse Train Antialiasing 3 None (fractional Loop wrap, no sample-quantized cycle) / 4 PolyBLEP (same + step BLEP on grain edges; pulse_train v32). was 292: Pulse Train Stretch (offsetMs) lengthens the schedule past 1/f; window stays Frequency. was 291: Pulse Train polarity − is a vertical invert (same times, amp flipped around start/end). was 290: Pulse Train Fwd-Rev walks peak start-middle-end; polarity inverts peak to trough. was 289: Pulse Train Spacing Expo/Harmonic/Rational (curve 0 = linear in every family). was 288: Output/Input host channels 3-8 (bus outAux). was 287: Fluv Noise (236) fluvNoise + Pump Curve (237). was 286: Fluv Noise (236) + Pump Curve (237). was 285: Pulse Train Fwd-Rev + polarity (attack / peak right; - is the opposite). was 284: Flower Child Filter Rev3 always runs L/R cores with independent dither. was 283: Flower Child Filter Rev3 dither is Filter Morph noise band (Start/Full/Amount). was 282: Flower Child Filter Rev3 ƒ (kPortF) replaces Frequency via resolve_osc_hz. was 281: Flower Child Filter Rev3 (235) Hz Frequency + Robin phasor dither. was 280: Pulse Train Fwd-Rev is a continuous 0..1 bias (0 Forward, 0.5 out-and-back, 1 Rev-Fwd). was 279: Filter Morph Osc Wave L / Wave R are two voices (R = L + 90 deg, own dither; Wave jack removed). was 278: Attenuverter / Range / Slew / Sabrina mix-size-recycle-LFO / Pump / Noise Gate / Lookahead sample-accurate while chasing. was 277: Noise Generator Mean/Deviation/Shape/Amplitude sample-accurate while chasing. was 276: Noise Gate (234) Open/Close hysteresis, Attack/Hold/Release/Range, stereo-linked peak + optional SC. was 275: Logic (233) AND/OR/XOR/NAND/NOR/XNOR/NOT + Thru, gate_on. was 274: Robin Sinusoid Reset trigger height (partial_reset_phase; robin_sinusoid v2). was 273: Robin Sinepulse __Elapsed on kPortPhase01 (seconds since newest hit, -1 idle) for the kick-body face playhead (robin_sinepulse v9 preview). was 272: Filter Morph Osc Knee Tri (waveform 3, was Triangle; index unchanged) + Reset trigger height (partial_reset_phase; filter_morph_oscillator v13). was 271: Pulse Train Shape TriSaw (was Tri) / Pulse Left / Center / Right / Rect Sine + Morph (mix slot, default 0.5; Morph 0.5 = old shapes bit-identical; pulse_train v22); Rect Sine = shared soemdsp_maths::rect_sine (math/rect_sine.h). was 270: Reset trigger height on Basic Shape + Sine Warp (in-module gate_hit_height + partial_reset_phase; Sine Warp keeps its reset BLEP). was 269: Reset trigger height (partial_reset_phase) on SinCos4 / SinCos, Softwave, Theremin, Hypersaw2 (master + vibrato phase, voices not reseeded), Robin Oscillator, Vibrato Generator, Wow & Flutter, Softpop Oscillator, Softpop 2: |h|=1 full reset as before, else soemdsp_*_partial_reset. was 268: Oscillator Reset is a trigger input with height h (-1..1): phase moves |h| of the way to the reset point (shortest wrapped path, h<0 the long way; |h|=1 hard reset incl. native state clear, h=0 none) via soemdsp::math::partial_reset_phase + gate_hit_height (trigger.h) on PolyBLEP / BLIT / RoundShape / Ellipsoid. was 267: Sample & Hold Trigger level = latched value, signed (Ext if wired else Left; Polarity + Amplitude; sample_hold v7). was 266: Pulse Train Pulse Mode 3 Reverse-Forward (Forward-Reverse rotated half a trip: return leg then out leg, amps End->Start->End; pulse_train v21). was 265: Pulse Train Loop Reverse amps run Amp End -> Amp Start (t=0 pulse no longer an Amp Start spike; pulse_train v20). was 264: f out (kPortSaw, Hz) on Electro Kick / Snare / Tom / Hat / Clap and Modal Snare (kick/tom/snare = body pitch incl. Bend; hat = main filter centre; clap = burst band-pass centre). was 263: Electro Snare Noise Q (resonance) + Click (level) on every algorithm: 808 / 909 / FM get a Q bell (q/2-1)*constPeakBP on their noise and Click (909 scales its click by c/0.4; 808 / FM add the Simmons click above 0.4); defaults bit-identical (electro_snare v7). was 262: Pulse Explosion stereo XY fireworks (Left=X Right=Y Out=(L+R)/2; spread around x0/y0; hold; gate_hit; pulse_explosion v5). was 261: Filter Morph Osc waveform Sine (index 7; filter_morph_oscillator v9). was 260: Trigger Divider (Trigger Counter) drops Threshold, gate_hit, LED count|division via __Count. was 259: Clock Divider Clock/Reset use gate_hit (trigger_divider v5); Clock in is white Trigger chrome. was 258: Filter Morph Osc Dither is a pitch-tracked noise band (2-pole HP at ƒ, 2-pole LP at 4ƒ) mixed Start→Full; locked PolyBLEP phasor (filter_morph_oscillator v8). was 257: Filter Morph Osc Dither Start / Full / Amount (hpfFrequency / lpfFrequency / mix; log-Hz ramp; filter_morph_oscillator v7). was 256: Filter Morph Osc Dither is HP-noise FM (sizzle toward Nyquist; filter_morph_oscillator v6). was 255: Pulse Train Frequency (timeDenominator, Hz) + Duty (timeNumerator, pulsing fraction) replace Time / End Delay; cycle = 1/ƒ; __Count = count + Pulse Mode/4, __Delay on isIdle. was 254: DSF Morphing Osc Spacing (stages, default 1) + Odd/Even (feedback, 0 all / 1 odd); dsf v22. Type 46 stays harmonic-only. was 253: Filter Morph Osc PolyBLEP jumps / PolyBLAMP corners before the filter + Dither Off/On (lfoStyle, default On; filter_morph_oscillator v5). was 252: Pulse Train ƒ scales the Count→End Delay cycle into 1/ƒ; Loop / Recalc Off / Shape Saw defaults (pulse_train v18). was 251: Pulse Train ƒ is period lock (1/ƒ wrap), Time is the grain window (pulse_train v17). was 250: Pulse Train End Delay bipolar (negative ends early; pulse_train v16). was 249: Pulse Train Pulse Mode Forward / Forward-Reverse / Reverse (lfoStyle; pulse_train v15). was 248: DSF Morphing Osc Morph/Symmetry/Width/Rotate/Slice (dsf v21); DSF Oscillator harmonic SineSaw kit, no Spacing/Odd-Even. was 247: Pulse Train Shape (Mono green) + Trigger (Right) + End (Left); pulse_train v14. was 246: Pulse Train Shape Trigger/Gate/Saw/Ramp/Tri/Sine (oversample slot) + AA Robin1/Robin2 (waveform 3/4); pulse_train v13. was 245: Pulse Train AA Off/Fixed/Dither/Robin (waveform 0..3): Dither = stack 0/+1 re-roll; Robin = Schmidt ±1 re-roll; End Delay in both; pulse_train v12. was 244: Pulse Train Dither is Robin ±1 (short/mid/long around round(t*sr)); End Delay / Loop wrap use the same land; Fixed unchanged stack 0/+1; pulse_train v11. was 243: Pulse Train Antialiasing Off / Fixed / Dither (waveform 0/1/2): Fixed = seed-locked stack 0/+1; Dither = same but epoch bumps on Trigger/Loop; pulse_train v10. was 242: Pulse Train Antialiasing is stack-gated + Seed-locked (waveform + seed slots, default Off / Seed 0): only pulses that would share a sample are 2-level rounded; isolated pulses stay exact; retrigger keeps offsets until Seed changes; pulse_train v9. was 241: Pulse Train Antialiasing Off/On (waveform slot, default Off): unbiased 2-level stochastic rounding of t_i*sr; pulse_train v8. was 240: Robin Sinepulse Voices is fade-stack depth (one live kick; robin_sinepulse v8). was 239: Pulse Train Dual (lfoStyle) + End Delay (timeNumerator); antialiasing/dither removed; Robin Sinepulse Voice Fade On/Off (lfoStyle, default On; Off = Fade Time 0 hard cut). pulse_train v7. was 238: Robin Sinepulse Voices (stages slot, 1..8, default 1) + Fade Time (offsetMs slot, ms, default 2; 0 = hard cut): a retrigger steals the oldest voice and fades it out instead of cutting it (robin_sinepulse v7). was 237: Pulse Train Dither (lfoStyle slot, default On): unbiased 2-level stochastic rounding of t_i*sr so dense trains don't stack on the sample grid; pulse_train v6. was 236: DSF Morphing Osc (type 232) keeps Spacing/Odd-Even; DSF Oscillator is harmonic-only; Square↔Saw blend label; dsf v20. was 235: DSF Oscillator Spacing back to a pitch-tracking ratio (partial k at f*(1+(k-1)*Spacing)); dsf v19. was 234: DSF Oscillator Spacing frequency-compensated (ratio at 440 Hz); dsf v18. was 233: DSF Oscillator saw-to-sine restored from SineSaw.cxx (original leak/amp/kernel, floor(n) with top-partial fade); dsf v17. was 232: DSF Oscillator Spacing (center slot, partial k at f*(1+(k-1)*Spacing), 1 harmonic) + Odd/Even (resonance slot, 0 all / 1 odd only); dsf v16. was 231: DSF Oscillator top partial fades with a continuous partial count (no click when the count steps; dsf v15). was 230: PolyBLEP Antialiasing (lfoStyle slot): 0 Off (naive waveforms, no BLEP/BLAMP) / 1 PolyBLEP (default, unchanged). was 229: Pulse Train Reset input removed (single Trigger input restarts the train / Loop cycle, abs-rise velocity; pulse_train v4). was 228: Pulse Train Recalculate On Trigger (mode slot, 1 On default = old latch / 0 Off live schedule) + params in effect on Saw/Ramp/Square/Tri/Sine/Trisaw/CenterSquare for the face. was 227: combined rebuild with Modal Snare Recalculate On Trigger latching Tune / Tone / Snappy (3f7831f1). was 226: Pulse Train Mode (timingMode slot): 0 One shot (default) / 1 Loop (free-run, cycle = Time or 1/f, u_i = i/N); no 12 s Time cap. was 225: Pulse Train ƒ input (kPortF): wired and > 0, End Time = 1/ƒ s (latched at trigger, 12 s cap); ƒ <= 0 uses End Time; __End on kPortRamp. was 224: Pulse Train (231) lands (Trigger/Reset, gaps t_i = End*E_k(u_i), Out / End, __Elapsed; was reserved as 222). was 223: Clock gate compared in fractional phase (clock v7): Start 0 / End 1 never drops low at fractional periods (222 reserved: Pulse Train). was 221: Pulse Explosion Timing removed (Random only; timingMode slot unused). was 220: Pulse Explosion __Elapsed on kPortPhase01 (seconds since trigger, -1 idle) for the face playhead. was 219: Modal Snare Recalculate On Trigger also latches Body / Noise. was 218: Pulse Explosion Timing (timingMode slot): 0 Random (default, unchanged) / 1 Exp / 2 Log / 3 Lin. was 217: Modal Snare Body / Noise (mix slot, -1 body only .. 0 unchanged .. +1 noise = wires + click only). was 216: Clock ƒ input (kPortF, absolute Hz) replaces Rate while wired; Clock Amplitude latched per pulse (Digital at gate rise, Analog at cycle start, T at tick). was 215: drum Ring2 resonator is a rotating phasor (Electro Kick / Snare / Tom, Modal Snare): a pitch change (Bend) no longer pumps energy, fast retriggers with Bend no longer run away; single hits keep their level. was 214: PolyBLEP Cycle (timingMode slot): 0 Free run (default, unchanged) / 1 Single trigger (one cycle per Reset hit, silent otherwise). was 213: Recalculate On Trigger (timingMode slot, 0 Off default) on Electro Kick / Snare / Tom / Hat / Clap, Modal Snare, Robin Sinepulse: On latches the decay params on each hit. was 212: Resonant Compressor (230): Resonant Envelope Abs-rise detector, SC as gain; In L/R + Sidechain (Morph), outs Out L/R, Gain (Saw), Env (Square). was 211: Resonant Follower (229) split from Resonant Envelope Follow (In on Morph bus; Follow Source diffusionAmount, Follow Detect lfoVariation); Resonant Envelope Follow jack / switches removed (Trigger path bit-identical). was 210: Ping Pong Delay HPF / LPF Shelf (center / shape slots, 0..100 %, 100 = full filter). was 209: Resonant Envelope Hold (lfoAmplitude slot; 0 Input above 0 / 1 Follows detect: Shared/Rise/Abs rise hold only while their detect is true). was 208: Clock Pulse Start (center) / Pulse End (shape) replace duty; clock __Phase on kPortPhase01. was 207: Electro Snare Simmons Noise Q (resonance, 0.5..4, default 2) + Simmons Click (level, default 0.4); defaults bit-identical. was 206: Modal Snare (228) split from Electro Snare Modal, + Noise Freq (lpfFrequency) / Noise Q (resonance) / Click (level) / Click Decay ms (offsetMs) / Noise Tilt (saturate); Electro Snare Modal option removed (id 3 plays as 808). was 205: Ping Pong Delay Amplitude unclamped (was hidden clamp 0..2 in DSP). was 204: Ping Pong Delay separate HPF Poles (stages slot) and LPF Poles (waveform slot), 1..4 each. was 203: Resonant Envelope experiment switches (Trigger Detect 0..5 local, Velocity diffusionSize, Follow Source diffusionAmount, Follow Detect lfoVariation). was 202: Ping Pong Delay feedback filter Poles 1..4 (stages slot; 1 = original one-pole, 2..4 cascaded TPT). was 201: 201: EXPERIMENT gate_hit = every absolute positive change (|x| rises; velocity = |x[n]|-|x[n-1]|). was 200: RMS Meter stereo: L (id In) + R inputs, R outs (RMS R Right, dB R Square, Env Inverted R Tri), nativeHandleR meters R when wired. was 199: RMS Meter (227): one-pole mean square; RMS / dB (-120 floor) / Env Inverted. was 198: Resonant Envelope Mode (Envelope / Filter, waveform slot) + Trigger detect (Cross 0 / Saw reset, lfoStyle slot). was 197: Amp <-> dB reads |amp| in Amp->dB mode (bipolar audio no longer floors to -120). was 196: Resonant Envelope SC out (kPortSaw, clamp(1 - Out/Amplitude, 0, 1)). was 195: gate_hit / gate_on back to the original law (hit = first sample > 0 after <= 0; on = x > 0); Resonant Envelope Follow = rising-sample step latch. was 194: Resonant Envelope Follow input (Morph live bus, |x| is the SVF target). was 193: DSF Oscillator face playhead (__Phase on kPortPhase01). was 192: Resonant Envelope Frequency knob (unwired f uses it for Tracking). was 191: Electro Clap (226). was 190: Mode Resonator / Random Clock / Turing Machine / Degree Turing back to their original mono outs (stereo R removed). was 189: fBm back to its 3 outs Out X / Out Y / Out Z (stereo R axes removed). was 188: Electro Hat (223) / Electro Tom (224) / Electro Kick (225). was 187: stereo L/R outs: Bradley 2A, fBm (X/Y/Z R on Tri/Sine/Trisaw), Mode Resonator (R quadrature), Random Clock / Turing Machine / Degree Turing (R Seed lane), Softpop 2 R Pitch Mod. was 186: Electro Snare stereo (Snare L -> Left, Snare R -> Right, Env -> Mono). was 185: Electro Snare (type 222). was 184: Robin Sinepulse 0–1 jack is log sweep position (L = max(Low, 20 Hz)). was 183: Flower Child ƒ input removed (Cutoff knob only again). was 182: SinCos / SinCos4 Polarity (center 0 Bipolar / 1 Unipolar). was 181: Flower Child ƒ in (resonance-pitch Hz replaces Cutoff). was 180: Robin Sinepulse 0–1 jack is sweep position (High=1, Low=0). was 179: Resonant Envelope (221)
+  return 373; // 373: spectral chains by matching settings (join rule, 2026-12-01): Spec L / Spec R (ports 25 / 26) removed; a cable from a spectral module's Out / Left / Right into the next spectral module's In / Left / Right (Cross-Synthesis: Synth L / Synth R) carries frames when the two modules' FFT Size and Overlap match (the next one joins the chain: no analysis, no added delay), else audio (a new chain); worked out on graph edits and FFT Size / Overlap edits (spec_chain_plan, Conn.specFrames); the frames carry the module's output level (Amplitude / Output Gain, SpecBus.gain, bus_apply_gain) so a frame cable sounds as its audio would. was 372: Spectral Freeze gets Overlap 4x / 8x (oversample slot, default 4), publishes Spec L / Spec R (the input's frames with the held spectrum blended in by the hold x Mix) and joins spectral cables (a member captures from the cable's frames; Freeze / Recapture stay control inputs). was 371: Spectral Notcher gets FFT Size 512 .. 16384 (waveform slot, default 2048) and Overlap 4x / 8x (oversample slot, default 4), joins spectral cables (Spec L / Spec R, chain membership; Pitch stays audio); its latency follows the size. was 370: Spectral Cross-Synthesis joins spectral cables on its Synth side (Synth L / Synth R take the chain, Voice stays audio) and gets Overlap 4x / 8x (mode slot, default 4); a spectral cable is never mixed as audio into a live jack. was 369: Spectral Shift / Warp and Spectral Prism join spectral cables and get Overlap 4x / 8x (mode slot, default 4). was 368: Spectral Delay joins spectral cables (Spec L / Spec R, chain membership) and gets Overlap 4x / 8x (mode slot, default 4; 8x halves the longest delay). was 367: Spectral Cloud (Blur) and Warble join spectral cables (Spec L / Spec R, chain membership) and get Overlap 4x / 8x (mode slot, default 8). was 366: spectral cables (STFT plan Phase 3, implied chains): Spec L / Spec R outputs (ports 25 / 26) on Spectral Smear, Gate and Contrast carry frames (soemdsp::spectral::SpecBus); a module fed frames on its In / Left / Right is a chain member (no analysis of its own, the head's FFT Size / Overlap, one window of delay for the chain, PDC aligned); a spectral cable in a feedback loop is refused; Gate / Contrast FFT Size (stages slot) and Overlap (waveform slot). was 365: delay compensation (STFT plan Phase 2): per-cable lines at merge points and bypass lines on latent modules, soemdsp_graph_set_delay_compensation (default On), soemdsp_graph_delay_compensation, soemdsp_graph_latency_comp_failed; a bypassed latent module keeps its latency while On. was 364: latency readout (STFT plan Phase 1, report only): soemdsp_graph_latency_serial / _latency_samples / _latency_loop_cables, soemdsp_graph_node_latency / _arrival / _skew; no audio change. was 363: Comb Pluck / Mode Ping exciter Shape is Bump 0 / Noise 1 / Edge 2 (Triangle / Saw dropped; Comb Pluck default Bump). was 362: Comb Pluck / Mode Resonator exciter Shape 4 Edge (Rational-curve ramp + Soft drop) and Curve (saturate slot); soemdsp_comb_pluck_sample / soemdsp_mode_resonator_sample gained curve. was 361: Comb Pluck / Mode Resonator Seed (seed slot) + Noise Hit New / Same (lfoStyle slot) for the Noise exciter (soemdsp_comb_pluck_sample / soemdsp_mode_resonator_sample gained seed, noiseHit). was 360: Comb Resonator / Comb Pluck Low Cut (hpfFrequency slot; Comb Resonator: input highpass, Comb Pluck: zero-phase highpass on the exciter burst, both outside the loop) and a DC trap in the + polarity feedback loop (writes y - mean of the last loop period); the exciter renders each burst into a table (soemdsp_comb_pluck_sample / soemdsp_comb_resonator_sample gained lowCut). was 359: Comb Resonator is a strict effect (Trigger jack removed, no raw Trigger fold into Mono); Comb Pluck (266): strict rising-edge Trigger + built-in zero-DC exciter into the shared comb loop; Mode Resonator is a strict triggered generator (audio inputs removed, same exciter / Stack-Choke / velocity); pluck face taps __Elapsed / __Peak / __Vel / __Hits on Phase01 / Saw / Ramp / Square. was 358: Sturmian Grid Pitch Source + Pitch Range (Classic/Tile/Height/X, span in st). was 357: Sturmian Grid Semitone Offset transposes melody pitch and ƒ (MIDI note + integer st, then midi_to_hz). was 356: Sturmian Grid: waveform (alpha) is continuous so face values are not rounded to 0 (Kick tile-1 bits were muted). was 355: Dark Velvet Reverb Tail Random (center slot, 0 = smooth Darkness->Tail Darkness widths, 1 = previous per-tap randomness) and Density Skew is -1..+1. was 354: Sturmian Grid Rate is Hz, ƒ jack sets step rate, Adv still wins. was 353: Dark Velvet Reverb has no Tap Count (Density x Decay sets the taps; soemdsp_velvet_reverb_sample lost its tapCount argument). was 352: Dark Velvet Reverb (velvet_reverb v2) Darkness / Tail Darkness are continuous: fractional pulse widths (n whole samples + one at weight f); Decay is the tail length in seconds (RT60), taps span it and fall to -60 dB (no gated tails). was 351: Velvet Reverb split out of Velvet Noise (new type 265, the diffuser; Velvet Noise is the event generator with Shape and Sign, no pool memory). was 350: Ellipsoid AD: Attack, Attack / Decay Morph offsets, Free / Latch, speed as a rate, position out (__EnvPos). was 349: Hyperbolic Decay has an Attack stage (Attack, Attack Shape) and its speed is a rate (phase accumulators), so changing Decay mid-envelope no longer moves it; position out (__EnvPos). was 348: RMS Meter has one set of outs (RMS, dB, Env Inverted, Gate); stereo in is metered as the average of the channel powers; one native instance per node again. was 347: RMS Meter is the merged stereo meter (Left/Right, Hold, Threshold Gate, RMS Avg / dB Avg on a third instance); capacity counts 3 handles per RMS Meter / Sample&Hold, 2 per Random Walk. was 346: shared memory pool (soemdsp_memory_stat, soemdsp_memory_set_budget_mb, soemdsp_graph_type_uses_pool; Velvet Noise buffers come from it; overflow bit 256 = out of memory budget). was 345: soemdsp_graph_type_capacity (slots per module type) and more soemdsp_graph_limit values for the startup print. was 344: Amp<->dB (kTypeAmpDb) had the same type id (180) as Wavetable 2D, so an Amp<->dB node ran the wavetable code; it has its own id now (264). Pluck Envelope latches Amplitude with Update On Trigger (module v5). was 343: hard limits are never silent: add_node / connect / add_param_mod_edge / native instance pools record an overflow, compile returns -10 and the engine stops until rebuilt (soemdsp_graph_overflow, soemdsp_graph_limit); feedback loop capacity = node capacity (128), the block-rate fallback for oversized loops is gone. was 342: compile orders the graph as a DAG of loops (strongly connected components placed as one unit), so a node downstream of a feedback loop always runs after it instead of a block late when it was created first; compile_feedback_groups shares compute_sccs. was 341: soemdsp_graph_connect_live (add a cable to a running graph; tells the caller whether a re-sort is needed). was 340: disconnect_param_mod clears the destination's hasParamMods and rebuilds the mod lists (clears the removed edge's live mod) when a modulation is removed (used by the worklet's in-place modulation disconnect). was 339: control_frame steps only the node's chasing Controls (Node::chasing[]) instead of walking all slots. was 338: control_frame skips the per-sample Control walk on nodes with no chasing Control (Node::chaseCount, kept by smoother_add / smoother_clean / smoother_snap_all). was 337: ParamModEdge compiled into per-node ModEntry lists (no per-sample edge scan / hash lookup / full clear walk); removing every mod edge now clears the live modulation instead of leaving it stuck. was 336: merge of Velvet Noise (263) and Sturmian Grid (262). was 335: Velvet Noise Decay (timeNumerator, T60 s): Diffuser taps weighted by exp(-6.9 t / T60), level-normalised; 0 = flat as before. was 334: Velvet Noise Trigger + / Trigger - outs (kPortSaw / kPortRamp): one sample per Left impulse, split by sign, in both modes. was 333: Velvet Noise (263): real-time velvet noise generator + Dark Velvet Noise (DVN) O(1) boxcar FIR diffuser. was 332: MIDI CC: pitch bend is 0..1 (was -1..+1), and the 0-1 out is clamped to 0..1 after Bias and after Amp (0-127 out tops at 127). was 331: Host BPM T out (Tri): one sample on every division line of the beat grid; soemdsp_graph_set_host_playing (a stopped host holds the beat position). was 330: Rectifier (261): Full / Half + / Half - with a Soft knee. was 329: Rounding Error Sequencer (260) Loop Shift (laneBias[0]): Rotate moves by Loop Shift at every loop wrap; the shift so far on kPortPhase01 (__LoopShift) for the face. was 328: Vactrol Amp latched with the knobs on Retrigger (Latch). 327: Rounding Error Sequencer (260): Advance in, Velocity / Step outs. 326: BLIT Trigger (260): band-limited gate at a fixed 48 kHz internal rate. 325: Formant Voice (244): Trigger jack fires plosives; Glottal wave, Jitter / Shimmer (inHigh / outLow), Breath (inLow), Plosive / Fricative switches (timeNumerator / timeDenominator), Fric level (outHigh). was 324: BLIT Formant Mono / Left / Right inputs ADD to the internal osc (no longer replace it; Osc / Sub 0 = input only); PW (laneBias[3]), Sub Oct (bleed3), Sub Direct (bleed2), Noise Tone (lpfFrequency); noise bypasses Drive. was 323: BLIT Formant (244) drops the Vowel / Shift jacks (Ext M / Ext L / Ext R stereo kept); Shift knob -4..+7 oct with bands fading out at Nyquist / 20 Hz instead of clamping; internal source has stereo noise (shared saw into the L / R banks, each with its own noise; Mono = (L+R)/2). was 322: Formant Filter (type 244: internal BLIT saw at Frequency / ƒ / Reset, Sub, Noise, or Ext In when wired; 5 constant-peak SVF bandpasses on vowel paths, Body lowpass, Drive); DSF Formant (243) removed. was 321: DSF Formant published effective Hz (soemdsp_graph_node_effective_hz) while ƒ is wired, for its formant face. was 320: high-res MIDI ingest (soemdsp_graph_push_midi_hr: 0-1 CC/pressure, -1..+1 32-bit bend). 319: MIDI CC is 7-bit only (14-bit coarse/fine CC pairs and Fine CC# removed); Pitch Bend stays 14-bit. 317: Pitch Manager 0-1 input (increment bus): f = Low * (High / Low)^x (hpfFrequency / lpfFrequency Hz), pitch jack adds semitones on top; face taps __Unit (Phase01) / __InPitch (Saw). was 316: Vactrol Light display tap (clamped 0..1 on Square). was 315: Vactrol drops Model A/B (always former Model B). was 314: Vactrol Amp/Flt Curve independent; memory m on Ramp display tap. was 313: Amp Curve uses Step Graph shapes + Skew (replaces Lin/Exp). was 312: Vactrol drops Sens (Light is unipolar, no input gain). was 311: DSF Oscillator / Morphing Osc / Formant Reset trigger (gate_hit height; phase toward 0 so Out lands on the Phase knob). was 310: Vactrol drops Ping / Strike / Width (gate into Light). was 309: DSF Formant Body + Sweep paths (A O U / I E / A E / O E / Y U) + low-pitch widening + output trim. was 308: Vactrol Model B default, memory/span knobs, Ping + Tone. was 307: DSF Formant (243) four pitch-locked Moorer bands + vowel A-E-I-O-U morph. was 306: DSF Oscillator Partials (stages) Control no longer snaps (fractional partials reach the oscillator). was 305: shared project beat position (Circuit::projectBeats); Host BPM outs BPM / ƒ / pitch / Beat gate / Phase with a Numer/Denom + Normal/Dotted/Triplet division, 120 BPM when the project has no tempo. was 304: Pulse Train negative ƒ plays backwards (pulse_train v40 reverse); wired ƒ replaces Frequency at any value (0 pauses instead of falling back to the knob). was 303: Pulse Train at ƒ <= 0 pauses (Shape holds, no pulses) instead of outputting 0; Clock v8 Rate 0 pauses. was 302: ƒ replaces BPM on jacks: Transport ƒ in is the beat rate in Hz (BPM = ƒ x 60); Host BPM stays raw BPM. was 301: Flower Child Filter Rev3 uses the shared stereo route (Mono in -> Out runs the Mono core only; no more L+R average of independently dithered cores). was 300: Pulse Train Edge Fade (resonance slot, 0 Off / 1 On; pulse_train v38): the last pulse before the cutoff fades by where the edge sits between it and the next. was 299: Robin Leaky Envelope (238; Start / End Decay T60 + Transition glide); Pulse Train Count stages Control no longer snaps. was 298: Pulse Train Count is continuous (pulse_train v37, fading last pulse); __Count is the plain Count. was 297: Pulse Train Duty removed (timeNumerator unused); the schedule spans m cycles from Stretch alone (= old Duty 1; pulse_train v36). was 296: Pulse Train Stretch is -1..+1 (default 0): span multiplier m = 0 at -1 (all pulses at once), (1+s)^2 below 0, 1 at 0, Count^s above (one pulse at +1); old 1..8 patches convert on load (pulse_train v35). was 295: Pulse Train Antialiasing is 0 Quant (default) / 1 Rand / 2 Dither; Quant (was 3 None; patch loader maps 3 / 4 to 0) plays the old Off sample grid again (whole-sample Loop cycle, pulses on the first sample at or after their time); Free Frequency changes still keep the fractional cycle position (pulse_train v34). was 294: Pulse Train Antialiasing Random / Dither / None (1..3, default None; Off and PolyBLEP removed, load as None). Free mode keeps the cycle position as a 0..1 fraction on a live Frequency change (sub-sample remainder kept; no stall / restart while the frequency smooths; pulse_train v33). was 293: Pulse Train Antialiasing 3 None (fractional Loop wrap, no sample-quantized cycle) / 4 PolyBLEP (same + step BLEP on grain edges; pulse_train v32). was 292: Pulse Train Stretch (offsetMs) lengthens the schedule past 1/f; window stays Frequency. was 291: Pulse Train polarity − is a vertical invert (same times, amp flipped around start/end). was 290: Pulse Train Fwd-Rev walks peak start-middle-end; polarity inverts peak to trough. was 289: Pulse Train Spacing Expo/Harmonic/Rational (curve 0 = linear in every family). was 288: Output/Input host channels 3-8 (bus outAux). was 287: Fluv Noise (236) fluvNoise + Pump Curve (237). was 286: Fluv Noise (236) + Pump Curve (237). was 285: Pulse Train Fwd-Rev + polarity (attack / peak right; - is the opposite). was 284: Flower Child Filter Rev3 always runs L/R cores with independent dither. was 283: Flower Child Filter Rev3 dither is Filter Morph noise band (Start/Full/Amount). was 282: Flower Child Filter Rev3 ƒ (kPortF) replaces Frequency via resolve_osc_hz. was 281: Flower Child Filter Rev3 (235) Hz Frequency + Robin phasor dither. was 280: Pulse Train Fwd-Rev is a continuous 0..1 bias (0 Forward, 0.5 out-and-back, 1 Rev-Fwd). was 279: Filter Morph Osc Wave L / Wave R are two voices (R = L + 90 deg, own dither; Wave jack removed). was 278: Attenuverter / Range / Slew / Sabrina mix-size-recycle-LFO / Pump / Noise Gate / Lookahead sample-accurate while chasing. was 277: Noise Generator Mean/Deviation/Shape/Amplitude sample-accurate while chasing. was 276: Noise Gate (234) Open/Close hysteresis, Attack/Hold/Release/Range, stereo-linked peak + optional SC. was 275: Logic (233) AND/OR/XOR/NAND/NOR/XNOR/NOT + Thru, gate_on. was 274: Robin Sinusoid Reset trigger height (partial_reset_phase; robin_sinusoid v2). was 273: Robin Sinepulse __Elapsed on kPortPhase01 (seconds since newest hit, -1 idle) for the kick-body face playhead (robin_sinepulse v9 preview). was 272: Filter Morph Osc Knee Tri (waveform 3, was Triangle; index unchanged) + Reset trigger height (partial_reset_phase; filter_morph_oscillator v13). was 271: Pulse Train Shape TriSaw (was Tri) / Pulse Left / Center / Right / Rect Sine + Morph (mix slot, default 0.5; Morph 0.5 = old shapes bit-identical; pulse_train v22); Rect Sine = shared soemdsp_maths::rect_sine (math/rect_sine.h). was 270: Reset trigger height on Basic Shape + Sine Warp (in-module gate_hit_height + partial_reset_phase; Sine Warp keeps its reset BLEP). was 269: Reset trigger height (partial_reset_phase) on SinCos4 / SinCos, Softwave, Theremin, Hypersaw2 (master + vibrato phase, voices not reseeded), Robin Oscillator, Vibrato Generator, Wow & Flutter, Softpop Oscillator, Softpop 2: |h|=1 full reset as before, else soemdsp_*_partial_reset. was 268: Oscillator Reset is a trigger input with height h (-1..1): phase moves |h| of the way to the reset point (shortest wrapped path, h<0 the long way; |h|=1 hard reset incl. native state clear, h=0 none) via soemdsp::math::partial_reset_phase + gate_hit_height (trigger.h) on PolyBLEP / BLIT / RoundShape / Ellipsoid. was 267: Sample & Hold Trigger level = latched value, signed (Ext if wired else Left; Polarity + Amplitude; sample_hold v7). was 266: Pulse Train Pulse Mode 3 Reverse-Forward (Forward-Reverse rotated half a trip: return leg then out leg, amps End->Start->End; pulse_train v21). was 265: Pulse Train Loop Reverse amps run Amp End -> Amp Start (t=0 pulse no longer an Amp Start spike; pulse_train v20). was 264: f out (kPortSaw, Hz) on Electro Kick / Snare / Tom / Hat / Clap and Modal Snare (kick/tom/snare = body pitch incl. Bend; hat = main filter centre; clap = burst band-pass centre). was 263: Electro Snare Noise Q (resonance) + Click (level) on every algorithm: 808 / 909 / FM get a Q bell (q/2-1)*constPeakBP on their noise and Click (909 scales its click by c/0.4; 808 / FM add the Simmons click above 0.4); defaults bit-identical (electro_snare v7). was 262: Pulse Explosion stereo XY fireworks (Left=X Right=Y Out=(L+R)/2; spread around x0/y0; hold; gate_hit; pulse_explosion v5). was 261: Filter Morph Osc waveform Sine (index 7; filter_morph_oscillator v9). was 260: Trigger Divider (Trigger Counter) drops Threshold, gate_hit, LED count|division via __Count. was 259: Clock Divider Clock/Reset use gate_hit (trigger_divider v5); Clock in is white Trigger chrome. was 258: Filter Morph Osc Dither is a pitch-tracked noise band (2-pole HP at ƒ, 2-pole LP at 4ƒ) mixed Start→Full; locked PolyBLEP phasor (filter_morph_oscillator v8). was 257: Filter Morph Osc Dither Start / Full / Amount (hpfFrequency / lpfFrequency / mix; log-Hz ramp; filter_morph_oscillator v7). was 256: Filter Morph Osc Dither is HP-noise FM (sizzle toward Nyquist; filter_morph_oscillator v6). was 255: Pulse Train Frequency (timeDenominator, Hz) + Duty (timeNumerator, pulsing fraction) replace Time / End Delay; cycle = 1/ƒ; __Count = count + Pulse Mode/4, __Delay on isIdle. was 254: DSF Morphing Osc Spacing (stages, default 1) + Odd/Even (feedback, 0 all / 1 odd); dsf v22. Type 46 stays harmonic-only. was 253: Filter Morph Osc PolyBLEP jumps / PolyBLAMP corners before the filter + Dither Off/On (lfoStyle, default On; filter_morph_oscillator v5). was 252: Pulse Train ƒ scales the Count→End Delay cycle into 1/ƒ; Loop / Recalc Off / Shape Saw defaults (pulse_train v18). was 251: Pulse Train ƒ is period lock (1/ƒ wrap), Time is the grain window (pulse_train v17). was 250: Pulse Train End Delay bipolar (negative ends early; pulse_train v16). was 249: Pulse Train Pulse Mode Forward / Forward-Reverse / Reverse (lfoStyle; pulse_train v15). was 248: DSF Morphing Osc Morph/Symmetry/Width/Rotate/Slice (dsf v21); DSF Oscillator harmonic SineSaw kit, no Spacing/Odd-Even. was 247: Pulse Train Shape (Mono green) + Trigger (Right) + End (Left); pulse_train v14. was 246: Pulse Train Shape Trigger/Gate/Saw/Ramp/Tri/Sine (oversample slot) + AA Robin1/Robin2 (waveform 3/4); pulse_train v13. was 245: Pulse Train AA Off/Fixed/Dither/Robin (waveform 0..3): Dither = stack 0/+1 re-roll; Robin = Schmidt ±1 re-roll; End Delay in both; pulse_train v12. was 244: Pulse Train Dither is Robin ±1 (short/mid/long around round(t*sr)); End Delay / Loop wrap use the same land; Fixed unchanged stack 0/+1; pulse_train v11. was 243: Pulse Train Antialiasing Off / Fixed / Dither (waveform 0/1/2): Fixed = seed-locked stack 0/+1; Dither = same but epoch bumps on Trigger/Loop; pulse_train v10. was 242: Pulse Train Antialiasing is stack-gated + Seed-locked (waveform + seed slots, default Off / Seed 0): only pulses that would share a sample are 2-level rounded; isolated pulses stay exact; retrigger keeps offsets until Seed changes; pulse_train v9. was 241: Pulse Train Antialiasing Off/On (waveform slot, default Off): unbiased 2-level stochastic rounding of t_i*sr; pulse_train v8. was 240: Robin Sinepulse Voices is fade-stack depth (one live kick; robin_sinepulse v8). was 239: Pulse Train Dual (lfoStyle) + End Delay (timeNumerator); antialiasing/dither removed; Robin Sinepulse Voice Fade On/Off (lfoStyle, default On; Off = Fade Time 0 hard cut). pulse_train v7. was 238: Robin Sinepulse Voices (stages slot, 1..8, default 1) + Fade Time (offsetMs slot, ms, default 2; 0 = hard cut): a retrigger steals the oldest voice and fades it out instead of cutting it (robin_sinepulse v7). was 237: Pulse Train Dither (lfoStyle slot, default On): unbiased 2-level stochastic rounding of t_i*sr so dense trains don't stack on the sample grid; pulse_train v6. was 236: DSF Morphing Osc (type 232) keeps Spacing/Odd-Even; DSF Oscillator is harmonic-only; Square↔Saw blend label; dsf v20. was 235: DSF Oscillator Spacing back to a pitch-tracking ratio (partial k at f*(1+(k-1)*Spacing)); dsf v19. was 234: DSF Oscillator Spacing frequency-compensated (ratio at 440 Hz); dsf v18. was 233: DSF Oscillator saw-to-sine restored from SineSaw.cxx (original leak/amp/kernel, floor(n) with top-partial fade); dsf v17. was 232: DSF Oscillator Spacing (center slot, partial k at f*(1+(k-1)*Spacing), 1 harmonic) + Odd/Even (resonance slot, 0 all / 1 odd only); dsf v16. was 231: DSF Oscillator top partial fades with a continuous partial count (no click when the count steps; dsf v15). was 230: PolyBLEP Antialiasing (lfoStyle slot): 0 Off (naive waveforms, no BLEP/BLAMP) / 1 PolyBLEP (default, unchanged). was 229: Pulse Train Reset input removed (single Trigger input restarts the train / Loop cycle, abs-rise velocity; pulse_train v4). was 228: Pulse Train Recalculate On Trigger (mode slot, 1 On default = old latch / 0 Off live schedule) + params in effect on Saw/Ramp/Square/Tri/Sine/Trisaw/CenterSquare for the face. was 227: combined rebuild with Modal Snare Recalculate On Trigger latching Tune / Tone / Snappy (3f7831f1). was 226: Pulse Train Mode (timingMode slot): 0 One shot (default) / 1 Loop (free-run, cycle = Time or 1/f, u_i = i/N); no 12 s Time cap. was 225: Pulse Train ƒ input (kPortF): wired and > 0, End Time = 1/ƒ s (latched at trigger, 12 s cap); ƒ <= 0 uses End Time; __End on kPortRamp. was 224: Pulse Train (231) lands (Trigger/Reset, gaps t_i = End*E_k(u_i), Out / End, __Elapsed; was reserved as 222). was 223: Clock gate compared in fractional phase (clock v7): Start 0 / End 1 never drops low at fractional periods (222 reserved: Pulse Train). was 221: Pulse Explosion Timing removed (Random only; timingMode slot unused). was 220: Pulse Explosion __Elapsed on kPortPhase01 (seconds since trigger, -1 idle) for the face playhead. was 219: Modal Snare Recalculate On Trigger also latches Body / Noise. was 218: Pulse Explosion Timing (timingMode slot): 0 Random (default, unchanged) / 1 Exp / 2 Log / 3 Lin. was 217: Modal Snare Body / Noise (mix slot, -1 body only .. 0 unchanged .. +1 noise = wires + click only). was 216: Clock ƒ input (kPortF, absolute Hz) replaces Rate while wired; Clock Amplitude latched per pulse (Digital at gate rise, Analog at cycle start, T at tick). was 215: drum Ring2 resonator is a rotating phasor (Electro Kick / Snare / Tom, Modal Snare): a pitch change (Bend) no longer pumps energy, fast retriggers with Bend no longer run away; single hits keep their level. was 214: PolyBLEP Cycle (timingMode slot): 0 Free run (default, unchanged) / 1 Single trigger (one cycle per Reset hit, silent otherwise). was 213: Recalculate On Trigger (timingMode slot, 0 Off default) on Electro Kick / Snare / Tom / Hat / Clap, Modal Snare, Robin Sinepulse: On latches the decay params on each hit. was 212: Resonant Compressor (230): Resonant Envelope Abs-rise detector, SC as gain; In L/R + Sidechain (Morph), outs Out L/R, Gain (Saw), Env (Square). was 211: Resonant Follower (229) split from Resonant Envelope Follow (In on Morph bus; Follow Source diffusionAmount, Follow Detect lfoVariation); Resonant Envelope Follow jack / switches removed (Trigger path bit-identical). was 210: Ping Pong Delay HPF / LPF Shelf (center / shape slots, 0..100 %, 100 = full filter). was 209: Resonant Envelope Hold (lfoAmplitude slot; 0 Input above 0 / 1 Follows detect: Shared/Rise/Abs rise hold only while their detect is true). was 208: Clock Pulse Start (center) / Pulse End (shape) replace duty; clock __Phase on kPortPhase01. was 207: Electro Snare Simmons Noise Q (resonance, 0.5..4, default 2) + Simmons Click (level, default 0.4); defaults bit-identical. was 206: Modal Snare (228) split from Electro Snare Modal, + Noise Freq (lpfFrequency) / Noise Q (resonance) / Click (level) / Click Decay ms (offsetMs) / Noise Tilt (saturate); Electro Snare Modal option removed (id 3 plays as 808). was 205: Ping Pong Delay Amplitude unclamped (was hidden clamp 0..2 in DSP). was 204: Ping Pong Delay separate HPF Poles (stages slot) and LPF Poles (waveform slot), 1..4 each. was 203: Resonant Envelope experiment switches (Trigger Detect 0..5 local, Velocity diffusionSize, Follow Source diffusionAmount, Follow Detect lfoVariation). was 202: Ping Pong Delay feedback filter Poles 1..4 (stages slot; 1 = original one-pole, 2..4 cascaded TPT). was 201: 201: EXPERIMENT gate_hit = every absolute positive change (|x| rises; velocity = |x[n]|-|x[n-1]|). was 200: RMS Meter stereo: L (id In) + R inputs, R outs (RMS R Right, dB R Square, Env Inverted R Tri), nativeHandleR meters R when wired. was 199: RMS Meter (227): one-pole mean square; RMS / dB (-120 floor) / Env Inverted. was 198: Resonant Envelope Mode (Envelope / Filter, waveform slot) + Trigger detect (Cross 0 / Saw reset, lfoStyle slot). was 197: Amp <-> dB reads |amp| in Amp->dB mode (bipolar audio no longer floors to -120). was 196: Resonant Envelope SC out (kPortSaw, clamp(1 - Out/Amplitude, 0, 1)). was 195: gate_hit / gate_on back to the original law (hit = first sample > 0 after <= 0; on = x > 0); Resonant Envelope Follow = rising-sample step latch. was 194: Resonant Envelope Follow input (Morph live bus, |x| is the SVF target). was 193: DSF Oscillator face playhead (__Phase on kPortPhase01). was 192: Resonant Envelope Frequency knob (unwired f uses it for Tracking). was 191: Electro Clap (226). was 190: Mode Resonator / Random Clock / Turing Machine / Degree Turing back to their original mono outs (stereo R removed). was 189: fBm back to its 3 outs Out X / Out Y / Out Z (stereo R axes removed). was 188: Electro Hat (223) / Electro Tom (224) / Electro Kick (225). was 187: stereo L/R outs: Bradley 2A, fBm (X/Y/Z R on Tri/Sine/Trisaw), Mode Resonator (R quadrature), Random Clock / Turing Machine / Degree Turing (R Seed lane), Softpop 2 R Pitch Mod. was 186: Electro Snare stereo (Snare L -> Left, Snare R -> Right, Env -> Mono). was 185: Electro Snare (type 222). was 184: Robin Sinepulse 0–1 jack is log sweep position (L = max(Low, 20 Hz)). was 183: Flower Child ƒ input removed (Cutoff knob only again). was 182: SinCos / SinCos4 Polarity (center 0 Bipolar / 1 Unipolar). was 181: Flower Child ƒ in (resonance-pitch Hz replaces Cutoff). was 180: Robin Sinepulse 0–1 jack is sweep position (High=1, Low=0). was 179: Resonant Envelope (221) was // 334: Sturmian Grid (262): no hard-coded limits in the DSP (steps >= 1 only, no alpha/beta/rate clamps, one step per sample max), own Adv latch. was 333: Sturmian Grid (262): native sample-accurate 2D Sturmian sequence source with four trigger lanes and held pentatonic pitch. was 332: MIDI CC: pitch bend is 0..1 (was -1..+1), and the 0-1 out is clamped to 0..1 after Bias and after Amp (0-127 out tops at 127). was 331: Host BPM T out (Tri): one sample on every division line of the beat grid; soemdsp_graph_set_host_playing (a stopped host holds the beat position). was 330: Rectifier (261): Full / Half + / Half - with a Soft knee. was 329: Rounding Error Sequencer (260) Loop Shift (laneBias[0]): Rotate moves by Loop Shift at every loop wrap; the shift so far on kPortPhase01 (__LoopShift) for the face. was 328: Vactrol Amp latched with the knobs on Retrigger (Latch). 327: Rounding Error Sequencer (260): Advance in, Velocity / Step outs. 326: BLIT Trigger (260): band-limited gate at a fixed 48 kHz internal rate. 325: Formant Voice (244): Trigger jack fires plosives; Glottal wave, Jitter / Shimmer (inHigh / outLow), Breath (inLow), Plosive / Fricative switches (timeNumerator / timeDenominator), Fric level (outHigh). was 324: BLIT Formant Mono / Left / Right inputs ADD to the internal osc (no longer replace it; Osc / Sub 0 = input only); PW (laneBias[3]), Sub Oct (bleed3), Sub Direct (bleed2), Noise Tone (lpfFrequency); noise bypasses Drive. was 323: BLIT Formant (244) drops the Vowel / Shift jacks (Ext M / Ext L / Ext R stereo kept); Shift knob -4..+7 oct with bands fading out at Nyquist / 20 Hz instead of clamping; internal source has stereo noise (shared saw into the L / R banks, each with its own noise; Mono = (L+R)/2). was 322: Formant Filter (type 244: internal BLIT saw at Frequency / ƒ / Reset, Sub, Noise, or Ext In when wired; 5 constant-peak SVF bandpasses on vowel paths, Body lowpass, Drive); DSF Formant (243) removed. was 321: DSF Formant published effective Hz (soemdsp_graph_node_effective_hz) while ƒ is wired, for its formant face. was 320: high-res MIDI ingest (soemdsp_graph_push_midi_hr: 0-1 CC/pressure, -1..+1 32-bit bend). 319: MIDI CC is 7-bit only (14-bit coarse/fine CC pairs and Fine CC# removed); Pitch Bend stays 14-bit. 317: Pitch Manager 0-1 input (increment bus): f = Low * (High / Low)^x (hpfFrequency / lpfFrequency Hz), pitch jack adds semitones on top; face taps __Unit (Phase01) / __InPitch (Saw). was 316: Vactrol Light display tap (clamped 0..1 on Square). was 315: Vactrol drops Model A/B (always former Model B). was 314: Vactrol Amp/Flt Curve independent; memory m on Ramp display tap. was 313: Amp Curve uses Step Graph shapes + Skew (replaces Lin/Exp). was 312: Vactrol drops Sens (Light is unipolar, no input gain). was 311: DSF Oscillator / Morphing Osc / Formant Reset trigger (gate_hit height; phase toward 0 so Out lands on the Phase knob). was 310: Vactrol drops Ping / Strike / Width (gate into Light). was 309: DSF Formant Body + Sweep paths (A O U / I E / A E / O E / Y U) + low-pitch widening + output trim. was 308: Vactrol Model B default, memory/span knobs, Ping + Tone. was 307: DSF Formant (243) four pitch-locked Moorer bands + vowel A-E-I-O-U morph. was 306: DSF Oscillator Partials (stages) Control no longer snaps (fractional partials reach the oscillator). was 305: shared project beat position (Circuit::projectBeats); Host BPM outs BPM / ƒ / pitch / Beat gate / Phase with a Numer/Denom + Normal/Dotted/Triplet division, 120 BPM when the project has no tempo. was 304: Pulse Train negative ƒ plays backwards (pulse_train v40 reverse); wired ƒ replaces Frequency at any value (0 pauses instead of falling back to the knob). was 303: Pulse Train at ƒ <= 0 pauses (Shape holds, no pulses) instead of outputting 0; Clock v8 Rate 0 pauses. was 302: ƒ replaces BPM on jacks: Transport ƒ in is the beat rate in Hz (BPM = ƒ x 60); Host BPM stays raw BPM. was 301: Flower Child Filter Rev3 uses the shared stereo route (Mono in -> Out runs the Mono core only; no more L+R average of independently dithered cores). was 300: Pulse Train Edge Fade (resonance slot, 0 Off / 1 On; pulse_train v38): the last pulse before the cutoff fades by where the edge sits between it and the next. was 299: Robin Leaky Envelope (238; Start / End Decay T60 + Transition glide); Pulse Train Count stages Control no longer snaps. was 298: Pulse Train Count is continuous (pulse_train v37, fading last pulse); __Count is the plain Count. was 297: Pulse Train Duty removed (timeNumerator unused); the schedule spans m cycles from Stretch alone (= old Duty 1; pulse_train v36). was 296: Pulse Train Stretch is -1..+1 (default 0): span multiplier m = 0 at -1 (all pulses at once), (1+s)^2 below 0, 1 at 0, Count^s above (one pulse at +1); old 1..8 patches convert on load (pulse_train v35). was 295: Pulse Train Antialiasing is 0 Quant (default) / 1 Rand / 2 Dither; Quant (was 3 None; patch loader maps 3 / 4 to 0) plays the old Off sample grid again (whole-sample Loop cycle, pulses on the first sample at or after their time); Free Frequency changes still keep the fractional cycle position (pulse_train v34). was 294: Pulse Train Antialiasing Random / Dither / None (1..3, default None; Off and PolyBLEP removed, load as None). Free mode keeps the cycle position as a 0..1 fraction on a live Frequency change (sub-sample remainder kept; no stall / restart while the frequency smooths; pulse_train v33). was 293: Pulse Train Antialiasing 3 None (fractional Loop wrap, no sample-quantized cycle) / 4 PolyBLEP (same + step BLEP on grain edges; pulse_train v32). was 292: Pulse Train Stretch (offsetMs) lengthens the schedule past 1/f; window stays Frequency. was 291: Pulse Train polarity − is a vertical invert (same times, amp flipped around start/end). was 290: Pulse Train Fwd-Rev walks peak start-middle-end; polarity inverts peak to trough. was 289: Pulse Train Spacing Expo/Harmonic/Rational (curve 0 = linear in every family). was 288: Output/Input host channels 3-8 (bus outAux). was 287: Fluv Noise (236) fluvNoise + Pump Curve (237). was 286: Fluv Noise (236) + Pump Curve (237). was 285: Pulse Train Fwd-Rev + polarity (attack / peak right; - is the opposite). was 284: Flower Child Filter Rev3 always runs L/R cores with independent dither. was 283: Flower Child Filter Rev3 dither is Filter Morph noise band (Start/Full/Amount). was 282: Flower Child Filter Rev3 ƒ (kPortF) replaces Frequency via resolve_osc_hz. was 281: Flower Child Filter Rev3 (235) Hz Frequency + Robin phasor dither. was 280: Pulse Train Fwd-Rev is a continuous 0..1 bias (0 Forward, 0.5 out-and-back, 1 Rev-Fwd). was 279: Filter Morph Osc Wave L / Wave R are two voices (R = L + 90 deg, own dither; Wave jack removed). was 278: Attenuverter / Range / Slew / Sabrina mix-size-recycle-LFO / Pump / Noise Gate / Lookahead sample-accurate while chasing. was 277: Noise Generator Mean/Deviation/Shape/Amplitude sample-accurate while chasing. was 276: Noise Gate (234) Open/Close hysteresis, Attack/Hold/Release/Range, stereo-linked peak + optional SC. was 275: Logic (233) AND/OR/XOR/NAND/NOR/XNOR/NOT + Thru, gate_on. was 274: Robin Sinusoid Reset trigger height (partial_reset_phase; robin_sinusoid v2). was 273: Robin Sinepulse __Elapsed on kPortPhase01 (seconds since newest hit, -1 idle) for the kick-body face playhead (robin_sinepulse v9 preview). was 272: Filter Morph Osc Knee Tri (waveform 3, was Triangle; index unchanged) + Reset trigger height (partial_reset_phase; filter_morph_oscillator v13). was 271: Pulse Train Shape TriSaw (was Tri) / Pulse Left / Center / Right / Rect Sine + Morph (mix slot, default 0.5; Morph 0.5 = old shapes bit-identical; pulse_train v22); Rect Sine = shared soemdsp_maths::rect_sine (math/rect_sine.h). was 270: Reset trigger height on Basic Shape + Sine Warp (in-module gate_hit_height + partial_reset_phase; Sine Warp keeps its reset BLEP). was 269: Reset trigger height (partial_reset_phase) on SinCos4 / SinCos, Softwave, Theremin, Hypersaw2 (master + vibrato phase, voices not reseeded), Robin Oscillator, Vibrato Generator, Wow & Flutter, Softpop Oscillator, Softpop 2: |h|=1 full reset as before, else soemdsp_*_partial_reset. was 268: Oscillator Reset is a trigger input with height h (-1..1): phase moves |h| of the way to the reset point (shortest wrapped path, h<0 the long way; |h|=1 hard reset incl. native state clear, h=0 none) via soemdsp::math::partial_reset_phase + gate_hit_height (trigger.h) on PolyBLEP / BLIT / RoundShape / Ellipsoid. was 267: Sample & Hold Trigger level = latched value, signed (Ext if wired else Left; Polarity + Amplitude; sample_hold v7). was 266: Pulse Train Pulse Mode 3 Reverse-Forward (Forward-Reverse rotated half a trip: return leg then out leg, amps End->Start->End; pulse_train v21). was 265: Pulse Train Loop Reverse amps run Amp End -> Amp Start (t=0 pulse no longer an Amp Start spike; pulse_train v20). was 264: f out (kPortSaw, Hz) on Electro Kick / Snare / Tom / Hat / Clap and Modal Snare (kick/tom/snare = body pitch incl. Bend; hat = main filter centre; clap = burst band-pass centre). was 263: Electro Snare Noise Q (resonance) + Click (level) on every algorithm: 808 / 909 / FM get a Q bell (q/2-1)*constPeakBP on their noise and Click (909 scales its click by c/0.4; 808 / FM add the Simmons click above 0.4); defaults bit-identical (electro_snare v7). was 262: Pulse Explosion stereo XY fireworks (Left=X Right=Y Out=(L+R)/2; spread around x0/y0; hold; gate_hit; pulse_explosion v5). was 261: Filter Morph Osc waveform Sine (index 7; filter_morph_oscillator v9). was 260: Trigger Divider (Trigger Counter) drops Threshold, gate_hit, LED count|division via __Count. was 259: Clock Divider Clock/Reset use gate_hit (trigger_divider v5); Clock in is white Trigger chrome. was 258: Filter Morph Osc Dither is a pitch-tracked noise band (2-pole HP at ƒ, 2-pole LP at 4ƒ) mixed Start→Full; locked PolyBLEP phasor (filter_morph_oscillator v8). was 257: Filter Morph Osc Dither Start / Full / Amount (hpfFrequency / lpfFrequency / mix; log-Hz ramp; filter_morph_oscillator v7). was 256: Filter Morph Osc Dither is HP-noise FM (sizzle toward Nyquist; filter_morph_oscillator v6). was 255: Pulse Train Frequency (timeDenominator, Hz) + Duty (timeNumerator, pulsing fraction) replace Time / End Delay; cycle = 1/ƒ; __Count = count + Pulse Mode/4, __Delay on isIdle. was 254: DSF Morphing Osc Spacing (stages, default 1) + Odd/Even (feedback, 0 all / 1 odd); dsf v22. Type 46 stays harmonic-only. was 253: Filter Morph Osc PolyBLEP jumps / PolyBLAMP corners before the filter + Dither Off/On (lfoStyle, default On; filter_morph_oscillator v5). was 252: Pulse Train ƒ scales the Count→End Delay cycle into 1/ƒ; Loop / Recalc Off / Shape Saw defaults (pulse_train v18). was 251: Pulse Train ƒ is period lock (1/ƒ wrap), Time is the grain window (pulse_train v17). was 250: Pulse Train End Delay bipolar (negative ends early; pulse_train v16). was 249: Pulse Train Pulse Mode Forward / Forward-Reverse / Reverse (lfoStyle; pulse_train v15). was 248: DSF Morphing Osc Morph/Symmetry/Width/Rotate/Slice (dsf v21); DSF Oscillator harmonic SineSaw kit, no Spacing/Odd-Even. was 247: Pulse Train Shape (Mono green) + Trigger (Right) + End (Left); pulse_train v14. was 246: Pulse Train Shape Trigger/Gate/Saw/Ramp/Tri/Sine (oversample slot) + AA Robin1/Robin2 (waveform 3/4); pulse_train v13. was 245: Pulse Train AA Off/Fixed/Dither/Robin (waveform 0..3): Dither = stack 0/+1 re-roll; Robin = Schmidt ±1 re-roll; End Delay in both; pulse_train v12. was 244: Pulse Train Dither is Robin ±1 (short/mid/long around round(t*sr)); End Delay / Loop wrap use the same land; Fixed unchanged stack 0/+1; pulse_train v11. was 243: Pulse Train Antialiasing Off / Fixed / Dither (waveform 0/1/2): Fixed = seed-locked stack 0/+1; Dither = same but epoch bumps on Trigger/Loop; pulse_train v10. was 242: Pulse Train Antialiasing is stack-gated + Seed-locked (waveform + seed slots, default Off / Seed 0): only pulses that would share a sample are 2-level rounded; isolated pulses stay exact; retrigger keeps offsets until Seed changes; pulse_train v9. was 241: Pulse Train Antialiasing Off/On (waveform slot, default Off): unbiased 2-level stochastic rounding of t_i*sr; pulse_train v8. was 240: Robin Sinepulse Voices is fade-stack depth (one live kick; robin_sinepulse v8). was 239: Pulse Train Dual (lfoStyle) + End Delay (timeNumerator); antialiasing/dither removed; Robin Sinepulse Voice Fade On/Off (lfoStyle, default On; Off = Fade Time 0 hard cut). pulse_train v7. was 238: Robin Sinepulse Voices (stages slot, 1..8, default 1) + Fade Time (offsetMs slot, ms, default 2; 0 = hard cut): a retrigger steals the oldest voice and fades it out instead of cutting it (robin_sinepulse v7). was 237: Pulse Train Dither (lfoStyle slot, default On): unbiased 2-level stochastic rounding of t_i*sr so dense trains don't stack on the sample grid; pulse_train v6. was 236: DSF Morphing Osc (type 232) keeps Spacing/Odd-Even; DSF Oscillator is harmonic-only; Square↔Saw blend label; dsf v20. was 235: DSF Oscillator Spacing back to a pitch-tracking ratio (partial k at f*(1+(k-1)*Spacing)); dsf v19. was 234: DSF Oscillator Spacing frequency-compensated (ratio at 440 Hz); dsf v18. was 233: DSF Oscillator saw-to-sine restored from SineSaw.cxx (original leak/amp/kernel, floor(n) with top-partial fade); dsf v17. was 232: DSF Oscillator Spacing (center slot, partial k at f*(1+(k-1)*Spacing), 1 harmonic) + Odd/Even (resonance slot, 0 all / 1 odd only); dsf v16. was 231: DSF Oscillator top partial fades with a continuous partial count (no click when the count steps; dsf v15). was 230: PolyBLEP Antialiasing (lfoStyle slot): 0 Off (naive waveforms, no BLEP/BLAMP) / 1 PolyBLEP (default, unchanged). was 229: Pulse Train Reset input removed (single Trigger input restarts the train / Loop cycle, abs-rise velocity; pulse_train v4). was 228: Pulse Train Recalculate On Trigger (mode slot, 1 On default = old latch / 0 Off live schedule) + params in effect on Saw/Ramp/Square/Tri/Sine/Trisaw/CenterSquare for the face. was 227: combined rebuild with Modal Snare Recalculate On Trigger latching Tune / Tone / Snappy (3f7831f1). was 226: Pulse Train Mode (timingMode slot): 0 One shot (default) / 1 Loop (free-run, cycle = Time or 1/f, u_i = i/N); no 12 s Time cap. was 225: Pulse Train ƒ input (kPortF): wired and > 0, End Time = 1/ƒ s (latched at trigger, 12 s cap); ƒ <= 0 uses End Time; __End on kPortRamp. was 224: Pulse Train (231) lands (Trigger/Reset, gaps t_i = End*E_k(u_i), Out / End, __Elapsed; was reserved as 222). was 223: Clock gate compared in fractional phase (clock v7): Start 0 / End 1 never drops low at fractional periods (222 reserved: Pulse Train). was 221: Pulse Explosion Timing removed (Random only; timingMode slot unused). was 220: Pulse Explosion __Elapsed on kPortPhase01 (seconds since trigger, -1 idle) for the face playhead. was 219: Modal Snare Recalculate On Trigger also latches Body / Noise. was 218: Pulse Explosion Timing (timingMode slot): 0 Random (default, unchanged) / 1 Exp / 2 Log / 3 Lin. was 217: Modal Snare Body / Noise (mix slot, -1 body only .. 0 unchanged .. +1 noise = wires + click only). was 216: Clock ƒ input (kPortF, absolute Hz) replaces Rate while wired; Clock Amplitude latched per pulse (Digital at gate rise, Analog at cycle start, T at tick). was 215: drum Ring2 resonator is a rotating phasor (Electro Kick / Snare / Tom, Modal Snare): a pitch change (Bend) no longer pumps energy, fast retriggers with Bend no longer run away; single hits keep their level. was 214: PolyBLEP Cycle (timingMode slot): 0 Free run (default, unchanged) / 1 Single trigger (one cycle per Reset hit, silent otherwise). was 213: Recalculate On Trigger (timingMode slot, 0 Off default) on Electro Kick / Snare / Tom / Hat / Clap, Modal Snare, Robin Sinepulse: On latches the decay params on each hit. was 212: Resonant Compressor (230): Resonant Envelope Abs-rise detector, SC as gain; In L/R + Sidechain (Morph), outs Out L/R, Gain (Saw), Env (Square). was 211: Resonant Follower (229) split from Resonant Envelope Follow (In on Morph bus; Follow Source diffusionAmount, Follow Detect lfoVariation); Resonant Envelope Follow jack / switches removed (Trigger path bit-identical). was 210: Ping Pong Delay HPF / LPF Shelf (center / shape slots, 0..100 %, 100 = full filter). was 209: Resonant Envelope Hold (lfoAmplitude slot; 0 Input above 0 / 1 Follows detect: Shared/Rise/Abs rise hold only while their detect is true). was 208: Clock Pulse Start (center) / Pulse End (shape) replace duty; clock __Phase on kPortPhase01. was 207: Electro Snare Simmons Noise Q (resonance, 0.5..4, default 2) + Simmons Click (level, default 0.4); defaults bit-identical. was 206: Modal Snare (228) split from Electro Snare Modal, + Noise Freq (lpfFrequency) / Noise Q (resonance) / Click (level) / Click Decay ms (offsetMs) / Noise Tilt (saturate); Electro Snare Modal option removed (id 3 plays as 808). was 205: Ping Pong Delay Amplitude unclamped (was hidden clamp 0..2 in DSP). was 204: Ping Pong Delay separate HPF Poles (stages slot) and LPF Poles (waveform slot), 1..4 each. was 203: Resonant Envelope experiment switches (Trigger Detect 0..5 local, Velocity diffusionSize, Follow Source diffusionAmount, Follow Detect lfoVariation). was 202: Ping Pong Delay feedback filter Poles 1..4 (stages slot; 1 = original one-pole, 2..4 cascaded TPT). was 201: 201: EXPERIMENT gate_hit = every absolute positive change (|x| rises; velocity = |x[n]|-|x[n-1]|). was 200: RMS Meter stereo: L (id In) + R inputs, R outs (RMS R Right, dB R Square, Env Inverted R Tri), nativeHandleR meters R when wired. was 199: RMS Meter (227): one-pole mean square; RMS / dB (-120 floor) / Env Inverted. was 198: Resonant Envelope Mode (Envelope / Filter, waveform slot) + Trigger detect (Cross 0 / Saw reset, lfoStyle slot). was 197: Amp <-> dB reads |amp| in Amp->dB mode (bipolar audio no longer floors to -120). was 196: Resonant Envelope SC out (kPortSaw, clamp(1 - Out/Amplitude, 0, 1)). was 195: gate_hit / gate_on back to the original law (hit = first sample > 0 after <= 0; on = x > 0); Resonant Envelope Follow = rising-sample step latch. was 194: Resonant Envelope Follow input (Morph live bus, |x| is the SVF target). was 193: DSF Oscillator face playhead (__Phase on kPortPhase01). was 192: Resonant Envelope Frequency knob (unwired f uses it for Tracking). was 191: Electro Clap (226). was 190: Mode Resonator / Random Clock / Turing Machine / Degree Turing back to their original mono outs (stereo R removed). was 189: fBm back to its 3 outs Out X / Out Y / Out Z (stereo R axes removed). was 188: Electro Hat (223) / Electro Tom (224) / Electro Kick (225). was 187: stereo L/R outs: Bradley 2A, fBm (X/Y/Z R on Tri/Sine/Trisaw), Mode Resonator (R quadrature), Random Clock / Turing Machine / Degree Turing (R Seed lane), Softpop 2 R Pitch Mod. was 186: Electro Snare stereo (Snare L -> Left, Snare R -> Right, Env -> Mono). was 185: Electro Snare (type 222). was 184: Robin Sinepulse 0–1 jack is log sweep position (L = max(Low, 20 Hz)). was 183: Flower Child ƒ input removed (Cutoff knob only again). was 182: SinCos / SinCos4 Polarity (center 0 Bipolar / 1 Unipolar). was 181: Flower Child ƒ in (resonance-pitch Hz replaces Cutoff). was 180: Robin Sinepulse 0–1 jack is sweep position (High=1, Low=0). was 179: Resonant Envelope (221)
 }

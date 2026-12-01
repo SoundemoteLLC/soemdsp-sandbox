@@ -67,7 +67,7 @@ extern "C" double soemdsp_trigger_counter_sample(
   double countMax,
   double increment,
   double pulseTime,
-  double level,
+  double amplitude,
   double sampleRate
 ) {
   if (handle < 1 || handle > kMaxInstances) return 0.0;
@@ -79,7 +79,7 @@ extern "C" double soemdsp_trigger_counter_sample(
   const double safeCountMax = maxd(1.0, safe(countMax));
   const double safeIncrement = maxd(0.0, safe(increment));
   const double safePulseTime = maxd(0.0, safe(pulseTime));
-  const double safeLevel = safe(level);
+  const double safeLevel = safe(amplitude);
   const double rate = maxd(1.0, safe(sampleRate));
 
   if (rising_edge(safeReset, &s.lastReset, safeThreshold)) {

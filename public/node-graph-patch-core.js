@@ -249,6 +249,10 @@ function validateNodeGraphPatch(patch) {
       if (typeof nodeGraphModuleTypeIsUniqueInPatch === "function"
         && nodeGraphModuleTypeIsUniqueInPatch(type)) {
         if (uniqueTypesSeen.has(type)) {
+          // Display In / Out, Viewport In / Out: two in a file is an error to fix, never one dropped quietly.
+          if (typeof nodeGraphModuleTypeUniqueBlocks === "function" && nodeGraphModuleTypeUniqueBlocks(type)) {
+            throw new Error(`patch has more than one ${nodeGraphNodeLabels?.[type] || type} (${type}); only one is allowed`);
+          }
           return false;
         }
         uniqueTypesSeen.add(type);
@@ -559,10 +563,6 @@ function validateNodeGraphPatch(patch) {
         }
       }
       // Clock Divider: Level renamed Amplitude; Threshold removed (fixed edge level).
-      if (type === "triggerDivider" && node.params) {
-        delete node.params.threshold;
-        if (node.paramMeta) delete node.paramMeta.threshold;
-      }
       if (type === "clockDivider" && node.params) {
         if (Object.prototype.hasOwnProperty.call(node.params, "level") && !Object.prototype.hasOwnProperty.call(node.params, "amplitude")) {
           node.params.amplitude = node.params.level;

@@ -1,7 +1,7 @@
 // Gradients (Stage A2, no UI): patch.gradients, the capture helpers the Gradients page will call, and the param offset provider that makes a
 // gradient move effective param values. docs/MODULE_GRADIENTS_AND_PRESETS_PLAN.md sections 4.1 to 4.6.
 //
-// A gradient is patch-level data: { id, name, enabled, position (0..1), origin: { nodeId: { key: slider } }, params: [{ nodeId, key }],
+// A gradient is patch-level data: { id, name, enabled, snap (only when On), position (0..1), origin: { nodeId: { key: slider } }, params: [{ nodeId, key }],
 // stops: [{ id, pos (0..1), offsets: { nodeId: { key: sliderOffset } } }] }. Everything is in SLIDER space: the normalized knob travel of a
 // parameter, 0..1, mapped to the domain by the definition's own curve and min / max (nodeGraphParamControlPosition and
 // nodeGraphParamDomainFromControlPosition), so a log Hz slider and a linear slider blend the same way. A stop stores OFFSETS from the origin,
@@ -138,9 +138,34 @@
   // motion, not patch data: never saved or undone. Without an entry the playhead is the gradient's own position (the knob / the page).
   const livePlayhead = new Map();
 
+  // Snap (gradient.snap, the Gradients panel's Snap button; saved with the gradient, so every module and lane playing it snaps): the playhead
+  // goes to the NEAREST stop, the same halfway rule as choice / step params above (t < 0.5 keeps stop A, otherwise stop B; outside the ends
+  // the end stop). The engine does the same at audio rate and then smooths it with the Blend knob's smoothing; its read-back playhead is
+  // already snapped.
+  function stopPositions(gradient) {
+    return sortedStops(gradient).map((stop) => clamp01(finite(stop.pos, 0)));
+  }
+
+  function snapOn(gradient) {
+    return Boolean(gradient && gradient.snap === true);
+  }
+
+  function snapPosition(gradient, position) {
+    const s = stopPositions(gradient);
+    const x = finite(position, 0);
+    if (!s.length) return x;
+    if (x <= s[0]) return s[0];
+    if (x >= s[s.length - 1]) return s[s.length - 1];
+    let i = 0;
+    while (i + 2 < s.length && s[i + 1] <= x) i += 1;
+    return (x - s[i]) < (s[i + 1] - x) ? s[i] : s[i + 1];
+  }
+
   function positionOf(gradient) {
     const live = livePlayhead.get(gradient.id);
-    return Number.isFinite(live) ? live : finite(gradient.position, 0);
+    if (Number.isFinite(live)) return live;
+    const position = finite(gradient.position, 0);
+    return snapOn(gradient) ? snapPosition(gradient, position) : position;
   }
 
   /**
@@ -151,7 +176,7 @@
     applyWith(currentGradients(), node, params);
   }
 
-  function applyWith(gradients, node, params) {
+  function applyWith(gradients, node, params, at = positionOf) {
     if (!gradients || !gradients.length || !node || !params) return;
     const sums = new Map();
     const metas = new Map();
@@ -160,7 +185,7 @@
       const mine = gradient.params.filter((entry) => plain(entry) && entry.nodeId === node.id && typeof params[entry.key] === "number");
       if (!mine.length) continue;
       const stops = sortedStops(gradient);
-      const segment = segmentAt(stops, clamp01(positionOf(gradient)));
+      const segment = segmentAt(stops, clamp01(at(gradient)));
       if (!segment) continue;
       for (const { key } of mine) {
         let meta = metas.get(key);
@@ -216,7 +241,7 @@
     for (let i = 0; i < n; i += 1) {
       const holder = { [key]: base };
       probe.position = i / (n - 1);
-      applyWith([probe], node, holder);
+      applyWith([probe], node, holder, (g) => g.position); // the LUT is the plain gradient: Snap acts on the playhead
       lut[i] = Number.isFinite(holder[key]) ? holder[key] - base : 0;
     }
     return lut;
@@ -317,6 +342,7 @@
         id,
         name: typeof raw.name === "string" && raw.name.trim() ? raw.name : `Gradient ${out.length + 1}`,
         enabled: raw.enabled !== false,
+        ...(raw.snap === true ? { snap: true } : {}),
         position: normalizePosition(rawPosition),
         origin,
         params,
@@ -480,6 +506,9 @@
     fromSlider,
     laneLut,
     positionOf,
+    stopPositions,
+    snapOn,
+    snapPosition,
     setLivePlayhead,
     createGradientFromSnapshot,
     snapshotIntoGradient,

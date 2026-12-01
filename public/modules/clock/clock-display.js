@@ -300,8 +300,48 @@ function nodeGraphClockFaceGrabMode(u, gateStart, gateEnd, edge) {
  * shared fine/coarse modifiers scale the drag, Ctrl/Cmd+click resets both.
  * Limits come from the param definitions; the gate is redrawn from the params.
  */
+function nodeGraphClockFaceRangeCursorAt(section, event) {
+  const node = typeof nodeGraphPatchNode === "function"
+    ? nodeGraphPatchNode(section.dataset.node || "")
+    : null;
+  if (!node || typeof nodeGraphModuleFaceLocalPoint !== "function") return "";
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
+  const wrapPhase = (v) => v - Math.floor(v);
+  const startPhase = wrapPhase(nodeGraphClockFaceParam(node, "phase", 0));
+  const pulseStart = clamp01(nodeGraphClockFaceParam(node, "pulseStart", 0));
+  const pulseEnd = clamp01(nodeGraphClockFaceParam(node, "pulseEnd", 0.5));
+  const endless = nodeGraphClockFaceGateEndless(pulseStart, pulseEnd);
+  const gateStart = endless ? 0 : wrapPhase(pulseStart - startPhase);
+  let gateEnd = endless ? 1 : wrapPhase(pulseEnd - startPhase);
+  if (!endless && gateEnd === 0 && gateStart > 0) gateEnd = 1;
+  const look = nodeGraphClockFaceSettingsForNode(node);
+  const p = nodeGraphModuleFaceLocalPoint(section, event);
+  const g = nodeGraphClockFaceGeometry(
+    section.offsetWidth, section.offsetHeight, 0, 1, look.lineThickness, look.gateHeight,
+  );
+  const span = Math.max(1, g.x1 - g.x0);
+  const mode = nodeGraphClockFaceGrabMode(
+    (p.x - g.x0) / span, gateStart, gateEnd, NODE_GRAPH_FACE_BAND_HANDLE_PX / span,
+  );
+  if (mode === "lo") return "var(--node-range-min-cursor)";
+  if (mode === "hi") return "var(--node-range-max-cursor)";
+  return "";
+}
+
 function nodeGraphClockFaceInstallGateDrag(section) {
   section.style.touchAction = "none";
+  section.addEventListener("pointermove", (event) => {
+    if (event.pointerType !== "mouse" || event.buttons) return;
+    if (typeof nodeGraphModuleFaceApplyRangeCursor === "function") {
+      nodeGraphModuleFaceApplyRangeCursor(section, nodeGraphClockFaceRangeCursorAt(section, event));
+    }
+  });
+  section.addEventListener("pointerleave", (event) => {
+    if (section.hasPointerCapture?.(event.pointerId)) return;
+    if (typeof nodeGraphModuleFaceApplyRangeCursor === "function") {
+      nodeGraphModuleFaceApplyRangeCursor(section, "");
+    }
+  });
   section.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) return;
     // By id, not closest(): Canvas view moves the face out of its module, whose sliders stay put.
@@ -334,6 +374,15 @@ function nodeGraphClockFaceInstallGateDrag(section) {
     const captureOpts = resetOnClick
       ? { resetOnClick: true, onReset: () => nodeGraphModuleFaceResetWidget(article, { type: "band", lo: "pulseStart", hi: "pulseEnd" }) }
       : {};
+    const rangeCursor = event.pointerType === "mouse"
+      ? (mode === "lo" ? "var(--node-range-min-cursor)" : mode === "hi" ? "var(--node-range-max-cursor)" : "")
+      : "";
+    if (rangeCursor) {
+      captureOpts.rangeCursor = rangeCursor;
+      if (typeof nodeGraphModuleFaceApplyRangeCursor === "function") {
+        nodeGraphModuleFaceApplyRangeCursor(section, rangeCursor);
+      }
+    }
     let lx = event.clientX;
     let ly = event.clientY;
     let ax = 0;

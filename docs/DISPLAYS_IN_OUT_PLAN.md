@@ -1,6 +1,6 @@
 # Display In / Display Out — plan
 
-Status: **plan only, not built.** Asked for by Argi on 2026-11-24: modules
+Status: **phases 0, 1, 2 and 4 built (2026-11-30); phase 3 (Per Display tile map) not built yet.** Asked for by Argi on 2026-11-24: modules
 like Viewport In / Viewport Out, but they would affect only module
 displays, not the whole circuit view. He also wants to see what happens
 when shader displays are allowed to affect themselves, and asked whether

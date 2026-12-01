@@ -1,7 +1,7 @@
 # FFT And Convolution Roadmap
 
 Updated: 2026-11-18. Idea backlog and sequencing plan; not implemented features.
-Baseline: `codex/convolution-resonator`. `[ ]` means proposed work.
+Baseline: `codex/spectral-resonator`. `[ ]` means proposed work.
 
 ## What This Plan Covers
 
@@ -31,7 +31,7 @@ audio playback/resynthesis is not an IR-loading workflow.
 - Noise Convolution Reverb generates shaped noise IRs and uses a direct head
   plus FFT partitions. Its immediate extreme-settings work has a separate
   [plan](NOISE_CONVOLUTION_REVERB_PLAN.md).
-- Convolution Resonator already explores Buzz/String/Tube bodies and has an
+- Spectral Resonator already explores Buzz/String/Tube bodies and has an
   additional body-colored STFT path. Do not restore its removed filter-bank
   comparison or assume every resonator path is a finite convolution.
 - Standalone IIR Vocoder is separate; see [VOCODER_ROADMAP.md](VOCODER_ROADMAP.md).
@@ -76,7 +76,7 @@ measure the approximation instead of promising perfect transparency.
 
 Goal: kernels that turn impulses into recognizable or invented struck objects.
 
-- [x] Compare existing Mode Ping and Convolution Resonator; implement a distinct
+- [x] Compare existing Mode Ping and Spectral Resonator; implement a distinct
   live-audio many-mode body, not another single-mode trigger or vocoder.
 - [x] Wood/Metal/Glass, Fundamental Hz, Base RT60 seconds, Inharmonicity, Damping Hz,
   excitation position, stereo pickup spread, mode count, Input Gain dB and Mix.
@@ -129,7 +129,7 @@ Goal: output a detection score/trigger when incoming audio resembles a reference
 1. Material Resonator: procedural live-audio modal body proof and listening acceptance.
 2. Dispersion: compare generated FIR and allpass prototypes before choosing runtime.
 3. Spectral Cross-Synthesis: explicit envelope/phase ownership; compare existing
-   Convolution Resonator and Vocoder before duplicating their behavior.
+   Spectral Resonator and Vocoder before duplicating their behavior.
 4. Generated IR Designer, then correlation detection, remain lower priority.
    Correlation reference audio is
    not a room/cabinet IR-loading workflow.

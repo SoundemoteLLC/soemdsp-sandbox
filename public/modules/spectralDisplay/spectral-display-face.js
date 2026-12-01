@@ -10,6 +10,7 @@
 const NODE_GRAPH_SPECTRAL_FACE_MODULES = Object.freeze({
   vocoder: Object.freeze({ styles: ["bars", "curve", "mirrorBars", "particles", "miniWaterfall"], floorDb: -72, ceilingDb: 0 }),
   spectralGate: Object.freeze({ styles: ["bandGain", "bars", "overlay", "curve"], floorDb: -110, ceilingDb: -10, boostDb: 0, rangeDb: 60 }),
+  spectralNotcher: Object.freeze({ styles: ["bandGain", "overlay", "curve", "bars"], floorDb: -110, ceilingDb: -3, boostDb: 6, rangeDb: 60, notchMarkers: true }),
   spectralContrast: Object.freeze({ styles: ["bandGain", "bars", "overlay", "curve"], floorDb: -110, ceilingDb: -10, boostDb: 18, rangeDb: 24 }),
   spectralBlur: Object.freeze({ styles: ["particles", "overlay", "miniWaterfall"], floorDb: -90, ceilingDb: 0 }),
   spectralWarble: Object.freeze({ styles: ["miniWaterfall", "overlay", "particles"], floorDb: -90, ceilingDb: 0 }),
@@ -136,7 +137,32 @@ function drawNodeGraphSpectralStyleItem(renderer, item, pixelRatio) {
   if (data.hz && data.a) {
     nodeGraphSpectralDraw(batch, { W, H, lo, hi, curve }, data, { ...settings, lut }, state);
   }
+  if (nodeGraphSpectralFaceModule(node).notchMarkers) nodeGraphSpectralNotchMarkers(batch, nodeId, W, H, lo, hi, curve, lut, pixelRatio);
   if (!nodeGraphGlLinesEnd(batch) && typeof nodeGraphGlLinesFillBlack === "function") nodeGraphGlLinesFillBlack(canvas);
+}
+
+// Spectral Notcher: one vertical marker per sounding notch (alpha = its weight),
+// in the same column the spectrum draws that frequency (column i spans
+// curveHz(i / W) .. curveHz((i + 1) / W)).
+function nodeGraphSpectralNotchMarkers(batch, nodeId, W, H, lo, hi, curve, lut, pixelRatio) {
+  const hz = nodeGraphSpectralFaceBus(nodeId, "SpectralNotchHz");
+  const weight = nodeGraphSpectralFaceBus(nodeId, "SpectralNotchW");
+  if (!hz || !weight) return;
+  const px = Math.max(1, Math.round(Number(pixelRatio) || 1));
+  for (let i = 0; i < hz.length && i < weight.length; i += 1) {
+    const f = hz[i];
+    const w = Math.min(1, Math.abs(weight[i]));
+    if (!(w > 0.01) || !(f >= lo) || !(f <= hi)) continue;
+    let a = 0;
+    let b = 1;
+    for (let k = 0; k < 30; k += 1) {
+      const m = 0.5 * (a + b);
+      if (nodeGraphFrequencyCurveHz(m, curve, lo, hi) < f) a = m;
+      else b = m;
+    }
+    const x = Math.min(W - px, Math.max(0, Math.floor(a * W)));
+    nodeGraphGlLinesRect(batch, x, 0, px, H, nodeGraphSpectralColor(lut, 1, 0.15 + 0.55 * w));
+  }
 }
 
 if (typeof nodeGraphModuleScopeCustomRenderers !== "undefined") {

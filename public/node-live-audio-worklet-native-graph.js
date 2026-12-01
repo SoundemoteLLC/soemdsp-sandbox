@@ -52,8 +52,7 @@ NodeLiveAudioProcessor.NATIVE_GRAPH_TYPE_IDS = Object.freeze({
   rotate3dTo2d: 27,
   clock: 28,
   blitTrigger: 260,
-  triggerDivider: 29,
-  clockDivider: 29, // same kernel; timingMode selects clock vs trigger path
+  clockDivider: 29, // trigger_divider kernel; timingMode=1 selects the clock path
   delayedTrigger: 30,
   randomClock: 31,
   triggerCounter: 32,
@@ -294,7 +293,7 @@ NodeLiveAudioProcessor.NATIVE_GRAPH_TYPE_IDS = Object.freeze({
   velvetNoise: 263,
   velvetReverb: 265,
   noiseConvReverb: 267,
-  convolutionResonator: 268,
+  spectralResonator: 268,
   vocoder: 269,
   spectralBlur: 272,
   spectralWarble: 281,
@@ -311,6 +310,7 @@ NodeLiveAudioProcessor.NATIVE_GRAPH_TYPE_IDS = Object.freeze({
   gradient: 286,
   spectralContrast: 270,
   spectralGate: 271,
+  spectralNotcher: 297,
 });
 
 // Param IDs — keep in sync with graph_engine.cpp kParam*.
@@ -666,6 +666,8 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphParamId = function mapNativeGraph
     if (k === "precision") return P.NATIVE_GRAPH_PARAM_OVERSAMPLE;
   }
   if (t === "spectralContrast") {
+    if (k === "fftSize") return P.NATIVE_GRAPH_PARAM_STAGES;
+    if (k === "hopMode") return P.NATIVE_GRAPH_PARAM_WAVEFORM;
     if (k === "contrast") return P.NATIVE_GRAPH_PARAM_SHAPE;
     if (k === "scale") return P.NATIVE_GRAPH_PARAM_WIDTH;
     if (k === "thresholdDb") return P.NATIVE_GRAPH_PARAM_CENTER;
@@ -678,6 +680,7 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphParamId = function mapNativeGraph
   }
   if (t === "spectralBlur") {
     if (k === "fftSize") return P.NATIVE_GRAPH_PARAM_STAGES;
+    if (k === "hopMode") return P.NATIVE_GRAPH_PARAM_MODE;
     if (k === "fuzz") return P.NATIVE_GRAPH_PARAM_CENTER;
     if (k === "grain") return P.NATIVE_GRAPH_PARAM_LEVEL;
     if (k === "stereoSpread") return P.NATIVE_GRAPH_PARAM_PAN;
@@ -689,6 +692,7 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphParamId = function mapNativeGraph
   }
   if (t === "spectralWarble") {
     if (k === "fftSize") return P.NATIVE_GRAPH_PARAM_STAGES;
+    if (k === "hopMode") return P.NATIVE_GRAPH_PARAM_MODE;
     if (k === "depth") return P.NATIVE_GRAPH_PARAM_SHAPE;
     if (k === "rate") return P.NATIVE_GRAPH_PARAM_LFO_RATE;
     if (k === "drunk") return P.NATIVE_GRAPH_PARAM_LFO_VARIATION;
@@ -720,15 +724,15 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphParamId = function mapNativeGraph
     if(Object.prototype.hasOwnProperty.call(ids,k))return ids[k];
   }
   if(t==="spectralCrossSynthesis") {
-    const ids={fftSize:22,formantShift:14,amount:13,widthHz:31,attackMs:42,releaseMs:50,mix:40,gainDb:90};
+    const ids={fftSize:22,hopMode:21,formantShift:14,amount:13,widthHz:31,attackMs:42,releaseMs:50,mix:40,gainDb:90};
     if(Object.prototype.hasOwnProperty.call(ids,k))return ids[k];
   }
   if(t==="spectralWarp") {
-    const ids={fftSize:22,pitchSemitones:10,stereoShiftHz:31,shiftHz:14,warp:13,pivotHz:30,mix:40,gainDb:90};
+    const ids={fftSize:22,hopMode:21,pitchSemitones:10,stereoShiftHz:31,shiftHz:14,warp:13,pivotHz:30,mix:40,gainDb:90};
     if(Object.prototype.hasOwnProperty.call(ids,k))return ids[k];
   }
   if(t==="spectralPrism") {
-    const ids={fftSize:22,centreDb:90,spread:31,fold:58,amplitude:12,monoBassHz:30,tilt:13,phase:14,smoothCents:42,shimmerSpeedHz:57,shimmerDepth:47,evolveRateHz:46,evolveDepth:45,evolveTransition:41,shimmerQuantize:50,seed:48,mix:40};
+    const ids={fftSize:22,hopMode:21,centreDb:90,spread:31,fold:58,amplitude:12,monoBassHz:30,tilt:13,phase:14,smoothCents:42,shimmerSpeedHz:57,shimmerDepth:47,evolveRateHz:46,evolveDepth:45,evolveTransition:41,shimmerQuantize:50,seed:48,mix:40};
     if(Object.prototype.hasOwnProperty.call(ids,k))return ids[k];
   }
   if (t === "materialResonator") {
@@ -736,7 +740,7 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphParamId = function mapNativeGraph
     if(Object.prototype.hasOwnProperty.call(ids,k))return ids[k];
   }
   if (t === "spectralDelay") {
-    const ids={fftSize:22,baseDelayMs:55,spreadMs:31,pivotHz:10,curve:13,feedback:50,mix:40,feedbackTiltDb:30,crossfeed:1};
+    const ids={fftSize:22,hopMode:21,baseDelayMs:55,spreadMs:31,pivotHz:10,curve:13,feedback:50,mix:40,feedbackTiltDb:30,crossfeed:1};
     if (Object.prototype.hasOwnProperty.call(ids,k)) return ids[k];
   }
   if (t === "earlyReflectionConvolution") {
@@ -747,6 +751,7 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphParamId = function mapNativeGraph
   }
   if (t === "spectralFreeze") {
     if (k === "fftSize") return P.NATIVE_GRAPH_PARAM_STAGES;
+    if (k === "hopMode") return P.NATIVE_GRAPH_PARAM_OVERSAMPLE;
     if (k === "captureBlendMs") return P.NATIVE_GRAPH_PARAM_OFFSET_MS;
     if (k === "refreshHz") return P.NATIVE_GRAPH_PARAM_WIDTH;
     if (k === "recapture") return P.NATIVE_GRAPH_PARAM_WAVEFORM;
@@ -756,7 +761,13 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphParamId = function mapNativeGraph
     if (k === "stereoSpread") return P.NATIVE_GRAPH_PARAM_PAN;
     if (k === "mix") return P.NATIVE_GRAPH_PARAM_MIX;
   }
+  if (t === "spectralNotcher") {
+    const ids = { fftSize: 11, hopMode: 32, frequency: 12, f0Source: 54, spacing: 21, stretch: 13, baseHz: 10, perOctave: 22, offsetHz: 59, spacingHz: 60, sweep: 14, count: 30, width: 31, depth: 42, notchShape: 20, invert: 50, spread: 47, drift: 57, mix: 40, spreadCurve: 80, depthCurve: 81, widthCurve: 82, tiltCurve: 83, driftCurve: 91, edge: 41, glide: 55, stereoOffset: 62, envFollow: 92 };
+    if (Object.prototype.hasOwnProperty.call(ids, k)) return ids[k];
+  }
   if (t === "spectralGate") {
+    if (k === "fftSize") return P.NATIVE_GRAPH_PARAM_STAGES;
+    if (k === "hopMode") return P.NATIVE_GRAPH_PARAM_WAVEFORM;
     if (k === "holdMs") return P.NATIVE_GRAPH_PARAM_DIFFUSION_SIZE;
     if (k === "kneeDb") return P.NATIVE_GRAPH_PARAM_RESONANCE;
     if (k === "profileMode") return P.NATIVE_GRAPH_PARAM_MODE;
@@ -782,6 +793,9 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphParamId = function mapNativeGraph
     if (k === "endCutoffHz") return P.NATIVE_GRAPH_PARAM_WIDTH;
     if (k === "startCutoffHz") return P.NATIVE_GRAPH_PARAM_CENTER;
     if (k === "decorrelate") return P.NATIVE_GRAPH_PARAM_DIFFUSION_AMOUNT;
+    if (k === "tailLevel") return P.NATIVE_GRAPH_PARAM_LEVEL;
+    if (k === "tailDecay") return P.NATIVE_GRAPH_PARAM_TIME_DENOMINATOR;
+    if (k === "tailDamping") return P.NATIVE_GRAPH_PARAM_FEEDBACK;
     if (k === "seed") return P.NATIVE_GRAPH_PARAM_SEED;
     if (k === "mix") return P.NATIVE_GRAPH_PARAM_MIX;
   }
@@ -2396,6 +2410,14 @@ NodeLiveAudioProcessor.prototype.pushNativeGraphMidiCcMessage = function pushNat
   } else {
     native.soemdsp_graph_push_midi?.(handle, message.status, message.data1, message.data2);
   }
+};
+
+/** Push the patch's delay compensation setting (STFT plan Phase 2; default On) into the native graph. */
+NodeLiveAudioProcessor.prototype.applyNativeGraphDelayCompensation = function applyNativeGraphDelayCompensation() {
+  const native = this.nativeGraph;
+  const handle = this.nativeGraphHandle;
+  if (!native?.soemdsp_graph_set_delay_compensation || !handle) return;
+  native.soemdsp_graph_set_delay_compensation(handle, this.delayCompensation === false ? 0 : 1);
 };
 
 /** Push project Speed Limit (Hz) into the native graph (Robin voice ceiling, etc.). */
@@ -6377,12 +6399,14 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
     }
     if(type==="spectralCrossSynthesis") {
       push("fftSize",P.NATIVE_GRAPH_PARAM_STAGES,disc("fftSize",2048));
+      push("hopMode",P.NATIVE_GRAPH_PARAM_MODE,disc("hopMode",4));
       for(const[key,value]of Object.entries({formantShift:0,amount:1,widthHz:300,attackMs:5,releaseMs:50,mix:1,gainDb:0}))
         push(key,this.mapNativeGraphParamId(type,key),cont(key,value));
       continue;
     }
     if(type==="spectralPrism") {
       push("fftSize",P.NATIVE_GRAPH_PARAM_STAGES,disc("fftSize",2048));
+      push("hopMode",P.NATIVE_GRAPH_PARAM_MODE,disc("hopMode",4));
       push("seed",P.NATIVE_GRAPH_PARAM_SEED,disc("seed",1));
       for(const[key,value]of Object.entries({centreDb:0,spread:1,fold:0,amplitude:1,monoBassHz:120,tilt:0,phase:.25,smoothCents:300,shimmerSpeedHz:0,shimmerDepth:.5,evolveRateHz:1,evolveDepth:0,evolveTransition:1,shimmerQuantize:0,mix:1}))
         push(key,this.mapNativeGraphParamId(type,key),cont(key,value));
@@ -6390,6 +6414,7 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
     }
     if(type==="spectralWarp") {
       push("fftSize",P.NATIVE_GRAPH_PARAM_STAGES,disc("fftSize",1024));
+      push("hopMode",P.NATIVE_GRAPH_PARAM_MODE,disc("hopMode",4));
       for(const[key,value]of Object.entries({pitchSemitones:0,stereoShiftHz:0,shiftHz:0,warp:1,pivotHz:1000,mix:1,gainDb:0}))
         push(key,this.mapNativeGraphParamId(type,key),cont(key,value));
       continue;
@@ -6404,6 +6429,7 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
     }
     if (type === "spectralDelay") {
       push("fftSize",P.NATIVE_GRAPH_PARAM_STAGES,disc("fftSize",4096));
+      push("hopMode",P.NATIVE_GRAPH_PARAM_MODE,disc("hopMode",4));
       for (const [key,value] of Object.entries({baseDelayMs:120,spreadMs:180,pivotHz:1000,curve:0,feedback:.35,mix:1,feedbackTiltDb:0,crossfeed:0})) {
         push(key,this.mapNativeGraphParamId(type,key),cont(key,value));
       }
@@ -6420,6 +6446,7 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
     }
     if (type === "spectralFreeze") {
       push("fftSize", P.NATIVE_GRAPH_PARAM_STAGES, disc("fftSize", 4096));
+      push("hopMode", P.NATIVE_GRAPH_PARAM_OVERSAMPLE, disc("hopMode", 4));
       push("captureBlendMs", P.NATIVE_GRAPH_PARAM_OFFSET_MS, cont("captureBlendMs", 20));
       push("refreshHz", P.NATIVE_GRAPH_PARAM_WIDTH, cont("refreshHz", 0));
       push("recapture", P.NATIVE_GRAPH_PARAM_WAVEFORM, disc("recapture", 0));
@@ -6432,6 +6459,7 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
     }
     if (type === "spectralBlur") {
       push("fftSize", P.NATIVE_GRAPH_PARAM_STAGES, disc("fftSize", 4096));
+      push("hopMode", P.NATIVE_GRAPH_PARAM_MODE, disc("hopMode", 8));
       push("fuzz", P.NATIVE_GRAPH_PARAM_CENTER, cont("fuzz", 100));
       push("grain", P.NATIVE_GRAPH_PARAM_LEVEL, cont("grain", 1));
       push("stereoSpread", P.NATIVE_GRAPH_PARAM_PAN, cont("stereoSpread", 1));
@@ -6444,6 +6472,7 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
     }
     if (type === "spectralWarble") {
       push("fftSize", P.NATIVE_GRAPH_PARAM_STAGES, disc("fftSize", 4096));
+      push("hopMode", P.NATIVE_GRAPH_PARAM_MODE, disc("hopMode", 8));
       push("depth", P.NATIVE_GRAPH_PARAM_SHAPE, cont("depth", 25));
       push("rate", P.NATIVE_GRAPH_PARAM_LFO_RATE, cont("rate", 4));
       push("drunk", P.NATIVE_GRAPH_PARAM_LFO_VARIATION, cont("drunk", 0.5));
@@ -6473,6 +6502,8 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       continue;
     }
     if (type === "spectralContrast") {
+      push("fftSize", P.NATIVE_GRAPH_PARAM_STAGES, disc("fftSize", 1024));
+      push("hopMode", P.NATIVE_GRAPH_PARAM_WAVEFORM, disc("hopMode", 4));
       push("contrast", P.NATIVE_GRAPH_PARAM_SHAPE, cont("contrast", -0.35));
       push("scale", P.NATIVE_GRAPH_PARAM_WIDTH, cont("scale", 1));
       push("thresholdDb", P.NATIVE_GRAPH_PARAM_CENTER, cont("thresholdDb", -24));
@@ -6484,7 +6515,19 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       push("mix", P.NATIVE_GRAPH_PARAM_MIX, cont("mix", 1));
       continue;
     }
+    if (type === "spectralNotcher") {
+      push("fftSize", 11, disc("fftSize", 2048));
+      push("hopMode", 32, disc("hopMode", 4));
+      push("spacing", 21, disc("spacing", 0));
+      push("frequency", 12, cont("frequency", 100));
+      push("f0Source", 54, disc("f0Source", 0));
+      const defs = { stretch: 0.5, baseHz: 100, perOctave: 3, offsetHz: 100, spacingHz: 200, sweep: 0, count: 8, width: 4, depth: 1, notchShape: 0.5, invert: -1, spread: 0, drift: 0, mix: 1, spreadCurve: 0, depthCurve: 0, widthCurve: 0, tiltCurve: 0, driftCurve: 0, edge: 0, glide: 0, stereoOffset: 0, envFollow: 0 };
+      for (const key of Object.keys(defs)) push(key, this.mapNativeGraphParamId(type, key), cont(key, defs[key]));
+      continue;
+    }
     if (type === "spectralGate") {
+      push("fftSize", P.NATIVE_GRAPH_PARAM_STAGES, disc("fftSize", 1024));
+      push("hopMode", P.NATIVE_GRAPH_PARAM_WAVEFORM, disc("hopMode", 4));
       push("holdMs", P.NATIVE_GRAPH_PARAM_DIFFUSION_SIZE, cont("holdMs", 0));
       push("kneeDb", P.NATIVE_GRAPH_PARAM_RESONANCE, cont("kneeDb", 6));
       push("profileMode", P.NATIVE_GRAPH_PARAM_MODE, disc("profileMode", 0));
@@ -6505,7 +6548,7 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       push("mix", P.NATIVE_GRAPH_PARAM_MIX, cont("mix", 1));
       continue;
     }
-    if (type === "convolutionResonator") {
+    if (type === "spectralResonator") {
       push("frequency", P.NATIVE_GRAPH_PARAM_FREQUENCY, cont("frequency", 110));
       push("bodySize", P.NATIVE_GRAPH_PARAM_STAGES, cont("bodySize", 4));
       push("body", P.NATIVE_GRAPH_PARAM_SHAPE, cont("body", 0));
@@ -6526,6 +6569,9 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       push("endCutoffHz", P.NATIVE_GRAPH_PARAM_WIDTH, cont("endCutoffHz", 120));
       push("startCutoffHz", P.NATIVE_GRAPH_PARAM_CENTER, cont("startCutoffHz", 1500));
       push("decorrelate", P.NATIVE_GRAPH_PARAM_DIFFUSION_AMOUNT, cont("decorrelate", 1));
+      push("tailLevel", P.NATIVE_GRAPH_PARAM_LEVEL, cont("tailLevel", 0));
+      push("tailDecay", P.NATIVE_GRAPH_PARAM_TIME_DENOMINATOR, cont("tailDecay", 4));
+      push("tailDamping", P.NATIVE_GRAPH_PARAM_FEEDBACK, cont("tailDamping", 0.45));
       push("seed", P.NATIVE_GRAPH_PARAM_SEED, disc("seed", 1));
       push("mix", P.NATIVE_GRAPH_PARAM_MIX, cont("mix", 0.5));
       continue;
@@ -8397,13 +8443,6 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       push("amplitude", P.NATIVE_GRAPH_PARAM_AMPLITUDE, cont("amplitude", 1));
       continue;
     }
-    if (type === "triggerDivider") {
-      push("division", P.NATIVE_GRAPH_PARAM_STAGES, disc("division", 2));
-      push("pulseTime", P.NATIVE_GRAPH_PARAM_TIME_NUMERATOR, cont("pulseTime", 0.01));
-      push("level", P.NATIVE_GRAPH_PARAM_AMPLITUDE, cont("level", 1));
-      push("timingMode", P.NATIVE_GRAPH_PARAM_TIMING_MODE, 0);
-      continue;
-    }
     if (type === "clockDivider") {
       // Clock→kPortTrigger; duty→shape; timingMode=1 selects process_clock_divider.
       push("division", P.NATIVE_GRAPH_PARAM_STAGES, disc("division", 2));
@@ -8436,7 +8475,7 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       push("countMax", P.NATIVE_GRAPH_PARAM_STAGES, disc("countMax", 8));
       push("increment", P.NATIVE_GRAPH_PARAM_WIDTH, cont("increment", 1));
       push("pulseTime", P.NATIVE_GRAPH_PARAM_TIME_NUMERATOR, cont("pulseTime", 0.01));
-      push("level", P.NATIVE_GRAPH_PARAM_AMPLITUDE, cont("level", 1));
+      push("amplitude", P.NATIVE_GRAPH_PARAM_AMPLITUDE, cont("amplitude", 1));
       continue;
     }
     if (type === "metallicRatio") {
@@ -8977,6 +9016,34 @@ NodeLiveAudioProcessor.prototype.syncNativeGradientLanes = function syncNativeGr
     this._gradientLaneSig = sig;
   }
   this._gradientHiddenIds = hidden;
+  // Snap (the gradient's own setting): every lane source (its Gradient module, or the hidden node) gets the gradient's stop positions and
+  // Snap on its mode slot; the engine snaps the playhead to the nearest stop when it is On. A source no lane plays from any more gets none.
+  const setStop = native.soemdsp_graph_set_gradient_stop;
+  const setStopCount = native.soemdsp_graph_set_gradient_stop_count;
+  if (typeof setStop === "function" && typeof setStopCount === "function") {
+    const snapSources = new Set();
+    for (const lane of list) {
+      const sourceId = String(lane?.sourceId || "");
+      if (!sourceId || snapSources.has(sourceId) || (!lane.hidden && !this.nodes?.get?.(sourceId))) continue;
+      snapSources.add(sourceId);
+      const hash = this.fnv1aHash32(sourceId);
+      const stops = (Array.isArray(lane.stops) ? lane.stops : []).map(Number).filter(Number.isFinite);
+      try {
+        stops.forEach((pos, i) => setStop(handle, hash, i, pos));
+        setStopCount(handle, hash, stops.length);
+        this.pushNativeGraphParam(native, hash, P.NATIVE_GRAPH_PARAM_MODE, lane.snap === true ? 1 : 0);
+      } catch (_e) { /* keep the previous stops */ }
+    }
+    for (const id of this._gradientSnapSources || []) {
+      if (!snapSources.has(id)) {
+        try {
+          setStopCount(handle, this.fnv1aHash32(id), 0);
+          this.pushNativeGraphParam(native, this.fnv1aHash32(id), P.NATIVE_GRAPH_PARAM_MODE, 0);
+        } catch (_e) { /* gone */ }
+      }
+    }
+    this._gradientSnapSources = snapSources;
+  }
   const base = new Map();
   resolved.forEach((r, i) => {
     const index = this._gradientLaneIndex[i];
@@ -10656,6 +10723,7 @@ NodeLiveAudioProcessor.prototype.compileNativeGraphFromPlan = function compileNa
     );
     if (typeof this.applyNativeGraphPitchReference === "function") {
       this.applyNativeGraphPitchReference();
+      this.applyNativeGraphDelayCompensation();
     }
     if (typeof this.applyNativeGraphSpeedLimit === "function") {
       this.applyNativeGraphSpeedLimit();
@@ -11832,7 +11900,7 @@ NodeLiveAudioProcessor.prototype.nativeGraphPortNames = function nativeGraphPort
     // Modal Snare face: strike velocity on each struck sample (the display's hit stream).
     if (type === "modalSnare") return ["__Strike"];
     // Clock Divider face: edges counted toward the next fire.
-    if (type === "clockDivider" || type === "triggerDivider") {
+    if (type === "clockDivider") {
       return ["__Count"];
     }
     // Pulse Explosion face playhead: seconds since trigger, -1 idle.
@@ -12008,7 +12076,7 @@ NodeLiveAudioProcessor.prototype.publishNativeGraphScopeTaps = function publishN
         || type === "acidSequencer" || type === "fbmField" || type === "clock" || type === "pulseExplosion"
         || type === "robinSinepulse" || type === "hyperbolicDecay" || type === "ellipsoidDecay"
         || type === "ellipsoid" || type === "ellipsoidOsc" || type === "dsfOscillator" || type === "dsfMorphingOsc"
-        || type === "clockDivider" || type === "triggerDivider"
+        || type === "clockDivider"
         ? audioPorts.concat(P.NATIVE_GRAPH_PORT_PHASE01)
         : audioPorts);
     if (type === "sturmianGrid") ports.push(P.NATIVE_GRAPH_PORT_PHASE01, P.NATIVE_GRAPH_PORT_TRI);
@@ -12238,7 +12306,7 @@ NodeLiveAudioProcessor.prototype.publishNativeGraphScopeTaps = function publishN
         || type === "acidSequencer" || type === "clock" || type === "pulseExplosion" || type === "pulseTrain"
         || type === "robinSinepulse" || type === "hyperbolicDecay" || type === "ellipsoidDecay"
         || type === "ellipsoid" || type === "ellipsoidOsc" || type === "stepRegister" || type === "dsfOscillator" || type === "dsfMorphingOsc"
-        || type === "clockDivider" || type === "triggerDivider" || type === "modalSnare"
+        || type === "clockDivider" || type === "modalSnare"
       ) {
         ports = facePorts.concat(P.NATIVE_GRAPH_PORT_PHASE01);
       } else if (type === "polyBlep" || type === "blit") {
@@ -12522,6 +12590,42 @@ NodeLiveAudioProcessor.prototype.publishNativeGraphScopeTaps = function publishN
  * Contract: graph + orchestrated natives hard-cap at 128 frames. Host chunks
  * larger quanta so the efficient path never trailing-silences mid-quantum.
  */
+// Latency readout (STFT plan Phase 1, docs/STFT_CHAIN_AND_PDC_PLAN.md section 3; report only, nothing here touches audio).
+// The engine bumps soemdsp_graph_latency_serial only when a reported number changed: a cable / module / compile edit, a finished
+// FFT Size crossfade, a bypass, or the delay compensation setting. One integer read per quantum; the numbers are read and posted to the main thread only on a change.
+NodeLiveAudioProcessor.prototype.postNativeGraphLatencyIfChanged = function postNativeGraphLatencyIfChanged(native) {
+  if (typeof native?.soemdsp_graph_latency_serial !== "function") return;
+  const handle = this.nativeGraphHandle;
+  const serial = native.soemdsp_graph_latency_serial(handle) | 0;
+  if (serial === this._nativeLatencySerial && handle === this._nativeLatencyHandle) return;
+  this._nativeLatencySerial = serial;
+  this._nativeLatencyHandle = handle;
+  const nodes = [];
+  for (const id of this._nativeGraphNodeIds || []) {
+    const hash = this.fnv1aHash32(id);
+    const latency = native.soemdsp_graph_node_latency(handle, hash) | 0;
+    const skew = native.soemdsp_graph_node_skew(handle, hash) | 0;
+    if (latency > 0 || skew > 0) {
+      nodes.push({ id, latency, arrival: native.soemdsp_graph_node_arrival(handle, hash) | 0, skew });
+    }
+  }
+  this.port.postMessage({
+    type: "nativeGraphLatency",
+    serial,
+    sampleRate,
+    totalSamples: native.soemdsp_graph_latency_samples(handle) | 0,
+    loopCables: native.soemdsp_graph_latency_loop_cables(handle) | 0,
+    compensation: typeof native.soemdsp_graph_delay_compensation === "function"
+      ? native.soemdsp_graph_delay_compensation(handle) === 1
+      : false,
+    compensationFailed: typeof native.soemdsp_graph_latency_comp_failed === "function"
+      ? native.soemdsp_graph_latency_comp_failed(handle) | 0
+      : 0,
+    nodes,
+    sessionId: this.sessionId,
+  });
+};
+
 NodeLiveAudioProcessor.prototype.processNativeGraphQuantum = function processNativeGraphQuantum(
   output,
   frames,
@@ -12736,6 +12840,10 @@ NodeLiveAudioProcessor.prototype.processNativeGraphQuantum = function processNat
 
     written += chunk;
   }
+
+  try {
+    this.postNativeGraphLatencyIfChanged(native);
+  } catch (_e) { /* report only: keep audio */ }
 
   // Music Player HUD / waveform scroll read sampleRuntimeStatus from these
   // meters. JS evaluators no longer run on the efficient path, so fill them

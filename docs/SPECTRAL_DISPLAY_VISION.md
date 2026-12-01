@@ -220,7 +220,7 @@ These are out of this one-shot. Do not "just add bars" to them to look complete.
 
 | Module | Why skipped |
 |--------|-------------|
-| **Convolution Resonator** | Already has a designed WebGL face (`convolutionResonatorFace`, Body / Bands). A one-shot must not replace that default. Shared styles may be an optional mode in a later pass. |
+| **Spectral Resonator** | Already has a designed WebGL face (`spectralResonatorFace`, Body / Bands). A one-shot must not replace that default. Shared styles may be an optional mode in a later pass. |
 | **Spectral Smear**, **FFT Reconstruction** | Empty stubs: no DSP, no face. Nothing to tap or show. |
 | **Spectral Oscillator** | Band-limited wavetable oscillator, not a live STFT. Its baked cycle plot (`additiveWaveform` / `spectralOscBakeCycle`) is a different problem. |
 | **Dispersion**, **Material Resonator**, **Noise Convolution Reverb**, **Early Reflections** | Not STFT analysis faces. No confident spectral story that is *about what they do*. They may keep `scope1dTrace` or their own FX faces. |
@@ -295,7 +295,7 @@ Shared, then per-face tests named in §2. Prefer new `scripts/test_*_display.mjs
 - **Names are Canvas and Mini Canvas.** Mini Canvas is a uniform scale of the tile, not a second analysis.
 - **Only MIDI modules handle MIDI.** These displays do not grow MIDI paths.
 - **MasterBot files are off-limits:** `node-graph-gl-graph.js`, `node-graph-module-geometry.js`, `node-graph-viewport-perf.js`, `node-graph-view-probe.js`, `node-graph-jack-chrome.js`, and cull / present / camera code.
-- **Do not replace** Convolution Resonator's Body / Bands face. Do not build a live STFT view for Spectral Oscillator. Do not revive `stftBlur`.
+- **Do not replace** Spectral Resonator's Body / Bands face. Do not build a live STFT view for Spectral Oscillator. Do not revive `stftBlur`.
 - **Do not kill or restart** app servers (8765 / 8080 / 8090 / 8081 / 8082 / 8084). Argi Ctrl+F5s. No force-push, no rebase, no branch switch, no `reset --hard`. Commit only your hunks. Preserve line endings (docs are LF).
 - **Do not push** unless Argi lifts the standing hold.
 

@@ -8,6 +8,16 @@
 // is copied into Viewport In's ping-pong pair for the next frame, so In -> Out shows the
 // circuit unchanged (feedback is up to the effects in between). Every texture is
 // double-buffered: nothing is read and written in the same frame.
+//
+// Module displays on the same pipeline (docs/DISPLAYS_IN_OUT_PLAN.md):
+//   Display In      source: the module-display layer (every display tile, nothing else) on its 📺 out, one frame behind.
+//   Display Out     sink: while its chain is fed, every display tile shows its own rect of its 📺 in.
+// gl-line-renderer reports where each display face lands in the workspace plates pass (nodeGraphDisplayFxFor). Each frame
+// the RAW face textures are copied into a screen-sized layer at those rects and published on Display In; the faces then
+// sample Display Out's picture instead of their own texture, so Viewport In already sees processed displays. The layer is
+// always built from the raw faces, never from what was drawn: a picture module's own face in the layer is a one-frame
+// hall of mirrors that cannot freeze. Plates, cables, dots, parameter faces and display ink are never in the layer.
+// Hold R to peek: the plain circuit with raw displays, while both chains keep running.
 
 const NODE_GRAPH_SCREEN_FX_MAX = 4096;
 
@@ -22,8 +32,11 @@ const nodeGraphScreenFxState = {
   status: new Map(), // nodeId -> label text
   frames: 0,
   raf: 0,
-  // Peek (hold P): the screen shows the plain circuit while Viewport Out's chain keeps running.
+  // Peek (hold R): the plain circuit with raw displays while the Viewport Out and Display Out chains keep running.
   peek: false,
+  // Display In / Display Out: faces = face texture entry -> where it lands in the workspace canvas (device px, top-down),
+  // in draw order; layers = the raw layer ping-pong; out = Display Out's picture the faces sample (null = raw faces).
+  display: { on: false, faces: new Map(), layers: [null, null], layerIndex: 0, out: null, outKey: "", typeNodes: null, pictureIds: new Set() },
   // Last composited screen (texture + size). Reused when this frame has no
   // source face textures yet, so a mid-pan plate rebuild cannot blank the view.
   lastFinal: null,
@@ -45,6 +58,17 @@ uniform sampler2D uTex;
 out vec4 outColor;
 void main() {
   outColor = texture(uTex, vec2(vUv.x, 1.0 - vUv.y));
+}`;
+
+// One display face into the layer: uRect = (left, bottom, right, top) in layer uv (row 0 = bottom); faces are top-down.
+const NODE_GRAPH_SCREEN_FX_FACE_VS = `#version 300 es
+in vec2 aPos;
+uniform vec4 uRect;
+out vec2 vUv;
+void main() {
+  vec2 t = aPos * 0.5 + 0.5;
+  vUv = vec2(t.x, 1.0 - t.y);
+  gl_Position = vec4(mix(uRect.xy, uRect.zw, t) * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
 const NODE_GRAPH_SCREEN_FX_COPY_FS = `#version 300 es
@@ -140,9 +164,12 @@ function nodeGraphScreenFxKit(gl) {
   st.scene = null;
   st.views = [null, null];
   st.outputs.clear();
+  st.display.layers = [null, null];
+  st.display.out = null;
   const layer = nodeGraphScreenFxLink(gl, NODE_GRAPH_SCREEN_FX_VS, NODE_GRAPH_SCREEN_FX_LAYER_FS);
   const copy = nodeGraphScreenFxLink(gl, NODE_GRAPH_SCREEN_FX_VS, NODE_GRAPH_SCREEN_FX_COPY_FS);
-  if (!layer.program || !copy.program) {
+  const face = nodeGraphScreenFxLink(gl, NODE_GRAPH_SCREEN_FX_FACE_VS, NODE_GRAPH_SCREEN_FX_COPY_FS);
+  if (!layer.program || !copy.program || !face.program) {
     if (typeof nodeGraphDisplayGlFailed === "function") nodeGraphDisplayGlFailed(null, "Screen FX: GL program link failed");
     st.kit = null;
     return null;
@@ -166,6 +193,9 @@ function nodeGraphScreenFxKit(gl) {
     layerTex: gl.getUniformLocation(layer.program, "uTex"),
     copy: copy.program,
     copyTex: gl.getUniformLocation(copy.program, "uTex"),
+    face: face.program,
+    faceTex: gl.getUniformLocation(face.program, "uTex"),
+    faceRect: gl.getUniformLocation(face.program, "uRect"),
   };
   return st.kit;
 }
@@ -215,7 +245,9 @@ function nodeGraphScreenFxNodes() {
   const shaders = [];
   const viewOuts = [];
   const screenOuts = [];
-  if (!Array.isArray(nodes)) return { shaders, viewOuts, screenOuts };
+  const displayIns = [];
+  const displayOuts = [];
+  if (!Array.isArray(nodes)) return { shaders, viewOuts, screenOuts, displayIns, displayOuts };
   const bypassed = new Set(nodeGraphMvp?.patch?.bypassedNodes || []);
   for (const node of nodes) {
     if (!node?.id || bypassed.has(node.id) || node.bypass === true) continue;
@@ -226,6 +258,8 @@ function nodeGraphScreenFxNodes() {
       if (script.enabled && (typeof nodeGraphPictureHasConsumer !== "function" || nodeGraphPictureHasConsumer(id))) shaders.push({ id, script });
     } else if (node.type === "viewOut") viewOuts.push(id);
     else if (node.type === "screenOut") screenOuts.push(id);
+    else if (node.type === "displayIn") displayIns.push(node);
+    else if (node.type === "displayOut") displayOuts.push(node);
   }
   // Shaders feeding shaders run upstream first (patch order otherwise).
   const ids = new Set(shaders.map((s) => s.id));
@@ -241,7 +275,7 @@ function nodeGraphScreenFxNodes() {
     ordered.push(entry);
   };
   shaders.forEach((entry) => visit(entry, 0));
-  return { shaders: ordered, viewOuts, screenOuts };
+  return { shaders: ordered, viewOuts, screenOuts, displayIns, displayOuts };
 }
 
 function nodeGraphScreenFxSources() {
@@ -398,9 +432,13 @@ function nodeGraphScreenFxRender(host, nodes, onScreen) {
   gl.disable(gl.SCISSOR_TEST);
   gl.disable(gl.DEPTH_TEST);
   gl.disable(gl.BLEND);
+  // 0. Display In: this frame's raw module-display layer, before the effects that read it.
+  nodeGraphDisplayFxCapture(kit, nodes);
   // 1. Picture effects (Screen Space Shaders), upstream first.
   const now = performance.now() / 1000;
   for (const { id, script } of nodes.shaders) nodeGraphScreenFxRunShader(kit, id, script, w, h, now);
+  // 1b. Display Out: the picture the display faces sample on their next plates replay (before the scene below).
+  nodeGraphDisplayFxResolve(nodes);
   let final = null;
   if (onScreen && base) {
     // 2. Scene: workspace background, then each layer in z order (premultiplied alpha).
@@ -481,23 +519,186 @@ function nodeGraphScreenFxRender(host, nodes, onScreen) {
   return final;
 }
 
+/** A module's parameter as a number. The fallback is its definition's default (definitions are the only source). */
+function nodeGraphDisplayFxParam(node, key) {
+  const def = nodeGraphModuleDefinitions?.[node?.type]?.parameters?.find((p) => p.key === key);
+  return nodeGraphNodeParamNumber(node, key, Number(def?.defaultValue));
+}
+
+const NODE_GRAPH_DISPLAY_FX_PICTURE_TYPES = new Set(["screenSpaceShader", "viewOut", "screenOut", "displayIn", "displayOut"]);
+
 /**
- * More than one Viewport In / Out in a patch works (it never breaks) but is not controllable yet: every Viewport In publishes the
- * same view, and the first Viewport Out (patch order) whose chain is fed is the one shown. Say so once, in the debug error log, until
- * the set of modules changes (video mixing will make this a real choice).
+ * Picture modules: their face previews a 📺 picture they make or read (the video-graph types, Screen Space Shader, Viewport
+ * and Display In / Out). Include Picture Modules (Display In) decides whether their faces join the layer.
  */
-function nodeGraphScreenFxReportDuplicates(nodes) {
+function nodeGraphDisplayFxIsPicture(nodeId) {
+  const d = nodeGraphScreenFxState.display;
+  const nodes = nodeGraphMvp?.patch?.nodes;
+  if (d.typeNodes !== nodes) {
+    d.typeNodes = nodes;
+    d.pictureIds = new Set();
+    for (const node of Array.isArray(nodes) ? nodes : []) {
+      const type = String(node?.type || "");
+      if (NODE_GRAPH_DISPLAY_FX_PICTURE_TYPES.has(type)
+        || (typeof nodeGraphVideoGraphIsVideoType === "function" && nodeGraphVideoGraphIsVideoType(type))) {
+        d.pictureIds.add(String(node.id));
+      }
+    }
+  }
+  return d.pictureIds.has(String(nodeId || ""));
+}
+
+/** Display In or Display Out joined or left the patch. Off forgets every face record and shows raw faces again. */
+function nodeGraphDisplayFxSetOn(on) {
+  const d = nodeGraphScreenFxState.display;
+  if (d.on === on) return;
+  d.on = on;
+  if (on) {
+    // Learn where the faces are now (the next plates pass reports them).
+    if (typeof nodeGraphGlGraphPresentDisplaysSoon === "function") nodeGraphGlGraphPresentDisplaysSoon();
+    return;
+  }
+  d.faces = new Map();
+  if (d.out) {
+    d.out = null;
+    d.outKey = "";
+    if (typeof nodeGraphGlGraphPresentDisplaysSoon === "function") nodeGraphGlGraphPresentDisplaysSoon();
+  }
+}
+
+/**
+ * gl-line-renderer, start of any batch draw. A new workspace plates pass re-reports every face it draws, so drop the old
+ * records, but keep faces that left the workspace for the Performance view (a display tile or a whole-module tile): they
+ * stay in the layer at the rect they had in the circuit, so the Performance view crops the same processed picture.
+ */
+function nodeGraphDisplayFxBatchStart(batch) {
+  const d = nodeGraphScreenFxState.display;
+  if (!d.on || typeof nodeGraphGlGraphState === "undefined") return;
+  const g = nodeGraphGlGraphState;
+  if (g.view || !batch || batch.canvas !== g.canvas) return;
+  const host = document.getElementById("nodeGraphWorkspace");
+  const kept = new Map();
+  for (const [face, rec] of d.faces) {
+    const owner = face.owner;
+    if (face.texture && owner?.isConnected && host && !host.contains(owner)) kept.set(face, rec);
+  }
+  d.faces = kept;
+}
+
+/**
+ * gl-line-renderer drawImages, once per display face quad. In the workspace plates pass it records where the face lands
+ * (quad: snapped zoom-1 world box). Returns what the face should sample instead of its own texture, or null:
+ * { texture, rect: layer uv at the quad's top-left and bottom-right, spill: world box to grow the quad to (Mask Off) }.
+ */
+function nodeGraphDisplayFxFor(batch, im, face, quad) {
+  const d = nodeGraphScreenFxState.display;
+  if (!d.on || typeof nodeGraphGlGraphState === "undefined") return null;
+  const g = nodeGraphGlGraphState;
+  const cam = batch.camera;
+  const workspace = !g.view && batch.canvas === g.canvas && Boolean(cam);
+  let rec = null;
+  if (workspace) {
+    const k = (cam.zoom > 0 ? cam.zoom : 1) * (batch.scale > 0 ? batch.scale : 1);
+    const cx = cam.x || 0;
+    const cy = cam.y || 0;
+    rec = {
+      nodeId: String(im.nodeId || ""),
+      picture: nodeGraphDisplayFxIsPicture(im.nodeId),
+      nearest: Boolean(im.nearest),
+      x0: (quad.x0 - cx) * k,
+      y0: (quad.y0 - cy) * k,
+      x1: (quad.x1 - cx) * k,
+      y1: (quad.y1 - cy) * k,
+      W: batch.w,
+      H: batch.h,
+    };
+    // Re-insert: the map keeps this pass's draw order (back to front) for the layer.
+    d.faces.delete(face);
+    d.faces.set(face, rec);
+  } else {
+    rec = d.faces.get(face) || null;
+  }
+  const out = d.out;
+  if (!out || !rec || (rec.picture && !out.include)) return null;
+  const rect = [rec.x0 / rec.W, 1 - rec.y0 / rec.H, rec.x1 / rec.W, 1 - rec.y1 / rec.H];
+  const plate = workspace && !out.mask ? im.plate : null;
+  const spill = plate ? { x0: plate.x, y0: plate.y, x1: plate.x + plate.w, y1: plate.y + plate.h } : null;
+  return { texture: out.texture, rect, spill };
+}
+
+/**
+ * Display In: copy every recorded raw face texture into the layer buffer nobody reads now (transparent elsewhere, the
+ * workspace canvas's device size) and publish it for the next frame. Skipped while nothing reads Display In.
+ */
+function nodeGraphDisplayFxCapture(kit, nodes) {
+  const d = nodeGraphScreenFxState.display;
+  const input = nodes.displayIns[0];
+  if (!input || typeof nodeGraphGlGraphState === "undefined") return;
+  const id = String(input.id);
+  if (typeof nodeGraphPictureHasConsumer === "function" && !nodeGraphPictureHasConsumer(id)) return;
+  const canvas = nodeGraphGlGraphState.canvas;
+  const w = Math.max(1, Math.min(NODE_GRAPH_SCREEN_FX_MAX, (canvas?.width | 0) || 1));
+  const h = Math.max(1, Math.min(NODE_GRAPH_SCREEN_FX_MAX, (canvas?.height | 0) || 1));
+  const gl = kit.gl;
+  d.layers[0] = nodeGraphScreenFxSurface(gl, w, h, d.layers[0]);
+  d.layers[1] = nodeGraphScreenFxSurface(gl, w, h, d.layers[1]);
+  const target = d.layers[d.layerIndex];
+  gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
+  gl.viewport(0, 0, w, h);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  const include = nodeGraphDisplayFxParam(input, "includePictureModules") !== 0;
+  gl.useProgram(kit.face);
+  gl.uniform1i(kit.faceTex, 0);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindVertexArray(kit.vao);
+  for (const [face, rec] of d.faces) {
+    if (!face.texture || (rec.picture && !include)) continue;
+    const l = rec.x0 / rec.W;
+    const r = rec.x1 / rec.W;
+    const b = 1 - rec.y1 / rec.H;
+    const t = 1 - rec.y0 / rec.H;
+    if (r <= 0 || l >= 1 || t <= 0 || b >= 1) continue;
+    gl.bindTexture(gl.TEXTURE_2D, face.texture);
+    // Same filter as the face's own quad (nearest past 2.5x or a pinned face).
+    const filter = rec.nearest ? gl.NEAREST : gl.LINEAR;
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+    gl.uniform4f(kit.faceRect, l, b, r, t);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+  }
+  gl.bindVertexArray(null);
+  gl.bindTexture(gl.TEXTURE_2D, null);
+  if (typeof nodeGraphPicturePublish === "function") nodeGraphPicturePublish(id, target.texture, w, h, { byReference: true });
+  d.layerIndex ^= 1;
+}
+
+/**
+ * Display Out: while its chain is fed and R peek is off, its picture is what the display faces sample (null = their raw
+ * textures). Its picture changes every frame, so the plates batch replays every frame while it is on, and once when it
+ * turns off or its switches change.
+ */
+function nodeGraphDisplayFxResolve(nodes) {
   const st = nodeGraphScreenFxState;
-  const many = nodes.viewOuts.length > 1 || nodes.screenOuts.length > 1;
-  const key = many ? `in:${nodes.viewOuts.join(",")}|out:${nodes.screenOuts.join(",")}` : "";
-  if (key === st.duplicatesReported) return;
-  st.duplicatesReported = key;
-  if (!many) return;
-  console.error(
-    `Viewport: this patch has ${nodes.viewOuts.length} Viewport In (${nodes.viewOuts.join(", ") || "none"}) and `
-    + `${nodes.screenOuts.length} Viewport Out (${nodes.screenOuts.join(", ") || "none"}). Use one of each for now: every Viewport In `
-    + "shows the same view, and only the first Viewport Out whose chain is connected is shown. Which one is not controllable yet.",
-  );
+  const d = st.display;
+  const output = nodes.displayOuts[0];
+  let out = null;
+  if (d.on && output && !st.peek && nodeGraphScreenFxChainFed(String(output.id))) {
+    const picture = typeof nodeGraphPictureRead === "function" ? nodeGraphPictureRead(String(output.id), "rgba") : null;
+    if (picture?.texture) {
+      const input = nodes.displayIns[0];
+      out = {
+        texture: picture.texture,
+        mask: nodeGraphDisplayFxParam(output, "maskToTiles") !== 0,
+        include: nodeGraphDisplayFxParam(input || { type: "displayIn" }, "includePictureModules") !== 0,
+      };
+    }
+  }
+  const key = out ? `${out.mask ? 1 : 0}${out.include ? 1 : 0}` : "";
+  const changed = key !== d.outKey;
+  d.out = out;
+  d.outKey = key;
+  if ((out || changed) && typeof nodeGraphGlGraphPresentDisplaysSoon === "function") nodeGraphGlGraphPresentDisplaysSoon();
 }
 
 function nodeGraphScreenFxTick() {
@@ -506,7 +707,8 @@ function nodeGraphScreenFxTick() {
   const host = document.getElementById("nodeGraphWorkspace");
   if (!host) return;
   const nodes = nodeGraphScreenFxNodes();
-  nodeGraphScreenFxReportDuplicates(nodes);
+  const displayOn = nodes.displayIns.length > 0 || nodes.displayOuts.length > 0;
+  nodeGraphDisplayFxSetOn(displayOn);
   // The circuit view is a picture only while Viewport In or Viewport Out is in the patch.
   const onScreen = (nodes.viewOuts.length > 0 || nodes.screenOuts.length > 0)
     && host.classList.contains("gl-graph-on") && host.clientWidth > 0;
@@ -517,7 +719,7 @@ function nodeGraphScreenFxTick() {
   for (const id of st.outputs.keys()) {
     if (!nodes.shaders.some((s) => s.id === id)) st.outputs.delete(id);
   }
-  if (!onScreen && !nodes.shaders.length) return;
+  if (!onScreen && !nodes.shaders.length && !displayOn) return;
   if (onScreen) {
     // The GL graph can recreate its canvases: keep every source on face textures.
     for (const canvas of nodeGraphScreenFxSources()) {

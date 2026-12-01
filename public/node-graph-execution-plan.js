@@ -603,11 +603,6 @@ function compileNodeGraphExecutionPlan(patch = nodeGraphMvp.patch) {
       if (!triggerCount && nodeGraphNodeSignalOutputRequired(graph, nodeId)) {
         issues.push(`missing ${nodeGraphNodeDisplayName(nodeId)} trigger`);
       }
-    } else if (type === "triggerDivider") {
-      const triggerCount = (graph.inputConnections.get(nodeGraphInputKey(nodeId, "Trigger")) || []).length;
-      if (!triggerCount && nodeGraphNodeSignalOutputRequired(graph, nodeId)) {
-        issues.push(`missing ${nodeGraphNodeDisplayName(nodeId)} trigger`);
-      }
     } else if (type === "clockDivider") {
       const clockCount = (graph.inputConnections.get(nodeGraphInputKey(nodeId, "Clock")) || []).length;
       if (!clockCount && nodeGraphNodeSignalOutputRequired(graph, nodeId)) {

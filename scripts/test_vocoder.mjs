@@ -16,7 +16,7 @@ const metadata = JSON.parse(new TextDecoder().decode(new Uint8Array(x.memory.buf
   x.soemdsp_vocoder_metadata_json(), x.soemdsp_vocoder_metadata_json_size())));
 const definitions = fs.readFileSync(new URL("public/node-graph-module-definitions.js", root), "utf8");
 assert.equal(definitions.match(/\n  vocoder: \{/g)?.length, 1, "no parked definition may override the native module");
-const start = definitions.indexOf("\n  vocoder: {"), end = definitions.indexOf("\n  convolutionResonator: {", start);
+const start = definitions.indexOf("\n  vocoder: {"), end = definitions.indexOf("\n  spectralResonator: {", start);
 assert.ok(start >= 0 && end > start);
 const definition = vm.runInNewContext(`({${definitions.slice(start, end)}}).vocoder`);
 assert.deepEqual(JSON.parse(JSON.stringify(definition.parameters.filter((p) => !p.displayOnly))), metadata.parameters,

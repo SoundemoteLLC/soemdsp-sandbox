@@ -10,7 +10,7 @@ cross-synthesis. Vocodex is a listening reference, not a specification or a clai
 that its proprietary implementation is known. User observations about flatness,
 order and post-processing are hypotheses to test in our own design.
 
-Standalone Vocoder owns IIR filter-bank development. Convolution Resonator's
+Standalone Vocoder owns IIR filter-bank development. Spectral Resonator's
 temporary comparison path is removed and must stay removed. STFT effects have
 their own [roadmap](STFT_ROADMAP.md).
 

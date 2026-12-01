@@ -3337,6 +3337,10 @@ function nodeGraphGlGraphRebuild(options = {}) {
       if (rf && rt) routeItems.push({ key: `m${i}`, from: rf, to: rt, src: String(m.sourceNode), dst: String(m.destinationNode) });
     }
     nodeGraphGlGraphState.autoRoutes = nodeGraphGlGraphAutoRoutes(routeItems);
+    // Spectral chains: a cable that carries frames (the next module continues the chain) is magenta; where the chain breaks the cable
+    // keeps its audio colour. Worked out on each rebuild, so it follows cable and FFT Size / Overlap edits.
+    const frameCables = typeof nodeGraphSpectralChainRefresh === "function" ? nodeGraphSpectralChainRefresh() : new Set();
+    const framesColor = frameCables.size && typeof nodeGraphJackChannelCssColor === "function" ? nodeGraphJackChannelCssColor("magenta") : "";
     for (let i = 0; i < signalWires.length; i += 1) {
       if (hiddenMovingWires.has(`signal:${i}`)) {
         continue;
@@ -3350,7 +3354,8 @@ function nodeGraphGlGraphRebuild(options = {}) {
         || nodeGraphPortCenter(connection.sourceNode, connection.sourcePort, "output");
       const to = nodeGraphGlGraphIoPillPoint(connection.destinationNode, connection.destinationPort, "input")
         || nodeGraphPortCenter(connection.destinationNode, connection.destinationPort, "input");
-      const fromColor = colorOf(connection.sourceNode, connection.sourcePort, "output");
+      const frames = framesColor && frameCables.has(nodeGraphSpectralCableKey(connection));
+      const fromColor = frames ? framesColor : colorOf(connection.sourceNode, connection.sourcePort, "output");
       if (!from || !to || nodeGraphWiresHidden?.()) {
         // One end's jack is hidden: no cable, dots on the visible jacks only.
         nodeGraphGlGraphPushWireJackDots(wires, colorOf(connection.destinationNode, connection.destinationPort, "input") || fromColor, [
@@ -3367,7 +3372,7 @@ function nodeGraphGlGraphRebuild(options = {}) {
         i,
         rail(connection.sourceNode, connection.sourcePort),
         false,
-        colorOf(connection.destinationNode, connection.destinationPort, "input"),
+        frames ? framesColor : colorOf(connection.destinationNode, connection.destinationPort, "input"),
         connection.sourceNode,
         connection.destinationNode,
       );
@@ -4420,6 +4425,9 @@ function nodeGraphGlGraphDrawStackGroupContents(batch, group, ctx) {
       if (picture) {
         picture.pin = pin;
         picture.nodeId = face.id;
+        // Display Out with Mask Off lets the processed picture spill over this face's own plate (zoom-1 world px).
+        const ownPlate = frameCamera ? group.plates.find((p) => p.id === face.id) : null;
+        picture.plate = ownPlate ? { x: ownPlate.x, y: ownPlate.y, w: ownPlate.w, h: ownPlate.h } : null;
         picture.holes = nodeGraphGlGraphJackHoles(
           chromeById?.get(face.id)?.jacks || [],
           group.plates.find((p) => p.id === face.id) || null,
@@ -5964,6 +5972,35 @@ function nodeGraphGlHitJack(x, y) {
   return best ? { kind: "jack", x: best.x, y: best.y, jack: best } : null;
 }
 
+/**
+ * The View A pill under a point (zoom-surface world px). The whole disk hits, both halves of the circle across the module wall
+ * (the outer half sticks out past the module and has no plate, label or DOM jack under it), the same square as a jack.
+ * A module plate in front covers it like any jack.
+ */
+function nodeGraphGlHitPill(x, y) {
+  const pills = nodeGraphGlGraphState.chrome?.pills || [];
+  const jackRadius = typeof nodeGraphJackHitRadiusPx === "function" ? nodeGraphJackHitRadiusPx() : 8;
+  for (let i = pills.length - 1; i >= 0; i -= 1) {
+    const pill = pills[i];
+    const reach = Math.max(pill.r || 0, jackRadius);
+    if (Math.max(Math.abs(x - pill.x), Math.abs(y - pill.y)) <= reach && !nodeGraphGlHitCovered(pill.id, x, y)) return pill;
+  }
+  return null;
+}
+
+/** The pill under a client point, or null. */
+function nodeGraphGlHitPillAtClient(clientX, clientY) {
+  if (typeof nodeGraphClientToZoomSurfacePoint !== "function") return null;
+  const p = nodeGraphClientToZoomSurfacePoint(clientX, clientY);
+  return p ? nodeGraphGlHitPill(p.x, p.y) : null;
+}
+
+/** The jack row a pill stands for when a cable lands on it: the side's first jack (the one that sits in the pill's slot). */
+function nodeGraphGlHitPillRow(pill) {
+  const el = pill && typeof nodeGraphNodeElement === "function" ? nodeGraphNodeElement(pill.id) : null;
+  return el?.querySelector(`.node-io-column.${pill.io} .node-io-row`) || null;
+}
+
 /** Outside full IO view, the Music Player's waveform owns its rectangle and seek gesture. */
 function nodeGraphGlHitMusicPlayerWaveform(x, y) {
   const sections = document.querySelectorAll('.node-sample-waveform-display[data-node-type="audioPlayer"]');
@@ -6333,6 +6370,9 @@ function nodeGraphGlHitHoverElement(event) {
   if (seed) return seed;
   const context = nodeGraphGlHitContextElement(point);
   if (context) return context;
+  // The pill's outer half has no plate or label under it: it is still the pill's jack, like its inner half.
+  const pillRow = nodeGraphGlHitPillRow(nodeGraphGlHitPill(point.x, point.y));
+  if (pillRow) return pillRow.querySelector(".node-port") || pillRow;
   const wire = nodeGraphGlHitWireAt(point.x, point.y);
   if (!wire) return null;
   if (!nodeGraphGlHitState.wireHoverEl) {

@@ -123,10 +123,25 @@ function nodeGraphGradientPageRandomDistinctHueColor(color, avoidColors = []) {
 function nodeGraphGradientPageStripBackground(gradient) {
   const stops = [...(gradient.stops || [])].sort((a, b) => a.pos - b.pos);
   const hue = (index) => `hsl(${(index * 137.5) % 360}, 55%, 50%)`;
+  if (stops.length > 1 && NodeGraphGradients.snapOn(gradient)) {
+    // Snap: each stop's color up to the midpoint to its neighbours, hard edges (where the playhead snaps).
+    const parts = [];
+    stops.forEach((stop, index) => {
+      const color = stop.color || hue(index);
+      const from = index ? (stops[index - 1].pos + stop.pos) * 50 : 0;
+      const to = index < stops.length - 1 ? (stop.pos + stops[index + 1].pos) * 50 : 100;
+      parts.push(`${color} ${from.toFixed(2)}%`, `${color} ${to.toFixed(2)}%`);
+    });
+    return `linear-gradient(90deg, ${parts.join(", ")})`;
+  }
   return stops.length > 1
     ? `linear-gradient(90deg, ${stops.map((stop, index) => `${stop.color || hue(index)} ${(stop.pos * 100).toFixed(2)}%`).join(", ")})`
     : (stops[0]?.color || hue(0));
 }
+
+// Snap button icon: a stepped line (the playhead goes stop to stop).
+const nodeGraphGradientSnapIcon = '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" focusable="false">'
+  + '<path d="M2 13H6V8H10V3H14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 
 function nodeGraphGradientPageGradients() {
   const patch = nodeGraphMvp?.patch;
@@ -625,10 +640,15 @@ function nodeGraphGradientPageCard(gradient) {
   const rename = nodeGraphGradientPageButton(nodeGraphGradientPageState.renaming === gradient.id ? "✓" : "⌶", "rename", gradient.id);
   rename.classList.add("node-gradient-rename");
   rename.setAttribute("aria-label", nodeGraphGradientPageState.renaming === gradient.id ? `${gradient.name} finish renaming` : `${gradient.name} rename`);
+  const snap = nodeGraphGradientPageButton("", "snap", gradient.id, { pressed: NodeGraphGradients.snapOn(gradient) });
+  snap.innerHTML = nodeGraphGradientSnapIcon;
+  snap.classList.add("node-gradient-snap");
+  snap.setAttribute("aria-label", `${gradient.name} snap to stops`);
   buttons.append(
     duplicateStop,
     deleteStop,
     rename,
+    snap,
     deleteGradient,
   );
   card.append(buttons);
@@ -667,6 +687,7 @@ function nodeGraphGradientPageDrawGraph(card, gradient) {
       id,
       color: nodeGraphGradientPageParamColor(param.nodeId, param.key, gradient),
       selected: selected && id === `${selected.nodeId}\u0000${selected.key}`,
+      stepped: NodeGraphGradients.snapOn(gradient),
       points: stops.map((stop) => ({ x: stop.pos, y: Math.max(0, Math.min(1, base + nodeGraphGradientPageOffset(stop, param.nodeId, param.key))), shape: NodeGraphGradients.curveOf(stop, param.nodeId, param.key).shape, skew: NodeGraphGradients.curveOf(stop, param.nodeId, param.key).skew })),
       ...(Number.isFinite(pendingSlider) ? { pendingPoint: { x: gradient.position, y: pendingSlider } } : {}),
     };
@@ -910,6 +931,18 @@ function nodeGraphGradientPageAction(action, gradientId, button) {
     if (nodeGraphGradientPageIsEditing(gradient.id)) return;
     const next = NodeGraphGradients.snapshotIntoGradient(patch, gradient, gradient.position);
     nodeGraphGradientPageCommit(nodeGraphGradientPageReplace(gradient.id, () => next), `${gradient.name} snapshot`);
+  } else if (action === "snap") {
+    // The gradient's own Snap: every module and lane playing it goes stop to stop (saved with the gradient).
+    nodeGraphGradientPageCommit(
+      nodeGraphGradientPageReplace(gradient.id, (g) => {
+        const next = { ...g };
+        if (g.snap === true) delete next.snap;
+        else next.snap = true;
+        return next;
+      }),
+      `${gradient.name} snap ${gradient.snap === true ? "off" : "on"}`,
+    );
+    if (typeof nodeGraphGradientModuleNoteMoved === "function") nodeGraphGradientModuleNoteMoved();
   } else if (action === "toggle") {
     nodeGraphGradientPageCommit(
       nodeGraphGradientPageReplace(gradient.id, (g) => ({ ...g, enabled: g.enabled === false })),

@@ -4,7 +4,7 @@ import {performance} from 'node:perf_hooks';
 const x=(await WebAssembly.instantiate(fs.readFileSync(new URL('../native_modules/spectral_delay/spectral_delay.wasm',import.meta.url)),{})).instance.exports;
 const prefix='soemdsp_spectral_delay_', call=(k,...args)=>x[prefix+k](...args);
 const meta=JSON.parse(new TextDecoder().decode(new Uint8Array(x.memory.buffer,call('metadata_json'),call('metadata_json_size'))));
-assert.equal(meta.parameters.length,9); assert.ok(meta.parameters.every(p=>p.tooltip));
+assert.equal(meta.parameters.length,10); assert.deepEqual(meta.parameters[1].choiceIds,[1,2,4,8,16]); assert.ok(meta.parameters.every(p=>p.tooltip));
 assert.deepEqual(meta.parameters[0].choiceIds,[512,1024,2048,4096,8192,16384]);
 function configure(h,sr,n=1024,base=0,spread=0,pivot=1000,curve=0,fb=0,tilt=0,crossfeed=0) {return call('configure',h,n,base,spread,pivot,curve,fb,sr,tilt,crossfeed);}
 function settle(h,sr) {

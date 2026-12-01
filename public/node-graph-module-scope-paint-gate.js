@@ -541,7 +541,6 @@ const nodeGraphFacePaintKindTable = Object.assign(Object.create(null), {
   clockFace: "param",
   clockDividerFace: "param",
   logicLampsFace: "signal",
-  triggerDividerFace: "param",
   pulseExplosionFace: "param",
   pulseTrainFace: "param",
   robinSinepulseFace: "param",

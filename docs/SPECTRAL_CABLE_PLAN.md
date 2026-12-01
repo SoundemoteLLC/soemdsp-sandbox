@@ -392,7 +392,7 @@ Every existing spectral module must keep working with audio jacks, and old patch
   - Old category names resolve through `nodeGraphModuleStoreDepartmentAliasToId` (MS:295-).
 - Each catalog entry has `category` and an optional per-module `browserEmoji`, which overrides the department emoji on the card (MS:5215).
   - Today 🌊 is only a `browserEmoji`, spread over three departments:
-    - **Space:** Spectral Freeze, Cross-Synthesis, Shift/Warp, Smear, Delay, Blur, Warble, STFT Blur, plus non-STFT Dispersion, Material Resonator, Early Reflection Convolution, Convolution Resonator and Noise Convolution Reverb.
+    - **Space:** Spectral Freeze, Cross-Synthesis, Shift/Warp, Smear, Delay, Blur, Warble, STFT Blur, plus non-STFT Dispersion, Material Resonator, Early Reflection Convolution, Spectral Resonator and Noise Convolution Reverb.
     - **Dynamics:** STFT Contrast, STFT Gate.
     - **Multimeter:** Spectrogram, Circular Spectrogram.
   - There are also FFT Reconstruction (Sample Player, under construction) and 1D Spectrum (📟).
@@ -404,6 +404,8 @@ Every existing spectral module must keep working with audio jacks, and old patch
 - `defaultModule` can be a list. Additive uses `["additiveGenerator", "additiveOut"]` (MS:252), and `nodeGraphModuleStoreDepartmentDefaultModules` (MS:4603) spawns them from the category row.
 
 ### 8.2 The new department
+
+*Built on `stft-chain` (Argi, 2026-12-01): the `spectral` department lists every frame-based spectral effect: Spectral Resonator, Smear, Freeze, Delay, Cloud, Warble, Shift / Warp, Prism, Cross-Synthesis, Notcher, Gate and Contrast, each only there (no longer in Space or Dynamics), with the redundant per-module 🌊 `browserEmoji` removed. Spectral Resonator moves here too (Argi: it is mostly an STFT vocoder), overriding the "stay" list below. Spectral Oscillator stays in Oscillator, Noise Convolution Reverb in Space. Not done yet: STFT In / Out, the department `defaultModule`, the display taps, the extra `notes`.*
 
 Insert after `additive`, its sibling non-realtime plane:
 
@@ -418,7 +420,7 @@ Insert after `additive`, its sibling non-realtime plane:
   - From Space: Spectral Blur (renamed Spectral Cloud by the Cloud plan), Spectral Warble, Spectral Smear, Spectral Freeze, Spectral Delay, Spectral Shift / Warp, Spectral Cross-Synthesis.
   - From Dynamics: STFT Gate, STFT Contrast.
   - From Multimeter, the display taps (decided, Argi 2026-11-26): Spectrogram, Circular Spectrogram, 1D Spectrum. Each gets the spectral jack (section 5). 1D Spectrum's 📟 `browserEmoji` goes too, so it shows 🌊. Multimeter's `defaultModule` is `spectrogram` today, so change it to another member that stays there, for example `numberReadout`.
-- **Modules that stay where they are:** Dispersion, Material Resonator, Early Reflection Convolution, Convolution Resonator, Noise Convolution Reverb (convolution and resonators, not frame effects); Vocoder (IIR filter bank, Analog Filter); Spectral Oscillator (an oscillator, not STFT); FFT Reconstruction (Sample Player, under construction).
+- **Modules that stay where they are:** Dispersion, Material Resonator, Early Reflection Convolution, Spectral Resonator, Noise Convolution Reverb (convolution and resonators, not frame effects); Vocoder (IIR filter bank, Analog Filter); Spectral Oscillator (an oscillator, not STFT); FFT Reconstruction (Sample Player, under construction).
   - **Remove their `browserEmoji: "🌊"`**, so that 🌊 means exactly "lives on the Spectral shelf". They then show their own shelf's emoji.
 - **STFT Blur** (`stftBlur`, parked and hidden, MS:2199) overlaps Cloud and Smear. It is not moved. Flag it to the Architect for deletion as unused (§10b). This plan does not delete it.
 - **Search:**

@@ -134,7 +134,7 @@ DSP stays as-is except a **read-only** tap of band or bin levels when a display 
 | Spectral Warp | `spectralWarp` (279), `native_modules/spectral_warp/` | own process (~19614) | `scope1dTrace`. | Input vs output spectrum shows the warp. |
 | Spectral Cross Synthesis | `spectralCrossSynthesis` (278), `native_modules/spectral_cross_synthesis/` | own process (~19617) | `scope1dTrace`. | Two sources; an overlay earns its keep. |
 | Vocoder | `vocoder` (269), `native_modules/vocoder/vocoder.cpp` | own process (~19621) | `scope1dTrace`. Bands (5–100, default 32, log IIR 40 Hz–90% Nyquist), Band Width, Follower, Formant Shift, Mix. Inputs: Voice L/R, Synth L/R. | **Filter-bank vocoder, not an STFT**, but it is the Vocodex analogue: real per-band envelopes already exist in the DSP. Best style PoC. |
-| Convolution Resonator | `convolutionResonator`, has an STFT vocoder blend | own process | **Already a custom WebGL face** `convolutionResonatorFace` ("Body / Bands"). | Do not replace that default. Later, offer the shared style menu as an *optional* display mode. |
+| Spectral Resonator | `spectralResonator`, has an STFT vocoder blend | own process | **Already a custom WebGL face** `spectralResonatorFace` ("Body / Bands"). | Do not replace that default. Later, offer the shared style menu as an *optional* display mode. |
 | Spectral Smear (`spectralSmear`), FFT Reconstruction (`fftReconstruction`) | stubs | none | empty defs, no face, no DSP. | Skip until they exist. |
 | Spectral Oscillator | oscillator, not a processor | `process_spectral_osc` | baked cycle (`additiveWaveform`), not a live STFT. | Out of this section. |
 | Dispersion, Material Resonator, Noise Convolution Reverb, Early Reflections | also `scope1dTrace` or their own FX faces | not STFT analysis | — | Out of the shared STFT style menu unless a later pass offers the same renderer on any processor. |
@@ -176,7 +176,7 @@ A module may hide styles that make no sense (no `bandGain` on Warp unless it exp
 | Spectral Delay | **Mini waterfall** | Time-across-frequency is the module. A later specialized "delay vs Hz" curve is welcome but not the first style. |
 | Spectral Warp | **Overlay** (in vs out) | You want to see the spectrum stretch, not just a wet waveform. |
 | Spectral Cross Synthesis | **Overlay** (two sources and/or in vs out) | Two inputs. |
-| Convolution Resonator | Keep **Body / Bands** | Already designed. Shared styles can be an optional mode later, not the spawn default. |
+| Spectral Resonator | Keep **Body / Bands** | Already designed. Shared styles can be an optional mode later, not the spawn default. |
 
 The 1D Spectrum *monitor* already has Filled / Line / Bars; it can stay on that schema, or later offer the same style keys where they overlap. Do not delay the accuracy PoC on this menu.
 
@@ -200,7 +200,7 @@ Reasons: Argi's reference is Vocodex-style growing bars, and this module already
 2. Shared style renderer (new, under `public/lib/` or `public/modules/spectralDisplay/`): WebGL bars / curve / overlay (particles may wait for the Blur slice if time is tight — say so if dropped). Consume a generic `{ hz[], levelA[], levelB?, gain[]? }` buffer so Gate and Blur can reuse it.
 3. Vocoder face: `public/node-graph-module-definitions.js` (`vocoder`, ~9148) — keep the knob rows; change or add a display type/mode (do not leave only `scope1dTrace` as the only mode). Settings schema in `public/node-graph-module-scope-trace-controls.js` and defaults in `public/node-graph-module-scope-defaults.js`: Style, floor/ceiling, peak, colors/gradient, scale. Limits only from defs. Docked tips.
 4. Tests: new `scripts/test_vocoder_display.mjs` (and a small browser smoke if that is house style). Docs: a short note in a vocoder doc if one exists, otherwise a subsection here or `docs/VOCODER.md` only if the repo already has it.
-5. Leave Convolution Resonator's custom face alone. Leave other agents' dirty files alone. MasterBot's graph / camera / cull files stay off-limits. No server kills, no app restart; Argi Ctrl+F5s. Append `?v=` tags if HTML boot lists must change.
+5. Leave Spectral Resonator's custom face alone. Leave other agents' dirty files alone. MasterBot's graph / camera / cull files stay off-limits. No server kills, no app restart; Argi Ctrl+F5s. Append `?v=` tags if HTML boot lists must change.
 
 **After the Vocoder style PoC:** Spectral Gate and Spectral Contrast (`bandGain`, taps from `process_stft_dynamics` / `spectral_gate.cpp` / `spectral_contrast.cpp`), then Spectral Blur (`particles`, after or with Cloud), then Warp / Cross Synthesis (`overlay`) and Delay / Freeze (`miniWaterfall`).
 

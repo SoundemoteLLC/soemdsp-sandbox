@@ -230,7 +230,7 @@ function drawNodeGraphNoiseConvDisplay(section) {
   if (!(w > 0) || !(h > 0) || !(width > 0) || !(height > 0)) return;
 
   const lengthMin = nodeGraphNoiseConvDefNumber(node, "decay", "min", 0.001);
-  const lengthMax = nodeGraphNoiseConvDefNumber(node, "decay", "max", 6);
+  const lengthMax = nodeGraphNoiseConvDefNumber(node, "decay", "max", 12);
   const params = {
     length: nodeGraphNoiseConvClamp(nodeGraphNoiseConvParam(node, "decay", 1.5), lengthMin, lengthMax, 1.5),
     ampShape: nodeGraphNoiseConvSoftCap(nodeGraphNoiseConvParam(node, "ampShape", 0)),

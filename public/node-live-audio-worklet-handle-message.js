@@ -247,4 +247,9 @@ NodeLiveAudioProcessor.prototype.handleMessage = function handleMessage(message)
       this.setSpeedLimit(message.speedLimit);
       return;
     }
+    if (message.type === "setDelayCompensation") {
+      this.delayCompensation = message.on !== false;
+      this.applyNativeGraphDelayCompensation?.();
+      return;
+    }
 };

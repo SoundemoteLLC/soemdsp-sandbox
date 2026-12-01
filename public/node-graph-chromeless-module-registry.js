@@ -137,6 +137,14 @@ function nodeGraphModuleTypeIsUniqueInPatch(type) {
   return Boolean(nodeGraphChromelessModuleRegistrations.get(t)?.uniqueInPatch);
 }
 
+/**
+ * uniqueInPatch "block" (Display In / Out, Viewport In / Out): a second one is never placed, duplicated or pasted, the first
+ * one is not moved (no teleport), and a patch file with two fails to load instead of dropping one.
+ */
+function nodeGraphModuleTypeUniqueBlocks(type) {
+  return nodeGraphModuleDefinitions?.[String(type || "").trim()]?.uniqueInPatch === "block";
+}
+
 function nodeGraphFindExistingModuleOfType(type, nodes = null) {
   const t = String(type || "").trim();
   if (!t) {

@@ -697,6 +697,26 @@ function nodeGraphDisplaySettingsBuildPackingToggleRowHtml(keys) {
 }
 
 
+function nodeGraphDisplaySettingsBuildStyleTitleHtml(key) {
+  const meta = nodeGraphDisplaySettingsChoiceMeta[key];
+  if (!meta) {
+    return "";
+  }
+  const idAttr = meta.id ? ` id="${nodeGraphDisplaySettingsEscapeHtml(meta.id)}"` : "";
+  const options = (meta.options || [])
+    .map((option) => (
+      `<option value="${nodeGraphDisplaySettingsEscapeHtml(option.value)}">${nodeGraphDisplaySettingsEscapeHtml(option.label)}</option>`
+    ))
+    .join("");
+  return `
+    <div class="metadata-section-title node-trace-display-style-title" data-trace-display-choice-row="${key}">
+      <select data-trace-display-choice="${key}"${idAttr} aria-label="${nodeGraphDisplaySettingsEscapeHtml(meta.aria || meta.label)}">
+        ${options}
+      </select>
+    </div>`;
+}
+
+
 function nodeGraphDisplaySettingsBuildChoiceRowHtml(key) {
   const meta = nodeGraphDisplaySettingsChoiceMeta[key];
   if (!meta) {
@@ -3490,6 +3510,14 @@ function buildNodeGraphDisplaySettingsBodyHtml(formType, node = null) {
         ...(type === "pulseTrainFace" && node?.type !== "velvetReverb" ? ["fadeTime"] : []),
         "pixelDensity",
       ].filter((key) => activeFields.has(key) && allowKey("fields", key));
+      const digitalDivider = type === "clockDividerFace"
+        && node?.type === "clockDivider"
+        && (typeof nodeGraphClockDividerFaceNormalizeStyle === "function"
+          ? nodeGraphClockDividerFaceNormalizeStyle(node?.traceDisplaySettings?.displayStyle) === "digital"
+          : String(node?.traceDisplaySettings?.displayStyle || "") === "digital");
+      if (digitalDivider) {
+        fieldKeys = fieldKeys.filter((key) => key !== "lineThickness" && key !== "lineSmoothing");
+      }
     }
     // Hit view: only the Stack fade time (old traces fading under a new hit).
     if (type === "pluckHitFace" && section === "waterfall") {
@@ -3673,13 +3701,25 @@ function buildNodeGraphDisplaySettingsBodyHtml(formType, node = null) {
     // Skip redundant section titles: NR chrome, phosphor "2D"/"Stamp" headers.
     const isPhosphorForm = typeof nodeGraphDisplaySettingsIsPhosphorFormType === "function"
       && nodeGraphDisplaySettingsIsPhosphorFormType(type);
+    // Form-type name titles ("Clock Divider", "SinCos", …) are redundant with
+    // the Display Settings target label and waste a row. Keep other section
+    // titles. Modules with a displayStyle choice use that slot instead.
     const skipSectionTitle =
-      (type === "numberReadout" && section === "waterfall")
+      (section === "waterfall")
+      || (type === "numberReadout" && section === "waterfall")
       || (type === "lcdDot" && section === "waterfall")
       || ((type === "vectorDot" || type === "pulseDot") && section === "waterfall")
       || (isPhosphorForm && (section === "waterfall" || section === "dot1"))
       || (isVectorTraceForm && section === "dot1" && !(isStereoWaterfallNode && type === "waterfall"));
-    if (skipSectionTitle) {
+    const styleChoiceKey = (section === "waterfall"
+      && type === "clockDividerFace"
+      && node?.type === "clockDivider"
+      && activeChoices.has("displayStyle"))
+      ? "displayStyle"
+      : "";
+    if (styleChoiceKey) {
+      parts.push(nodeGraphDisplaySettingsBuildStyleTitleHtml(styleChoiceKey));
+    } else if (skipSectionTitle) {
       // no title row
     } else if (section === "waterfall" && isStereoWaterfallNode && type === "waterfall") {
       parts.push(`<div class="metadata-section-title node-trace-display-${section}-title">${nodeGraphDisplaySettingsEscapeHtml(titleText)}</div>`);
@@ -3722,12 +3762,13 @@ function buildNodeGraphDisplaySettingsBodyHtml(formType, node = null) {
       // Built above.
     } else if (type === "spectrogramBurn" || type === "spectrumLine" || type === "spectralStyle" || choiceKeys.length < 2) {
       for (const key of choiceKeys) {
+        if (key === "displayStyle") continue;
         rows.push(nodeGraphDisplaySettingsBuildChoiceRowHtml(key));
       }
     } else {
       rows.push(
         `<div class="node-trace-display-choice-grid">${
-          choiceKeys.map((key) => nodeGraphDisplaySettingsBuildChoiceRowHtml(key)).join("")
+          choiceKeys.filter((key) => key !== "displayStyle").map((key) => nodeGraphDisplaySettingsBuildChoiceRowHtml(key)).join("")
         }</div>`,
       );
     }
@@ -3848,10 +3889,16 @@ function buildNodeGraphDisplaySettingsBodyHtml(formType, node = null) {
       // Clock Divider: Background, Ring (line), Count (dot), Tick (start), Fire (blink).
       const clock = type === "clockFace";
       const divider = type === "clockDividerFace";
+      const digitalDivider = divider
+        && node?.type === "clockDivider"
+        && (typeof nodeGraphClockDividerFaceNormalizeStyle === "function"
+          ? nodeGraphClockDividerFaceNormalizeStyle(node?.traceDisplaySettings?.displayStyle) === "digital"
+          : String(node?.traceDisplaySettings?.displayStyle || "") === "digital");
       const lamps = [
         ["background", "Background", "backgroundHue", "backgroundBrightness", "backgroundSaturation"],
         // Dark Velvet Reverb tap face: the line lamp only colours the text, so it is "Text".
-        ["line", clock ? "Pulse" : divider ? "Ring" : (type === "pulseTrainFace" && node?.type === "velvetReverb") ? "Text" : "Line", "lineHue", "lineBrightness", "lineSaturation"],
+        // Digital Readout does not draw rings, so skip the Ring lamp there.
+        ...((digitalDivider) ? [] : [["line", clock ? "Pulse" : divider ? "Ring" : (type === "pulseTrainFace" && node?.type === "velvetReverb") ? "Text" : "Line", "lineHue", "lineBrightness", "lineSaturation"]]),
       ];
       // Dark Velvet Reverb tap face (pulseTrainFace look): Background, Line
       // = Text (the readouts), Left / Right channel inks; no playhead.
@@ -3872,7 +3919,9 @@ function buildNodeGraphDisplaySettingsBodyHtml(formType, node = null) {
         lamps.push(["blink", "Blink", "blinkHue", "blinkBrightness", "blinkSaturation"]);
       }
       if (divider) {
-        lamps.push(["start", "Tick", "startHue", "startBrightness", "startSaturation"]);
+        if (!digitalDivider) {
+          lamps.push(["start", "Tick", "startHue", "startBrightness", "startSaturation"]);
+        }
         lamps.push(["blink", "Fire", "blinkHue", "blinkBrightness", "blinkSaturation"]);
       }
       hbsCells.push(...lamps.map(([id, label, hue, bright, sat]) => `

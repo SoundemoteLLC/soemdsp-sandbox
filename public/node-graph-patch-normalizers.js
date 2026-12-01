@@ -157,6 +157,9 @@ function normalizeNodeGraphPatchAudio(audio = {}) {
       ? Math.max(0.01, Math.min(safeSpeedLimit, pitchReferenceHz))
       : 440,
     speedLimitHz: safeSpeedLimit,
+    // Delay compensation (STFT plan Phase 2): parallel paths through latent modules are lined up at the
+    // point they meet. Saved with the patch; On unless the patch says false (older patches load On).
+    delayCompensation: audio?.delayCompensation !== false,
   };
 }
 

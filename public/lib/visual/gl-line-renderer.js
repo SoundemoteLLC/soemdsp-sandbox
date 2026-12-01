@@ -62,6 +62,30 @@
     bend: 999, shape: -2, dimPoint: 10, iridescence: 0.55, hueSpread: 0.7, sheenLength: 180,
     shimmerSpeed: 0, baseTint: 0.3, phase: 0,
   });
+  // ==== PLACEHOLDER STYLE: Spectrum (spectral) fiber-optic cable ===========
+  // Temporary look for STFT frame cables until Argi's own wire design lands.
+  // Swap the look here (numbers) and in fiberOpticColour() in FS (shape).
+  // Opt in per batch: nodeGraphGlLinesBegin(..., { spectralWire: nodeGraphSpectralFiberStyle })
+  // and draw with nodeGraphGlLinesRibbon(..., { spectral: true }). `phase` is
+  // world px travelled by the light pulses; the caller advances it from its
+  // own draw (no timers here). Remove `fiber: true` to fall back to the
+  // iridescent glass tube preview (docs/SPECTRAL_CABLE_PREVIEW.md).
+  const SPECTRAL_FIBER_OPTIC_STYLE = Object.freeze({
+    fiber: true,
+    width: 9,                       // world px, whole tube
+    fiberCoreHalf: 0.9,             // px, half width of the bright core
+    fiberCoreWhite: 0.7,            // 0 = core in jack colour, 1 = white core
+    fiberGlassAlpha: 0.12,          // translucent jacket body opacity
+    fiberGlassTint: [0.78, 0.9, 1.0], // jacket tint (cool glass)
+    fiberHalo: 0.5,                 // glow of the light inside the glass
+    fiberSpecular: 0.55,            // highlight streak along one side
+    fiberPulseSpacing: 110,         // world px between light pulses
+    fiberPulseLength: 9,            // world px, pulse softness
+    fiberPulseGain: 2.2,            // extra brightness at a pulse
+    fiberPulseSpeed: 140,           // world px per second (caller-applied)
+    phase: 0,
+  });
+  // ==== END PLACEHOLDER STYLE ================================================
   const PULSE_TRAIN_MAX = 16384;
   // Canonical display Expo skirt (APP_POLICY §3). One source for JS and GLSL.
   // coverage = 1 - (1 - e^-3t) / (1 - e^-3), t in [0, 1] past the solid edge.
@@ -253,6 +277,40 @@ float spectralGlowTail(float distance, float bright, float dim, float bend) {
   }
   return (1.0 - t) / (1.0 + bend * t);
 }
+// ==== PLACEHOLDER: Spectrum fiber-optic look (numbers: SPECTRAL_FIBER_OPTIC_STYLE)
+uniform vec4 uFiberA;     // enabled, core half px, glass alpha, halo
+uniform vec4 uFiberB;     // pulse spacing px, pulse length px, pulse gain, specular
+uniform vec4 uFiberGlass; // glass tint rgb, core whiteness
+vec4 fiberOpticColour() {
+  float w = max(vHalf, 0.5);
+  float y = vLocal.y;
+  float d = abs(y);
+  float cover = coverageEdge(w, min(vFeather, 0.5), d);
+  float r = clamp(d / w, 0.0, 1.0);
+  // Glass jacket: faint body, bright fresnel rims, one specular streak.
+  float rim = r * r * r * r * r * r;
+  float sy = (y / w + 0.45) / 0.14;
+  float spec = exp(-sy * sy) * uFiberB.w;
+  float glassA = clamp(uFiberA.z + 0.5 * rim + 0.55 * spec, 0.0, 1.0);
+  vec3 glass = mix(uFiberGlass.rgb, vec3(1.0), clamp(spec, 0.0, 1.0));
+  // Light pulses travelling along world arc length (phase in world px).
+  float spacing = max(uFiberB.x, 1.0);
+  float f = fract((vLocal.x - uSpectralPhase) / spacing) - 0.5;
+  float pz = f * spacing / max(uFiberB.y, 0.5);
+  float pulse = exp(-pz * pz);
+  float cz = d / max(uFiberA.y, 0.35);
+  float core = exp(-cz * cz);
+  float hz = d / (w * 0.6);
+  float halo = exp(-hz * hz) * uFiberA.w * (0.35 + 0.65 * pulse);
+  float lightA = clamp((core + halo) * (1.0 + uFiberB.z * pulse), 0.0, 1.0);
+  vec3 light = mix(vColour.rgb, vec3(1.0), clamp(uFiberGlass.w * core + 0.5 * uFiberB.z * pulse * core, 0.0, 1.0));
+  float a = lightA + glassA * (1.0 - lightA);
+  vec3 rgb = (light * lightA + glass * glassA * (1.0 - lightA)) / max(a, 1e-4);
+  a *= cover;
+  if (uCoverage > 0.5 && a < 0.004) return vec4(0.0);
+  return vec4(soemDitherRgb(rgb, gl_FragCoord.xy), a * vColour.a);
+}
+// ==== END PLACEHOLDER
 vec2 spectralInnerGlow(float across, float radius, float bright, float dim, float bend) {
   vec2 g = vec2(dFdx(across), dFdy(across));
   vec2 acc = vec2(0.0);
@@ -271,6 +329,10 @@ vec2 spectralInnerGlow(float across, float radius, float bright, float dim, floa
 }
 void main() {
   if (vCaps > 11.5 && vCaps < 13.0) {
+    if (uFiberA.x > 0.5) {
+      gl_FragColor = fiberOpticColour();
+      return;
+    }
     float w = max(vHalf, 0.5);
     float d = abs(vLocal.y);
     vec2 profile;
@@ -428,6 +490,11 @@ uniform int uHoleCount;
 uniform highp vec4 uHoles[16];
 // One screen pixel in world units: the width of the hole's anti-aliased edge.
 uniform highp float uHoleAA;
+// Display Out (node-graph-screen-fx.js): a display face samples the processed module-display layer instead of its own
+// texture. uFxRect maps the quad's uv (top-left 0,0; past 0..1 where Mask Off spills over the plate) into that layer.
+uniform sampler2D uFx;
+uniform float uFxOn;
+uniform highp vec4 uFxRect;
 varying vec2 vUv;
 varying vec4 vTint;
 varying highp vec2 vWorld;
@@ -443,7 +510,7 @@ void main() {
     keepPx = min(keepPx, 1.0 - cov);
   }
   if (keepPx <= 0.0) discard;
-  vec4 c = texture2D(tex, vUv);
+  vec4 c = uFxOn > 0.5 ? texture2D(uFx, mix(uFxRect.xy, uFxRect.zw, vUv)) : texture2D(tex, vUv);
   if (mode > 2.5) {
     // Premultiplied colour emoji x tint alpha.
     gl_FragColor = c * vTint.a;
@@ -1127,6 +1194,9 @@ void main() {
         spectralShape: gl.getUniformLocation(program, "uSpectralShape"),
         spectralPixelMode: gl.getUniformLocation(program, "uSpectralPixelMode"),
         spectralPixels: gl.getUniformLocation(program, "uSpectralPixels[0]"),
+        fiberA: gl.getUniformLocation(program, "uFiberA"),
+        fiberB: gl.getUniformLocation(program, "uFiberB"),
+        fiberGlass: gl.getUniformLocation(program, "uFiberGlass"),
         imgProgram,
         imgBuf: gl.createBuffer(),
         imgTex: gl.createTexture(),
@@ -1144,6 +1214,9 @@ void main() {
         imgHoleCount: gl.getUniformLocation(imgProgram, "uHoleCount"),
         imgHoles: gl.getUniformLocation(imgProgram, "uHoles"),
         imgHoleAA: gl.getUniformLocation(imgProgram, "uHoleAA"),
+        imgFx: gl.getUniformLocation(imgProgram, "uFx"),
+        imgFxOn: gl.getUniformLocation(imgProgram, "uFxOn"),
+        imgFxRect: gl.getUniformLocation(imgProgram, "uFxRect"),
         imgCamPixel: gl.getUniformLocation(imgProgram, "uPixel"),
         imgCamCam: gl.getUniformLocation(imgProgram, "uCam"),
         imgCamVp: gl.getUniformLocation(imgProgram, "uVp"),
@@ -3247,6 +3320,13 @@ void main() {
     // Jack holes are per picture (drawImages sets them); every other textured draw has none.
     if (s.imgHoleCount) gl.uniform1i(s.imgHoleCount, 0);
     if (s.imgSnap) gl.uniform1f(s.imgSnap, 0);
+    // Only display faces under Display Out sample the processed layer (drawImages). Unit 1 is left empty otherwise, so
+    // a texture another pass left there can never form a feedback loop with this draw's target.
+    if (s.imgFxOn) gl.uniform1f(s.imgFxOn, 0);
+    if (s.imgFx) gl.uniform1i(s.imgFx, 1);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.activeTexture(gl.TEXTURE0);
   }
 
   function nodeGraphGlLinesSnapImageQuad(batch, im) {
@@ -3287,6 +3367,7 @@ void main() {
     const faceOnly = typeof global.nodeGraphSharedGlFaceTextureOnly === "function"
       ? global.nodeGraphSharedGlFaceTextureOnly
       : null;
+    const displayFx = typeof global.nodeGraphDisplayFxFor === "function" ? global.nodeGraphDisplayFxFor : null;
     for (const im of batch.images) {
       const src = im.source;
       // A face that renders on this device: sample its GPU copy (top-down,
@@ -3352,7 +3433,25 @@ void main() {
         if (s.imgHoleAA) gl.uniform1f(s.imgHoleAA, 1 / Math.max(0.0001, (cam.zoom > 0 ? cam.zoom : 1) * (batch.scale > 0 ? batch.scale : 1)));
       }
       const snapped = nodeGraphGlLinesSnapImageQuad(batch, im);
-      const x0 = snapped.x0; const x1 = snapped.x1; const y0 = snapped.y0; const y1 = snapped.y1;
+      let x0 = snapped.x0; let x1 = snapped.x1; let y0 = snapped.y0; let y1 = snapped.y1;
+      // Display Out: this face shows its own rect of the processed module-display layer (node-graph-screen-fx.js).
+      const fx = face && !im.tint && displayFx ? displayFx(batch, im, face, snapped) : null;
+      let u0 = 0; let v0 = 0; let u1 = 1; let v1 = 1;
+      if (fx) {
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, fx.texture);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.uniform1f(s.imgFxOn, 1);
+        gl.uniform4f(s.imgFxRect, fx.rect[0], fx.rect[1], fx.rect[2], fx.rect[3]);
+        if (fx.spill) {
+          // Mask Off: the quad grows to the face's plate; uv runs past 0..1 so the layer stays in place.
+          const fw = Math.max(1e-6, x1 - x0);
+          const fh = Math.max(1e-6, y1 - y0);
+          u0 = (fx.spill.x0 - x0) / fw; u1 = (fx.spill.x1 - x0) / fw;
+          v0 = (fx.spill.y0 - y0) / fh; v1 = (fx.spill.y1 - y0) / fh;
+          x0 = fx.spill.x0; x1 = fx.spill.x1; y0 = fx.spill.y0; y1 = fx.spill.y1;
+        }
+      }
       if (im.tint) {
         const t = im.tint;
         const q = scratch(s, "quadScratch", 48);
@@ -3365,7 +3464,7 @@ void main() {
         pushTextVertex(q, 40, x0, y1, 0, 1, t[0], t[1], t[2], a);
         drawTexturedTinted(s, w, h, q, 0, 48);
       } else {
-        const quad = [x0, y0, 0, 0, x1, y0, 1, 0, x0, y1, 0, 1, x1, y0, 1, 0, x1, y1, 1, 1, x0, y1, 0, 1];
+        const quad = [x0, y0, u0, v0, x1, y0, u1, v0, x0, y1, u0, v1, x1, y0, u1, v0, x1, y1, u1, v1, x0, y1, u0, v1];
         // "straight": a straight-alpha picture (zero rgb where empty), same
         // two passes as the "straight" quads: colour lands unmultiplied on a
         // clear pixel, plain over on an opaque one. No dark edge.
@@ -3375,6 +3474,12 @@ void main() {
           gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, alphaDst);
         }
         drawTextured(s, w, h, quad, 0);
+      }
+      if (fx) {
+        gl.uniform1f(s.imgFxOn, 0);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.activeTexture(gl.TEXTURE0);
       }
       if (blend === "lighten") gl.blendEquation(gl.FUNC_ADD);
       if (src.glSnapshot && src.texture && !src.keep) {
@@ -3972,6 +4077,13 @@ void main() {
         gl.uniform1f(s.spectralShape, v.shape);
         gl.uniform1f(s.spectralPixelMode, v.pixelProfile ? 1 : 0);
         if (v.pixelProfile) gl.uniform1fv(s.spectralPixels, v.pixelProfile);
+        const fiber = v.fiber === true;
+        if (s.fiberA) gl.uniform4f(s.fiberA, fiber ? 1 : 0, v.fiberCoreHalf || 0, v.fiberGlassAlpha || 0, v.fiberHalo || 0);
+        if (fiber && s.fiberB) gl.uniform4f(s.fiberB, v.fiberPulseSpacing, v.fiberPulseLength, v.fiberPulseGain, v.fiberSpecular);
+        if (fiber && s.fiberGlass) {
+          const tint = v.fiberGlassTint || [1, 1, 1];
+          gl.uniform4f(s.fiberGlass, tint[0], tint[1], tint[2], v.fiberCoreWhite);
+        }
       }
       gl.bindBuffer(gl.ARRAY_BUFFER, s.buf);
       gl.bufferData(gl.ARRAY_BUFFER, data.subarray(start, n), gl.STREAM_DRAW);
@@ -4121,6 +4233,8 @@ void main() {
       ? global.nodeGraphSharedGlPresentTarget(batch.canvas)
       : null;
     if (!ctx) return false;
+    // A new workspace plates pass: Display In / Out re-learn where every display face lands (node-graph-screen-fx.js).
+    if (typeof global.nodeGraphDisplayFxBatchStart === "function") global.nodeGraphDisplayFxBatchStart(batch);
     if (gl.bindVertexArray) gl.bindVertexArray(null);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
@@ -4887,6 +5001,7 @@ void main() {
 
   const api = {
     nodeGraphSpectralWireDefaults: SPECTRAL_WIRE_DEFAULTS,
+    nodeGraphSpectralFiberStyle: SPECTRAL_FIBER_OPTIC_STYLE,
     nodeGraphGlLinesFillBlack,
     nodeGraphGlLinesExpoSkirt,
     nodeGraphGlLinesBegin,

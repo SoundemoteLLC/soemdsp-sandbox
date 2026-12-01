@@ -65,7 +65,6 @@ const nodeGraphNodeLabels = Object.freeze({
   shootingStarExplosion: "Shooting Star Explosion",
   randomClock: "Random Clock",
   triggerCounter: "Trigger Counter",
-  triggerDivider: "Trigger Counter",
   comparator: "Comparator",
   logic: "Logic",
   sampleDelay: "Sample Delay",
@@ -140,7 +139,7 @@ const nodeGraphNodeLabels = Object.freeze({
   velvetNoise: "Dark Velvet Noise",
   velvetReverb: "Dark Velvet Reverb",
   noiseConvReverb: "Noise Convolution Reverb",
-  convolutionResonator: "Convolution Resonator",
+  spectralResonator: "Spectral Resonator",
   randomWalk: "Random Walk",
   cheapWalk: "Cheap Walk",
   piNoise: "Pi Noise",
@@ -222,6 +221,7 @@ const nodeGraphNodeLabels = Object.freeze({
   spectralSmear: "Spectral Smear",
   earlyReflectionConvolution: "Early Reflection Convolution",
   spectralGate: "Spectral Gate",
+  spectralNotcher: "Spectral Notcher",
   flanger: "Flanger",
   chorus: "Chorus",
   ensemble: "Ensemble",
@@ -266,7 +266,7 @@ const nodeGraphNodeLabels = Object.freeze({
   osc: "Open Sound Control",
   spectralOsc: "Spectral Oscillator",
   wavetable3d: "Wavetable3D",
-  pixelGrid: "PixelGrid",
+  subpixel: "Subpixel",
   flexGrid: "Flex Grid",
   chaosfly: "Chaosfly",
   gravity: "Gravity",
@@ -334,6 +334,8 @@ const nodeGraphNodeLabels = Object.freeze({
   screenSpaceShader: "Screen Space Shader",
   viewOut: "Viewport In",
   screenOut: "Viewport Out",
+  displayIn: "Display In",
+  displayOut: "Display Out",
   bloomGlow: "Bloom & Glow",
   rgbaHsla: "RGBA / HSLA",
   chromaColor: "Chroma Color",
@@ -788,6 +790,78 @@ function nodeGraphGraphModuleFace(rows) {
     ...rows.map((cell) => ({ kind: "cells", params: [cell], horizontal: true, h: 30 })),
   ];
 }
+
+// FFT Size + Overlap for every spectral-chain module (shared factory in node-graph-port-types.js).
+// Saved patch keys stay fftSize / hopMode. Smear keeps hopMode at its existing parameter index.
+const NODE_GRAPH_SPECTRAL_CHAIN_FFT = {
+  spectralPrism: nodeGraphSpectralChainFftParams({
+      fftDefault: "2048",
+      overlapDefault: "4",
+      fftTooltip: "STFT window and reference delay in samples; hop is size / Overlap. Size edits warm a second engine then crossfade for 50 ms. Latest size request wins. Graph delay compensation (PDC) lines this delay up with parallel paths.",
+      hopTooltip: "Analysis frames per window. 8x gives smoother pattern motion and fewer overlap artefacts at about double the CPU. It does not change the FFT Size latency. Edits warm and crossfade. Match the spectral module feeding this one (FFT Size and Overlap) to continue its chain with no added delay; other settings start a new chain."
+    }),
+  spectralWarp: nodeGraphSpectralChainFftParams({
+      fftDefault: "1024",
+      overlapDefault: "4",
+      fftTooltip: "STFT window and dry/wet reference delay in samples. Hop is size / Overlap. Small is tighter; large separates nearby partials. Size edits warm a second engine then crossfade for 50 ms. Requests queue the latest size. Graph delay compensation (PDC) lines this delay up with parallel paths.",
+      hopTooltip: "Analysis frames per window. 8x tracks partial frequencies more finely and smears less at about double the CPU. It does not change the FFT Size latency. Edits warm and crossfade. Match the spectral module feeding this one (FFT Size and Overlap) to continue its chain with no added delay; other settings start a new chain."
+    }),
+  spectralCrossSynthesis: nodeGraphSpectralChainFftParams({
+      fftDefault: "2048",
+      overlapDefault: "4",
+      fftTooltip: "FFT analysis window and reference delay in samples. Smaller is tighter; larger resolves finer frequency detail and costs more memory/peak CPU. Hop is size / Overlap. At 48 kHz: 512 = 10.67 ms, 2048 = 42.67 ms, 16384 = 341.33 ms. Changes warm and crossfade over 50 ms; rapid edits queue the latest size. Graph delay compensation (PDC) lines this delay up with parallel paths.",
+      hopTooltip: "Analysis frames per window. 8x follows the Voice envelope more smoothly at about double the CPU. It does not change the FFT Size latency. Edits warm and crossfade. Match the spectral module feeding this one (FFT Size and Overlap) to continue its chain with no added delay; other settings start a new chain."
+    }),
+  spectralSmear: nodeGraphSpectralChainFftParams({
+      fftDefault: "4096",
+      overlapDefault: "4",
+      fftTooltip: "Analysis window and processing delay in samples. At 48 kHz: 512 = 10.67 ms, 4096 = 85.33 ms, 8192 = 170.67 ms, 16384 = 341.33 ms. Smaller is tighter; larger resolves lower frequencies and costs more memory and peak CPU. Edits warm and crossfade, but intentionally change delay. Plugin-host compensation is not yet verified.",
+      hopTooltip: "How finely the sound is processed in time. 4x is the standard quality; 8x makes twice as many analysis frames, which gives softer, less grainy motion in tails and diffusion, at about double the CPU. It does not change the delay. Switching is glitch-free. Match the spectral module feeding this one (FFT Size and Overlap) to continue its chain with no added delay; other settings start a new chain."
+    }),
+  spectralDelay: nodeGraphSpectralChainFftParams({
+      fftDefault: "4096",
+      overlapDefault: "4",
+      fftTooltip: "STFT window and dry-path latency in samples. Smaller windows give tighter timing; larger windows separate nearby frequencies. Size changes run a new delay engine alongside the old one until its window and requested delays are filled, then crossfade over 50 ms. Old feedback history is not translated between resolutions. Plugin-host latency compensation is unverified.",
+      hopTooltip: "Analysis frames per window. 8x gives smoother delay-time motion at about double the CPU and halves the longest delay (the history holds a fixed number of frames). It does not change the FFT Size latency. Edits warm and crossfade. Match the spectral module feeding this one (FFT Size and Overlap) to continue its chain with no added delay; other settings start a new chain."
+    }),
+  spectralFreeze: nodeGraphSpectralChainFftParams({
+      fftDefault: "4096",
+      overlapDefault: "4",
+      fftTooltip: "Analysis window and processing delay in samples. Smaller windows capture shorter moments; larger windows resolve bass and harmonics. Edits preserve the held spectrum through remapping, warming and Capture Blend, not a new live capture. Delay follows size; plugin-host compensation is unverified.",
+      hopTooltip: "Analysis frames per window. 8x gives smoother held motion and refresh at about double the CPU; it does not change the delay. Edits remap the held spectrum, warm and use Capture Blend. Match the spectral module feeding this one (FFT Size and Overlap) to continue its chain with no added delay; other settings start a new chain."
+    }),
+  spectralBlur: nodeGraphSpectralChainFftParams({
+      fftDefault: "4096",
+      overlapDefault: "8",
+      fftTooltip: "Analysis window and processing delay in samples. At 48 kHz: 512 = 10.67 ms, 4096 = 85.33 ms, 8192 = 170.67 ms, 16384 = 341.33 ms. Smaller is tighter; larger resolves lower frequencies and costs more memory and peak CPU. Edits warm and crossfade, but intentionally change delay. Plugin-host compensation is not yet verified.",
+      hopTooltip: "Analysis frames per window. 8x (the default here) gives smoother motion; 4x halves the CPU and gets grainier. It does not change the delay. Switching is glitch-free. Match the spectral module feeding this one (FFT Size and Overlap) to continue its chain with no added delay; other settings start a new chain."
+    }),
+  spectralWarble: nodeGraphSpectralChainFftParams({
+      fftDefault: "4096",
+      overlapDefault: "8",
+      fftTooltip: "Analysis window and processing delay in samples. At 48 kHz: 512 = 10.67 ms, 4096 = 85.33 ms, 8192 = 170.67 ms, 16384 = 341.33 ms. Smaller is tighter; larger resolves lower frequencies and costs more memory and peak CPU. Edits warm and crossfade, but intentionally change delay. Plugin-host compensation is not yet verified.",
+      hopTooltip: "Analysis frames per window. 8x (the default here) gives smoother motion; 4x halves the CPU and gets grainier. It does not change the delay. Switching is glitch-free. Match the spectral module feeding this one (FFT Size and Overlap) to continue its chain with no added delay; other settings start a new chain."
+    }),
+  spectralContrast: nodeGraphSpectralChainFftParams({
+      fftDefault: "1024",
+      overlapDefault: "4",
+      fftTooltip: "Analysis window and processing delay in samples. Larger resolves lower frequencies; smaller reacts faster. Edits warm and crossfade. Match the spectral module feeding this one (FFT Size and Overlap) to continue its chain with no added delay; other settings start a new chain.",
+      hopTooltip: "Analysis frames per window. 8x gives smoother gain motion at about double the CPU; it does not change the delay. Edits warm and crossfade. Match the spectral module feeding this one (FFT Size and Overlap) to continue its chain with no added delay; other settings start a new chain."
+    }),
+  spectralNotcher: nodeGraphSpectralChainFftParams({
+      fftDefault: "2048",
+      overlapDefault: "4",
+      fftTooltip: "Analysis window and dry/wet delay in samples. Larger resolves narrower, lower notches; smaller follows faster changes. Edits warm a second engine and crossfade for 50 ms. Match the spectral module feeding this one (FFT Size and Overlap) to continue its chain with no added delay; other settings start a new chain.",
+      hopTooltip: "Analysis frames per window. 8x gives smoother notch motion at about double the CPU; it does not change the delay. Edits warm and crossfade. Match the spectral module feeding this one (FFT Size and Overlap) to continue its chain with no added delay; other settings start a new chain.",
+      fftSmoothingType: "none"
+    }),
+  spectralGate: nodeGraphSpectralChainFftParams({
+      fftDefault: "1024",
+      overlapDefault: "4",
+      fftTooltip: "Analysis window and processing delay in samples. Larger resolves lower frequencies; smaller reacts faster. Edits warm and crossfade. Match the spectral module feeding this one (FFT Size and Overlap) to continue its chain with no added delay; other settings start a new chain.",
+      hopTooltip: "Analysis frames per window. 8x gives smoother gain motion at about double the CPU; it does not change the delay. Edits warm and crossfade. Match the spectral module feeding this one (FFT Size and Overlap) to continue its chain with no added delay; other settings start a new chain."
+    }),
+};
 
 const nodeGraphModuleDefinitions = (
   typeof finalizeNodeGraphModuleDefinitionsChrome === "function"
@@ -7678,12 +7752,15 @@ const nodeGraphModuleDefinitions = (
   spectralPrism: {
     planRole: "processor", planFreeRun: true, defaultWidthGu: 7,
     inputs: ["In", "Left", "Right"], inputLabels: { In: "Mono" }, inputAliases: { Mono: "In" },
+    // Spectral chain: a cable from Out / Left / Right into the next spectral module's In / Left / Right carries this module's frames
+    // when the two have the same FFT Size and Overlap (it continues the chain: no analysis, no added delay); otherwise it is audio.
     outputs: ["Mono", "Left", "Right", "Error"], outputAliases: { Out: "Mono" }, digitalOutputs: ["Error"],
+    spectralInputs: ["In", "Left", "Right"],
     bypassMap: [{ out: "Mono", in: "In" }, { out: "Left", in: "Left" }, { out: "Right", in: "Right" }],
     displayType: "spectralPrism", displayHeightGu: 3, visualSink: true, bufferedInputs: ["In"],
     visualInputs: [{ key: "spectralPrismIn", label: "In", port: "In" }],
     face: [
-      { kind: "cells", params: [["fftSize", "FFT Size", "horizontal"]], h: 26 },
+      nodeGraphSpectralChainFftFaceRow(),
       { kind: "cells", params: [["centreDb", "Centre"], ["spread", "Spread"], ["fold", "Fold"]], h: 52 },
       { kind: "cells", params: [["monoBassHz", "Mono Bass"], ["tilt", "Tilt"], ["smoothCents", "Smooth"]], h: 52 },
       { kind: "cells", params: [["phase", "Phase", "horizontal"]], h: 26 },
@@ -7693,7 +7770,7 @@ const nodeGraphModuleDefinitions = (
       { kind: "seed", param: "seed", h: 28 },
     ],
     parameters: [
-      {"key":"fftSize","label":"FFT Size","kind":"choice","choices":["512","1024","2048","4096","8192","16384"],"choiceKeys":["512","1024","2048","4096","8192","16384"],"choiceIds":[512,1024,2048,4096,8192,16384],"defaultValue":"2048","min":"0","mid":"2.5","max":"5","step":"1","unit":"samples","linearSmoothing":false,"displayChoices":true,"divideChoicesVisibly":false,"tooltip":"STFT window and reference delay in samples; hop is one quarter. Size edits warm a second engine then crossfade for 50 ms. Latest size request wins. No automatic host delay compensation."},
+      ...NODE_GRAPH_SPECTRAL_CHAIN_FFT.spectralPrism,
       {"key":"centreDb","label":"Centre","defaultValue":"0","min":"-60","mid":"-12","max":"0","step":"any","unit":"dB","tooltip":"Attenuate the rotated mid after side generation. 0 dB leaves it unchanged; lower values reduce the centre and mono fold-down without turning up the sides. Not output amplitude."},
       {"key":"spread","label":"Spread","defaultValue":"1","min":"0","mid":"1","max":"40","step":"any","tooltip":"Energy-normalized spectral stereo rotation. Zero leaves stereo placement unchanged; larger values move more mid into side without the old Width boost. Stereo power is preserved per bin before Centre attenuation. Mono fold-down changes."},
       {"key":"fold","label":"Fold","defaultValue":"0","min":"0","mid":"1","max":"12","step":"any","tooltip":"Triangle-fold the seeded pattern before Spread. Zero preserves the original pattern; higher values reflect it repeatedly to create more alternating spectral structure. Does not fold the audio waveform."},
@@ -7715,7 +7792,10 @@ const nodeGraphModuleDefinitions = (
   spectralWarp: {
     planRole: "processor", planFreeRun: true, defaultWidthGu: 7,
     inputs: ["In", "Left", "Right"], inputLabels: { In: "Mono" }, inputAliases: { Mono: "In" },
+    // Spectral chain: a cable from Out / Left / Right into the next spectral module's In / Left / Right carries this module's frames
+    // when the two have the same FFT Size and Overlap (it continues the chain: no analysis, no added delay); otherwise it is audio.
     outputs: ["Mono", "Left", "Right", "Error"], outputAliases: { Out: "Mono" }, digitalOutputs: ["Error"],
+    spectralInputs: ["In", "Left", "Right"],
     bypassMap: [{ out: "Mono", in: "In" }, { out: "Left", in: "Left" }, { out: "Right", in: "Right" }],
     displayType: "spectralStyle",
     displayHeightGu: 3,
@@ -7724,51 +7804,13 @@ const nodeGraphModuleDefinitions = (
     visualSink: true,
     visualInputs: [{ key: "spectralWarpIn", label: "In", port: "In" }],
     face: [
-      { kind: "cells", params: [["fftSize", "FFT Size", "horizontal"]], h: 26 },
+      nodeGraphSpectralChainFftFaceRow(),
       { kind: "cells", params: [["warp", "Warp"], ["pivotHz", "Pivot"]], h: 40 },
       { kind: "cells", params: [["pitchSemitones", "Pitch"], ["shiftHz", "Shift"], ["stereoShiftHz", "Stereo"]], h: 40 },
       { kind: "cells", params: [["mix", "Mix"], ["gainDb", "Gain"]], h: 40 },
     ],
     parameters: [
-      {
-        "key": "fftSize",
-        "label": "FFT Size",
-        "kind": "choice",
-        "choices": [
-          "512",
-          "1024",
-          "2048",
-          "4096",
-          "8192",
-          "16384"
-        ],
-        "choiceKeys": [
-          "512",
-          "1024",
-          "2048",
-          "4096",
-          "8192",
-          "16384"
-        ],
-        "choiceIds": [
-          512,
-          1024,
-          2048,
-          4096,
-          8192,
-          16384
-        ],
-        "defaultValue": "1024",
-        "min": "0",
-        "mid": "2.5",
-        "max": "5",
-        "step": "1",
-        "unit": "samples",
-        "linearSmoothing": false,
-        "displayChoices": true,
-        "divideChoicesVisibly": false,
-        "tooltip": "STFT window and dry/wet reference delay in samples. Hop is one quarter of size. Small is tighter; large separates nearby partials. Size edits warm a second engine then crossfade for 50 ms. Requests queue the latest size. No automatic host delay compensation."
-      },
+      ...NODE_GRAPH_SPECTRAL_CHAIN_FFT.spectralWarp,
       {
         "key": "shiftHz",
         "label": "Shift",
@@ -7851,7 +7893,10 @@ const nodeGraphModuleDefinitions = (
   spectralCrossSynthesis: {
     planRole: "processor", planFreeRun: true, defaultWidthGu: 7,
     inputs: ["Voice L", "Voice R", "Synth L", "Synth R"],
+    // Spectral chain: Out / Left / Right carry this module's Synth frames after the transfer to a next spectral module with the same FFT
+    // Size and Overlap. A cable from such a module into Synth L / Synth R joins its chain as the Synth (carrier); Voice stays audio.
     outputs: ["Mono", "Left", "Right", "Error"], outputAliases: { Out: "Mono" }, digitalOutputs: ["Error"],
+    spectralInputs: ["Synth L", "Synth R"],
     bypassMap: [{ out: "Mono", in: "Synth L" }, { out: "Left", in: "Synth L" }, { out: "Right", in: "Synth R" }],
     displayType: "spectralStyle",
     displayHeightGu: 3,
@@ -7860,52 +7905,14 @@ const nodeGraphModuleDefinitions = (
     visualSink: true,
     visualInputs: [{ key: "spectralCrossSynthesisVoiceL", label: "Voice", port: "Voice L" }, { key: "spectralCrossSynthesisSynthL", label: "Synth", port: "Synth L" }],
     face: [
-      { kind: "cells", params: [["fftSize", "FFT Size", "horizontal"]], h: 26 },
+      nodeGraphSpectralChainFftFaceRow(),
       { kind: "cells", params: [["amount", "Transfer"], ["widthHz", "Envelope Width"]], h: 40 },
       { kind: "cells", params: [["formantShift", "Formant Shift"]], h: 40 },
       { kind: "cells", params: [["attackMs", "Attack"], ["releaseMs", "Release"]], h: 40 },
       { kind: "cells", params: [["mix", "Mix"], ["gainDb", "Output Gain"]], h: 40 },
     ],
     parameters: [
-      {
-        "key": "fftSize",
-        "label": "FFT Size",
-        "kind": "choice",
-        "choices": [
-          "512",
-          "1024",
-          "2048",
-          "4096",
-          "8192",
-          "16384"
-        ],
-        "choiceKeys": [
-          "512",
-          "1024",
-          "2048",
-          "4096",
-          "8192",
-          "16384"
-        ],
-        "choiceIds": [
-          512,
-          1024,
-          2048,
-          4096,
-          8192,
-          16384
-        ],
-        "defaultValue": "2048",
-        "min": "0",
-        "mid": "2.5",
-        "max": "5",
-        "step": "1",
-        "unit": "samples",
-        "linearSmoothing": false,
-        "displayChoices": true,
-        "divideChoicesVisibly": false,
-        "tooltip": "FFT analysis window and reference delay in samples. Smaller is tighter; larger resolves finer frequency detail and costs more memory/peak CPU. Hop is one quarter of size. At 48 kHz: 512 = 10.67 ms, 2048 = 42.67 ms, 16384 = 341.33 ms. Changes warm and crossfade over 50 ms; rapid edits queue the latest size. No new host delay compensation."
-      },
+      ...NODE_GRAPH_SPECTRAL_CHAIN_FFT.spectralCrossSynthesis,
       {
         "key": "amount",
         "label": "Transfer",
@@ -7947,7 +7954,7 @@ const nodeGraphModuleDefinitions = (
         "max": "1000",
         "step": "any",
         "unit": "ms",
-        "tooltip": "Rising spectral power-envelope time constant in milliseconds. Updated each hop (FFT Size / 4). Zero is immediate at frame rate. Both Voice and Synth use this setting."
+        "tooltip": "Rising spectral power-envelope time constant in milliseconds. Updated each hop (FFT Size / Overlap). Zero is immediate at frame rate. Both Voice and Synth use this setting."
       },
       {
         "key": "releaseMs",
@@ -8460,7 +8467,10 @@ const nodeGraphModuleDefinitions = (
   spectralSmear: {
     planRole: "processor", planFreeRun: true, defaultWidthGu: 7,
     inputs: ["In", "Left", "Right"], inputLabels: { In: "Mono" }, inputAliases: { Mono: "In" },
+    // Spectral chain: a cable from Out / Left / Right into the next spectral module's In / Left / Right carries this module's frames
+    // when the two have the same FFT Size and Overlap (it continues the chain: no analysis, no added delay); otherwise it is audio.
     outputs: ["Mono", "Left", "Right"], outputAliases: { Out: "Mono" },
+    spectralInputs: ["In", "Left", "Right"],
     bypassMap: [{ out: "Mono", in: "In" }, { out: "Left", in: "Left" }, { out: "Right", in: "Right" }],
     displayType: "spectralStyle",
     displayHeightGu: 3,
@@ -8469,56 +8479,17 @@ const nodeGraphModuleDefinitions = (
     visualSink: true,
     visualInputs: [{ key: "spectralSmearIn", label: "In", port: "In" }],
     face: [
-      { kind: "cells", params: [["fftSize", "FFT Size", "horizontal"]], h: 26 },
+      nodeGraphSpectralChainFftFaceRow(),
       { kind: "cells", params: [["smearSeconds", "Time Smear", "horizontal"]], h: 26 },
       { kind: "cells", params: [["blurHz", "Frequency Blur"], ["blurCents", "Pitch Blur"]], h: 40 },
       { kind: "cells", params: [["diffusion", "Diffusion"], ["diffusionSpeedHz", "Diffusion Speed"], ["phaseSmoothMs", "Phase Smooth"]], h: 40 },
-      { kind: "choices", param: "hopMode", labels: ["Normal", "Smooth"], h: 26 },
       { kind: "cells", params: [["stereoSpread", "Stereo Spread"], ["monoBassHz", "Mono Bass"]], h: 40 },
       { kind: "cells", params: [["amplitudeSmoothMs", "Amplitude Smooth", "horizontal"]], h: 26 },
       { kind: "cells", params: [["mix", "Mix"], ["amplitude", "Amp"]], h: 40 },
       { kind: "seed", param: "seed", h: 28 },
     ],
     parameters: [
-      {
-        "key": "fftSize",
-        "label": "FFT Size",
-        "kind": "choice",
-        "choices": [
-          "512",
-          "1024",
-          "2048",
-          "4096",
-          "8192",
-          "16384"
-        ],
-        "choiceKeys": [
-          "512",
-          "1024",
-          "2048",
-          "4096",
-          "8192",
-          "16384"
-        ],
-        "choiceIds": [
-          512,
-          1024,
-          2048,
-          4096,
-          8192,
-          16384
-        ],
-        "defaultValue": "4096",
-        "min": "0",
-        "mid": "2.5",
-        "max": "5",
-        "step": "1",
-        "unit": "samples",
-        "linearSmoothing": false,
-        "displayChoices": true,
-        "divideChoicesVisibly": false,
-        "tooltip": "Analysis window and processing delay in samples. At 48 kHz: 512 = 10.67 ms, 4096 = 85.33 ms, 8192 = 170.67 ms, 16384 = 341.33 ms. Smaller is tighter; larger resolves lower frequencies and costs more memory and peak CPU. Edits warm and crossfade, but intentionally change delay. Plugin-host compensation is not yet verified."
-      },
+      NODE_GRAPH_SPECTRAL_CHAIN_FFT.spectralSmear.fftSize,
       {
         "key": "smearSeconds",
         "label": "Time Smear",
@@ -8581,33 +8552,7 @@ const nodeGraphModuleDefinitions = (
         "nonlinearSlider": true,
         "tooltip": "How fast the diffused phases drift, in Hz. The default 30 Hz melts the blur into a soft wash with no ringing tones; very low values (about 2 Hz) bring back the old glassy sound, which can ring metallic with a wide blur. Only does something while Diffusion is above 0."
       },
-      {
-        "key": "hopMode",
-        "label": "Hop",
-        "kind": "choice",
-        "choices": [
-          "Normal",
-          "Smooth"
-        ],
-        "choiceKeys": [
-          "4",
-          "8"
-        ],
-        "choiceIds": [
-          4,
-          8
-        ],
-        "defaultValue": "4",
-        "min": "0",
-        "mid": "0",
-        "max": "1",
-        "step": "1",
-        "linearSmoothing": false,
-        "smoothingType": "none",
-        "displayChoices": true,
-        "divideChoicesVisibly": true,
-        "tooltip": "How finely the sound is processed in time. Normal is the standard quality; Smooth makes twice as many analysis frames, which gives softer, less grainy motion in tails and diffusion, at about double the CPU. It does not change the delay. Switching is glitch-free."
-      },
+      NODE_GRAPH_SPECTRAL_CHAIN_FFT.spectralSmear.hopMode,
       {
         "key": "stereoSpread",
         "label": "Stereo Spread",
@@ -8693,7 +8638,10 @@ const nodeGraphModuleDefinitions = (
   spectralDelay: {
     planRole: "processor", planFreeRun: true, defaultWidthGu: 7,
     inputs: ["In", "Left", "Right"], inputLabels: { In: "Mono" }, inputAliases: { Mono: "In" },
+    // Spectral chain: a cable from Out / Left / Right into the next spectral module's In / Left / Right carries this module's frames
+    // when the two have the same FFT Size and Overlap (it continues the chain: no analysis, no added delay); otherwise it is audio.
     outputs: ["Mono", "Left", "Right", "Error"], outputAliases: { Out: "Mono" }, digitalOutputs: ["Error"],
+    spectralInputs: ["In", "Left", "Right"],
     bypassMap: [{ out: "Mono", in: "In" }, { out: "Left", in: "Left" }, { out: "Right", in: "Right" }],
     displayType: "spectralStyle",
     displayHeightGu: 3,
@@ -8702,7 +8650,7 @@ const nodeGraphModuleDefinitions = (
     visualSink: true,
     visualInputs: [{ key: "spectralDelayIn", label: "In", port: "In" }],
     face: [
-      { kind: "cells", params: [["fftSize", "FFT Size", "horizontal"]], h: 26 },
+      nodeGraphSpectralChainFftFaceRow(),
       { kind: "cells", params: [["baseDelayMs", "Base Delay"], ["spreadMs", "Delay Spread"]], h: 40 },
       { kind: "cells", params: [["pivotHz", "Frequency Pivot"], ["curve", "Delay Curve"]], h: 40 },
       { kind: "cells", params: [["feedbackTiltDb", "Feedback Tilt"], ["crossfeed", "Stereo Crossfeed"]], h: 40 },
@@ -8710,45 +8658,7 @@ const nodeGraphModuleDefinitions = (
     ],
     parameters:
     [
-      {
-        "key": "fftSize",
-        "label": "FFT Size",
-        "kind": "choice",
-        "choices": [
-          "512",
-          "1024",
-          "2048",
-          "4096",
-          "8192",
-          "16384"
-        ],
-        "choiceKeys": [
-          "512",
-          "1024",
-          "2048",
-          "4096",
-          "8192",
-          "16384"
-        ],
-        "choiceIds": [
-          512,
-          1024,
-          2048,
-          4096,
-          8192,
-          16384
-        ],
-        "defaultValue": "4096",
-        "min": "0",
-        "mid": "2.5",
-        "max": "5",
-        "step": "1",
-        "unit": "samples",
-        "linearSmoothing": false,
-        "displayChoices": true,
-        "divideChoicesVisibly": false,
-        "tooltip": "STFT window and dry-path latency in samples. Smaller windows give tighter timing; larger windows separate nearby frequencies. Size changes run a new delay engine alongside the old one until its window and requested delays are filled, then crossfade over 50 ms. Old feedback history is not translated between resolutions. Plugin-host latency compensation is unverified."
-      },
+      ...NODE_GRAPH_SPECTRAL_CHAIN_FFT.spectralDelay,
       {
         "key": "baseDelayMs",
         "label": "Base Delay",
@@ -8846,7 +8756,10 @@ const nodeGraphModuleDefinitions = (
   spectralFreeze: {
     planRole: "processor", planFreeRun: true, defaultWidthGu: 7,
     inputs: ["In", "Left", "Right", "Freeze", "Recapture"], inputLabels: { In: "Mono" }, inputAliases: { Mono: "In" },
+    // Spectral chain: a cable from Out / Left / Right into the next spectral module's In / Left / Right carries this module's frames
+    // when the two have the same FFT Size and Overlap (it continues the chain: no analysis, no added delay); otherwise it is audio.
     outputs: ["Mono", "Left", "Right", "Held"], outputAliases: { Out: "Mono" }, digitalOutputs: ["Held"],
+    spectralInputs: ["In", "Left", "Right"],
     bypassMap: [{ out: "Mono", in: "In" }, { out: "Left", in: "Left" }, { out: "Right", in: "Right" }],
     displayType: "spectralStyle",
     displayHeightGu: 3,
@@ -8855,52 +8768,14 @@ const nodeGraphModuleDefinitions = (
     visualSink: true,
     visualInputs: [{ key: "spectralFreezeIn", label: "In", port: "In" }],
     face: [
-      { kind: "cells", params: [["fftSize", "FFT Size", "horizontal"]], h: 26 },
+      nodeGraphSpectralChainFftFaceRow(),
       { kind: "cells", params: [["freeze", "Freeze", "button", { onLabel: "Frozen" }], ["recapture", "Recapture", "button", { action: "increment" }]], h: 26 },
       { kind: "cells", params: [["captureBlendMs", "Capture Blend"], ["refreshHz", "Refresh Rate"]], h: 40 },
       { kind: "cells", params: [["decaySeconds", "Decay"], ["diffusion", "Diffusion"]], h: 40 },
       { kind: "cells", params: [["stereoSpread", "Stereo Spread"], ["mix", "Mix"]], h: 40 },
     ],
     parameters: [
-      {
-        "key": "fftSize",
-        "label": "FFT Size",
-        "kind": "choice",
-        "choices": [
-          "512",
-          "1024",
-          "2048",
-          "4096",
-          "8192",
-          "16384"
-        ],
-        "choiceKeys": [
-          "512",
-          "1024",
-          "2048",
-          "4096",
-          "8192",
-          "16384"
-        ],
-        "choiceIds": [
-          512,
-          1024,
-          2048,
-          4096,
-          8192,
-          16384
-        ],
-        "defaultValue": "4096",
-        "min": "0",
-        "mid": "2.5",
-        "max": "5",
-        "step": "1",
-        "unit": "samples",
-        "linearSmoothing": false,
-        "displayChoices": true,
-        "divideChoicesVisibly": false,
-        "tooltip": "Analysis window and processing delay in samples. Smaller windows capture shorter moments; larger windows resolve bass and harmonics. Edits preserve the held spectrum through remapping, warming and Capture Blend, not a new live capture. Delay follows size; plugin-host compensation is unverified."
-      },
+      ...NODE_GRAPH_SPECTRAL_CHAIN_FFT.spectralFreeze,
       {
         "key": "freeze",
         "label": "Freeze",
@@ -9018,7 +8893,10 @@ const nodeGraphModuleDefinitions = (
   spectralBlur: {
     planRole: "processor", planFreeRun: true, defaultWidthGu: 7,
     inputs: ["In", "Left", "Right"], inputLabels: { In: "Mono" }, inputAliases: { Mono: "In" },
+    // Spectral chain: a cable from Out / Left / Right into the next spectral module's In / Left / Right carries this module's frames
+    // when the two have the same FFT Size and Overlap (it continues the chain: no analysis, no added delay); otherwise it is audio.
     outputs: ["Mono", "Left", "Right"], outputAliases: { Out: "Mono" },
+    spectralInputs: ["In", "Left", "Right"],
     bypassMap: [{ out: "Mono", in: "In" }, { out: "Left", in: "Left" }, { out: "Right", in: "Right" }],
     displayType: "spectralStyle",
     displayHeightGu: 3,
@@ -9027,7 +8905,7 @@ const nodeGraphModuleDefinitions = (
     visualSink: true,
     visualInputs: [{ key: "spectralBlurIn", label: "In", port: "In" }],
     face: [
-      { kind: "cells", params: [["fftSize", "FFT Size", "horizontal"]], h: 26 },
+      nodeGraphSpectralChainFftFaceRow(),
       { kind: "cells", params: [["fuzz", "Fuzz"], ["grain", "Grain"]], h: 40 },
       { kind: "cells", params: [["voices", "Voices", "horizontal"]], h: 26 },
       { kind: "cells", params: [["stereoSpread", "Stereo Spread"], ["monoBassHz", "Mono Bass"]], h: 40 },
@@ -9035,45 +8913,7 @@ const nodeGraphModuleDefinitions = (
       { kind: "seed", param: "seed", h: 28 },
     ],
     parameters: [
-      {
-        "key": "fftSize",
-        "label": "FFT Size",
-        "kind": "choice",
-        "choices": [
-          "512",
-          "1024",
-          "2048",
-          "4096",
-          "8192",
-          "16384"
-        ],
-        "choiceKeys": [
-          "512",
-          "1024",
-          "2048",
-          "4096",
-          "8192",
-          "16384"
-        ],
-        "choiceIds": [
-          512,
-          1024,
-          2048,
-          4096,
-          8192,
-          16384
-        ],
-        "defaultValue": "4096",
-        "min": "0",
-        "mid": "2.5",
-        "max": "5",
-        "step": "1",
-        "unit": "samples",
-        "linearSmoothing": false,
-        "displayChoices": true,
-        "divideChoicesVisibly": false,
-        "tooltip": "Analysis window and processing delay in samples. At 48 kHz: 512 = 10.67 ms, 4096 = 85.33 ms, 8192 = 170.67 ms, 16384 = 341.33 ms. Smaller is tighter; larger resolves lower frequencies and costs more memory and peak CPU. Edits warm and crossfade, but intentionally change delay. Plugin-host compensation is not yet verified."
-      },
+      ...NODE_GRAPH_SPECTRAL_CHAIN_FFT.spectralBlur,
       {
         "key": "fuzz",
         "label": "Fuzz",
@@ -9122,6 +8962,7 @@ const nodeGraphModuleDefinitions = (
         "tooltip": "Keeps the cloud identical in both ears below this frequency, so the low end stays solid in mono. Smooth one-octave transition. 0 = off."
       },
       {
+        "constraint": "cpu",
         "key": "voices",
         "label": "Voices",
         "defaultValue": "3",
@@ -9167,7 +9008,10 @@ const nodeGraphModuleDefinitions = (
   spectralWarble: {
     planRole: "processor", planFreeRun: true, defaultWidthGu: 7,
     inputs: ["In", "Left", "Right"], inputLabels: { In: "Mono" }, inputAliases: { Mono: "In" },
+    // Spectral chain: a cable from Out / Left / Right into the next spectral module's In / Left / Right carries this module's frames
+    // when the two have the same FFT Size and Overlap (it continues the chain: no analysis, no added delay); otherwise it is audio.
     outputs: ["Mono", "Left", "Right"], outputAliases: { Out: "Mono" },
+    spectralInputs: ["In", "Left", "Right"],
     bypassMap: [{ out: "Mono", in: "In" }, { out: "Left", in: "Left" }, { out: "Right", in: "Right" }],
     displayType: "spectralStyle",
     displayHeightGu: 3,
@@ -9176,7 +9020,7 @@ const nodeGraphModuleDefinitions = (
     visualSink: true,
     visualInputs: [{ key: "spectralWarbleIn", label: "In", port: "In" }],
     face: [
-      { kind: "cells", params: [["fftSize", "FFT Size", "horizontal"]], h: 26 },
+      nodeGraphSpectralChainFftFaceRow(),
       { kind: "cells", params: [["depth", "Depth"], ["rate", "Rate"]], h: 40 },
       { kind: "cells", params: [["drunk", "Drunk"], ["voices", "Voices"]], h: 40 },
       { kind: "cells", params: [["stereoSpread", "Stereo Spread"], ["monoBassHz", "Mono Bass"]], h: 40 },
@@ -9184,45 +9028,7 @@ const nodeGraphModuleDefinitions = (
       { kind: "seed", param: "seed", h: 28 },
     ],
     parameters: [
-      {
-        "key": "fftSize",
-        "label": "FFT Size",
-        "kind": "choice",
-        "choices": [
-          "512",
-          "1024",
-          "2048",
-          "4096",
-          "8192",
-          "16384"
-        ],
-        "choiceKeys": [
-          "512",
-          "1024",
-          "2048",
-          "4096",
-          "8192",
-          "16384"
-        ],
-        "choiceIds": [
-          512,
-          1024,
-          2048,
-          4096,
-          8192,
-          16384
-        ],
-        "defaultValue": "4096",
-        "min": "0",
-        "mid": "2.5",
-        "max": "5",
-        "step": "1",
-        "unit": "samples",
-        "linearSmoothing": false,
-        "displayChoices": true,
-        "divideChoicesVisibly": false,
-        "tooltip": "Analysis window and processing delay in samples. At 48 kHz: 512 = 10.67 ms, 4096 = 85.33 ms, 8192 = 170.67 ms, 16384 = 341.33 ms. Smaller is tighter; larger resolves lower frequencies and costs more memory and peak CPU. Edits warm and crossfade, but intentionally change delay. Plugin-host compensation is not yet verified."
-      },
+      ...NODE_GRAPH_SPECTRAL_CHAIN_FFT.spectralWarble,
       {
         "key": "depth",
         "label": "Depth",
@@ -9260,6 +9066,7 @@ const nodeGraphModuleDefinitions = (
         "tooltip": "How irregular the wobble is. 0 = every partial is a smooth, regular vibrato at Rate (just out of step with each other); 1 = a wandering, organic motion with each partial's speed spread over an octave."
       },
       {
+        "constraint": "cpu",
         "key": "voices",
         "label": "Voices",
         "defaultValue": "3",
@@ -9329,11 +9136,15 @@ const nodeGraphModuleDefinitions = (
   spectralContrast: {
     planRole: "processor", planFreeRun: true, defaultWidthGu: 7,
     inputs: ["In", "Left", "Right"], inputLabels: { In: "Mono" }, inputAliases: { Mono: "In" },
+    // Spectral chain: a cable from Out / Left / Right into the next spectral module's In / Left / Right carries this module's frames
+    // when the two have the same FFT Size and Overlap (it continues the chain: no analysis, no added delay); otherwise it is audio.
     outputs: ["Mono", "Left", "Right"], outputAliases: { Out: "Mono" },
+    spectralInputs: ["In", "Left", "Right"],
     bypassMap: [{ out: "Mono", in: "In" }, { out: "Left", in: "Left" }, { out: "Right", in: "Right" }],
     displayType: "spectralStyle",
     displayHeightGu: 3,
     face: [
+      nodeGraphSpectralChainFftFaceRow(),
       { kind: "cells", params: [["contrast","Contrast"],["scale","Scale"]], h: 40 },
       { kind: "cells", params: [["thresholdDb","Threshold"],["ratio","Ratio"]], h: 40 },
       { kind: "cells", params: [["attackMs","Attack"],["releaseMs","Release"]], h: 40 },
@@ -9341,6 +9152,7 @@ const nodeGraphModuleDefinitions = (
       { kind: "cells", params: [["mix","Mix","horizontal"]], h: 26 },
     ],
     parameters: [
+      ...NODE_GRAPH_SPECTRAL_CHAIN_FFT.spectralContrast,
       {
         "key": "contrast",
         "label": "Contrast",
@@ -9437,19 +9249,323 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "step": "any",
-        "tooltip": "Dry/wet blend with both paths aligned to the fixed 1024-sample delay. Contrast 0, Ratio 1 and Output Gain 0 are neutral."
+        "tooltip": "Dry/wet blend with both paths aligned to the FFT Size delay. Contrast 0, Ratio 1 and Output Gain 0 are neutral."
       },
+    ],
+  },
+  spectralNotcher: {
+    planRole: "processor", planFreeRun: true, defaultWidthGu: 10,
+    inputs: ["In", "Left", "Right", "Pitch", "f"], inputLabels: { In: "Mono", Pitch: "♯/♭", f: "ƒ" }, inputAliases: { Mono: "In", "ƒ": "f", "♯/♭": "Pitch" },
+    // Spectral chain: a cable from Out / Left / Right into the next spectral module's In / Left / Right carries this module's frames
+    // when the two have the same FFT Size and Overlap (it continues the chain: no analysis, no added delay); otherwise it is audio.
+    outputs: ["Mono", "Left", "Right"], outputAliases: { Out: "Mono" },
+    spectralInputs: ["In", "Left", "Right"],
+    bypassMap: [{ out: "Mono", in: "In" }, { out: "Left", in: "Left" }, { out: "Right", in: "Right" }],
+    displayType: "spectralStyle",
+    displayHeightGu: 3,
+    face: [
+      nodeGraphSpectralChainFftFaceRow(),
+      { kind: "choices", param: "f0Source", labels: ["Track", "Freq"], cell: ["frequency", "Frequency", "horizontal"], h: 30 },
+      { kind: "cells", params: [["spacing","Spacing","horizontal"]], h: 26 },
+      { kind: "cells", params: [["sweep","Sweep"],["count","Count"],["width","Width"],["depth","Depth"],["notchShape","Shape"]], h: 40 },
+      { kind: "cells", params: [["invert","Invert"],["spread","Spread"],["drift","Drift"],["mix","Mix"]], h: 40 },
+      { kind: "cells", params: [["stretch","Stretch"],["baseHz","Base"],["perOctave","Per Oct"],["offsetHz","Offset"],["spacingHz","Spacing Hz"]], h: 40 },
+      { kind: "cells", params: [["spreadCurve","Spread C"],["depthCurve","Depth C"],["widthCurve","Width C"],["tiltCurve","Tilt"],["driftCurve","Drift C"]], h: 40 },
+      { kind: "cells", params: [["edge","Edge"],["glide","Glide"],["stereoOffset","Stereo"],["envFollow","Env"]], h: 40 },
+    ],
+    parameters: [
+      ...NODE_GRAPH_SPECTRAL_CHAIN_FFT.spectralNotcher,
+      {
+        "key": "frequency",
+        "label": "Frequency",
+        "kind": "frequency",
+        "defaultValue": "100",
+        "min": "0",
+        "mid": "440",
+        "max": "20000",
+        "step": "any",
+        "unit": "Hz",
+        "smoothingMode": "internal",
+        "smoothingSeconds": 0.0333,
+        "smoothingType": "onePole"
+      },
+      {
+        "key": "f0Source",
+        "label": "Source",
+        "kind": "choice",
+        "choices": ["Track", "Frequency"],
+        "choiceKeys": ["track", "frequency"],
+        "choiceIds": [0, 1],
+        "defaultValue": "0",
+        "min": "0",
+        "mid": "0",
+        "max": "1",
+        "step": "1",
+        "linearSmoothing": false,
+        "smoothingType": "none",
+        "displayChoices": true,
+        "divideChoicesVisibly": true
+      },
+      {
+        "key": "spacing",
+        "label": "Spacing",
+        "kind": "choice",
+        "choices": [
+          "Harmonic",
+          "Inharmonic",
+          "Octave",
+          "Frequency"
+        ],
+        "choiceKeys": [
+          "harmonic",
+          "inharmonic",
+          "octave",
+          "frequency"
+        ],
+        "choiceIds": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "defaultValue": "0",
+        "min": "0",
+        "mid": "0",
+        "max": "3",
+        "step": "1",
+        "displayChoices": true,
+        "divideChoicesVisibly": false,
+        "linearSmoothing": false
+      },
+      {
+        "key": "sweep",
+        "label": "Sweep",
+        "defaultValue": "0",
+        "min": "0",
+        "mid": "0.5",
+        "max": "1",
+        "step": "any"
+      },
+      {
+        "constraint": "cpu",
+        "key": "count",
+        "label": "Count",
+        "defaultValue": "8",
+        "min": "1",
+        "mid": "8",
+        "max": "64",
+        "step": "any"
+      },
+      {
+        "constraint": "cpu",
+        "key": "width",
+        "label": "Width",
+        "defaultValue": "4",
+        "min": "0.5",
+        "mid": "4",
+        "max": "64",
+        "step": "any",
+        "unit": "bins"
+      },
+      {
+        "key": "depth",
+        "label": "Depth",
+        "defaultValue": "1",
+        "min": "0",
+        "mid": "0.5",
+        "max": "1",
+        "step": "any"
+      },
+      {
+        "key": "notchShape",
+        "label": "Shape",
+        "defaultValue": "0.5",
+        "min": "0",
+        "mid": "0.5",
+        "max": "1",
+        "step": "any"
+      },
+      {
+        "key": "invert",
+        "label": "Invert",
+        "defaultValue": "-1",
+        "min": "-1",
+        "mid": "0",
+        "max": "1",
+        "step": "any"
+      },
+      {
+        "key": "spread",
+        "label": "Spread",
+        "defaultValue": "0",
+        "min": "0",
+        "mid": "0.5",
+        "max": "1",
+        "step": "any"
+      },
+      {
+        "key": "drift",
+        "label": "Drift",
+        "defaultValue": "0",
+        "min": "-1",
+        "mid": "0",
+        "max": "1",
+        "step": "any"
+      },
+      {
+        "key": "mix",
+        "label": "Mix",
+        "defaultValue": "1",
+        "min": "0",
+        "mid": "0.5",
+        "max": "1",
+        "step": "any"
+      },
+      {
+        "key": "stretch",
+        "label": "Stretch",
+        "defaultValue": "0.5",
+        "min": "-1",
+        "mid": "0",
+        "max": "1",
+        "step": "any"
+      },
+      {
+        "key": "baseHz",
+        "label": "Base",
+        "defaultValue": "100",
+        "min": "20",
+        "mid": "200",
+        "max": "2000",
+        "step": "any",
+        "unit": "Hz"
+      },
+      {
+        "key": "perOctave",
+        "label": "Per Oct",
+        "defaultValue": "3",
+        "min": "1",
+        "mid": "3",
+        "max": "12",
+        "step": "any"
+      },
+      {
+        "key": "offsetHz",
+        "label": "Offset",
+        "defaultValue": "100",
+        "min": "0",
+        "mid": "300",
+        "max": "4000",
+        "step": "any",
+        "unit": "Hz"
+      },
+      {
+        "key": "spacingHz",
+        "label": "Spacing Hz",
+        "defaultValue": "200",
+        "min": "20",
+        "mid": "300",
+        "max": "4000",
+        "step": "any",
+        "unit": "Hz"
+      },
+      {
+        "key": "spreadCurve",
+        "label": "Spread C",
+        "defaultValue": "0",
+        "min": "-1",
+        "mid": "0",
+        "max": "1",
+        "step": "any"
+      },
+      {
+        "key": "depthCurve",
+        "label": "Depth C",
+        "defaultValue": "0",
+        "min": "-1",
+        "mid": "0",
+        "max": "1",
+        "step": "any"
+      },
+      {
+        "key": "widthCurve",
+        "label": "Width C",
+        "defaultValue": "0",
+        "min": "-1",
+        "mid": "0",
+        "max": "1",
+        "step": "any"
+      },
+      {
+        "key": "tiltCurve",
+        "label": "Tilt",
+        "defaultValue": "0",
+        "min": "-1",
+        "mid": "0",
+        "max": "1",
+        "step": "any"
+      },
+      {
+        "key": "driftCurve",
+        "label": "Drift C",
+        "defaultValue": "0",
+        "min": "-1",
+        "mid": "0",
+        "max": "1",
+        "step": "any"
+      },
+      {
+        "key": "edge",
+        "label": "Edge",
+        "defaultValue": "0",
+        "min": "0",
+        "mid": "0.5",
+        "max": "1",
+        "step": "any"
+      },
+      {
+        "key": "glide",
+        "label": "Glide",
+        "defaultValue": "0",
+        "min": "0",
+        "mid": "0.5",
+        "max": "1",
+        "step": "any"
+      },
+      {
+        "constraint": "cpu",
+        "key": "stereoOffset",
+        "label": "Stereo",
+        "defaultValue": "0",
+        "min": "-1",
+        "mid": "0",
+        "max": "1",
+        "step": "any"
+      },
+      {
+        "key": "envFollow",
+        "label": "Env",
+        "defaultValue": "0",
+        "min": "-1",
+        "mid": "0",
+        "max": "1",
+        "step": "any"
+      }
     ],
   },
   spectralGate: {
     planRole: "processor", planFreeRun: true, defaultWidthGu: 7,
     inputs: ["In", "Left", "Right"], inputLabels: { In: "Mono" }, inputAliases: { Mono: "In" },
+    // Spectral chain: a cable from Out / Left / Right into the next spectral module's In / Left / Right carries this module's frames
+    // when the two have the same FFT Size and Overlap (it continues the chain: no analysis, no added delay); otherwise it is audio.
     outputs: ["Mono", "Left", "Right", "Ready"], outputAliases: { Out: "Mono" },
+    spectralInputs: ["In", "Left", "Right"],
     digitalOutputs: ["Ready"],
     bypassMap: [{ out: "Mono", in: "In" }, { out: "Left", in: "Left" }, { out: "Right", in: "Right" }],
     displayType: "spectralStyle",
     displayHeightGu: 3,
     face: [
+      nodeGraphSpectralChainFftFaceRow(),
       { kind: "cells", params: [["profileMode","Noise Profile","horizontal"]], h: 26 },
       { kind: "cells", params: [["thresholdDb","Threshold"],["marginDb","Margin"]], h: 40 },
       { kind: "cells", params: [["depthDb","Depth"],["kneeDb","Knee"]], h: 40 },
@@ -9457,6 +9573,7 @@ const nodeGraphModuleDefinitions = (
       { kind: "cells", params: [["smooth","Smooth"],["mix","Mix"]], h: 40 },
     ],
     parameters: [
+      ...NODE_GRAPH_SPECTRAL_CHAIN_FFT.spectralGate,
       {
         "key": "profileMode",
         "label": "Noise Profile",
@@ -9539,7 +9656,7 @@ const nodeGraphModuleDefinitions = (
         "max": "200",
         "step": "any",
         "unit": "ms",
-        "tooltip": "Opening time constant when a bin exceeds its threshold. Decisions update every 256 samples.",
+        "tooltip": "Opening time constant when a bin exceeds its threshold. Decisions update once per hop (FFT Size / Overlap samples).",
         "nonlinearSlider": true
       },
       {
@@ -9584,7 +9701,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "step": "any",
-        "tooltip": "Dry/wet blend aligned to the fixed 1024-sample delay. Stereo channels share gain decisions to preserve their image."
+        "tooltip": "Dry/wet blend aligned to the FFT Size delay. Stereo channels share gain decisions to preserve their image."
       },
     ],
   },
@@ -9633,7 +9750,7 @@ const nodeGraphModuleDefinitions = (
       },
     ],
   },
-  convolutionResonator: {
+  spectralResonator: {
     planRole: "processor",
     planFreeRun: true,
     customDisplayArea: true,
@@ -9652,9 +9769,9 @@ const nodeGraphModuleDefinitions = (
     outputs: ["Mono", "Left", "Right"],
     outputAliases: { Out: "Mono" },
     bypassMap: [{ out: "Mono", in: "In" }, { out: "Left", in: "Left" }, { out: "Right", in: "Right" }],
-    displayType: "convolutionResonatorFace",
+    displayType: "spectralResonatorFace",
     displaySignals: [],
-    displayModes: [{ key: "bodyAndBands", label: "Body / Bands", renderer: "convolutionResonatorFace", source: {}, settingsSchema: "" }],
+    displayModes: [{ key: "bodyAndBands", label: "Body / Bands", renderer: "spectralResonatorFace", source: {}, settingsSchema: "" }],
     parameters: [
       { key: "frequency", label: "Frequency", kind: "frequency", defaultValue: "110",
         min: "10", mid: "110", max: "20000", step: "any", nonlinearSlider: true, unit: "Hz",
@@ -9682,12 +9799,13 @@ const nodeGraphModuleDefinitions = (
     ],
   },
   noiseConvReverb: {
-    defaultWidthGu: 7,
+    defaultWidthGu: 8,
     face: [
       { kind: "cells", params: [["decay", "Length", "horizontal"]], h: 26 },
       { kind: "cells", params: [["ampShape", "Amp Shape", "bipolar"], ["spectralShape", "Spectral Shape", "bipolar"]], h: 40 },
       { kind: "cells", params: [["startCutoffHz", "Start Cutoff"], ["endCutoffHz", "End Cutoff"]], h: 40 },
       { kind: "cells", params: [["decorrelate", "Decorrelate"], ["mix", "Mix"]], h: 40 },
+      { kind: "cells", params: [["tailLevel", "Tail Level"], ["tailDecay", "Tail Decay"], ["tailDamping", "Tail Damping"]], h: 40 },
       { kind: "seed", param: "seed", h: 28 },
     ],
     planRole: "processor",
@@ -9709,7 +9827,7 @@ const nodeGraphModuleDefinitions = (
         key: "decay",
         kind: "time",
         label: "Length",
-        max: "6",
+        max: "12",
         maxDigits: 5,
         mid: "0.1",
         min: "0.001",
@@ -9767,6 +9885,43 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: true,
         step: "any",
         tooltip: "IR lowpass cutoff at the start, in Hz, passed directly to the native engine. Spectral Shape curves the trajectory toward End Cutoff. Tiny IR length also limits spectral selectivity; increase Length for deeper muffling.",
+      },
+      {
+        defaultValue: "0",
+        key: "tailLevel",
+        label: "Tail Level",
+        max: "1",
+        mid: "0.25",
+        min: "0",
+        nonlinearSlider: true,
+        step: "any",
+        unit: "%",
+        tooltip: "Level of the no-feedback spectral tail. Off by default, so existing patches are unchanged. The tail is a diffuse wash built from a short STFT of the input: each frame adds to a held per-bin envelope and resynthesizes with fresh random phase. It is delayed to take over as the impulse ends, and Mix still blends the whole wet signal against dry.",
+      },
+      {
+        defaultValue: "4",
+        key: "tailDecay",
+        kind: "time",
+        label: "Tail Decay",
+        max: "60",
+        maxDigits: 5,
+        mid: "4",
+        min: "0.05",
+        nonlinearSlider: true,
+        step: "any",
+        unit: "s",
+        tooltip: "How long the spectral tail's held energy takes to fade, in seconds, independent of Length. Memory and CPU stay fixed no matter how long this is. All the way up (60 s) holds the wash with no decay. This is a recursive envelope on spectral magnitudes, not a feedback delay network.",
+      },
+      {
+        defaultValue: "0.45",
+        key: "tailDamping",
+        label: "Tail Damping",
+        max: "1",
+        mid: "0.45",
+        min: "0",
+        nonlinearSlider: false,
+        step: "any",
+        tooltip: "How much faster high frequencies fade in the spectral tail. Zero decays every band at Tail Decay. Higher values darken the wash over time, continuing the impulse's End Cutoff color with natural air loss. At infinite Tail Decay, zero keeps a frozen wash and higher values still let the highs fall away.",
       },
       {
         defaultValue: "1",
@@ -10637,8 +10792,9 @@ const nodeGraphModuleDefinitions = (
   clockDivider: {
     planRole: "processor",
     planFreeRun: true,
-    // Face: engine count (__Count) as step dots, Out bar, tick / fire flashes
-    // (modules/clockDivider/clock-divider-display.js).
+    // Face: engine count (__Count) as Step Dots or Digital Readout
+    // (modules/clockDivider/clock-divider-display.js). Style is a Display
+    // Settings title-slot dropdown (displayStyle).
     displayType: "clockDividerFace",
     spectrumCompanion: false,
     displayModes: [
@@ -10752,7 +10908,7 @@ const nodeGraphModuleDefinitions = (
       { defaultValue: "8", key: "countMax", label: "Count Max", max: "64", maxDigits: 3, mid: "8", min: "1", nonlinearSlider: false, step: "1" },
       { defaultValue: "1", key: "increment", label: "Increment", max: "16", maxDigits: 3, mid: "1", min: "0", nonlinearSlider: false, step: "any" },
       { defaultValue: "0.01", key: "pulseTime", kind: "time", label: "Pulse", max: "1", maxDigits: 5, mid: "0.01", min: "0", step: "any", unit: "s" },
-      { defaultValue: "1", key: "level", label: "Level", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
+      { defaultValue: "1", key: "amplitude", label: "Amplitude", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
     ]
   },
   acidSequencer: {
@@ -10803,26 +10959,6 @@ const nodeGraphModuleDefinitions = (
     parameters: [] },
   // stepGrid registers its own definition from public/modules/stepGrid/
   // step-grid-register.js -- see node-graph-chromeless-module-registry.js.
-  triggerDivider: {
-    planRole: "processor",
-    planFreeRun: true,
-    // LED face: engine count | division (modules/triggerDivider/trigger-divider-display.js).
-    displayType: "triggerDividerFace",
-    spectrumCompanion: false,
-    displayHeightGu: 4,
-    displayModes: [
-      { key: "face", label: "Face", renderer: "triggerDividerFace", settingsSchema: "clockDividerFace" },
-    ],
-    defaultDisplayMode: "face",
-    digitalInputs: ["Trigger", "Reset"],
-    inputs: ["Trigger", "Reset"],
-    outputs: ["Out"],
-    parameters: [
-      { defaultValue: "2", key: "division", label: "Division", max: "64", maxDigits: 3, mid: "2", min: "1", nonlinearSlider: false, step: "1", tooltip: "Hits before Out pulses. Face shows count | Division." },
-      { defaultValue: "0.01", key: "pulseTime", kind: "time", label: "Pulse", max: "1", maxDigits: 5, mid: "0.01", min: "0", step: "any", unit: "s" },
-      { defaultValue: "1", key: "level", label: "Level", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
-    ]
-  },
   minMax: {
     planRole: "processor",
     inputs: ["In 1", "In 2", "In 3", "In 4"],
@@ -11746,6 +11882,7 @@ const nodeGraphModuleDefinitions = (
     // HP-23: plays one patch gradient (node.gradientId) at audio rate. Playhead = the Playhead knob + In (cables sum), read every sample
     // by the gradient's lanes in the engine; Out passes In straight through (a thru: chain it or feed it back). The knob and the 🌈 page
     // playhead are one value. Drag a gradient in from the page to get one; tap the display to play the next gradient.
+    // The gradient's Snap (Gradients panel) makes the playhead go to the nearest stop; the Blend knob's smoothing glides the jump.
     planRole: "processor",
     planFreeRun: true,
     defaultWidthGu: 5,
@@ -16349,14 +16486,7 @@ const nodeGraphModuleDefinitions = (
       },
     ]
   },
-  // Under construction: RGB pixel-grid experiments (shelf card only for now).
-  pixelGrid: {
-    planRole: "monitor",
-    visualSink: true,
-    inputs: [],
-    outputs: [],
-    parameters: []
-  },
+  // PixelGrid was a parked stub; replaced by Subpixel (public/modules/subpixel).
   // Under construction: flexible multi-point control grid (Modulator shelf).
   flexGrid: {
     planRole: "source",
@@ -24261,12 +24391,14 @@ const nodeGraphModuleDefinitions = (
     visualSink: true
   },
   // Last frame of the on-screen circuit view on 📺 (node-graph-screen-fx.js).
+  // "block": one per patch; a second is never placed (the first is selected), and a patch file with two fails to load.
   viewOut: {
     planRole: "monitor",
     inputs: [],
     outputs: ["rgba"],
     outputLabels: { rgba: "📺" },
     parameters: [],
+    uniqueInPatch: "block",
     visualSink: true
   },
   // Its 📺 in replaces the circuit area on screen (node-graph-screen-fx.js).
@@ -24276,6 +24408,65 @@ const nodeGraphModuleDefinitions = (
     inputLabels: { rgba: "📺" },
     outputs: [],
     parameters: [],
+    uniqueInPatch: "block",
+    visualSink: true
+  },
+  // Last frame of the module-display layer (every display tile, nothing else) on 📺 (node-graph-screen-fx.js).
+  displayIn: {
+    face: [
+      { kind: "choices", param: "includePictureModules", labels: ["Pictures Off", "Pictures On"], h: 26 },
+    ],
+    planRole: "monitor",
+    inputs: [],
+    outputs: ["rgba"],
+    outputLabels: { rgba: "📺" },
+    parameters: [
+      {
+        choices: ["Off", "On"],
+        defaultValue: "1",
+        displayChoices: true,
+        divideChoicesVisibly: true,
+        key: "includePictureModules",
+        label: "Include Picture Modules",
+        linearSmoothing: false,
+        max: "1",
+        mid: "0",
+        min: "0",
+        nonlinearSlider: false,
+        step: "1",
+        tooltip: "On: displays of picture modules (Screen Glass, Place, Chroma Color, Viewport, ...) are in the layer too, so a chain back into Display Out shows itself on their screens, one frame behind (a hall of mirrors). Off: those screens are left out and keep showing their own picture."
+      },
+    ],
+    uniqueInPatch: "block",
+    visualSink: true
+  },
+  // Its 📺 in replaces the module-display layer: each display tile shows its own rect of it (node-graph-screen-fx.js).
+  displayOut: {
+    face: [
+      { kind: "choices", param: "maskToTiles", labels: ["Mask Off", "Mask On"], h: 26 },
+    ],
+    planRole: "monitor",
+    inputs: ["rgba"],
+    inputLabels: { rgba: "📺" },
+    outputs: [],
+    parameters: [
+      {
+        choices: ["Off", "On"],
+        defaultValue: "1",
+        displayChoices: true,
+        divideChoicesVisibly: true,
+        key: "maskToTiles",
+        label: "Mask to Tiles",
+        linearSmoothing: false,
+        max: "1",
+        mid: "0",
+        min: "0",
+        nonlinearSlider: false,
+        step: "1",
+        tooltip: "On: each display shows only the processed picture inside its own screen, never a neighbour's pixels or the plate around it. Off: the processed picture also spills over the display's own module plate. Hold R to see the raw displays."
+      },
+    ],
+    uniqueInPatch: "block",
     visualSink: true
   },
   rgbaHsla: {

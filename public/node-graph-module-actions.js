@@ -701,6 +701,9 @@ function showNodeGraphModule(node, point = null, options = {}) {
     const existing = typeof nodeGraphFindExistingModuleOfType === "function"
       ? nodeGraphFindExistingModuleOfType(type)
       : nodeGraphMvp.patch?.nodes?.find((candidate) => candidate.type === type);
+    if (existing && typeof nodeGraphModuleTypeUniqueBlocks === "function" && nodeGraphModuleTypeUniqueBlocks(type)) {
+      return nodeGraphRevealUniqueModule(existing);
+    }
     if (existing) {
       const gridPoint = point ? nodeGraphPixelToGrid(point) : defaultNodeGraphModuleGridPoint(type);
       existing.gx = gridPoint.gx;
@@ -1115,6 +1118,12 @@ function beginNodeGraphModulePlacement(type, point = null, options = {}) {
     && typeof nodeGraphFindExistingModuleOfType === "function"
     ? nodeGraphFindExistingModuleOfType(type)
     : null;
+  if (existingUnique && typeof nodeGraphModuleTypeUniqueBlocks === "function" && nodeGraphModuleTypeUniqueBlocks(type)) {
+    // Not placed and not moved. A shop drag stays a plain press, so its release only cleans up.
+    if (nodeGraphMvp.modulePlacement?.armed) nodeGraphMvp.modulePlacement.armed = false;
+    nodeGraphRevealUniqueModule(existingUnique);
+    return "";
+  }
   if (existingUnique) {
     const element = nodeGraphNodeElement(existingUnique.id);
     nodeGraphMvp.modulePlacement = {
@@ -1536,10 +1545,35 @@ function nodeGraphCopiedModuleSizeOptions(sourceNode) {
   return options;
 }
 
+/**
+ * A second Display In / Out or Viewport In / Out (uniqueInPatch "block") is never made, and the one in the patch does not
+ * move. Select it, bring it into view when it is off screen, and say so on the help line.
+ */
+function nodeGraphRevealUniqueModule(existing) {
+  setNodeGraphNodeSelection([existing.id]);
+  const box = nodeGraphNodeElement(existing.id)?.getBoundingClientRect();
+  const view = document.getElementById("nodeGraphWorkspace")?.getBoundingClientRect();
+  const seen = Boolean(box && view && box.width > 0
+    && box.right > view.left && box.left < view.right && box.bottom > view.top && box.top < view.bottom);
+  if (!seen && typeof nodeGraphCenterViewOnModules === "function") {
+    nodeGraphCenterViewOnModules({ preferSelection: true, help: false });
+  }
+  if (typeof setNodeInteractionHelp === "function") {
+    setNodeInteractionHelp(`Only one ${nodeGraphNodeLabels?.[existing.type] || existing.type} in a patch.`);
+  }
+  return existing.id;
+}
+
 function copyNodeGraphModule(sourceNode) {
   if (typeof nodeGraphModuleTypeIsUniqueInPatch === "function"
     && nodeGraphModuleTypeIsUniqueInPatch(sourceNode?.type)) {
-    return;
+    const blocks = typeof nodeGraphModuleTypeUniqueBlocks === "function" && nodeGraphModuleTypeUniqueBlocks(sourceNode.type);
+    const existing = blocks && typeof nodeGraphFindExistingModuleOfType === "function"
+      ? nodeGraphFindExistingModuleOfType(sourceNode.type)
+      : null;
+    if (existing) nodeGraphRevealUniqueModule(existing);
+    // A blocking type with none in the patch (pasted back after a delete) is copied like any module.
+    if (!blocks || existing) return;
   }
   // PASTE-8: one Gradient module per gradient. Duplicating one that plays a gradient selects it instead of making a second.
   if (sourceNode?.type === "gradient" && sourceNode.gradientId
@@ -2023,8 +2057,18 @@ async function pasteNodeGraphModuleClipboardFromKeyboard() {
     return;
   }
   if (typeof nodeGraphModuleTypeIsUniqueInPatch === "function" && nodeGraphModuleTypeIsUniqueInPatch(clipboard.type)) {
-    reportNodeGraphModuleClipboardError(`Cannot paste a second ${clipboard.type} module.`);
-    return;
+    if (typeof nodeGraphModuleTypeUniqueBlocks === "function" && nodeGraphModuleTypeUniqueBlocks(clipboard.type)) {
+      const existing = typeof nodeGraphFindExistingModuleOfType === "function"
+        ? nodeGraphFindExistingModuleOfType(clipboard.type)
+        : null;
+      if (existing) {
+        nodeGraphRevealUniqueModule(existing);
+        return;
+      }
+    } else {
+      reportNodeGraphModuleClipboardError(`Cannot paste a second ${clipboard.type} module.`);
+      return;
+    }
   }
   const selected = nodeGraphModuleActionTargetNodeIds();
   const anchor = selected.length === 1 ? nodeGraphPatchNode(selected[0]) : null;

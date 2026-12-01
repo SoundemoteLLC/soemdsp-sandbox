@@ -1,7 +1,7 @@
 # Spectral Delay
 
-Native C++/WASM listening proof on `codex/convolution-resonator`.
-Module Browser: Space. Type `spectralDelay`, native ID 275, version 2.
+Native C++/WASM listening proof on `codex/spectral-resonator`.
+Module Browser: Spectral. Type `spectralDelay`, native ID 275, version 2.
 
 ## First Listening Tests
 

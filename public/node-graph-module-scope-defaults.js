@@ -58,7 +58,6 @@ const nodeGraphModuleScopeUnipolarTypes = new Set([
   "sandboxVisuals",
   "sequencer",
   "triggerCounter",
-  "triggerDivider",
 ]);
 
 

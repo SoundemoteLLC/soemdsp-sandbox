@@ -96,8 +96,7 @@ Only these live-audio types exist in the efficient build:
 | `vectorscopeTransform` | L/R → X/Y vectorscope axes |
 | `rotate3dTo2d` | X/Y/Z rotate → X/Y project |
 | `clock` | Free-running clock (Digital / Analog / Pulse) |
-| `triggerDivider` | Trigger Counter: every Nth hit → pulse; LED count / division |
-| `clockDivider` | Divide Clock edges (duty × measured period) |
+| `clockDivider` | Divide Clock edges (duty × measured period); Step Dots or Digital Readout face |
 | `delayedTrigger` | Delay then pulse on trigger |
 | `randomClock` | Random-interval Trigger + Gate |
 | `triggerCounter` | Count triggers → Pulse + Count |
@@ -221,7 +220,7 @@ polyBlep → ladderFilter → softClipper → reverbEffect → pingPongDelay →
    attenuverter / ampCurve / range / inv / ringMod / u2b / b2u / bias / gain / slewLimiter / comparator /
    sampleDelay / sampleHold / minMax / mix / mixStereo /
    midSideEncode / vectorscopeTransform / rotate3dTo2d /
-   clock / binaryClock / triggerDivider / clockDivider / delayedTrigger / randomClock / triggerCounter /
+   clock / binaryClock / clockDivider / delayedTrigger / randomClock / triggerCounter /
    metallicRatio / lutCell / lookaheadLimiter / limiter / sequencer / acidSequencer / transport /
    aliasSine / blit / sineWavetable / sinCos / antisaw / archimedes /
    additiveOsc / surgeOscillator / softwaveOsc / dsfOscillator / dsfMorphingOsc / hypersaw2 / sinc /

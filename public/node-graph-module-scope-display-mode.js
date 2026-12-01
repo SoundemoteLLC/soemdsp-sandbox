@@ -265,6 +265,7 @@ function nodeGraphModuleDisplayTypeHasLocalSettings(displayType) {
     "kaleidoscopeFace",
     "chromaColorFace",
     "brightnessContrastFace",
+    "subpixelFace",
     "bloomGlowFace",
     "keyboardFace",
     // Pitch Quantizer: enabled / playing / natural / sharp colors.
@@ -298,7 +299,6 @@ function nodeGraphModuleDisplayTypeHasLocalSettings(displayType) {
     "clockFace",
     "clockDividerFace",
     "logicLampsFace",
-    "triggerDividerFace",
     "pulseExplosionFace",
     "pulseTrainFace",
     "formantFilterFace",

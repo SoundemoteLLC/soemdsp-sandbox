@@ -29,8 +29,8 @@ const defMax = (() => {
   }
 })();
 
-ok("version 6", x.soemdsp_noise_conv_reverb_version() === 6, String(x.soemdsp_noise_conv_reverb_version()));
-ok("max length 6 s", Math.abs(x.soemdsp_noise_conv_reverb_max_length() - 6) < 1e-12, String(x.soemdsp_noise_conv_reverb_max_length()));
+ok("version 8", x.soemdsp_noise_conv_reverb_version() === 8, String(x.soemdsp_noise_conv_reverb_version()));
+ok("max length 12 s", Math.abs(x.soemdsp_noise_conv_reverb_max_length() - 12) < 1e-12, String(x.soemdsp_noise_conv_reverb_max_length()));
 if (defMax != null) {
   ok("definition Length max matches native max", defMax === x.soemdsp_noise_conv_reverb_max_length(), `def ${defMax}`);
 }
@@ -57,7 +57,8 @@ function run(h, n, params, input) {
     x.soemdsp_noise_conv_reverb_process_block(
       h, inL, inR, outL, outR, m, mixP,
       params.length, params.ampShape, params.spectralShape,
-      params.endCutoffHz, params.startCutoffHz, params.decorrelate, FS
+      params.endCutoffHz, params.startCutoffHz, params.decorrelate,
+      params.tailLevel ?? 0, params.tailDecay ?? 4, params.tailDamping ?? 0.45, FS
     );
     const H2 = new Float64Array(x.memory.buffer);
     for (let k = 0; k < m; k += 1) {
@@ -189,6 +190,30 @@ ok("6 s tail still has energy near the end", e6late > 0, e6late.toExponential(2)
 ok("6 s energy falls from early to late", e6early > e6late, `early ${e6early.toExponential(2)} late ${e6late.toExponential(2)}`);
 ok("6 s is silent after Length", e6after < e6late * 0.05 + 1e-12, `after ${e6after.toExponential(2)}`);
 
+// Mid-flight already settled the 6 s IR; now build and check a 12 s IR.
+const maxP = { ...defaults, length: 12, mix: 1 };
+settle(h, maxP, 2048);
+const ir12 = x.soemdsp_noise_conv_reverb_ir_length(h);
+ok("12 s Length builds a ~12 s IR", ir12 >= 12 * FS - 2 && ir12 <= 12 * FS + 2, String(ir12));
+x.soemdsp_noise_conv_reverb_reset(h);
+const imp12 = run(h, Math.ceil(12.3 * FS), { ...maxP, mix: 1 }, (i) => (i === 0 ? 1 : 0));
+ok("12 s impulse has no NaN or blowup", imp12.nan === 0 && imp12.inf === 0 && imp12.maxAbs > 1e-6 && imp12.maxAbs < 20, `max ${imp12.maxAbs}`);
+let maxIrError = 0;
+let maxIrErrorAt = 0;
+for (let i = 0; i < imp12.L.length; ++i) {
+  const eL = Math.abs(imp12.L[i] - x.soemdsp_noise_conv_reverb_ir_sample(h, 0, i));
+  const eR = Math.abs(imp12.R[i] - x.soemdsp_noise_conv_reverb_ir_sample(h, 1, i));
+  const e = Math.max(eL, eR);
+  if (e > maxIrError) { maxIrError = e; maxIrErrorAt = i; }
+}
+ok("12 s impulse equals the full generated IR", maxIrError < 2e-6, `error ${maxIrError} at ${maxIrErrorAt}`);
+const e12early = energy(imp12.L, 0, Math.floor(0.2 * FS));
+const e12late = energy(imp12.L, Math.floor(11.7 * FS), Math.floor(12.0 * FS));
+const e12after = energy(imp12.L, Math.floor(12.05 * FS), Math.floor(12.25 * FS));
+ok("12 s tail still has energy near the end", e12late > 0, e12late.toExponential(2));
+ok("12 s energy falls from early to late", e12early > e12late, `early ${e12early.toExponential(2)} late ${e12late.toExponential(2)}`);
+ok("12 s is silent after Length", e12after < e12late * 0.05 + 1e-12, `after ${e12after.toExponential(2)}`);
+
 // CPU bench
 function bench(tag, params, inMode, seconds) {
   const frames = Math.max(B * 48, Math.floor(seconds * FS));
@@ -208,8 +233,63 @@ cpu.hot025 = bench("0.025 s hot", { ...defaults, length: 0.025 }, 2, 0.4);
 cpu.hot1 = bench("1 s hot", { ...defaults, length: 1 }, 2, 0.4);
 cpu.hot6 = bench("6 s hot", { ...defaults, length: 6 }, 2, 0.4);
 cpu.idle6 = bench("6 s idle", { ...defaults, length: 6 }, 0, 0.4);
+cpu.hot12 = bench("12 s hot", { ...defaults, length: 12 }, 2, 0.4);
+cpu.idle12 = bench("12 s idle", { ...defaults, length: 12 }, 0, 0.4);
 ok("6 s hot stays well under a core", cpu.hot6 < 50, `${cpu.hot6.toFixed(2)}%`);
 ok("6 s idle is cheap", cpu.idle6 < 5, `${cpu.idle6.toFixed(2)}%`);
+ok("12 s hot stays well under a core", cpu.hot12 < 50, `${cpu.hot12.toFixed(2)}%`);
+ok("12 s idle is cheap", cpu.idle12 < 5, `${cpu.idle12.toFixed(2)}%`);
+
+// Spectral tail: off must match a second off run; on must continue after Length.
+function snapshot(hnd, n, params, input) {
+  x.soemdsp_noise_conv_reverb_reset(hnd);
+  return run(hnd, n, params, input);
+}
+const tailOffP = { ...defaults, length: 1.5, mix: 1, tailLevel: 0, tailDecay: 4, tailDamping: 0.45 };
+settle(h, tailOffP, 2048);
+const aOff = snapshot(h, Math.ceil(2.4 * FS), tailOffP, (i) => (i === 0 ? 1 : 0));
+const bOff = snapshot(h, Math.ceil(2.4 * FS), tailOffP, (i) => (i === 0 ? 1 : 0));
+let offDiff = 0;
+for (let i = 0; i < aOff.L.length; ++i) {
+  offDiff = Math.max(offDiff, Math.abs(aOff.L[i] - bOff.L[i]), Math.abs(aOff.R[i] - bOff.R[i]));
+}
+ok("tail off is bit-exact across two runs", offDiff === 0, String(offDiff));
+
+const tailOnP = { ...defaults, length: 1.5, mix: 1, tailLevel: 1, tailDecay: 0.4, tailDamping: 0 };
+x.soemdsp_noise_conv_reverb_reset(h);
+const settleOn = run(h, Math.ceil(1.5 * FS) + 4096, tailOnP, () => 0);
+ok("tail settle has no NaN", settleOn.nan === 0 && settleOn.inf === 0, `nan ${settleOn.nan}`);
+x.soemdsp_noise_conv_reverb_reset(h);
+const tailImp = run(h, Math.ceil(3.2 * FS), tailOnP, (i) => (i === 0 ? 1 : 0));
+ok("tail on has no NaN or blowup", tailImp.nan === 0 && tailImp.inf === 0 && tailImp.maxAbs < 20, `max ${tailImp.maxAbs}`);
+const eAfterOff = energy(aOff.L, Math.floor(1.7 * FS), Math.floor(2.2 * FS));
+const eAfterOn = energy(tailImp.L, Math.floor(1.7 * FS), Math.floor(2.2 * FS));
+ok("tail on still has energy after Length", eAfterOn > eAfterOff * 10 + 1e-12, `on ${eAfterOn.toExponential(2)} off ${eAfterOff.toExponential(2)}`);
+const eTailEarly = energy(tailImp.L, Math.floor(1.7 * FS), Math.floor(2.0 * FS));
+const eTailLate = energy(tailImp.L, Math.floor(2.6 * FS), Math.floor(2.9 * FS));
+ok("short tail decay falls after Length", eTailEarly > eTailLate, `early ${eTailEarly.toExponential(2)} late ${eTailLate.toExponential(2)}`);
+
+const infP = { ...defaults, length: 0.25, mix: 1, tailLevel: 1, tailDecay: 60, tailDamping: 0 };
+x.soemdsp_noise_conv_reverb_reset(h);
+const infImp = run(h, Math.ceil(2.5 * FS), infP, (i) => (i === 0 ? 1 : 0));
+ok("infinite tail has no NaN or blowup", infImp.nan === 0 && infImp.inf === 0 && infImp.maxAbs > 1e-6 && infImp.maxAbs < 20, `max ${infImp.maxAbs}`);
+const eInfA = energy(infImp.L, Math.floor(1.0 * FS), Math.floor(1.3 * FS));
+const eInfB = energy(infImp.L, Math.floor(2.0 * FS), Math.floor(2.3 * FS));
+ok("infinite tail holds energy", eInfB > eInfA * 0.25 && eInfA > 0, `a ${eInfA.toExponential(2)} b ${eInfB.toExponential(2)}`);
+ok("infinite tail is stereo", energy(infImp.R, Math.floor(1.0 * FS), Math.floor(1.3 * FS)) > 0);
+
+const monoP = { ...infP, decorrelate: 0, tailDecay: 60 };
+x.soemdsp_noise_conv_reverb_reset(h);
+const monoImp = run(h, Math.ceil(1.2 * FS), monoP, (i) => (i === 0 ? 1 : 0));
+let monoDiff = 0;
+for (let i = Math.floor(0.6 * FS); i < Math.floor(1.1 * FS); ++i) {
+  monoDiff = Math.max(monoDiff, Math.abs(monoImp.L[i] - monoImp.R[i]));
+}
+ok("decorrelate 0 makes the infinite tail mono", monoDiff < 1e-9, String(monoDiff));
+
+cpu.hotTailOff = bench("1.5 s IR tail off", { ...defaults, length: 1.5, tailLevel: 0, tailDecay: 8, tailDamping: 0.45 }, 2, 0.4);
+cpu.hotTailOn = bench("1.5 s IR tail on", { ...defaults, length: 1.5, tailLevel: 1, tailDecay: 8, tailDamping: 0.45 }, 2, 0.4);
+ok("tail on stays well under a core", cpu.hotTailOn < 50, `${cpu.hotTailOn.toFixed(2)}%`);
 
 x.soemdsp_noise_conv_reverb_destroy(h);
 ok("destroy does not throw", true);

@@ -76,3 +76,24 @@ engine commits. The primitive and port groundwork can be merged independently.
 - Canonical audio smoke remains exactly equal to its reference.
 
 No per-module smoke or release gate was added.
+
+## Fiber-optic placeholder (stft-chain branch)
+
+Preview: `/public/demos/fiber-cable.html` (STFT In -> Smear -> STFT Out, drawn
+labels only, plus a straight reference). Temporary Spectrum cable look until
+Argi's own wire design is found: translucent glass jacket with bright rims and
+a specular streak, a thin bright core in the jack colour, and light pulses
+travelling along the cable.
+
+- Numbers: `SPECTRAL_FIBER_OPTIC_STYLE` in `public/lib/visual/gl-line-renderer.js`
+  (exported as `nodeGraphSpectralFiberStyle`), marked PLACEHOLDER STYLE.
+- Shape: `fiberOpticColour()` in the same file's line fragment shader, marked
+  PLACEHOLDER. Gated by `fiber: true` in the batch's `spectralWire`; without it
+  the iridescent tube above renders unchanged.
+- `phase` is world px travelled by the pulses. The caller advances it inside its
+  own draw (the demo uses its requestAnimationFrame draw while visible and not
+  paused). The renderer adds no timers.
+- Circuit-builder cable dispatch for spectral wires is still deferred (no module
+  has spectral jacks yet). When wiring it, pass `{ spectral: true }` to
+  `nodeGraphGlLinesRibbon` for spectral wires and advance `phase` from the
+  graph's existing redraws, not a new timer.

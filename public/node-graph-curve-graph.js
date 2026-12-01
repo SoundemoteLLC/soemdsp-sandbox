@@ -29,6 +29,12 @@
         let d = `M ${x(points[0].x).toFixed(2)} ${y(points[0].y).toFixed(2)}`;
         for (let i = 0; i < points.length - 1; i++) {
           const a = points[i], b = points[i + 1], steps = 24;
+          if (item.stepped) {
+            // Snap: a's value up to the midpoint, then b's (the playhead goes to the nearest stop).
+            const mid = x((a.x + b.x) * 0.5).toFixed(2);
+            d += ` L ${mid} ${y(a.y).toFixed(2)} L ${mid} ${y(b.y).toFixed(2)} L ${x(b.x).toFixed(2)} ${y(b.y).toFixed(2)}`;
+            continue;
+          }
           for (let j = 1; j <= steps; j++) {
             const t = j / steps;
             const shape = root.nodeGraphSegmentCurve01 ? root.nodeGraphSegmentCurve01(t, a.shape || "linear", a.skew || 0) : t;

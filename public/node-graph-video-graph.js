@@ -35,7 +35,7 @@
   "use strict";
 
   // Module types that run on this scheduler (VG-3 adapters).
-  const VIDEO_TYPES = new Set(["aberration", "fbmField", "place", "rgbFractal", "screenBend", "screenShake", "crtRaster", "analogSignal", "analogDistortion", "kaleidoscope", "chromaColor", "brightnessContrast", "bloomGlow", "videoDelay", "videoFeedback", "imageBurn"]);
+  const VIDEO_TYPES = new Set(["aberration", "fbmField", "place", "rgbFractal", "screenBend", "screenShake", "crtRaster", "analogSignal", "analogDistortion", "kaleidoscope", "chromaColor", "brightnessContrast", "subpixel", "bloomGlow", "videoDelay", "videoFeedback", "imageBurn"]);
   // Tokens live far above real rAF ids so a stray cancelAnimationFrame never
   // hits one and nodeGraphVideoGraphCancelFrame can tell them apart.
   const TOKEN_BASE = 2 ** 40;
@@ -153,9 +153,11 @@
       if (!id) continue;
       // Sinks: video nodes (own face) and any node a picture cable feeds.
       if (!VIDEO_TYPES.has(String(nodes[i]?.type || "")) && !upstream.has(id)) continue;
-      // Viewport Out is the screen itself: it is always a visible sink (while it is not bypassed), wherever its own little
-      // module sits, so the effects feeding it run every frame and do not freeze when that module is scrolled or zoomed out of view.
-      const screenSink = String(nodes[i]?.type || "") === "screenOut" && !(typeof global.nodeGraphNodeIsBypassed === "function" && global.nodeGraphNodeIsBypassed(id));
+      // Viewport Out is the screen itself, and Display Out is every module display: each is always a visible sink (while it is not
+      // bypassed), wherever its own little module sits, so the effects feeding it run every frame and do not freeze when that module
+      // is scrolled or zoomed out of view.
+      const sinkType = String(nodes[i]?.type || "");
+      const screenSink = (sinkType === "screenOut" || sinkType === "displayOut") && !(typeof global.nodeGraphNodeIsBypassed === "function" && global.nodeGraphNodeIsBypassed(id));
       if (screenSink || sinkVisible(id)) { set.add(id); walk.push(id); }
     }
     while (walk.length) {

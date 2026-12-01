@@ -1,12 +1,12 @@
 // soemdsp-native-module: trigger_divider
-// soemdsp-native-label: Trigger Divider
-// soemdsp-native-target: triggerDivider
+// soemdsp-native-label: Clock Divider
+// soemdsp-native-target: clockDivider
 // soemdsp-native-kind: utility
 //
-// Counts trigger hits (gate_hit), firing a pulseTime-length output pulse every
-// `division`-th edge. Reset zeroes the count. Shared by triggerDivider
-// (Trigger Counter: fixed pulseTime) and clockDivider (pulseTime = duty ×
-// division × measured Clock period).
+// Shared kernel for Clock Divider: counts edges, fires every `division`-th one.
+// Reset zeroes the count. The clock path (timingMode=1) sets pulse length to
+// duty × division × the measured Clock period. The trigger path (timingMode=0)
+// remains in this kernel but is no longer a separate module.
 
 #include <soemdsp/soemdsp.hpp>
 

@@ -4,9 +4,11 @@ This is the shared list of bugs Argi has reported, kept here for every bot and h
 
 ## Open
 
-### Wire drop target flickers on the outer half of a collapsed IO circle
+### Wire drop target flickers on the outer half of a collapsed IO circle — FIXED
 
 - **Reported:** 2026-11-29, by Argi
+- **Fixed:** 2026-12-01 (hash recorded below). Collapsed IO is the View A pill. Its real jacks and labels are skipped by the GL hit test, and the circle's outer half sits past the module wall with no plate, label or DOM jack under it, so only the inner half resolved. The pill is now one drop target across its whole disk (`nodeGraphGlHitPill`, same square as a jack): `patchPointTargetFromPoint` lands it on the side's first jack, ahead of parameter rows and the empty workspace, and the GL hover element resolves it too. Mid cable, row chrome under the pointer no longer clears the hover verdict before the proximity pass.
+- **Verification:** `scripts/test_pill_drop_target.mjs` (both halves hit, wrong-side source misses, covered pill misses, hover not cleared mid cable). No browser run: eyes-on check by Argi.
 - **Symptoms:** When dragging a wire onto a collapsed IO, the drop target (hover/snap) appears and disappears if the pointer is over the part of the IO circle that sticks out past the module edge. The inner part (the inlet/outlet plus its label, inside the module) works fine.
 - **Notes:** Looks like two hitboxes: one inside the module (port plus label) and one for the outer half of the circle. The outer half probably fails or alternates with the module-body hit test, so the target toggles every move. The port hit area should cover the whole visible circle, including the part outside the module, and win over the empty workspace. Check the port hit test in `node-graph-wires.js` / `node-graph-gl-graph.js` for collapsed-IO geometry.
 
@@ -16,11 +18,12 @@ This is the shared list of bugs Argi has reported, kept here for every bot and h
 - **Symptoms:** While dragging a wire, the dot at the loose (unconnected) end has no antialiasing and no alpha. It looks pixelated, with hard edges, fully opaque.
 - **Notes:** Regression, probably from the recent wire-drag gesture and perf changes (`82380fa0` / `fdfda54f`, `node-graph-wires.js`, gesture-only cable updates). The dot may now be drawn through a different path (a hard-edged quad, or with blending off) instead of the usual smooth, alpha-blended dot shader.
 
-### Output module Waterfall draws the zero line during silence (regression)
+### Output module Waterfall draws the zero line during silence (regression) — FIXED
 
 - **Reported:** 2026-11-27, by Argi
+- **Fixed:** 2026-12-01, `7461981b`. The waveform stroke added later (`waveYs`) never got the silence rule the bars already had, so it drew the 0 line for quiet audio. A column whose raw extent is at or below Planck now draws no stroke, using the shared `nodeGraphPlanck()` via `nodeGraphWaterfallExtentIsSilent`.
+- **Verification:** `scripts/test_waterfall_silence_stroke.mjs` (silent levels draw nothing, just above Planck still draws, both stroke inks).
 - **Symptoms:** The Waterfall display on the Output module draws its "0 line" when the audio is below the silence threshold. It should stay blank.
-- **Notes:** Regression. The app-wide silence threshold is Planck, `1e-7`: `kPlanck` in `library/include/soemdsp/constant/constant.h`, `NODE_GRAPH_PLANCK` / `nodeGraphPlanck()` in JS (see APP_POLICY.md, "Planck range"). The Waterfall should treat `|x| < Planck` as silence and skip drawing the line, using the shared constant instead of its own literal.
 
 ### Sturmian grid draws uneven stroke widths
 

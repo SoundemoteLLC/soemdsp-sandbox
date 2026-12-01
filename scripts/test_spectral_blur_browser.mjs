@@ -82,7 +82,7 @@ NodeLiveAudioProcessor.prototype.processNativeGraphQuantum = function(...args) {
     }
     if (mod.type === 'spectralSmear') {
       // Hop: flipping the choice at runtime reaches the native module (overlap 4 <-> 8), more than once, and the delay stays the FFT size
-      for (const [value, overlap] of [['1', 8], ['0', 4], ['1', 8], ['0', 4]]) {
+      for (const [value, overlap] of [['3', 8], ['2', 4], ['3', 8], ['2', 4]]) {
         await page.evaluate(({ id, value }) => updateNodeSliderCurrentValue(nodeGraphSliderForParameter(id, 'hopMode'), value), { id, value });
         await page.waitForFunction(o => window.testOverlaps.at(-1) === o, overlap, { timeout: 15000 });
       }

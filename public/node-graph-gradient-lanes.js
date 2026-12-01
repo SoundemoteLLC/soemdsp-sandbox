@@ -1,7 +1,7 @@
 // Gradient lanes, main thread (HP-23): every enabled gradient plays at audio rate in the native graph.
 //
 // What goes to the worklet (plan.gradientLanes and every setParams): one lane per gradient, { gradientId, sourceId, hidden, playhead,
-// targets: [{ nodeId, key, base, lut }] }. The source is the Gradient module bound to that gradient (node.gradientId), else a hidden
+// snap, stops: [sorted stop positions, for the gradient's Snap], targets: [{ nodeId, key, base, lut }] }. The source is the Gradient module bound to that gradient (node.gradientId), else a hidden
 // Gradient node the worklet adds ("__gradient:<id>", its Playhead knob = the gradient's position). Each LUT is the domain offset at 257
 // playheads, from the param's current base (NodeGraphGradients.laneLut: the same slider-curve maths as the UI). The engine reads the
 // playhead every sample and adds the LUT offset after the target's smoother (graph_engine.cpp ParamModEdge.lut).
@@ -73,6 +73,8 @@
         sourceId: module ? module.id : HIDDEN_PREFIX + gradient.id,
         hidden: !module,
         playhead: Number(gradient.position) || 0,
+        snap: root.NodeGraphGradients.snapOn(gradient),
+        stops: root.NodeGraphGradients.stopPositions(gradient),
         targets,
       });
     }

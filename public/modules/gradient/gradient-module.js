@@ -2,7 +2,8 @@
 // Out passes In straight through (a thru). The engine side is graph_engine.cpp process_gradient + the gradient lanes
 // (public/node-graph-gradient-lanes.js). Its knob and the 🌈 page playhead are one value: gradient.position.
 //
-// Face: WebGL strip, stop colors, read-only selected-param curve, stops, playhead and gradient name. Drag uses the shared Playhead slider
+// Face: WebGL strip, stop colors, read-only selected-param curve, stops, playhead and gradient name; the gradient's Snap draws the strip and the curve
+// stepped (each stop's color and value up to the midpoint to its neighbour, where the playhead snaps). Drag uses the shared Playhead slider
 // gesture; double-click resets it. No curve editing, hover effects or polling.
 
 const NODE_GRAPH_GRADIENT_MODULE_TYPE = "gradient";
@@ -115,6 +116,7 @@ function drawNodeGraphGradientModuleFace(section) {
   const { cssWidth: w, cssHeight: h, pixelRatio } = metrics;
   const gradient = nodeGraphGradientModuleGradient(node);
   const pos = gradient ? Math.max(0, Math.min(1, NodeGraphGradients.positionOf(gradient))) : 0;
+  const snap = Boolean(gradient && NodeGraphGradients.snapOn?.(gradient));
   // Repaint only when the strip, the name or the playhead changed.
   const settings = nodeGraphGradientModuleSettings(node);
   const curveParam = gradient
@@ -127,7 +129,7 @@ function drawNodeGraphGradientModuleFace(section) {
     stop.curves?.[curveParam.nodeId]?.[curveParam.key] || null,
   ])).join("|") : "";
   const sig = gradient
-    ? `${w}x${h}|${gradient.id}|${gradient.name}|${pos.toFixed(4)}|${gradient.stops.map((s) => `${s.pos}:${s.color || ""}`).join(",")}|${curveParamId}|${curveSignature}|${settings.alpha}|${settings.color}|${settings.thickness}`
+    ? `${w}x${h}|${gradient.id}|${gradient.name}|${pos.toFixed(4)}|${gradient.stops.map((s) => `${s.pos}:${s.color || ""}`).join(",")}|${curveParamId}|${curveSignature}|${settings.alpha}|${settings.color}|${settings.thickness}|${snap ? "snap" : "blend"}`
     : `${w}x${h}|none`;
   if (sig === section._gradientSig && !section._gradientForceDraw) return;
   section._gradientSig = sig;
@@ -153,7 +155,8 @@ function drawNodeGraphGradientModuleFace(section) {
       const ca = nodeGraphGradientModuleStopRgba(stops[i], i);
       const cb = nodeGraphGradientModuleStopRgba(stops[Math.min(stops.length - 1, i + 1)], Math.min(stops.length - 1, i + 1));
       const span = i < stops.length - 1 ? stops[i + 1].pos - stops[i].pos : 0;
-      const t = span > 0 ? Math.max(0, Math.min(1, (x - stops[i].pos) / span)) : 0;
+      const blend = span > 0 ? Math.max(0, Math.min(1, (x - stops[i].pos) / span)) : 0;
+      const t = snap ? (blend < 0.5 ? 0 : 1) : blend; // Snap: the nearest stop's color, no blend
       nodeGraphGlLinesRect(batch, pad + (c / cols) * stripW, stripTop, stripW / cols + 0.5, stripH,
         [ca[0] + (cb[0] - ca[0]) * t, ca[1] + (cb[1] - ca[1]) * t, ca[2] + (cb[2] - ca[2]) * t, 1]);
     }
@@ -162,6 +165,14 @@ function drawNodeGraphGradientModuleFace(section) {
       const offset = (stop) => Number(stop.offsets?.[curveParam.nodeId]?.[curveParam.key]) || 0;
       for (let i = 0; i + 1 < stops.length; i += 1) {
         const a = stops[i], b = stops[i + 1];
+        const yOf = (value) => stripTop + stripH * (0.5 - Math.max(-1, Math.min(1, value)) * 0.42);
+        if (snap) {
+          // Stepped: stop a's value up to the midpoint, then stop b's.
+          const mid = pad + ((a.pos + b.pos) * 0.5) * stripW;
+          if (!i) points.push(pad + a.pos * stripW, yOf(offset(a)));
+          points.push(mid, yOf(offset(a)), mid, yOf(offset(b)), pad + b.pos * stripW, yOf(offset(b)));
+          continue;
+        }
         const curve = NodeGraphGradients.curveOf(a, curveParam.nodeId, curveParam.key);
         const start = i ? 1 : 0;
         for (let j = start; j <= 24; j += 1) {

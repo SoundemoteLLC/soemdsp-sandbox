@@ -1,6 +1,6 @@
 # Early Reflection Convolution
 
-Native room-IR listening proof on `codex/convolution-resonator`.
+Native room-IR listening proof on `codex/spectral-resonator`.
 Module Browser: Space. Stable type `earlyReflectionConvolution`, native type 274.
 The existing `earlyReflections` module is separately named Early Reflection Delay.
 

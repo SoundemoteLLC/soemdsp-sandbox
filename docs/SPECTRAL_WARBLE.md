@@ -1,7 +1,7 @@
 # Spectral Warble
 
 Spectral Warble makes every harmonic of the input wobble in pitch on its own, like an ensemble, a swarm of bees or a worn tape
-chorus. The note's centre stays; the inside of the tone moves. Module Browser: Space. Native type 281, `spectral_warble`; shared
+chorus. The note's centre stays; the inside of the tone moves. Module Browser: Spectral. Native type 281, `spectral_warble`; shared
 engine `native_modules/spectral_blur/spectral_stft_engine.h` (Engine `kWarble`, hop N/8). Plan: `SPECTRAL_WARBLE_FIX_PLAN.md`.
 
 ## Controls (limits live in the parameter definition only)

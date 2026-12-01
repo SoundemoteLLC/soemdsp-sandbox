@@ -1,6 +1,6 @@
 # Spectral Cross-Synthesis
 
-Native stereo effect, type `spectralCrossSynthesis`, ID 278, Space category,
+Native stereo effect, type `spectralCrossSynthesis`, ID 278, Spectral category,
 wave-family badge. No samples or external IR files.
 
 ## Listening
@@ -21,7 +21,7 @@ two cables keep independent stereo. Route Left/Right to Output.
 - Mix blends aligned dry Synth with wet. Voice is not directly mixed in.
 
 This is distinct from Vocoder's logarithmic IIR bands and resonant ringing.
-Convolution Resonator builds its own carrier; this module accepts an external
+Spectral Resonator builds its own carrier; this module accepts an external
 stereo Synth, retains its phase and spectral fine structure, and explicitly
 normalizes its envelope before applying Voice's.
 It is not Spectral Morph or an audio crossfade.

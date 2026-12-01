@@ -19,6 +19,10 @@
 // independent seeds) is cheap.
 // The filtered IR ends with a quarter-length cosine taper, capped at 20 ms.
 // Tiny kernels may fit entirely in the head.
+// An optional no-feedback spectral tail (Tail Level default 0) keeps a
+// per-bin power envelope from an STFT of the input, decays it with Tail
+// Decay / Damping, and resynthesizes a diffuse wash with fresh seeded
+// random phase. The wash is delayed to take over as the impulse ends.
 
 #include <soemdsp/soemdsp.hpp>
 #include <soemdsp/utility/memory_pool.h>
@@ -29,11 +33,13 @@
 namespace {
 
 static const int kMaxInstances = 64;
-static const double kMaxLengthSeconds = 6.0;
+static const double kMaxLengthSeconds = 12.0;
 static const int kHead = 128;
 static const int kMaxHop = 4096;
 static const int kMaxFft = kMaxHop * 2;
-static const int kMaxParts = 512;
+// 640 covers a 12 s IR at 192 kHz (567 partitions) with headroom.
+// Growing hops: 128..2048, then uniform 4096-sample partitions (kMaxHop).
+static const int kMaxParts = 640;
 static const int kSizeCount = 6;
 static const int kBlockMax = 128;
 static const double kFadeSeconds = 0.020;
@@ -42,6 +48,15 @@ static const int kBuildScalePerCall = 4096;
 static const int kBuildFftsPerCall = 1;
 static const float kDenorm = 1.0e-20f;
 static const double kAmpFloorDb = -60.0;
+static const int kTailFft = 2048;
+static const int kTailHop = kTailFft / 4;
+static const int kTailBins = kTailFft / 2 + 1;
+static const int kTailLatency = kTailFft - kTailHop;
+static const double kTailDecayFiniteMax = 60.0;
+static const float kTailAmpScale = 8.0f;
+static const double kTailEnvCap = 1.0e20;
+static float gTailWin[kTailFft];
+static int gTailWinInit = 0;
 
 static inline float flush_f(float x) {
   return (x > kDenorm || x < -kDenorm) ? x : 0.0f;
@@ -202,6 +217,28 @@ struct State {
   unsigned int rngR;
   float lpL1, lpL2, lpR1, lpR2;
   double energy;
+  // Spectral tail: fixed STFT state. The delay ring lives in the memory pool
+  // and is sized to the IR cap, not to Tail Decay.
+  float* tailDelayL;
+  float* tailDelayR;
+  int tailDelayCap;
+  int tailDelayWr;
+  int tailSeen;
+  int tailRamp;
+  int tailBlend;
+  int tailDelaySamples;
+  float tailOlaL[kTailFft];
+  float tailOlaR[kTailFft];
+  float tailHistL[kTailFft];
+  float tailHistR[kTailFft];
+  int tailHistIdx;
+  int tailHopFill;
+  int tailOlaPos;
+  double tailEnvL[kTailBins];
+  double tailEnvR[kTailBins];
+  unsigned int tailRngL;
+  unsigned int tailRngR;
+  int tailLive;
 };
 
 static State gPool[kMaxInstances];
@@ -257,6 +294,7 @@ static unsigned long long block_bytes_for(int maxLen) {
   }
   bytes += (unsigned long long)kMaxFft * 4u * 2u;
   bytes += (unsigned long long)(kHead + kBlockMax + 8) * 4u * 2u;
+  bytes += (unsigned long long)(maxLen + kTailFft) * 4u * 2u; // spectral tail delay L/R
   bytes += 8192;
   return bytes;
 }
@@ -375,6 +413,10 @@ static unsigned char* wire_block(State& s, unsigned char* raw, int maxLen) {
   s.headR = (float*)p; p = align16(p + (unsigned long long)s.headCapSamples * 4u);
   s.fftRe = (float*)p; p = align16(p + (unsigned long long)kMaxFft * 4u);
   s.fftIm = (float*)p; p = align16(p + (unsigned long long)kMaxFft * 4u);
+  s.tailDelayCap = maxLen + kTailFft;
+  s.tailDelayL = (float*)p; p = align16(p + (unsigned long long)s.tailDelayCap * 4u);
+  s.tailDelayR = (float*)p; p = align16(p + (unsigned long long)s.tailDelayCap * 4u);
+  s.tailDelayWr = 0;
   return p;
 }
 
@@ -673,13 +715,270 @@ static void request_rebuild(State& s, const CleanParams& p) {
   start_build(s, p, s.haveIr ? 1 - s.cur : s.cur);
 }
 
+
+static void ensure_tail_window() {
+  if (gTailWinInit) return;
+  const double twoPi = 6.283185307179586;
+  for (int i = 0; i < kTailFft; ++i) {
+    gTailWin[i] = (float)(0.5 - 0.5 * soemdsp_maths::dsp_cos(twoPi * (double)i / (double)kTailFft));
+  }
+  gTailWinInit = 1;
+}
+
+static void tail_seed(State& s, unsigned int seed) {
+  unsigned int u = seed ? seed : 1u;
+  s.tailRngL = u * 2654435761u ^ 0x9e3779b9u;
+  s.tailRngR = u * 2246822519u ^ 0xC2B2AE35u;
+  if (s.tailRngL == 0u) s.tailRngL = 0x9e3779b9u;
+  if (s.tailRngR == 0u) s.tailRngR = 0xC2B2AE35u;
+}
+
+static void tail_reset_dsp(State& s) {
+  ensure_tail_window();
+  for (int i = 0; i < kTailFft; ++i) {
+    s.tailOlaL[i] = s.tailOlaR[i] = 0.0f;
+    s.tailHistL[i] = s.tailHistR[i] = 0.0f;
+  }
+  for (int k = 0; k < kTailBins; ++k) {
+    s.tailEnvL[k] = s.tailEnvR[k] = 0.0;
+  }
+  if (s.tailDelayL && s.tailDelayR && s.tailDelayCap > 0) {
+    for (int i = 0; i < s.tailDelayCap; ++i) s.tailDelayL[i] = s.tailDelayR[i] = 0.0f;
+  }
+  s.tailDelayWr = 0;
+  s.tailSeen = 0;
+  s.tailRamp = 0;
+  s.tailBlend = 1;
+  s.tailDelaySamples = 0;
+  s.tailHistIdx = 0;
+  s.tailHopFill = 0;
+  s.tailOlaPos = 0;
+  s.tailLive = 0;
+}
+
+static unsigned int tail_splitmix(unsigned int& st) {
+  st ^= st << 13;
+  st ^= st >> 17;
+  st ^= st << 5;
+  if (st == 0u) st = 0x9e3779b9u;
+  return st;
+}
+
+static void tail_random_phase(unsigned int& st, float* cs, float* sn) {
+  const double u = (double)(tail_splitmix(st) >> 8) * (1.0 / 16777216.0);
+  double s = 0.0, c = 1.0;
+  soemdsp_maths::dsp_sin_cos(6.283185307179586 * u, &s, &c);
+  *sn = (float)s;
+  *cs = (float)c;
+}
+
+static double tail_bin_loss(int k, double decay, double damping, double sr) {
+  const double f = (double)k / (double)(kTailBins - 1);
+  const double tilt = 1.0 + clampf(damping, 0.0, 1.0) * 24.0 * f * f;
+  const bool hold = !(decay < kTailDecayFiniteMax) || !(decay == decay) || decay > 1.0e12;
+  if (hold) {
+    if (tilt <= 1.0 + 1.0e-12) return 1.0;
+    const double tau = 8.0 / (tilt - 1.0);
+    if (!(tau > 1.0e-6)) return 0.0;
+    return soemdsp_maths::dsp_exp(-(double)kTailHop / (sr * tau));
+  }
+  const double tau = clampf(decay, 0.01, kTailDecayFiniteMax) / tilt;
+  if (!(tau > 1.0e-6)) return 0.0;
+  return soemdsp_maths::dsp_exp(-(double)kTailHop / (sr * tau));
+}
+
+static double tail_bin_color(int k, double endCutoffHz, double sr) {
+  const double fc = clampf(endCutoffHz, 0.0, 0.45 * sr);
+  if (!(fc > 0.0) || !(sr > 1.0)) return 0.0;
+  const double a = soemdsp_maths::dsp_exp(-6.283185307179586 * fc / sr);
+  const double w = 3.141592653589793 * (double)k / (double)(kTailBins - 1);
+  const double c = soemdsp_maths::dsp_cos(w);
+  const double den = 1.0 - 2.0 * a * c + a * a;
+  if (!(den > 1.0e-30)) return 0.0;
+  const double h1 = (1.0 - a) * (1.0 - a) / den;
+  return h1 * h1;
+}
+
+static void tail_frame(State& s, const CleanParams& p, double decay, double damping, double decorrelate) {
+  const double sr = p.sampleRate > 1.0 ? p.sampleRate : 44100.0;
+  const double deco = clampf(decorrelate, 0.0, 1.0);
+  const float cola = 2.0f / 3.0f;
+  const int wr = s.tailHistIdx;
+  float phaseCs[kTailBins];
+  float phaseSn[kTailBins];
+
+  auto analyze = [&](const float* hist, double* env) {
+    for (int i = 0; i < kTailFft; ++i) {
+      const int idx = wr + i;
+      s.fftRe[i] = hist[idx < kTailFft ? idx : idx - kTailFft] * gTailWin[i];
+      s.fftIm[i] = 0.0f;
+    }
+    fft_radix2(s.fftRe, s.fftIm, kTailFft, 0);
+    for (int k = 0; k < kTailBins; ++k) {
+      const double re = (double)s.fftRe[k];
+      const double im = (double)s.fftIm[k];
+      double power = re * re + im * im;
+      if (!(power == power) || power > kTailEnvCap) power = 0.0;
+      const double color = tail_bin_color(k, p.endCutoffHz, sr);
+      const double loss = tail_bin_loss(k, decay, damping, sr);
+      double e = env[k] * loss + power * color;
+      if (!(e == e) || e < 0.0) e = 0.0;
+      if (e > kTailEnvCap) e = kTailEnvCap;
+      if (e < 1.0e-40) e = 0.0;
+      env[k] = e;
+    }
+  };
+
+  auto synthesize = [&](const double* env, const float* cs, const float* sn, float* ola) {
+    for (int k = 0; k < kTailBins; ++k) {
+      const double mag = env[k] > 0.0 ? __builtin_sqrt(env[k]) : 0.0;
+      const float reO = (float)mag * cs[k] * kTailAmpScale;
+      const float imO = (k == 0 || k == kTailBins - 1) ? 0.0f : (float)mag * sn[k] * kTailAmpScale;
+      s.fftRe[k] = reO;
+      s.fftIm[k] = imO;
+      if (k > 0 && k < kTailBins - 1) {
+        s.fftRe[kTailFft - k] = reO;
+        s.fftIm[kTailFft - k] = -imO;
+      }
+    }
+    fft_radix2(s.fftRe, s.fftIm, kTailFft, 1);
+    for (int i = 0; i < kTailFft; ++i) {
+      ola[(s.tailOlaPos + i) % kTailFft] += s.fftRe[i] * gTailWin[i] * cola;
+    }
+  };
+
+  analyze(s.tailHistL, s.tailEnvL);
+  for (int k = 0; k < kTailBins; ++k) {
+    if (k == 0 || k == kTailBins - 1) {
+      phaseCs[k] = (tail_splitmix(s.tailRngL) & 1u) ? 1.0f : -1.0f;
+      phaseSn[k] = 0.0f;
+    } else {
+      tail_random_phase(s.tailRngL, &phaseCs[k], &phaseSn[k]);
+    }
+  }
+  synthesize(s.tailEnvL, phaseCs, phaseSn, s.tailOlaL);
+
+  analyze(s.tailHistR, s.tailEnvR);
+  if (deco <= 1.0e-12) {
+    synthesize(s.tailEnvR, phaseCs, phaseSn, s.tailOlaR);
+  } else if (deco >= 1.0 - 1.0e-12) {
+    float csR[kTailBins], snR[kTailBins];
+    for (int k = 0; k < kTailBins; ++k) {
+      if (k == 0 || k == kTailBins - 1) {
+        csR[k] = (tail_splitmix(s.tailRngR) & 1u) ? 1.0f : -1.0f;
+        snR[k] = 0.0f;
+      } else {
+        tail_random_phase(s.tailRngR, &csR[k], &snR[k]);
+      }
+    }
+    synthesize(s.tailEnvR, csR, snR, s.tailOlaR);
+  } else {
+    float csR[kTailBins], snR[kTailBins];
+    const float a = (float)(1.0 - deco);
+    const float b = (float)deco;
+    for (int k = 0; k < kTailBins; ++k) {
+      if (k == 0 || k == kTailBins - 1) {
+        csR[k] = (tail_splitmix(s.tailRngR) & 1u) ? 1.0f : -1.0f;
+        snR[k] = 0.0f;
+      } else {
+        float cs2, sn2;
+        tail_random_phase(s.tailRngR, &cs2, &sn2);
+        float cs = a * phaseCs[k] + b * cs2;
+        float sn = a * phaseSn[k] + b * sn2;
+        const float n = __builtin_sqrt(cs * cs + sn * sn);
+        if (n > 1.0e-12f) { cs /= n; sn /= n; }
+        csR[k] = cs;
+        snR[k] = sn;
+      }
+    }
+    synthesize(s.tailEnvR, csR, snR, s.tailOlaR);
+  }
+}
+
+static void process_tail_block(
+  State& s,
+  const float* xL, const float* xR,
+  float* yL, float* yR,
+  int frames,
+  const CleanParams& p,
+  double tailLevel, double tailDecay, double tailDamping
+) {
+  ensure_tail_window();
+  if (!s.tailLive) {
+    tail_reset_dsp(s);
+    tail_seed(s, s.seed);
+    s.tailLive = 1;
+  }
+  const double sr = p.sampleRate > 1.0 ? p.sampleRate : 44100.0;
+  const int irLen = (s.haveIr && s.bank[s.cur].irLen > 0) ? s.bank[s.cur].irLen : 0;
+  const int fadeCap = (int)(0.020 * sr + 0.5);
+  const int fadeQuarter = irLen / 4 > 0 ? irLen / 4 : 1;
+  const int fadeN = fadeQuarter < fadeCap ? fadeQuarter : fadeCap;
+  int blend = irLen / 4;
+  const int blendCap = (int)(1.0 * sr + 0.5);
+  if (blend < fadeN) blend = fadeN;
+  if (blend > blendCap) blend = blendCap;
+  if (blend < 1) blend = 1;
+  int delay = irLen - kTailLatency - blend;
+  if (delay < 0) delay = 0;
+  if (s.tailDelayCap > 0 && delay > s.tailDelayCap - 1) delay = s.tailDelayCap - 1;
+  s.tailDelaySamples = delay;
+  s.tailBlend = blend;
+  const float level = (float)clampf(tailLevel, 0.0, 1.0);
+
+  for (int f = 0; f < frames; ++f) {
+    s.tailHistL[s.tailHistIdx] = xL[f];
+    s.tailHistR[s.tailHistIdx] = xR[f];
+    s.tailHistIdx += 1;
+    if (s.tailHistIdx >= kTailFft) s.tailHistIdx = 0;
+    s.tailHopFill += 1;
+    if (s.tailHopFill >= kTailHop) {
+      s.tailHopFill = 0;
+      tail_frame(s, p, tailDecay, tailDamping, p.decorrelate);
+    }
+    float uL = s.tailOlaL[s.tailOlaPos];
+    float uR = s.tailOlaR[s.tailOlaPos];
+    s.tailOlaL[s.tailOlaPos] = 0.0f;
+    s.tailOlaR[s.tailOlaPos] = 0.0f;
+    s.tailOlaPos += 1;
+    if (s.tailOlaPos >= kTailFft) s.tailOlaPos = 0;
+    uL = flush_f(uL);
+    uR = flush_f(uR);
+    const int cap = s.tailDelayCap > 0 ? s.tailDelayCap : 1;
+    if (s.tailDelayL && s.tailDelayR) {
+      s.tailDelayL[s.tailDelayWr] = uL;
+      s.tailDelayR[s.tailDelayWr] = uR;
+    }
+    int rd = s.tailDelayWr - delay;
+    while (rd < 0) rd += cap;
+    const float dL = s.tailDelayL ? s.tailDelayL[rd] : 0.0f;
+    const float dR = s.tailDelayR ? s.tailDelayR[rd] : 0.0f;
+    s.tailDelayWr += 1;
+    if (s.tailDelayWr >= cap) s.tailDelayWr = 0;
+    if (s.tailSeen < 0x7fffffff) s.tailSeen += 1;
+    float g = 0.0f;
+    if (s.tailSeen > delay) {
+      int r = s.tailRamp;
+      if (r < blend) {
+        r += 1;
+        s.tailRamp = r;
+      }
+      const double x = (double)r / (double)blend;
+      g = (float)(x * x * (3.0 - 2.0 * x));
+    }
+    yL[f] = dL * level * g;
+    yR[f] = dR * level * g;
+  }
+}
+
 static void process_run(
   State& s,
   const double* inL, const double* inR, const double* mixIn,
   double* outL, double* outR,
   int frames,
   const CleanParams& p,
-  bool mixIsScalar, double mixScalar
+  bool mixIsScalar, double mixScalar,
+  double tailLevel, double tailDecay, double tailDamping
 ) {
   if (frames <= 0) return;
   if (frames > kBlockMax) frames = kBlockMax;
@@ -769,6 +1068,14 @@ static void process_run(
     if (s.fading || s.warmRemaining > 0) adv(s.bank[1 - s.cur]);
   }
 
+  float tailL[kBlockMax], tailR[kBlockMax];
+  const bool tailOn = tailLevel > 0.0 && tailLevel == tailLevel;
+  if (tailOn) {
+    process_tail_block(s, xL, xR, tailL, tailR, frames, p, tailLevel, tailDecay, tailDamping);
+  } else if (s.tailLive) {
+    tail_reset_dsp(s);
+  }
+
   const double fadeStep = 1.0 / (kFadeSeconds * (p.sampleRate > 1.0 ? p.sampleRate : 44100.0));
   bool fading = s.fading;
   double fade = s.fade;
@@ -790,6 +1097,10 @@ static void process_run(
     } else if (switched) {
       wetL = wetBL[f];
       wetR = wetBR[f];
+    }
+    if (tailOn) {
+      wetL += tailL[f];
+      wetR += tailR[f];
     }
     const float m = mC[f];
     outL[f] = (double)((1.0f - m) * xL[f] + m * wetL);
@@ -827,6 +1138,8 @@ int soemdsp_noise_conv_reverb_create(double sampleRate) {
     s.buildPhase = kBuildIdle;
     s.active = true;
     wire_block(s, (unsigned char*)block, maxLen);
+    tail_reset_dsp(s);
+    tail_seed(s, 1u);
     clear_conv_state(s);
     const CleanParams p = sanitize(1.5, 0.0, 0.0, 120.0, 1500.0, 1.0, sampleRate, 1u);
     build_all(s, p, 0);
@@ -848,6 +1161,8 @@ void soemdsp_noise_conv_reverb_reset(int handle) {
   State& s = gPool[handle - 1];
   if (!s.active) return;
   clear_conv_state(s);
+  tail_reset_dsp(s);
+  tail_seed(s, s.seed);
 }
 
 void soemdsp_noise_conv_reverb_set_seed(int handle, double seed) {
@@ -861,6 +1176,7 @@ void soemdsp_noise_conv_reverb_set_seed(int handle, double seed) {
     if (u == 0u) u = 1u;
   }
   s.seed = u;
+  tail_seed(s, u);
 }
 
 double soemdsp_noise_conv_reverb_sample(
@@ -875,7 +1191,7 @@ double soemdsp_noise_conv_reverb_sample(
   if (!s.active) return 0.0;
   const CleanParams p = sanitize(length, ampShape, spectralShape, endCutoffHz, startCutoffHz, decorrelate, sampleRate, s.seed);
   double oL = 0.0, oR = 0.0;
-  process_run(s, &inL, &inR, nullptr, &oL, &oR, 1, p, true, mix);
+  process_run(s, &inL, &inR, nullptr, &oL, &oR, 1, p, true, mix, 0.0, 4.0, 0.45);
   gOutR[0] = oR;
   return oL;
 }
@@ -888,6 +1204,7 @@ void soemdsp_noise_conv_reverb_process_block(
   const double* mix,
   double length, double ampShape, double spectralShape,
   double endCutoffHz, double startCutoffHz, double decorrelate,
+  double tailLevel, double tailDecay, double tailDamping,
   double sampleRate
 ) {
   if (handle <= 0 || handle > kMaxInstances || !inL || !inR || !outL || !outR || frames <= 0) return;
@@ -897,7 +1214,7 @@ void soemdsp_noise_conv_reverb_process_block(
     return;
   }
   const CleanParams p = sanitize(length, ampShape, spectralShape, endCutoffHz, startCutoffHz, decorrelate, sampleRate, s.seed);
-  process_run(s, inL, inR, mix, outL, outR, frames, p, false, 0.0);
+  process_run(s, inL, inR, mix, outL, outR, frames, p, false, 0.0, tailLevel, tailDecay, tailDamping);
 }
 
 double soemdsp_noise_conv_reverb_right(int handle) {
@@ -905,7 +1222,7 @@ double soemdsp_noise_conv_reverb_right(int handle) {
   return gOutR[0];
 }
 
-int soemdsp_noise_conv_reverb_version() { return 6; }
+int soemdsp_noise_conv_reverb_version() { return 8; }
 
 double soemdsp_noise_conv_reverb_max_length() { return kMaxLengthSeconds; }
 

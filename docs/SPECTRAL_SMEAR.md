@@ -1,7 +1,7 @@
 # Spectral Smear
 
 Spectral Smear is the wash: the spectrum smeared in time (it blooms and lingers) and spread in frequency, with drifting phases that give it
-width. It is the pre-split Spectral Blur, made cleaner. Module Browser: Space. Native type 282, `spectral_smear`; shared engine
+width. It is the pre-split Spectral Blur, made cleaner. Module Browser: Spectral. Native type 282, `spectral_smear`; shared engine
 `native_modules/spectral_blur/spectral_stft_engine.h` (Engine `kSmear`). Plan: `SPECTRAL_SMEAR_FIX_PLAN.md`. The cloud is
 [Spectral Cloud](SPECTRAL_CLOUD.md), the pitch wobble [Spectral Warble](SPECTRAL_WARBLE.md).
 

@@ -1,30 +1,16 @@
 #pragma once
-#include <soemdsp/fft/fft_radix2.h>
 #include <soemdsp/math/analog_filter_trig.h>
 #include <soemdsp/math/exp_log.h>
 #include <soemdsp/math/atan2.h>
+#include <soemdsp/spectral/spec_chain.h>
+#include <soemdsp/spectral/spec_dual.h>
+#include <soemdsp/spectral/spec_stft.h>
+#include <soemdsp/spectral/spec_fft.h>
 
 namespace soemdsp_spectral_freeze {
-constexpr int maximum = 16384, bins = maximum / 2 + 1, historySize = maximum + maximum / 4;
+constexpr int maximum = 16384, bins = maximum / 2 + 1, historySize = 2 * maximum; // two analysis windows, so a 1x capture at max size stays in range
 constexpr double pi = 3.14159265358979323846, twoPi = 2 * pi;
-inline soemdsp::fft::Radix2<512> f512{};
-inline soemdsp::fft::Radix2<1024> f1024{};
-inline soemdsp::fft::Radix2<2048> f2048{};
-inline soemdsp::fft::Radix2<4096> f4096{};
-inline soemdsp::fft::Radix2<8192> f8192{};
-inline soemdsp::fft::Radix2<maximum> f16384{};
-inline void prepare() { f512.ensure(); f1024.ensure(); f2048.ensure(); f4096.ensure(); f8192.ensure(); f16384.ensure(); }
-inline void transform(int n, float* re, float* im, bool inverse) {
-  switch (n) {
-    case 512: f512.transform(re, im, inverse); break;
-    case 1024: f1024.transform(re, im, inverse); break;
-    case 2048: f2048.transform(re, im, inverse); break;
-    case 4096: f4096.transform(re, im, inverse); break;
-    case 8192: f8192.transform(re, im, inverse); break;
-    default: f16384.transform(re, im, inverse); break;
-  }
-}
-inline bool validSize(int n) { return n == 512 || n == 1024 || n == 2048 || n == 4096 || n == 8192 || n == 16384; }
+using soemdsp::spectral::transform;
 inline double unit(double v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 inline void normalize(double& r, double& i) { const double n = __builtin_sqrt(r*r + i*i); if (n > 1e-30) { r /= n; i /= n; } else { r = 1; i = 0; } }
 struct Snapshot { float pcm[2][historySize]; int count; };
@@ -45,45 +31,59 @@ struct Core {
   unsigned int rng, sideRng;
   int size, position, hop; bool valid, previousLive;
   double right;
+  int overlap;  // frames per window: hop = size / overlap; set before reset
+  soemdsp::spectral::ChainLink link;  // published frames and chain membership
+  float heardRe[2][2][bins], heardIm[2][2][bins]; int heard, heardCount, heardTotal;  // a chain member's last two cable frames (for a capture), frames since reset
   void reset(int n) {
-    size = n; position = hop = 0; valid = previousLive = false; right = 0;
+    size = n; position = hop = 0; valid = previousLive = false; right = 0; ++link.epoch; heard = heardCount = heardTotal = 0;
     rng = 0x9e3779b9u; sideRng = 0xC2B2AE35u;
-    for (int i = 0; i < maximum; ++i) {
-      const int index = i < n ? (i < n/2 ? i : n-i) * (maximum/n) : 0;
-      window[i] = i >= n ? 0 : i == n/2 ? 1 : 0.5f - 0.5f*f16384.twRe[index];
-      ola[0][i] = ola[1][i] = 0;
-    }
+    soemdsp::spectral::hann_window(window, n, maximum);
+    for (int i = 0; i < maximum; ++i) ola[0][i] = ola[1][i] = 0;
     for (int k = 0; k < bins; ++k) {
       offset[k] = side[k] = 0;
       for (int c = 0; c < 2; ++c) {
         magnitude[c][k] = previousR[c][k] = previousI[c][k] = phaseI[c][k] = 0;
         phaseR[c][k] = 1;
-        const int q = k % 4;
-        velocityR[c][k] = q == 0 ? 1 : q == 2 ? -1 : 0;
-        velocityI[c][k] = q == 1 ? 1 : q == 3 ? -1 : 0;
+        // A bin's expected phase advance per hop: k / overlap turns (quarter turns at 4x).
+        if (overlap == 4) {
+          const int q = k % 4;
+          velocityR[c][k] = q == 0 ? 1 : q == 2 ? -1 : 0;
+          velocityI[c][k] = q == 1 ? 1 : q == 3 ? -1 : 0;
+        } else soemdsp_maths::dsp_sin_cos(twoPi*(k%overlap)/overlap,&velocityI[c][k],&velocityR[c][k]);
       }
+    }
+  }
+  // One bin of a capture: pass 0 is the frame one hop earlier, pass 1 the newest (magnitude, phase, and the phase advance between them).
+  void absorb(int c, int pass, int k, double a, double b) {
+    if (pass == 0) { previousR[c][k] = a; previousI[c][k] = b; return; }
+    const double p = a*a+b*b, old = previousR[c][k]*previousR[c][k]+previousI[c][k]*previousI[c][k];
+    magnitude[c][k] = __builtin_sqrt(p);
+    if (p > 1e-24) { phaseR[c][k] = a/magnitude[c][k]; phaseI[c][k] = b/magnitude[c][k]; }
+    if (p > 1e-24 && old > 1e-24) {
+      const double norm = __builtin_sqrt(p*old);
+      velocityR[c][k] = (a*previousR[c][k]+b*previousI[c][k])/norm;
+      velocityI[c][k] = (b*previousR[c][k]-a*previousI[c][k])/norm;
     }
   }
   void capture(const Snapshot& source) {
     for (int c = 0; c < 2; ++c) {
       for (int pass = 0; pass < 2; ++pass) {
-        const int start = historySize - size - (pass ? 0 : size/4);
+        const int start = historySize - size - (pass ? 0 : size/overlap);
         for (int i = 0; i < size; ++i) { re[i] = source.pcm[c][start+i] * window[i]; im[i] = 0; }
         transform(size, re, im, false);
-        for (int k = 0; k <= size/2; ++k) {
-          const double a = re[k], b = im[k];
-          if (pass == 0) { previousR[c][k] = a; previousI[c][k] = b; continue; }
-          const double p = a*a+b*b, old = previousR[c][k]*previousR[c][k]+previousI[c][k]*previousI[c][k];
-          magnitude[c][k] = __builtin_sqrt(p);
-          if (p > 1e-24) { phaseR[c][k] = a/magnitude[c][k]; phaseI[c][k] = b/magnitude[c][k]; }
-          if (p > 1e-24 && old > 1e-24) {
-            const double norm = __builtin_sqrt(p*old);
-            velocityR[c][k] = (a*previousR[c][k]+b*previousI[c][k])/norm;
-            velocityI[c][k] = (b*previousR[c][k]-a*previousI[c][k])/norm;
-          }
-        }
+        for (int k = 0; k <= size/2; ++k) absorb(c, pass, k, re[k], im[k]);
       }
     }
+    valid = true; previousLive = false;
+  }
+  // A chain member's capture: the same two analysis frames, taken from the last two frames the cable brought `source` (same size and
+  // overlap; they are the head's analysis of the same windows the audio capture would take).
+  void captureFrames(const Core& source) {
+    for (int c = 0; c < 2; ++c)
+      for (int pass = 0; pass < 2; ++pass) {
+        const int slot = pass ? source.heard : 1 - source.heard;
+        for (int k = 0; k <= size/2; ++k) absorb(c, pass, k, source.heardRe[slot][c][k], source.heardIm[slot][c][k]);
+      }
     valid = true; previousLive = false;
   }
   void remap(const Core& old) {
@@ -92,13 +92,16 @@ struct Core {
       for (int j = 0; j <= size/2; ++j) { phaseR[c][j] = phaseI[c][j] = previousR[c][j] = 0; }
       for (int k = 0; k <= old.size/2; ++k) {
         const double oldVR = old.velocityR[c][k], oldVI = old.velocityI[c][k];
-        const int q = k%4; const double br = q == 0 ? 1 : q == 2 ? -1 : 0, bi = q == 1 ? 1 : q == 3 ? -1 : 0;
+        const int q = k%4;
+        double br = q == 0 ? 1 : q == 2 ? -1 : 0, bi = q == 1 ? 1 : q == 3 ? -1 : 0;
+        if (old.overlap != 4) soemdsp_maths::dsp_sin_cos(twoPi*(k%old.overlap)/old.overlap,&bi,&br);
         const double residual = soemdsp::math::atan2_approx(oldVI*br-oldVR*bi,oldVR*br+oldVI*bi);
-        double measured = k+residual*(2/pi);
+        // residual radians per hop -> bins: x overlap / 2 pi (2 / pi at 4x)
+        double measured = k+residual*(old.overlap == 4 ? 2/pi : old.overlap/twoPi);
         if (measured < 0) measured = 0;
         if (measured > old.size/2) measured = old.size/2;
         const double target = measured*ratio; const int a = (int)target; const double f = target-a;
-        double vr,vi; soemdsp_maths::dsp_sin_cos(pi*0.5*target,&vi,&vr);
+        double vr,vi; soemdsp_maths::dsp_sin_cos((overlap == 4 ? pi*0.5 : twoPi/overlap)*target,&vi,&vr);
         const double p = old.magnitude[c][k]*old.magnitude[c][k]*(k == 0 || k == old.size/2 ? 1 : 2)*ratio*ratio;
         for (int slot = 0; slot < 2; ++slot) {
           const int j = a+slot; if (j > size/2) continue;
@@ -120,15 +123,18 @@ struct Core {
   }
   double random(unsigned int& state) { state ^= state<<13; state ^= state>>17; state ^= state<<5; return (double)state*(2.0/4294967296.0)-1; }
   bool frame(const History& source, double decay, double refresh, double diffusion, double spread, double rate) {
-    const int nBins = size/2+1, step = size/4;
+    const int nBins = size/2+1, step = size/overlap, pubIndex = link.begin();
     const double loss = decay > 0 ? soemdsp_maths::dsp_exp(-step/(rate*decay)) : 1;
     const double follow = refresh > 0 ? 1-soemdsp_maths::dsp_exp(-step*refresh/rate) : 0;
     const double jitter = __builtin_sqrt(12*twoPi*2*step/rate);
     for (int k = 1; k < nBins-1; ++k) { offset[k] += random(rng)*jitter; side[k] += random(sideRng)*jitter; }
     for (int c = 0; c < 2; ++c) {
-      if (follow > 0) {
-        for (int i = 0; i < size; ++i) { re[i] = (float)source.at(c,size-1-i)*window[i]; im[i] = 0; }
-        transform(size,re,im,false);
+      if (follow > 0 || link.keepIn()) {
+        if (!link.take(c,re,im,nBins)) {
+          for (int i = 0; i < size; ++i) { re[i] = (float)source.at(c,size-1-i)*window[i]; im[i] = 0; }
+          transform(size,re,im,false);
+        }
+        link.keep(c,re,im,nBins);
       }
       for (int k = 0; k < nBins; ++k) {
         magnitude[c][k] *= loss;
@@ -155,33 +161,84 @@ struct Core {
         im[k] = k == 0 || k == nBins-1 ? 0 : (float)(magnitude[c][k]*(phaseR[c][k]*sn+phaseI[c][k]*cs));
         if (k > 0 && k < nBins-1) { re[size-k] = re[k]; im[size-k] = -im[k]; }
       }
+      link.finish(c,pubIndex,re,im,size);
       transform(size,re,im,true);
-      for (int i = 0; i < size; ++i) ola[c][(position+1+i)%size] += re[i]*window[i]*(2.0f/3);
+      // Overlap-add gain for Hann analysis x Hann synthesis: the squared windows sum to 3 overlap / 8 (2/3 at 4x).
+      const float olaGain = soemdsp::spectral::stft_ola_gain(overlap);
+      soemdsp::spectral::stft_overlap_add(ola[c], re, window, olaGain, position, size);
     }
     previousLive = follow > 0; return true;
   }
+  // Nothing held yet: the frame is the input's (published, and for a chain member resynthesised as it came).
+  void passFrame(const History& source) {
+    const int nBins = size/2+1, pubIndex = link.begin();
+    const float olaGain = soemdsp::spectral::stft_ola_gain(overlap);
+    for (int c = 0; c < 2; ++c) {
+      if (!link.take(c,re,im,nBins)) {
+        for (int i = 0; i < size; ++i) { re[i] = (float)source.at(c,size-1-i)*window[i]; im[i] = 0; }
+        transform(size,re,im,false);
+      }
+      link.keep(c,re,im,nBins);
+      link.finish(c,pubIndex,re,im,size);
+      if (!link.member) continue;
+      transform(size,re,im,true);
+      soemdsp::spectral::stft_overlap_add(ola[c], re, window, olaGain, position, size);
+    }
+  }
   double tick(const History& source, double decay, double refresh, double diffusion, double spread, double rate) {
     const double out = ola[0][position]; right = ola[1][position]; ola[0][position] = ola[1][position] = 0;
-    if (++hop == size/4) { hop = 0; if (valid && !frame(source,decay,refresh,diffusion,spread,rate)) { reset(size); return 0; } }
+    if (++hop == size/overlap) {
+      hop = 0;
+      if (valid) { if (!frame(source,decay,refresh,diffusion,spread,rate)) { reset(size); return 0; } }
+      else if (link.keepIn()) passFrame(source);
+    }
+    position = (position+1)%size; return out;
+  }
+  // A chain member's sample: the same read / overlap-add timing, with the frame (when the head analysed one this sample) from the
+  // cable. The output is the resynthesis alone: the dry path is the head's, and Mix was applied to the frames.
+  double chainTick(bool frameNow, const History& source, double decay, double refresh, double diffusion, double spread, double rate) {
+    const double out = ola[0][position]; right = ola[1][position]; ola[0][position] = ola[1][position] = 0;
+    if (frameNow) {
+      const int nBins = size/2+1; heard = 1-heard; if (heardCount < 2) ++heardCount; if (heardTotal < (1 << 20)) ++heardTotal;
+      for (int c = 0; c < 2; ++c) for (int k = 0; k < nBins; ++k) { heardRe[heard][c][k] = link.extRe[c][k]; heardIm[heard][c][k] = link.extIm[c][k]; }
+      if (valid) { if (!frame(source,decay,refresh,diffusion,spread,rate)) { reset(size); return 0; } }
+      else passFrame(source);
+    }
     position = (position+1)%size; return out;
   }
 };
 struct State {
   Core cores[2]; History history; Snapshot requested;
-  int current, desired, warm; bool changing, started, captureQueued, lastGate, lastCapture, uiCapture;
+  int current, desired, warm, desiredOverlap; bool changing, started, captureQueued, lastGate, lastCapture, uiCapture, chain;
   double captureBlendMs, refreshHz, lastCount, fade, holdBlend, right, held, lastRate;
   unsigned long long captures;
+  soemdsp::spectral::SpecBus* out;  // where its published frames go (nullptr = nowhere)
+  int coreOf[2];                    // chain member: the core that follows each of the head's streams (-1 = none)
   void reset() {
     history.reset(); requested.count = 0;
-    for (auto& c : cores) c.reset(4096);
-    current = warm = 0; changing = started = captureQueued = lastGate = lastCapture = uiCapture = false;
+    for (auto& c : cores) { c.link.clear(); c.overlap = desiredOverlap; c.reset(4096); }
+    current = warm = 0; changing = started = captureQueued = lastGate = lastCapture = uiCapture = chain = false;
     fade = holdBlend = right = held = lastRate = 0;
     captures = 0;
   }
-  void initialize() { desired = 4096; captureBlendMs = 20; refreshHz = lastCount = 0; prepare(); reset(); }
+  void initialize() {  // the pool hands out raw memory
+    desired = 4096; desiredOverlap = 4; captureBlendMs = 20; refreshHz = lastCount = 0; out = nullptr;
+    for (auto& c : cores) c.link.epoch = 0;
+    soemdsp::spectral::fft_prepare(); reset();
+  }
   void requestCapture() { captureQueued = true; }
+  // The gate / Recapture / button edges (shared by the audio and the chain paths).
+  bool gateEdges(double gate, double recapture) {
+    const bool on = gate >= 0.5, hit = recapture >= 0.5;
+    if (on && (!lastGate || (hit && !lastCapture) || uiCapture)) requestCapture();
+    uiCapture = false; lastGate = on; lastCapture = hit;
+    if (!on) captureQueued = false;
+    return on;
+  }
+  // The held amount the frames are published with: the output's 20 ms hold blend (as of the last sample) x Mix.
+  double holdAmount(double mix) const { return holdBlend*holdBlend*(3-2*holdBlend)*unit(mix); }
   void begin(bool capture) {
-    Core& to = cores[1-current]; to.reset(desired);
+    Core& to = cores[1-current]; to.overlap = desiredOverlap; to.reset(desired);
     if (capture) { to.capture(requested); captureQueued = false; ++captures; }
     else if (cores[current].valid) to.remap(cores[current]);
     warm = desired; fade = 0; changing = true;
@@ -190,19 +247,22 @@ struct State {
     const double values[] = {l,r,gate,recapture,decay,diffusion,spread,mix,rate};
     for (double v : values) if (!__builtin_isfinite(v)) { reset(); return 0; }
     if (!__builtin_isfinite((float)l) || !__builtin_isfinite((float)r) || rate < 100) { reset(); return 0; }
+    if (chain) reset();  // leaving a chain starts this module's own analysis afresh
     if (lastRate && lastRate != rate) reset(); lastRate = rate;
-    if (!started) { cores[current].reset(desired); started = true; }
+    if (!started) { cores[current].overlap = desiredOverlap; cores[current].reset(desired); started = true; }
     history.push(l,r);
-    const bool on = gate >= 0.5, hit = recapture >= 0.5;
-    if (on && (!lastGate || (hit && !lastCapture) || uiCapture)) requestCapture();
-    uiCapture = false; lastGate = on; lastCapture = hit;
-    if (!on) captureQueued = false;
+    const bool on = gateEdges(gate, recapture);
     if (!changing) {
       if (captureQueued && history.count >= desired && cores[current].hop == 0) {
         history.copy(requested);
         begin(true);
-      } else if (cores[current].size != desired) begin(false);
+      } else if (cores[current].size != desired || cores[current].overlap != desiredOverlap) begin(false);
     }
+    using namespace soemdsp::spectral;
+    const int followed = current; double published = 0;  // the output's crossfade towards the other core, for the chain
+    const double pub = holdAmount(mix);
+    chain_publish_setup(cores[current].link,out,current,cores[current].size,cores[current].overlap,cores[current].valid ? pub : 0);
+    if (changing) chain_publish_setup(cores[1-current].link,out,1-current,cores[1-current].size,cores[1-current].overlap,cores[1-current].valid ? pub : 0);
     const double wetA = cores[current].tick(history,decay,refreshHz,unit(diffusion),unit(spread),rate);
     double wetB = 0;
     if (changing) wetB = cores[1-current].tick(history,decay,refreshHz,unit(diffusion),unit(spread),rate);
@@ -220,15 +280,108 @@ struct State {
         const double dryB = history.at(0,to.size), dryBR = history.at(1,to.size);
         const double b = dryB+(to.valid ? amount : 0)*(wetB-dryB);
         const double br = dryBR+(to.valid ? amount : 0)*(to.right-dryBR);
-        const double g = fade*fade*(3-2*fade);
-        out += g*(b-out); right += g*(br-right);
+        const double g = soemdsp::spectral::dual_gain(fade);
+        out += g*(b-out); right += g*(br-right); published = g;
         fade += captureBlendMs > 0 ? 1/(captureBlendMs*0.001*rate) : 1;
         if (fade >= 1) { current = 1-current; changing = false; }
       }
     }
+    chain_publish_mix(this->out,followed,published,cores[current].size);
     held = on && cores[current].valid ? 1 : 0;
     if (!__builtin_isfinite(out) || !__builtin_isfinite(right)) { reset(); return 0; }
     return out;
+  }
+  // A capture handoff cannot run while the head changes size (both cores follow its two streams): an audible one completes now, one
+  // still warming is dropped and asked for again.
+  void endHandoff() {
+    if (!changing) return;
+    const int s = coreOf[0] == current ? 0 : coreOf[1] == current ? 1 : -1;
+    if (warm == 0 && cores[1-current].valid) { current = 1-current; if (s >= 0) coreOf[s] = current; }
+    else captureQueued = lastGate;
+    changing = false;
+  }
+  // Chain member, one sample f of the quantum. The cores follow the head's streams (core i publishes on stream i of its bus):
+  // a new or resized stream gets a free core, which takes the held spectrum over by remapping; the output crossfades on the head's
+  // samples. A capture takes the last two cable frames into the free core and hands over with Capture Blend, exactly like the audio
+  // path (it waits while the head is crossfading between sizes). A bypassed member passes the frames through.
+  double chainSample(const soemdsp::spectral::SpecBus& inA, int chA, const soemdsp::spectral::SpecBus* inB, int chB, int f,
+                     double gate, double recapture, double decay, double diffusion, double spread, double mix, double rate, bool bypass) {
+    using namespace soemdsp::spectral;
+    const double values[] = {gate,recapture,decay,diffusion,spread,mix,rate};
+    for (double v : values) if (!__builtin_isfinite(v)) { reset(); return 0; }
+    if (rate < 100) { reset(); return 0; }
+    if (lastRate && lastRate != rate) reset(); lastRate = rate;
+    if (!chain) { chain = true; started = true; endHandoff(); coreOf[0] = coreOf[1] = -1; }  // a held spectrum carries into the chain
+    const bool on = gateEdges(gate, recapture);
+    const int a = inA.a[f] & 1;
+    for (int k = 0; k < 2; ++k) {
+      const int s = k ? 1-a : a;  // the followed stream first: it keeps the core that holds the spectrum
+      const SpecStream& st = inA.stream[s];
+      if (!st.size) { coreOf[s] = -1; continue; }
+      int c = coreOf[s];
+      if (c >= 0 && cores[c].size == st.size && cores[c].overlap == st.overlap) continue;  // same shape: a new epoch alone keeps going
+      endHandoff();
+      const int other = coreOf[1-s];
+      if (c < 0) c = other >= 0 ? 1-other : current;
+      const Core* from = other >= 0 && cores[other].valid ? &cores[other] : nullptr;
+      if (!from && cores[c].valid && other < 0) { from = &cores[c]; c = 1-c; }  // resized in place: remap into the free core
+      cores[c].overlap = st.overlap; cores[c].reset(st.size);
+      if (from) cores[c].remap(*from);
+      coreOf[s] = c;
+    }
+    const int ca = coreOf[a], cb = coreOf[1-a];
+    if (!changing && ca >= 0) current = ca;
+    const double amount = holdAmount(mix);
+    double wl[2] = {0, 0}, wr[2] = {0, 0}; bool now[2] = {false, false};
+    for (int i = 0; i < 2; ++i) {
+      const int s = coreOf[0] == i ? 0 : coreOf[1] == i ? 1 : changing && i == 1-current && ca >= 0 ? a : -1;
+      if (s < 0) continue;
+      const SpecStream& st = inA.stream[s];
+      Core& core = cores[i];
+      core.link.member = true; core.link.kernelOff = bypass; core.link.mix = (float)amount;
+      const int j = bus_frame_at(inA, s, f);
+      if (j >= 0) {
+        core.link.extRe[0] = st.re[j][chA]; core.link.extIm[0] = st.im[j][chA];
+        const int jb = inB && inB->stream[s].size == st.size ? bus_frame_at(*inB, s, f) : -1;
+        core.link.extRe[1] = jb >= 0 ? inB->stream[s].re[jb][chB] : zero_bins();
+        core.link.extIm[1] = jb >= 0 ? inB->stream[s].im[jb][chB] : zero_bins();
+      }
+      if (out) {
+        SpecStream& o = out->stream[i];
+        o.size = core.size; o.overlap = core.overlap; o.epoch = core.link.epoch;
+        core.link.pubStream = &o; core.link.pubOffset = f;
+      } else core.link.pubStream = nullptr;
+      wl[i] = core.chainTick(j >= 0,history,decay,refreshHz,unit(diffusion),unit(spread),rate); wr[i] = core.right;
+      now[i] = j >= 0;
+    }
+    double y = ca >= 0 ? wl[ca] : 0; right = ca >= 0 ? wr[ca] : 0;
+    const int followed = ca >= 0 ? ca : current; double published = 0;
+    if (changing) {
+      if (warm > 0) --warm;
+      else {
+        const double g = soemdsp::spectral::dual_gain(fade);
+        y += g*(wl[1-current]-y); right += g*(wr[1-current]-right); published = g;
+        fade += captureBlendMs > 0 ? 1/(captureBlendMs*0.001*rate) : 1;
+        if (fade >= 1) { current = 1-current; changing = false; coreOf[a] = current; }
+      }
+    } else if (cb >= 0) {
+      const double g = inA.fade[f];
+      y += g*(wl[cb]-y); right += g*(wr[cb]-right); published = g;
+    }
+    if (out) { out->a[f] = (unsigned char)followed; out->fade[f] = (float)published; out->latency = inA.latency; }
+    // A capture: after this sample's frame, from the core the output follows, while the head runs one stream, once a full window of
+    // frames has come in (as the audio path waits for a window of history).
+    if (!changing && captureQueued && ca >= 0 && cb < 0 && now[ca] && cores[ca].heardTotal > cores[ca].overlap) {
+      Core& to = cores[1-ca];
+      to.overlap = cores[ca].overlap; to.reset(cores[ca].size); to.captureFrames(cores[ca]);
+      captureQueued = false; ++captures; current = ca; warm = to.size; fade = 0; changing = true;
+    }
+    const bool ready = cores[current].valid || (changing && warm == 0 && cores[1-current].valid);
+    const double target = on && ready ? 1 : 0, step = 1/(0.02*rate);
+    holdBlend += target > holdBlend ? step : target < holdBlend ? -step : 0; holdBlend = unit(holdBlend);
+    held = on && cores[current].valid ? 1 : 0;
+    if (!__builtin_isfinite(y) || !__builtin_isfinite(right)) { reset(); return 0; }
+    return y;
   }
 };
 }

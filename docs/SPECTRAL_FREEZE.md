@@ -1,7 +1,7 @@
 # Spectral Freeze
 
-Native listening proof on `codex/convolution-resonator`, 2026-11-18.
-Module Browser: Space; native type 273, `spectral_freeze` version 2.
+Native listening proof on `codex/spectral-resonator`, 2026-11-18.
+Module Browser: Spectral; native type 273, `spectral_freeze` version 2.
 
 ## Interaction
 

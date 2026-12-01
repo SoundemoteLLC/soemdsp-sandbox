@@ -623,7 +623,6 @@ function createNodeGraphLiveRuntime(plan, previousRuntime = null) {
   const activeSmoothers = [];
   const activeSmootherKeys = new Set();
   const triggerCounterStates = new Map();
-  const triggerDividerStates = new Map();
   const triangleStates = new Map();
   const impulseButtonStates = new Map();
   const bugButtonStates = new Map();
@@ -968,9 +967,6 @@ function createNodeGraphLiveRuntime(plan, previousRuntime = null) {
     if (node.type === "triggerCounter") {
       triggerCounterStates.set(node.id, createNodeGraphTriggerCounterState());
     }
-    if (node.type === "triggerDivider") {
-      triggerDividerStates.set(node.id, createNodeGraphTriggerDividerState());
-    }
     for (const [key, value] of Object.entries(node.params || {})) {
       smoothers.set(
         nodeGraphParameterKey(node.id, key),
@@ -1129,7 +1125,6 @@ function createNodeGraphLiveRuntime(plan, previousRuntime = null) {
     logSpiralStates,
     timing: normalizeNodeGraphPatchTiming(plan.timing),
     triggerCounterStates,
-    triggerDividerStates,
     triangleStates,
     impulseButtonStates,
     bugButtonStates,
@@ -1458,9 +1453,6 @@ function updateNodeGraphLiveRuntimePlan(runtime, plan) {
     runtime.patchCommandStates = new Map();
   }
 
-  if (!runtime.triggerDividerStates) {
-    runtime.triggerDividerStates = new Map();
-  }
   if (!runtime.triggerCounterStates) {
     runtime.triggerCounterStates = new Map();
   }
@@ -1846,10 +1838,6 @@ function updateNodeGraphLiveRuntimePlan(runtime, plan) {
           : { out: 0, raw: 0 },
       );
     }
-    if (node.type === "triggerDivider" && !runtime.triggerDividerStates.has(node.id)) {
-      runtime.triggerDividerStates.set(node.id, createNodeGraphTriggerDividerState());
-    }
-
     if (node.type === "triggerCounter" && !runtime.triggerCounterStates.has(node.id)) {
       runtime.triggerCounterStates.set(node.id, createNodeGraphTriggerCounterState());
     }
@@ -2410,11 +2398,6 @@ function updateNodeGraphLiveRuntimePlan(runtime, plan) {
   for (const id of [...runtime.triggerCounterStates.keys()]) {
     if (!nodeIds.has(id)) {
       runtime.triggerCounterStates.delete(id);
-    }
-  }
-  for (const id of [...runtime.triggerDividerStates.keys()]) {
-    if (!nodeIds.has(id)) {
-      runtime.triggerDividerStates.delete(id);
     }
   }
   for (const id of [...runtime.impulseButtonStates.keys()]) {

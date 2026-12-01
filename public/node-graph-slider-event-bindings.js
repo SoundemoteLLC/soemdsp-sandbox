@@ -4,4 +4,7 @@ function bindNodeGraphSliderDragEvents() {
   document.addEventListener("pointercancel", endNodeSliderDrag);
   document.addEventListener("mousemove", dragNodeSlider);
   document.addEventListener("mouseup", endNodeSliderDrag);
+  if (typeof nodeGraphRangeCursorSyncHover === "function") {
+    document.addEventListener("pointermove", nodeGraphRangeCursorSyncHover, { passive: true });
+  }
 }

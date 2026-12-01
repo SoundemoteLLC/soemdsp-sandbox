@@ -1975,6 +1975,31 @@ function nodeGraphSampleWaveformHandleCursor(which) {
   return "";
 }
 
+function nodeGraphSampleWaveformRangeDraggingClass(cursor) {
+  if (typeof nodeGraphModuleFaceRangeDraggingClass === "function") {
+    return nodeGraphModuleFaceRangeDraggingClass(cursor);
+  }
+  if (cursor === "var(--node-range-min-cursor)") return "node-range-min-dragging";
+  if (cursor === "var(--node-range-max-cursor)") return "node-range-max-dragging";
+  return "";
+}
+
+/** Class + style so |- / -| win over body.node-slider-dragging's drag-dot rule. */
+function nodeGraphSampleWaveformApplyCursor(section, cursor) {
+  if (!section) return;
+  const range = cursor === "var(--node-range-min-cursor)" || cursor === "var(--node-range-max-cursor)"
+    ? cursor
+    : "";
+  if (typeof nodeGraphModuleFaceApplyRangeCursor === "function") {
+    nodeGraphModuleFaceApplyRangeCursor(section, range);
+    if (!range && section.style.cursor !== cursor) section.style.cursor = cursor;
+    return;
+  }
+  section.classList.toggle("node-range-min-cursor", range === "var(--node-range-min-cursor)");
+  section.classList.toggle("node-range-max-cursor", range === "var(--node-range-max-cursor)");
+  if (section.style.cursor !== cursor) section.style.cursor = cursor;
+}
+
 function nodeGraphSampleWaveformHandleHitHalfWidthPx() {
   const raw = typeof nodeGraphZoom === "function"
     ? Number(nodeGraphZoom())
@@ -2103,7 +2128,7 @@ function bindNodeGraphSampleWaveformInteractions(section, canvas) {
       return;
     }
     section._sampleWaveHudHover = key;
-    section.style.cursor = key === "zoom" ? nodeGraphAdjustCursor() : (key === "playlist" ? "pointer" : "");
+    nodeGraphSampleWaveformApplyCursor(section, key === "zoom" ? nodeGraphAdjustCursor() : (key === "playlist" ? "pointer" : ""));
     if (typeof drawNodeGraphSampleWaveformDisplay === "function") {
       drawNodeGraphSampleWaveformDisplay(section);
     }
@@ -2176,7 +2201,15 @@ function bindNodeGraphSampleWaveformInteractions(section, canvas) {
       : nodeGraphSampleWaveformRegionHandleHit(section, canvas, event.clientX);
     if (handle) {
       dragMode = handle;
-      if (event.pointerType === "mouse") section.style.cursor = nodeGraphSampleWaveformHandleCursor(handle);
+      if (event.pointerType === "mouse") {
+        const handleCursor = nodeGraphSampleWaveformHandleCursor(handle);
+        nodeGraphSampleWaveformApplyCursor(section, handleCursor);
+        const rangeDrag = nodeGraphSampleWaveformRangeDraggingClass(handleCursor);
+        if (rangeDrag) {
+          document.body.classList.add(rangeDrag);
+          section._sampleWaveRangeDrag = rangeDrag;
+        }
+      }
       nodeGraphSampleWaveformSetRegionFromClientX(section, canvas, event.clientX, handle);
     } else {
       dragMode = event.shiftKey ? "phase" : "pan";
@@ -2199,15 +2232,15 @@ function bindNodeGraphSampleWaveformInteractions(section, canvas) {
       }
       const hud = onPlate(event) ? nodeGraphSampleWaveformHudHit(section, canvas, event.clientX, event.clientY) : null;
       const handle = onPlate(event) ? nodeGraphSampleWaveformRegionHandleHit(section, canvas, event.clientX) : null;
-      section.style.cursor = event.pointerType === "mouse" && handle
+      nodeGraphSampleWaveformApplyCursor(section, event.pointerType === "mouse" && handle
         ? nodeGraphSampleWaveformHandleCursor(handle)
         : hud === "zoom"
           ? nodeGraphAdjustCursor()
-        : (hud === "playlist" ? "pointer" : "");
+        : (hud === "playlist" ? "pointer" : ""));
       return;
     }
     if (event.pointerType === "mouse" && (dragMode === "start" || dragMode === "loopStart" || dragMode === "end")) {
-      section.style.cursor = nodeGraphSampleWaveformHandleCursor(dragMode);
+      nodeGraphSampleWaveformApplyCursor(section, nodeGraphSampleWaveformHandleCursor(dragMode));
     }
     const nodeId = section.dataset.node;
     const canvasW = canvas.clientWidth || canvas.width;
@@ -2253,6 +2286,10 @@ function bindNodeGraphSampleWaveformInteractions(section, canvas) {
     canvas.classList.remove("dragging");
     canvas.classList.remove("phase-scrubbing");
     canvas.classList.remove("region-handle-dragging");
+    if (section._sampleWaveRangeDrag) {
+      document.body.classList.remove(section._sampleWaveRangeDrag);
+      section._sampleWaveRangeDrag = "";
+    }
     if (typeof nodeGraphDragDotEnd === "function") nodeGraphDragDotEnd(canvas);
   };
   section.addEventListener("pointerup", endDrag);

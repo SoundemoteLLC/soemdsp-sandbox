@@ -554,6 +554,17 @@ function nodeGraphModuleScopeScreenItems(workspace, canvas, pixelRatio) {
             }, pixelRatio);
           }
         } else if (
+          nodeGraphModuleDisplayRendererForSlot(slot) === "subpixelFace"
+          || slot?.type === "subpixel"
+        ) {
+          if (typeof drawNodeGraphSubpixelFaceItem === "function") {
+            drawNodeGraphSubpixelFaceItem(null, {
+              buffer: null,
+              screenElement: slot.scopeElement,
+              slot,
+            }, pixelRatio);
+          }
+        } else if (
           nodeGraphModuleDisplayRendererForSlot(slot) === "bloomGlowFace"
           || slot?.type === "bloomGlow"
         ) {

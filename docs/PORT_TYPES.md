@@ -11,7 +11,7 @@ One jack name, one type. Types are metadata (`portTypes` on the module def, or l
 | `code` | text / curve payloads | white square |
 | `data` | generic non-audio data | data plane |
 | `graphChunk` | Additive Yellow Graph chunks | yellow |
-| `spectral` | stereo complex STFT frames (transport pending) | magenta round; iridescent glass tube preview |
+| `spectral` | stereo complex STFT frames (transport pending) | magenta round; fiber-optic placeholder (`demos/fiber-cable.html`), iridescent glass tube preview |
 | `blockRate` | Additive cyan Parameter / once-per-quantum | cyan |
 | `setup` | Setup param (once-per-quantum automatable, not realtime) | purple square |
 | `texture` | TV / RGBA video-style taps (📺) | reserved |

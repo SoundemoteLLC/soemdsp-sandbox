@@ -3,7 +3,7 @@ import fs from 'node:fs';
 const x=(await WebAssembly.instantiate(fs.readFileSync(new URL('../native_modules/spectral_warp/spectral_warp.wasm',import.meta.url)),{env:{}})).instance.exports;
 const call=(s,...a)=>x['soemdsp_spectral_warp_'+s](...a);
 const meta=JSON.parse(new TextDecoder().decode(new Uint8Array(x.memory.buffer,call('metadata_json'),call('metadata_json_size'))));
-assert.equal(meta.parameters.length,8);assert.ok(meta.parameters.every(p=>p.tooltip));assert.equal(call('latency'),1024);
+assert.equal(meta.parameters.length,9);assert.deepEqual(meta.parameters.find(p=>p.key==='hopMode').choiceIds,[1,2,4,8,16]);assert.ok(meta.parameters.every(p=>p.tooltip));assert.equal(call('latency'),1024);
 assert.equal(meta.parameters.find(p=>p.key==='fftSize').defaultValue,'1024');
 assert.equal(meta.parameters.find(p=>p.key==='gainDb').label,'Gain');
 assert.equal(meta.parameters.find(p=>p.key==='stereoShiftHz').label,'Stereo');

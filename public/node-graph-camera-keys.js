@@ -118,14 +118,15 @@
     }
   }
 
-  // Peek: Viewport Out's chain keeps running; the screen shows the plain circuit while P is held.
+  // Peek: the Viewport Out and Display Out chains keep running; the screen shows the plain circuit with raw displays while R is held.
   function peek(on) {
     if (typeof nodeGraphScreenFxState === "object" && nodeGraphScreenFxState) nodeGraphScreenFxState.peek = on;
   }
 
   document.addEventListener("keydown", (event) => {
     const k = String(event.key || "").toLowerCase();
-    if (k === "r" && !blocked(event) && typeof nodeGraphScreenFxState === "object" && nodeGraphScreenFxState?.active) {
+    if (k === "r" && !blocked(event) && typeof nodeGraphScreenFxState === "object"
+      && (nodeGraphScreenFxState?.active || nodeGraphScreenFxState?.display?.on)) {
       event.preventDefault();
       peek(true);
       return;

@@ -21,7 +21,8 @@ function process(h, sr, length, p, inputL, inputR = inputL) {
       memory[pointers[4] + i] = 1;
     }
     x.soemdsp_noise_conv_reverb_process_block(h, ...pointers.slice(0, 4).map(v => v * 8),
-      n, pointers[4] * 8, length, p.amp, p.spectral, p.endCutoffHz, p.startCutoffHz, p.decor, sr);
+      n, pointers[4] * 8, length, p.amp, p.spectral, p.endCutoffHz, p.startCutoffHz, p.decor,
+      0, 4, 0.45, sr);
     memory = new Float64Array(x.memory.buffer);
     for (let ch = 0; ch < 2; ++ch) for (let i = 0; i < n; ++i) {
       const value = memory[pointers[ch + 2] + i];

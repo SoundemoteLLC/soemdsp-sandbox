@@ -473,7 +473,6 @@ async function fetchNodeGraphLiveNativeModuleBytes(entry) {
 // per entry, so a patch using the aliased type would otherwise miss the
 // priority boost below.
 const nodeGraphLiveNativeModuleTypeAliases = Object.freeze({
-  triggerDivider: ["clockDivider"],
   // One native module serves crossover2Ã¢â‚¬Â¦6 (bandCount at create).
   crossover2: ["crossover3", "crossover4", "crossover5", "crossover6"],
 });
@@ -535,7 +534,7 @@ async function sendNodeGraphLiveNativeModule(liveNode, entry) {
 // Chrome caps wasm memories per process (~100); many standalone instances
 // hit that cap. Slim is for small used-sets when per-module files exist;
 // huge patches / site deploys should use combined.
-const nodeGraphLiveCombinedNativeModuleUrl = "native_modules/combined/soemdsp_combined.wasm?v=paste13-fretting1-mutator-gate2-fret-quantizer-3-fret-quantizer-7-fret-contact-4-quantizer-bias1";
+const nodeGraphLiveCombinedNativeModuleUrl = "native_modules/combined/soemdsp_combined.wasm?v=paste13-fretting1-mutator-gate2-fret-quantizer-3-fret-quantizer-7-fret-contact-4-quantizer-bias1-ncr12-ncrtail1-latency1-pdc1-sres1-gsnap1-spec3-spec3b1-spec3b2-spec3b3-spec3b4-spec3c1-spec3c2-inghost1-specjoin1";
 
 /** @type {null|"slim"|"combined"} */
 let nodeGraphLiveNativeWasmLoadModeResolved = null;
@@ -2195,6 +2194,8 @@ function handleNodeGraphLiveWorkletMessage(event) {
     nodeGraphPrintEngineLimits(message.limits || {});
   } else if (message.type === "nativeMemory") {
     nodeGraphOnEngineMemory(message.memory || {});
+  } else if (message.type === "nativeGraphLatency") {
+    nodeGraphOnEngineLatency(message);
   } else if (message.type === "nativeTypeCapacity") {
     nodeGraphOnTypeCapacity(message.capacity || {});
   } else if (message.type === "nativeGraphStatus") {
@@ -2520,6 +2521,7 @@ function nodeGraphLiveConnectionUpdatePayload(plan = {}, audio = {}) {
     patchFingerprint: plan.patchFingerprint,
     pitchReferenceHz: pitchReference.pitchReferenceHz,
     pitchReferenceMidiNote: pitchReference.pitchReferenceMidiNote,
+    delayCompensation: pitchReference.delayCompensation,
     planSerial: nodeGraphMvp.live.planSerial,
     sampleRate: nodeGraphMvp.live.context?.sampleRate || nodeGraphMvp.sampleRate,
     scopeCaptureNodeIds: Array.isArray(plan.scopeCaptureNodeIds) ? plan.scopeCaptureNodeIds : [],
@@ -2680,6 +2682,72 @@ function nodeGraphOnEngineMemory(memory) {
   else console.info(text);
 }
 
+// Delay compensation (STFT plan Phase 2): a per-patch setting in patch.audio.delayCompensation, On unless the patch says false.
+// The Command Center button flips it; the engine lines up parallel paths through latent modules where they meet, and keeps a
+// bypassed latent module's delay so A/B by bypass stays aligned. Off = the uncompensated sound exactly.
+function nodeGraphDelayCompensationOn() {
+  const audio = typeof normalizeNodeGraphPatchAudio === "function"
+    ? normalizeNodeGraphPatchAudio(nodeGraphMvp.patch?.audio)
+    : nodeGraphMvp.patch?.audio;
+  return audio?.delayCompensation !== false;
+}
+
+function syncNodeGraphDelayCompensationControl() {
+  const button = document.getElementById("nodeSceneDelayCompensationButton");
+  if (!button) return;
+  const on = nodeGraphDelayCompensationOn();
+  button.setAttribute("aria-pressed", on ? "true" : "false");
+  button.textContent = on ? "On" : "Off";
+}
+
+function setNodeGraphDelayCompensation(on) {
+  if (!nodeGraphMvp.patch) return;
+  const next = on !== false;
+  nodeGraphMvp.patch.audio = { ...(nodeGraphMvp.patch.audio || {}), delayCompensation: next };
+  try {
+    nodeGraphMvp.live?.node?.port?.postMessage({ type: "setDelayCompensation", on: next });
+  } catch (_e) { /* no worklet yet: the next plan carries the setting */ }
+  syncNodeGraphDelayCompensationControl();
+  console.info(`[latency] delay compensation ${next ? "On" : "Off"} for this patch`);
+}
+
+function toggleNodeGraphDelayCompensation() {
+  setNodeGraphDelayCompensation(!nodeGraphDelayCompensationOn());
+}
+
+// Latency readout (STFT plan Phase 1). The worklet posts this only when a number changed (a cable or module edit, a finished
+// FFT Size crossfade, a bypass, the compensation setting), so the console line is the event, not a poll. The latest report
+// stays in globalThis.nodeGraphLatency. "skew" is where cables that arrive at different times are summed: with delay
+// compensation On they are lined up there; Off, those paths comb against each other.
+function nodeGraphOnEngineLatency(report) {
+  const rate = Number(report.sampleRate) > 0 ? Number(report.sampleRate) : 48000;
+  const ms = (samples) => (samples * 1000 / rate).toFixed(1);
+  const nodes = Array.isArray(report.nodes) ? report.nodes : [];
+  globalThis.nodeGraphLatency = { ...report, nodes };
+  nodeGraphMvp.engineLatency = globalThis.nodeGraphLatency;
+  const total = Number(report.totalSamples) | 0;
+  // Command Center PDC row: the patch's delay at the Output (spectral chains and other latent modules), in samples and ms.
+  const totalEl = typeof document === "object" ? document.getElementById("nodeSceneDelayCompensationTotal") : null;
+  if (totalEl) totalEl.textContent = total + " smp \u00b7 " + ms(total) + " ms";
+  // The faces' chain delay readouts follow the running rate.
+  if (typeof nodeGraphSpectralChainRefresh === "function") nodeGraphSpectralChainRefresh();
+  const lines = [`[latency] patch ${total} smp \u00b7 ${ms(total)} ms at Output`];
+  for (const n of nodes) {
+    const parts = [];
+    if (n.latency > 0) parts.push(`adds ${n.latency} smp (${ms(n.latency)} ms)`);
+    if (n.skew > 0) parts.push(`inputs ${n.skew} smp apart (${report.compensation ? "compensated" : "not compensated"})`);
+    lines.push(`  ${n.id}: ${parts.join(", ")}; arrives ${n.arrival} smp`);
+  }
+  if (report.loopCables > 0) lines.push(`  ${report.loopCables} feedback cable(s) left out: a loop is not compensated`);
+  lines[0] += report.compensation ? " (delay compensation On)" : " (delay compensation Off)";
+  if (report.compensationFailed > 0) {
+    lines.push(`  ${report.compensationFailed} path(s) NOT compensated: out of memory budget or compensation slots`);
+    console.error(lines.join("\n"));
+    return;
+  }
+  console.info(lines.join("\n"));
+}
+
 function nodeGraphOnTypeCapacity(capacity) {
   nodeGraphMvp.engineTypeCapacity = { ...(nodeGraphMvp.engineTypeCapacity || {}), ...capacity };
   const pending = nodeGraphMvp.engineCapacityPending ? [...nodeGraphMvp.engineCapacityPending] : [];
@@ -2760,6 +2828,7 @@ async function sendNodeGraphLivePlan() {
             patchFingerprint: plan.patchFingerprint,
             pitchReferenceHz: pitchReference.pitchReferenceHz,
             pitchReferenceMidiNote: pitchReference.pitchReferenceMidiNote,
+            delayCompensation: pitchReference.delayCompensation,
             planSerial: nodeGraphMvp.live.planSerial,
             sampleRate: nodeGraphMvp.live.context?.sampleRate || nodeGraphMvp.sampleRate,
             sessionId: nodeGraphMvp.live.sessionId,
@@ -2772,6 +2841,7 @@ async function sendNodeGraphLivePlan() {
           sendNodeGraphLiveSpeed();
           sendNodeGraphLiveDisplayFps();
           sendNodeGraphLiveSpeedLimit();
+          syncNodeGraphDelayCompensationControl();
         }
         // Lazily send wasm for any native module type this plan introduced
         // (no-op for already-sent modules; see sendNodeGraphLiveNativeModules).
@@ -3631,8 +3701,8 @@ const nodeGraphLiveWorkletSourceFilesEfficient = [
   "./public/node-graph-stdlib/node-graph-seeded-rng-helpers.js?v=stdlib-batch3-20260715",
   "./public/node-graph-parameter-smoother-filters.js?v=smooth-gpu-3p-1",
   // Bypass passthrough maps + frame eval (shared with main thread).
-  "./public/node-graph-module-bypass.js?v=purr-1-cpluck1-nconv1-crmg1-voc1-cres47-cm1-specosc1-specren1",
-  "./public/node-graph-efficient-product.js?v=purr-1-cpluck1-nconv1-crmg1-voc1-cres47-cm1-specosc1-specren1",
+  "./public/node-graph-module-bypass.js?v=purr-1-cpluck1-nconv1-crmg1-voc1-cres47-cm1-specosc1-specren1-specnotch1-sres1",
+  "./public/node-graph-efficient-product.js?v=purr-1-cpluck1-nconv1-crmg1-voc1-cres47-cm1-specosc1-specren1-specnotch1-sres1",
   "./public/node-live-audio-worklet-core.js?v=softpop-ship-1",
   // Phase D: class methods extracted from core (must follow class definition).
   "./public/node-graph-segment-curves.js?v=segment-curves-1-sg-overhaul-1",
@@ -3648,20 +3718,20 @@ const nodeGraphLiveWorkletSourceFilesEfficient = [
   "./public/lib/note-mask-128.js?v=pq-oct-st-1",
   "./public/node-graph-keyboard-chord-memory.js?v=kbd-gl-1",
   "./public/modules/sequencer/sequencer-math.js?v=seq-23",
-  "./public/node-live-audio-worklet-events.js?v=step-register-1-sg-drag-2-limits-1-modmean1-pm1-hp09e2c-sw4-stack1-mod-taps1-mutator-gate1",
+  "./public/node-live-audio-worklet-events.js?v=step-register-1-sg-drag-2-limits-1-modmean1-pm1-hp09e2c-sw4-stack1-mod-taps1-mutator-gate1-pdc1",
   "./public/node-live-audio-worklet-visual.js?v=perf-20261015",
   "./public/node-live-audio-worklet-scope-io.js?v=clap-1-modmean1-fret-input-1",
   "./public/node-live-audio-worklet-native-load.js?v=emo-shader-1",
-  "./public/node-live-audio-worklet-native-exports.js?v=logic-ng-1-limits-print-2-budget-specosc1-hp23",
-  "./public/node-live-audio-worklet-native-graph.js?v=paste13-fretting1-music-rewire1-music2-inplace1-fret-quantizer-1-fret-output-1-mutator-gate2-fret-quantizer-3-sample-player-1-fret-quantizer-6-fret-contact-4-quantizer-bias2",
+  "./public/node-live-audio-worklet-native-exports.js?v=logic-ng-1-limits-print-2-budget-specosc1-hp23-clkdiv1",
+  "./public/node-live-audio-worklet-native-graph.js?v=paste13-fretting1-music-rewire1-music2-inplace1-fret-quantizer-1-fret-output-1-mutator-gate2-fret-quantizer-3-sample-player-1-fret-quantizer-6-fret-contact-4-quantizer-bias2-specnotch1-ncrtail1-latency1-pdc1-sres1-gsnap3-spec3-spec3b1-spec3b2-spec3b3-spec3b4-spec3c1-spec3c2-notch-f1-clkdiv1-specjoin1",
   "./public/node-live-audio-worklet-meta-view.js?v=voice-preview-1",
   "./public/node-live-audio-worklet-set-plan.js?v=step-register-1-limits-1-specosc1-mod-taps1",
   "./public/node-live-audio-worklet-clear-plan.js?v=kbd-trig-1samp-20261013",
-  "./public/node-live-audio-worklet-handle-message.js?v=2026.11.16.3-levels-hp23-mutator-gate2",
+  "./public/node-live-audio-worklet-handle-message.js?v=2026.11.16.3-levels-hp23-mutator-gate2-pdc1",
   "./public/node-live-audio-worklet-scope-snapshot.js?v=multi-f-20261015-lvl-beats-1-vtaps1-hp09e2c-sw4-stack1-hp23",
   "./public/lib/spectral-analysis.js?v=spectral-core-1-fcurve1",
   "./public/modules/spectrogram/spectrogram-worklet-evaluator.js?v=spectro-db-1-spectral-core1-specvis2",
-  "./public/modules/spectralDisplay/spectral-display-worklet.js?v=merge-prism-spectral-20261126-1-specren1",
+  "./public/modules/spectralDisplay/spectral-display-worklet.js?v=merge-prism-spectral-20261126-1-specren1-specnotch1-spec3-inghost1",
   "./public/modules/_shared/output-amplitude.js?v=output-amp-1",
   // Yellow Graph: DOMAIN param chase for MOD (DSP is native opcodes 111Ã¢â‚¬â€œ124).
   "./public/modules/additiveGraph/additive-param-smooth.js?v=main-guard-1",

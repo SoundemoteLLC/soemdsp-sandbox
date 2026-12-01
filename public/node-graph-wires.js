@@ -396,6 +396,14 @@
         clientX = panelPoint.x;
         clientY = panelPoint.y;
       }
+      // A View A pill is one drop target across its whole disk, the outer half past the module wall included. It wins over
+      // the parameter rows and the empty workspace, and only on the side a cable from this source can land on.
+      if (typeof nodeGraphGlHitPillAtClient === "function") {
+        const pill = nodeGraphGlHitPillAtClient(clientX, clientY);
+        const fits = pill && (!sourceIo || (sourceIo === "output" ? pill.io === "input" : sourceIo === "input" ? pill.io === "output" : false));
+        const row = fits && typeof nodeGraphGlHitPillRow === "function" ? nodeGraphGlHitPillRow(pill) : null;
+        if (row) return row;
+      }
       const parameterDrop = parameterWidgetHalfDrop(clientX, clientY, sourceIo);
       if (parameterDrop.claimed) {
         return parameterDrop.port;
@@ -1480,9 +1488,12 @@
           setHoveredPatchPoint(directTarget);
           return;
         }
-        // Over empty row chrome, not jack∪label — leave it for module drag.
-        setHoveredPatchPoint(null);
-        return;
+        // Over empty row chrome, not jack∪label — leave it for module drag. Mid cable it is not a verdict: the
+        // proximity pass below still decides, so the target does not flip on and off with what the pointer is over.
+        if (!state.wireDragging && !state.portConnectionMode) {
+          setHoveredPatchPoint(null);
+          return;
+        }
       }
       // Proximity / widget-half targeting only matters while a cable is being
       // dragged or a port-connection is pending.

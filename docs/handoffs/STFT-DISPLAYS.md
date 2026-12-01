@@ -19,4 +19,4 @@ Not in scope: pure analyzer displays (Spectrogram, Circular Spectrogram, 1D Spec
 | 11 | `stftBlur` | STFT Blur | todo | |
 | 12 | `vocoder` | Vocoder | todo | |
 | 13 | `spectralOsc` | Spectral Oscillator | todo | |
-| 14 | `convolutionResonator` | Convolution Resonator (uses STFT vocoder) | todo | |
+| 14 | `spectralResonator` | Spectral Resonator (uses STFT vocoder) | todo | |

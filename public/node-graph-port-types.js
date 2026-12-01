@@ -11,7 +11,6 @@
  *   code       — text/curve payloads (white square)
  *   data       — generic non-audio data plane
  *   graphChunk — Additive Yellow Graph chunks (yellow)
- *   spectral   — stereo complex STFT frames (round magenta)
  *   blockRate  — Additive cyan Parameter / once-per-quantum (cyan)
  *   setup      — setup param (purple square): automatable once/quantum, not realtime
  *   texture    — 📺 picture on the shared WebGL picture device (not audio)
@@ -23,7 +22,6 @@ const NODE_GRAPH_PORT_TYPES = Object.freeze({
   code: "code",
   data: "data",
   graphChunk: "graphChunk",
-  spectral: "spectral",
   blockRate: "blockRate",
   setup: "setup",
   texture: "texture",
@@ -37,7 +35,8 @@ function nodeGraphNormalizePortType(value) {
 }
 
 function nodeGraphModuleDefinitionForPortType(typeOrNode) {
-  const type = typeof typeOrNode === "string" && typeof nodeGraphModuleDefinitions === "object"
+  // A module type, or a node id (resolved to its type), as nodeGraphPortIsDataPlane does.
+  const type = typeof typeOrNode === "string" && typeof nodeGraphModuleDefinitions === "object" && nodeGraphModuleDefinitions[typeOrNode]
     ? typeOrNode
     : (typeof nodeGraphPatchNodeType === "function" ? nodeGraphPatchNodeType(typeOrNode) : null);
   return (typeof nodeGraphModuleDefinitions === "object" && type)
@@ -173,6 +172,245 @@ function nodeGraphPortTypesCompatible(typeA, typeB) {
   return false;
 }
 
+/**
+ * Spectral chains (join rule, Argi 2026-12-01). A spectral module lists its main input jacks in spectralInputs (In / Left / Right;
+ * Cross-Synthesis: Synth L / Synth R). A cable into them from another spectral module's Out / Left / Right carries frames when the two
+ * modules' FFT Size and Overlap match: the module joins that chain (no analysis of its own, no added delay). Otherwise it carries audio
+ * and the module starts a new chain (its own window of delay). The rule mirrors the engine's spec_chain_plan (graph_engine.cpp).
+ */
+function nodeGraphInputAcceptsSpectral(typeOrNode, port) {
+  const definition = nodeGraphModuleDefinitionForPortType(typeOrNode);
+  return Boolean(definition && Array.isArray(definition.spectralInputs) && definition.spectralInputs.includes(String(port || "").trim()));
+}
+
+const NODE_GRAPH_SPECTRAL_CHAIN_PARAMS = Object.freeze(["fftSize", "hopMode"]);
+const NODE_GRAPH_SPECTRAL_FFT_SIZE_CHOICES = Object.freeze(["512", "1024", "2048", "4096", "8192", "16384"]);
+
+/**
+ * FFT Size + Overlap parameter pair for a spectral-chain module.
+ * Keys stay fftSize / hopMode so saved patches keep loading. Each module passes its
+ * own default and tooltip; `sizes` may narrow the range when a module differs.
+ * Returns [fftSize, hopMode] with .fftSize / .hopMode, so a module can spread the
+ * pair when the two sit together, or place each key at its existing parameter index
+ * (Spectral Smear keeps hopMode after the smear / blur / diffusion params).
+ */
+function nodeGraphSpectralChainFftParams(opts) {
+  const o = opts && typeof opts === "object" ? opts : {};
+  const sizes = Array.isArray(o.sizes) && o.sizes.length
+    ? o.sizes.map(function (s) { return String(s); })
+    : NODE_GRAPH_SPECTRAL_FFT_SIZE_CHOICES.slice();
+  const fftDefault = o.fftDefault != null ? String(o.fftDefault) : "2048";
+  const overlapDefault = o.overlapDefault != null ? String(o.overlapDefault) : "4";
+  const maxIndex = sizes.length - 1;
+  const fftSize = {
+    constraint: "cpu",
+    key: "fftSize",
+    label: "FFT Size",
+    kind: "choice",
+    choices: sizes,
+    choiceKeys: sizes.slice(),
+    choiceIds: sizes.map(Number),
+    defaultValue: fftDefault,
+    min: "0",
+    mid: maxIndex > 0 ? String(maxIndex / 2) : "0",
+    max: String(maxIndex),
+    step: "1",
+    unit: "samples",
+    linearSmoothing: false,
+    displayChoices: true,
+    divideChoicesVisibly: false,
+  };
+  if (o.fftSmoothingType) fftSize.smoothingType = o.fftSmoothingType;
+  if (o.fftTooltip) fftSize.tooltip = o.fftTooltip;
+  const hopMode = {
+    constraint: "cpu",
+    key: "hopMode",
+    label: "Overlap",
+    kind: "choice",
+    choices: ["1x", "2x", "4x", "8x", "16x"],
+    choiceKeys: ["1", "2", "4", "8", "16"],
+    choiceIds: [1, 2, 4, 8, 16],
+    defaultValue: overlapDefault,
+    min: "0",
+    mid: "2",
+    max: "4",
+    step: "1",
+    linearSmoothing: false,
+    smoothingType: "none",
+    displayChoices: true,
+    divideChoicesVisibly: true,
+  };
+  if (o.hopTooltip) hopMode.tooltip = o.hopTooltip;
+  const pair = [fftSize, hopMode];
+  pair.fftSize = fftSize;
+  pair.hopMode = hopMode;
+  return pair;
+}
+
+/** Combined FFT Size + Overlap face row used by every spectral-chain module. */
+function nodeGraphSpectralChainFftFaceRow() {
+  return { kind: "choices", param: "hopMode", labels: ["1x", "2x", "4x", "8x", "16x"], cell: ["fftSize", "FFT Size", "horizontal"], h: 26 };
+}
+
+
+function nodeGraphSpectralPatch() {
+  return typeof nodeGraphMvp === "object" ? nodeGraphMvp?.patch : null;
+}
+function nodeGraphSpectralPatchNode(nodeId, patch) {
+  return Array.isArray(patch?.nodes) ? patch.nodes.find((n) => n?.id === nodeId) || null : null;
+}
+/** A spectral-chain module's FFT Size and Overlap as set ({ size, overlap }), or null for any other module. */
+function nodeGraphSpectralChainDims(nodeId, patch = nodeGraphSpectralPatch()) {
+  const node = nodeGraphSpectralPatchNode(nodeId, patch);
+  const definition = node ? nodeGraphModuleDefinitionForPortType(node.type) : null;
+  if (!Array.isArray(definition?.spectralInputs)) return null;
+  const value = (key) => {
+    const raw = node.params?.[key];
+    const param = Array.isArray(definition.parameters) ? definition.parameters.find((p) => p?.key === key) : null;
+    const v = Number(raw != null && raw !== "" ? raw : param?.defaultValue);
+    return Number.isFinite(v) && v > 0 ? v : 0;
+  };
+  const size = value("fftSize"), overlap = value("hopMode");
+  return size && overlap ? { size, overlap } : null;
+}
+/** "M" (Out / In), "L", "R" or "" for a jack name, after the module's aliases. */
+function nodeGraphSpectralJackSide(port) {
+  const p = String(port || "").trim();
+  return p === "Left" ? "L" : p === "Right" ? "R" : p === "Mono" || p === "Out" || p === "In" ? "M" : "";
+}
+/**
+ * Which of a spectral module's two frame channels its output jack carries, the same side its audio there is: 0 its left (or mono)
+ * core, 1 its right core, -1 when the jack mixes both sides (Out of a module running both; Prism / Cross-Synthesis Out), which frames
+ * cannot carry (that cable stays audio). Follows the stereo routing rule (stereo_route.h) from the module's wired jacks.
+ */
+function nodeGraphSpectralOutChannel(nodeId, port, patch = nodeGraphSpectralPatch()) {
+  const side = nodeGraphSpectralJackSide(port);
+  const node = nodeGraphSpectralPatchNode(nodeId, patch);
+  if (!side || !node) return -1;
+  if (node.type === "spectralPrism" || node.type === "spectralCrossSynthesis") return side === "L" ? 0 : side === "R" ? 1 : -1;
+  const connections = Array.isArray(patch?.connections) ? patch.connections : [];
+  let inL = false, inR = false;
+  const outs = new Set();
+  for (const c of connections) {
+    if (!c) continue;
+    if (c.destinationNode === nodeId) {
+      const p = String(c.destinationPort || "").trim();
+      if (p === "Left") inL = true;
+      else if (p === "Right") inR = true;
+    }
+    if (c.sourceNode === nodeId) {
+      const s = nodeGraphSpectralJackSide(c.sourcePort);
+      if (s) outs.add(s);
+    }
+  }
+  const stereo = inL && inR;
+  const wantMono = outs.has("M") || outs.size === 0;
+  const runL = stereo ? outs.has("L") || wantMono : outs.has("L");
+  const runR = stereo ? outs.has("R") || wantMono : outs.has("R");
+  const mono = !stereo && !runL && !runR ? 0 : runL && runR ? -1 : runL ? 0 : 1;
+  if (side === "L") return runL ? 0 : mono;
+  if (side === "R") return runR ? 1 : mono;
+  return mono;
+}
+/**
+ * The chain a spectral module continues: { source, cables } when it is fed frames (its main input is fed only by one spectral module
+ * with the same FFT Size and Overlap: one cable on In, or one each on Left and / or Right, not closing a feedback loop), else null
+ * (it starts a chain of its own, or is not a spectral-chain module).
+ */
+function nodeGraphSpectralChainFeed(nodeId, patch = nodeGraphSpectralPatch()) {
+  const dims = nodeGraphSpectralChainDims(nodeId, patch);
+  if (!dims) return null;
+  const node = nodeGraphSpectralPatchNode(nodeId, patch);
+  const definition = nodeGraphModuleDefinitionForPortType(node.type);
+  const aliases = definition?.inputAliases || {};
+  const slotOf = (port) => {
+    const raw = String(port || "").trim();
+    const p = aliases[raw] || raw;
+    if (!nodeGraphInputAcceptsSpectral(node.type, p)) return -1;
+    return p === "In" ? 0 : p === "Left" || p === "Synth L" ? 1 : 2;
+  };
+  const connections = Array.isArray(patch?.connections) ? patch.connections : [];
+  const cables = [null, null, null];
+  let source = null;
+  for (const c of connections) {
+    if (!c || c.destinationNode !== nodeId) continue;
+    const slot = slotOf(c.destinationPort);
+    if (slot < 0) continue;
+    const from = nodeGraphSpectralChainDims(c.sourceNode, patch);
+    const joins = c.sourceNode !== nodeId && from && from.size === dims.size && from.overlap === dims.overlap
+      && !cables[slot] && (source == null || source === c.sourceNode)
+      && nodeGraphSpectralOutChannel(c.sourceNode, c.sourcePort, patch) >= 0
+      && !nodeGraphPatchPathExists(nodeId, c.sourceNode, patch);
+    if (!joins) return null;
+    source = c.sourceNode;
+    cables[slot] = c;
+  }
+  if (source == null || (cables[0] && (cables[1] || cables[2]))) return null;
+  return { source, cables: cables.filter(Boolean) };
+}
+function nodeGraphSpectralCableKey(c) {
+  return [c?.sourceNode, c?.sourcePort, c?.destinationNode, c?.destinationPort].map((v) => String(v ?? "")).join("\u0000");
+}
+/** The delay (samples) a spectral module adds by starting a chain: its FFT Size; 0 for a chain member or any other module. */
+function nodeGraphSpectralChainDelay(nodeId, patch = nodeGraphSpectralPatch()) {
+  const dims = nodeGraphSpectralChainDims(nodeId, patch);
+  return dims && !nodeGraphSpectralChainFeed(nodeId, patch) ? dims.size : 0;
+}
+/** The running sample rate (the engine's latency report, else the audio context), for the delay readouts. */
+function nodeGraphSpectralSampleRate() {
+  const live = typeof nodeGraphMvp === "object" ? nodeGraphMvp?.live?.context?.sampleRate : 0;
+  return Number(globalThis.nodeGraphLatency?.sampleRate) || Number(live) || 48000;
+}
+/**
+ * Called when the cables are redrawn (any cable or FFT Size / Overlap edit): the keys of the cables that carry frames, and a repaint
+ * of every face whose delay readout changed (a module now starts a chain, joins one, or its delay or the sample rate moved).
+ */
+function nodeGraphSpectralChainRefresh(patch = nodeGraphSpectralPatch()) {
+  const frames = new Set();
+  const delays = new Map();
+  for (const node of Array.isArray(patch?.nodes) ? patch.nodes : []) {
+    const dims = node?.id != null ? nodeGraphSpectralChainDims(node.id, patch) : null;
+    if (!dims) continue;
+    const feed = nodeGraphSpectralChainFeed(node.id, patch);
+    if (feed) feed.cables.forEach((c) => frames.add(nodeGraphSpectralCableKey(c)));
+    else delays.set(node.id, dims.size + "@" + nodeGraphSpectralSampleRate());
+  }
+  const state = typeof nodeGraphMvp === "object" && nodeGraphMvp ? nodeGraphMvp : {};
+  const before = state.spectralChainDelays instanceof Map ? state.spectralChainDelays : new Map();
+  const changed = new Set();
+  for (const [id, v] of delays) if (before.get(id) !== v) changed.add(id);
+  for (const id of before.keys()) if (!delays.has(id)) changed.add(id);
+  state.spectralChainDelays = delays;
+  if (changed.size && typeof nodeGraphGlGraphNoteValueChrome === "function") {
+    changed.forEach((id) => nodeGraphGlGraphNoteValueChrome(id));
+    if (typeof nodeGraphGlGraphPresentSoon === "function") nodeGraphGlGraphPresentSoon();
+  }
+  return frames;
+}
+/** An FFT Size or Overlap edit can join a module to the chain feeding it or split it off: recolour the cables (and readouts). */
+function nodeGraphSpectralChainParamChanged(nodeId, key) {
+  if (!NODE_GRAPH_SPECTRAL_CHAIN_PARAMS.includes(key) || !nodeGraphSpectralChainDims(nodeId)) return;
+  if (typeof drawNodeGraphWires === "function") drawNodeGraphWires();
+}
+
+/** True when cables lead from `fromId` to `toId` (any kind of cable). */
+function nodeGraphPatchPathExists(fromId, toId, patch = (typeof nodeGraphMvp === "object" ? nodeGraphMvp?.patch : null)) {
+  const connections = Array.isArray(patch?.connections) ? patch.connections : [];
+  const seen = new Set([fromId]);
+  const stack = [fromId];
+  while (stack.length) {
+    const id = stack.pop();
+    if (id === toId) return true;
+    for (const c of connections) {
+      if (c && c.sourceNode === id && !seen.has(c.destinationNode)) {
+        seen.add(c.destinationNode);
+        stack.push(c.destinationNode);
+      }
+    }
+  }
+  return false;
+}
+
 function nodeGraphEndpointPortType(endpoint) {
   if (!endpoint || !endpoint.port) {
     return NODE_GRAPH_PORT_TYPES.audio;
@@ -209,5 +447,7 @@ function nodeGraphWireEndpointsPortTypeMismatch(a, b) {
   if (typeA == null || typeB == null) {
     return false;
   }
-  return !nodeGraphPortTypesCompatible(typeA, typeB);
+  return a.io === "output"
+    ? !nodeGraphPortTypesCompatible(typeA, typeB)
+    : !nodeGraphPortTypesCompatible(typeB, typeA);
 }
