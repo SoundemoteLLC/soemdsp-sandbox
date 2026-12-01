@@ -10,9 +10,11 @@ This is the shared list of bugs Argi has reported, kept here for every bot and h
 - **Symptoms:** The Music Player module no longer plays.
 - **Notes:** Repro patch is `patches/bugs/music player stopped working.json`. Check the Music Player script includes in `public/index.html` and `public/perform.html` (those pages were rebuilt from a 1:26 PM snapshot during `7f353428`), the audio decoding and streaming path, unipolar trigger changes in `7f353428`, shared playback code, and whether worktree wasm is leftover from a verification build.
 
-### Restored view drifts away after a page refresh
+### Restored view drifts away after a page refresh — FIXED
 
 - **Reported:** 2026-12-01
+- **Fixed:** 2026-12-01, `6c5b6220`. Root cause: after the saved pan/zoom was restored, the empty-viewport safety net (`nodeGraphRecoverViewportIfModulesOffscreen`, run from session restore and again by the boot retries) autoframed the patch whenever no module was on screen, replacing the restored view. A saved view with no module showing (looking at empty space, panned away from the patch) therefore jumped on every refresh. A view restored from the user's own session is now kept as-is (`nodeGraphMvp.workspaceViewRestored`). The shipped default session, `?autoframe=1`, `?resetview` and an absurd saved pan (beyond 1e7) still get the safety net.
+- **Verification:** `scripts/test_view_restore_stays.mjs` (headless Chrome: a view showing no module is exact after reload and after boot settles; a corrupt pan is still recovered). Before the fix, the same scenario reframed to a different pan and zoom during boot.
 - **Symptoms:** After refreshing the page, the saved view (pan and zoom of the node graph) is restored, but then moves away from where it was. It does not stay put.
 - **Notes:** Something runs after the restore and overrides it: a fit or center on load, the startup zoom and readiness logic (see the earlier startup zoom race fix), a resize or devicePixelRatio handler, a late layout or font load refit, or a save that happened before the restore. Check the boot and readiness commits `72c180fc` and `f5d9f05f` too.
 
