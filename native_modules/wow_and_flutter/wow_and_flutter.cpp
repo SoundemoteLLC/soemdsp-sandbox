@@ -76,7 +76,7 @@ static inline double flutter_fixed_steps(
     : 0.0;
   const double randomMix = 1.0 - whiteNoiseMix;
   const double step = noise > 0.0 ? stepSize : -stepSize;
-  s.flutterOut = clamp11(s.flutterOut + step);  // SAFETY: the flutter walk is a bipolar -1..1 signal (not a knob); Argi to confirm
+  s.flutterOut = reflect11(s.flutterOut + step);  // SAFETY: walk reflects within -1..1 (Argi rule)
   const double mixed = s.flutterOut * randomMix + noise * whiteNoiseMix;
   return one_pole_lowpass(s.flutterLp, mixed, safeFrequency, rate);
 }
