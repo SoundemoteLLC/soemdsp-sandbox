@@ -58,9 +58,9 @@ For each source (each kept peak, or the one f0):
 - Count C is how many harmonics are added, starting at k = 2. k = 1 is the source itself and is not added; the input already has it. N = ceil(C) added partials, at k = 2, 3, ..., N+1.
 - Frequency, matching the Notcher's first two spacing laws with q = k - 1 (so 1 + q = k):
   - **Harmonic:** `k * f`
-  - **Inharmonic (the Stretch option):** `f * k^(1 + e)`, where Stretch is e itself (Argi, 2026-12-02, t422u): 0 is exactly harmonic, no 0.05 floor. The knob range is -1 .. +2 (mid 0, mid-skew so the centre is harmonic), so `k^(1+e)` runs from packed onto the source through a gentle stretch to `k^3`. The earlier Notcher-matching law `e = +-(0.05 + 0.75 |Stretch|)` was too limited. Stretch is a Spacing choice plus this Stretch knob, used in Inharmonic and in Octave. The Notcher's Frequency spacing (and its Base / PerOctave octave placement) are notch-placement laws and are not used here.
+  - **Inharmonic (the Stretch option):** `f * k^(1 + e)`, where Stretch is e itself (Argi, 2026-12-02, t422u): 0 is exactly harmonic, no 0.05 floor. The knob range is -1 .. +2 (mid 0, mid-skew so the centre is harmonic), so `k^(1+e)` runs from compressed (at -1 every partial lands on the source and adds to it) through a gentle stretch to `k^3`. The earlier Notcher-matching law `e = +-(0.05 + 0.75 |Stretch|)` was too limited. Stretch is a Spacing choice plus this Stretch knob, used in Inharmonic and in Octave. The Notcher's Frequency spacing (and its Base / PerOctave octave placement) are notch-placement laws and are not used here.
   - **Octave (t427u, 2026-12-02):** partial n at `f * (2^(1+e))^n` for n = 1, 2, ... (2x, 4x, 8x, ... when Stretch is 0). Stretch applies to the octave ratio, so e = 0 is exact octaves and other values stretch or squeeze them. This is a deliberate departure from the Notcher, which ignores Stretch in Octave and uses Base / PerOctave instead. Odd/Even is ignored, because every octave partial is an even harmonic of the source. Tilt and Count apply per octave partial. Locked phase uses the integer multiplier `2^n`, plus a detune phase when Stretch is off zero, so it stays continuous.
-- Any partial with `f_k >= Nyquist` is dropped (Argi: yes). No fold-back. Partials at or below the source, or near 0 Hz, are also dropped (so a Stretch of -1, which would put every partial on the source, adds nothing).
+- Any partial with `f_k >= Nyquist` is dropped (Argi: yes). No fold-back. Partials at or below 0 Hz, or non-finite, are also dropped. Partials at or below the source are kept: at Stretch -1 they land on the source and add to it (t431u: do not special case -1).
 - **Count fade**, Pulse Train / Notcher style: the newest added harmonic (k = N+1) fades by `fadeOf(C, N) = C - (N - 1)`, which is 1 at integer C. C = 0 is silent; 0 < C < 1 fades in the first added harmonic (k = 2), the same as Pulse Train when C < 1. Cite `fadeOf` in `pulse_train.cpp` and the Notcher's `if (i == n - 1 && fracCount > 0) w *= fracCount`.
 - **Drive:** level of the added harmonics.
 - **Tilt:** a curved taper across harmonic index, mellow (higher k quieter) to bright (higher k louder or flatter). Not a linear ramp.
@@ -82,6 +82,7 @@ Knobs (Argi: the list is fine). Focus is the frequency range from the sketch, wr
 - Count (fractional, edge fade as in §5)
 - Focus Lo, Focus Hi (default 0 .. Nyquist)
 - Threshold
+- Stereo (width of the added partials: 0 = identical L/R, 1 = wide). Mid-preserving level pan, not a phase offset, so the L+R sum is independent of Stereo (a phase-only width can cancel in mono). Each partial has a fixed pan from a golden-angle function of its index k, scaled by Stereo, so a mono input is stereoized, slots stay put when Count changes, and Odd/Even still leaves both sides. Range is only in the parameter definition (t433u).
 - Mix (0 = delayed dry, 1 = added harmonics only, 0.5 = equal blend)
 - Spacing: Harmonic / Inharmonic / Octave (persisted by key; 0 and 1 keep their meaning)
 - Stretch (the exponent e, -1 .. +2, 0 = the pure law; used in Inharmonic and Octave)
@@ -93,7 +94,7 @@ Jacks:
 - Audio In / Left / Right and Mono, same shape as the Notcher, including spectral-chain behaviour on those jacks
 - F (ƒ) in Hz
 - Mix output (0 = dry delayed, 1 = harmonics only, 0.5 = equal linear blend of dry and harmonics). A spectral-chain publisher / member publishes that same blend.
-- Harmonics-only output (the added partials only, same latency, ignores Mix)
+- Harmonics (the added partials as (L+R)/2), plus Harmonics L and Harmonics R for the per-channel partials. Same latency, ignore Mix, silent when bypassed (t432u). Stereo applies to these jacks and to the Mix L/R outputs.
 
 No Pitch (♯/♭) jack. No load-time aliases (APP_POLICY §1).
 
@@ -119,7 +120,7 @@ A rough, unmeasured order of magnitude only: a 2048-point stereo FFT already dom
 
 Sandy builds this in her worktree, once this plan is the one to follow.
 
-Test only this module (a small native/script test like `scripts/test_spectral_notcher.mjs`): the peak cap, Nyquist drop, Count fade at integer and fractional values, F-patched skips the finder and uses `k * f0` (and the Inharmonic law when Stretch is on, including Stretch 0 = harmonic and the wide -1..+2 range), unpatched F uses per-peak, Locked vs Free both run, Mix 0 / 0.5 / 1 (dry, equal blend, harmonics only) with dry aligned at FFT Size latency, Harmonics jack ignores Mix, a chain member adds no extra delay and publishes the Mix blend, and values across the definition's full range stay finite. No full-patch or all-module sweeps. No Playwright. Argi does his own listening in the app.
+Test only this module (a small native/script test like `scripts/test_spectral_notcher.mjs`): the peak cap, Nyquist drop, Count fade at integer and fractional values, F-patched skips the finder and uses `k * f0` (and the Inharmonic law when Stretch is on, including Stretch 0 = harmonic and the wide -1..+2 range), unpatched F uses per-peak, Locked vs Free both run, Mix 0 / 0.5 / 1 (dry, equal blend, harmonics only) with dry aligned at FFT Size latency, Harmonics jack ignores Mix, Harmonics L/R match the per-channel partials and differ on stereo input, Stereo 0 keeps mono input identical on L/R while Stereo > 0 stereoizes it, a chain member adds no extra delay and publishes the Mix blend, and values across the definition's full range stay finite. No full-patch or all-module sweeps. No Playwright. Argi does his own listening in the app.
 
 Commit only touched files, staged by path (`git add -- <path>`, then `git commit -m "..." -- <path>`). Wait and retry if `index.lock` is busy. No stash, reset, force, branch switch or amend. **No push until Argi says push.** Do not edit `patches/bugs/`. No REAPER.
 

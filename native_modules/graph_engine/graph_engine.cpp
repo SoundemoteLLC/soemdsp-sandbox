@@ -1042,7 +1042,7 @@ extern "C" int soemdsp_spectral_harmonic_exciter_create();
 extern "C" void soemdsp_spectral_harmonic_exciter_destroy(int handle);
 extern "C" int soemdsp_spectral_harmonic_exciter_set_fft_size(int handle, int size);
 extern "C" int soemdsp_spectral_harmonic_exciter_set_overlap(int handle, int overlap);
-extern "C" void soemdsp_spectral_harmonic_exciter_set_harmonics(int handle, double drive, double tilt, double oddEven, double count);
+extern "C" void soemdsp_spectral_harmonic_exciter_set_harmonics(int handle, double drive, double tilt, double oddEven, double count, double stereo);
 extern "C" void soemdsp_spectral_harmonic_exciter_set_source(int handle, double spacing, double stretch, double phase, double focusLo, double focusHi, double thresholdDb);
 extern "C" double soemdsp_spectral_harmonic_exciter_sample(int handle, double left, double right, double mix, double rate, double fHz, int flags);
 extern "C" double soemdsp_spectral_harmonic_exciter_right(int handle);
@@ -5553,7 +5553,8 @@ static void init_node_defaults(Node& n, int typeId) {
   if (typeId == kTypeSpectralHarmonicExciter) {
     init_control(n.waveform, 2048, true);         // FFT Size (the choice ids)
     init_control(n.oversample, 4, true);          // Overlap (the choice ids)
-    init_control(n.mode, 0, true);                // Spacing: Harmonic / Inharmonic
+    init_control(n.mode, 0, true);                // Spacing: Harmonic / Inharmonic / Octave
+    init_control(n.pan, 0, false);                // Stereo width of the added partials
     init_control(n.shape, 0.2, false);            // Stretch
     init_control(n.timingMode, 0, true);          // Phase: Locked / Free
     init_control(n.diffusionAmount, 0.3, false);  // Drive
@@ -17439,13 +17440,13 @@ static void process_spectral_notcher(Circuit& g, Node& node, int frames) {
 }
 
 // Spectral Harmonic Exciter: stereo STFT, partials at k x each peak (or x the ƒ jack, Hz, which skips the peak search). Mono / Left /
-// Right are the Mix output (dry delayed + wet); Harmonics (kPortSaw slot) is the added partials alone, routed like Mono. A cable from
-// Harmonics is never a frame cable (spec_out_channel).
+// Right are the Mix output. Harmonics (kPortSaw) is (L+R)/2 of the added partials; Harmonics L / R (kPortRamp / kPortSquare) are the
+// per-channel partials. All three ignore Mix, go silent when bypassed, and are never frame cables (spec_out_channel).
 static void process_spectral_harmonic_exciter(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   using namespace soemdsp::routing;
   const StereoRoute route = stereo_route(probe_stereo_route_wiring(g, node));
-  if (node.bypassed) for (int f = 0; f < frames; ++f) node.buf[kPortSaw][f] = 0.0;  // bypassed: no added partials
+  if (node.bypassed) for (int f = 0; f < frames; ++f) node.buf[kPortSaw][f] = node.buf[kPortRamp][f] = node.buf[kPortSquare][f] = 0.0;
   const SpecEntry se = spec_entry(g, node);
   if (se.skip) return;
   const SpecChainIn& in = se.in; const int base = se.base; const bool member = se.member, bypassedHead = se.bypassedHead;
@@ -17461,7 +17462,7 @@ static void process_spectral_harmonic_exciter(Circuit& g, Node& node, int frames
     const double left = stereo_route_feed(route.runMono ? route.feedMono : route.feedL, m, l, r);
     const double right = stereo_route_feed(route.feedR, m, l, r);
     soemdsp_spectral_harmonic_exciter_set_harmonics(h, control_audio(g, node.diffusionAmount, f), control_audio(g, node.resonance, f),
-      control_audio(g, node.feedback, f), control_audio(g, node.center, f));
+      control_audio(g, node.feedback, f), control_audio(g, node.center, f), control_audio(g, node.pan, f));
     soemdsp_spectral_harmonic_exciter_set_source(h, control_audio(g, node.mode, f), control_audio(g, node.shape, f), control_audio(g, node.timingMode, f),
       control_audio(g, node.hpfFrequency, f), control_audio(g, node.lpfFrequency, f), control_audio(g, node.width, f));
     const int flags = liveF ? 1 : 0;
@@ -17474,7 +17475,9 @@ static void process_spectral_harmonic_exciter(Circuit& g, Node& node, int frames
     node.buf[kPortMono][f] = stereo_route_out(route.outMono, y, y, yr);
     node.buf[kPortLeft][f] = stereo_route_out(route.outLeft, y, y, yr);
     node.buf[kPortRight][f] = stereo_route_out(route.outRight, y, y, yr);
-    node.buf[kPortSaw][f] = node.bypassed ? 0.0 : stereo_route_out(route.outMono, hl, hl, hr);
+    node.buf[kPortSaw][f] = node.bypassed ? 0.0 : 0.5 * (hl + hr);
+    node.buf[kPortRamp][f] = node.bypassed ? 0.0 : hl;
+    node.buf[kPortSquare][f] = node.bypassed ? 0.0 : hr;
   }
 }
 

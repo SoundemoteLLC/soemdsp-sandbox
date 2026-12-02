@@ -17,13 +17,14 @@
 //     The loudest kMaxPeaks = 48 are kept.
 //   F patched (flags bit0): one source at F Hz, no search; Threshold ignored; nothing when F <= 0 or outside Focus.
 // Partials: Count C, N = ceil(C) partials. Harmonic / Inharmonic at k = 2 .. N+1 (k = 1 is the source itself): Harmonic k f,
-// Inharmonic f k^(1+e). Octave at n = 1 .. N: f (2^(1+e))^n (2x, 4x, 8x, ... when e = 0). Stretch is e itself (0 = the pure law,
-// -1 packs onto the source, +2 is a wide stretch). Odd/Even is ignored in Octave (every octave partial is even). Dropped at or
-// above Nyquist, at or below the source, or near 0 Hz (no fold-back). The newest one
+// Inharmonic f k^(1+e). Octave at n = 1 .. N: f (2^(1+e))^n (2x, 4x, 8x, ... when e = 0). Stretch is e itself (0 = the pure law;
+// at -1 every partial lands on the source and adds to it; +2 is a wide stretch). Odd/Even is ignored in Octave (every octave partial
+// is even). Dropped only at or above Nyquist, at or below 0 Hz, or if non-finite (no fold-back). The newest one
 // fades by C - (N - 1) (Pulse Train's fadeOf; 0 < C < 1 fades in the first added partial; C = 0 adds nothing).
 // Level = Drive x Tilt taper (k / 2)^-p, p = 1.25 - 1.75 Tilt (curved: Tilt -1 = 1/k^3 mellow, +1 = gently rising; in Octave, k is
 // the partial index 2, 3, ... so Tilt and Count still apply per slot) x Odd/Even (-1 fades even k, +1 fades odd k, 0 both full;
-// skipped in Octave) x the source's own amplitude, per channel.
+// skipped in Octave) x the source's own amplitude, per channel, x a mid-preserving Stereo pan (0 = identical L/R; each partial has a
+// fixed pan by k, scaled by Stereo, so a mono input can be stereoized without the L+R sum changing).
 // Each partial is written as the analytic Hann-windowed sinusoid on the 4 bins of its main lobe (|bin - k f N / sr| < 2), so an
 // interpolated frequency is not snapped to the grid; partials landing on the same bins add (complex).
 // Phase: Locked = the source's phase (at the window centre) times the integer multiplier (k, or 2^n in Octave), plus a detune
@@ -64,7 +65,7 @@ inline double hann_kernel(double x) { return hann_kernel(x, dsp_sin_turns(0.5 * 
 struct Settings {
   int mode = 0;            // 0 Harmonic, 1 Inharmonic, 2 Octave
   int phaseFree = 0;       // 0 Locked, 1 Free
-  double stretch = 0.2, drive = 0.3, tilt = 0, oddEven = 0, count = 4;
+  double stretch = 0.2, drive = 0.3, tilt = 0, oddEven = 0, count = 4, stereo = 0;
   double focusLo = 0, focusHi = 20000, thresholdDb = -60;
   double fHz = 0; bool fPatched = false;
 };
@@ -159,12 +160,12 @@ struct Core {
     const double p = 1.25 - 1.75 * tilt;
     const double gEven = oe < 0 ? 1 + oe : 1, gOdd = oe > 0 ? 1 - oe : 1;
     const double drive = __builtin_isfinite(s.drive) ? s.drive : 0;
+    const double stereo = __builtin_isfinite(s.stereo) ? s.stereo : 0;
     const bool inharm = s.mode == 1, octave = s.mode == 2, free = s.phaseFree != 0;
     const bool record = pass == 1 && c == 0;
     if (record) partialCount = 0;
     for (int q = 0; q < srcCount; ++q) {
       const double f = srcHz[q];
-      if ((inharm || octave) && !(1 + e > 0)) continue;  // stretched law would sit at or below the source
       double pr = srcRe[c][q], pi = srcIm[c][q];  // window-centre phasor; Harmonic/Inharmonic raise to k, Octave squares to 2^n
       const double ur = pr, ui = pi;
       for (int j = 0; j < n; ++j) {
@@ -174,11 +175,10 @@ struct Core {
         const double mul = octave ? dsp_exp2((double)nOct) : k;  // integer multiplier: k, or 2^n in Octave
         const double ratio = octave ? dsp_exp2((1 + e) * nOct) : inharm ? dsp_exp((1 + e) * dsp_ln((double)k)) : k;
         const double fk = f * ratio;
-        if (!__builtin_isfinite(fk) || !(fk > f) || fk < 1e-6) continue;
-        if (fk >= nyq) break;
+        if (!__builtin_isfinite(fk) || !(fk > 0) || fk >= nyq) continue;
         const double kt = fk * perBin;
         const int b0 = (int)dsp_floor(kt) - 1;
-        if (b0 < 1 || b0 + 3 > bins - 2) { if (b0 + 3 > bins - 2) break; continue; }
+        if (b0 < 1 || b0 + 3 > bins - 2) continue;
         double g = drive * dsp_exp(-p * dsp_ln(0.5 * k));
         if (!octave) g *= (k & 1) ? gOdd : gEven;  // Odd/Even is skipped in Octave: every octave partial is even
         if (j == n - 1) g *= fade;
@@ -204,8 +204,11 @@ struct Core {
           partialDb[partialCount] = pw > 1e-30 ? 4.342944819032518 * dsp_ln(pw) : -300;
           ++partialCount;
         }
-        const double amp = srcAmp[c][q] * g;
-        if (!(amp > 0)) continue;
+        // Mid-preserving pan: L+R is independent of Stereo (phase-only width would cancel in mono). panPos is a fixed golden-angle
+        // function of k, so slots stay put when Count changes and Odd/Even still leaves both sides.
+        double panPos, panC; dsp_sin_cos_turns((double)k * 0.381966011250105, &panPos, &panC);
+        const double amp = srcAmp[c][q] * g * (1 + (c == 0 ? -stereo : stereo) * panPos);
+        if (!__builtin_isfinite(amp) || amp == 0.0) continue;
         double x = b0 - kt;
         double sn = dsp_sin_turns(0.5 * x);
         for (int b = b0; b < b0 + 4; ++b, x += 1, sn = -sn) {
@@ -375,7 +378,7 @@ struct State {
 State* pool[kCapacity]{};
 State* get(int h) { return h > 0 && h <= kCapacity ? pool[h - 1] : nullptr; }
 
-const char metadata[] = R"json({"module":"spectral_harmonic_exciter","targetType":"spectralHarmonicExciter","label":"Spectral Harmonic Exciter","kind":"effect","inputs":["In","Left","Right","f"],"outputs":["Mono","Left","Right","Harmonics"]})json";
+const char metadata[] = R"json({"module":"spectral_harmonic_exciter","targetType":"spectralHarmonicExciter","label":"Spectral Harmonic Exciter","kind":"effect","inputs":["In","Left","Right","f"],"outputs":["Mono","Left","Right","Harmonics","Harmonics L","Harmonics R"]})json";
 }  // namespace
 
 extern "C" int soemdsp_spectral_harmonic_exciter_create() {
@@ -406,10 +409,11 @@ extern "C" double soemdsp_spectral_harmonic_exciter_chain_sample(int h, const so
   return p->chainSample(*inA, chA & 1, inB, chB & 1, f, mix, rate, bypass != 0, fHz, flags);
 }
 // Drive, Tilt, Odd/Even, Count (fractional: the newest fades). Ranges live in the parameter definition, not here.
-extern "C" void soemdsp_spectral_harmonic_exciter_set_harmonics(int h, double drive, double tilt, double oddEven, double count) {
+extern "C" void soemdsp_spectral_harmonic_exciter_set_harmonics(int h, double drive, double tilt, double oddEven, double count, double stereo) {
   auto* p = get(h); if (!p) return;
   p->s.drive = __builtin_isfinite(drive) ? drive : 0; p->s.tilt = __builtin_isfinite(tilt) ? tilt : 0;
   p->s.oddEven = __builtin_isfinite(oddEven) ? oddEven : 0; p->s.count = __builtin_isfinite(count) ? count : 0;
+  p->s.stereo = __builtin_isfinite(stereo) ? stereo : 0;
 }
 // Spacing 0 Harmonic / 1 Inharmonic / 2 Octave (existing 0 and 1 keep their meaning). Stretch is the exponent e (0 = the pure law),
 // Phase 0 Locked / 1 Free, Focus Lo / Hi (Hz), Threshold (dB, peak mode only). Ranges live in the parameter definition, not here.
