@@ -782,6 +782,7 @@ The only limits a user should ever meet are the node count (128) and total memor
 5. **The only allowed guards are for numbers that would break the math:** a non-finite value (use a safe value), a sign or size that makes the maths blow up (a negative time constant gives a one-pole coefficient above 1; Nyquist; the speed limit; array bounds). Each guard carries a comment that says what it prevents, and it is never a musical range. State-internal bounds (a noise state, a feedback ceiling) are not parameter limits and are described as such.
 6. **Units are checked in four places:** the definition, the C++ metadata JSON, the face readout and the docs must agree. A new parameter's unit is chosen before its range.
 7. **Believe the plan.** If a plan or handoff says "limits come only from the parameter definitions", that applies to every line you write, including the setter you added for convenience.
+8. **Every engine clamp is marked and checked.** A clamp-like construct in native engine C++ (`native_modules/**`, `library/include/soemdsp/**`) is allowed only as a safety guard (§25.5), and it must carry `// SAFETY: <reason>` on the same line or the line directly above. Unmarked clamps are a policy violation. Before committing engine code, run `node scripts/check_param_clamps.mjs --changed`. (Full tree: `node scripts/check_param_clamps.mjs`.)
 
 (Failure that created this section: Spectral Blur Swarm shipped Swarm and Drift as `%` amounts and hard-coded Rate 0.1-40 and 0..1 clamps in the native setter, against the plan that said limits come from the definitions.)
 
@@ -802,6 +803,7 @@ The only limits a user should ever meet are the node count (128) and total memor
 - **2026-11-10 — MIDI Lag renamed MIDI CC:** Catalog name **MIDI CC**, JS type `midiCc`, Controllers category. Native type id stays 242. Saved `midiLag` nodes and `midiLagRaw` / `midiLagSmooth` / `midiLagState` keys migrate on load.
 
 
+- **2026-12-02 — Engine clamps must be marked (§25):** Hidden parameter range clamps in DSP are still a violation. Allowed safety guards (Nyquist, non-finite, buffer bounds, divide-by-zero) need `// SAFETY: <reason>` on the same line or the line above. Check with `node scripts/check_param_clamps.mjs --changed` before committing engine code. (Spectral Harmonic Exciter shipped hard-coded `clampd` limits on Drive, Tilt, Count, Mix and the rest in the native setter.)
 - **2026-11-25 — Parameters are real units, the definition owns the range (§25):** Spectral Blur Swarm was first shipped with `%` amounts and hard-coded clamps. Swarm is now degrees, Level dB, Rate Hz, Drift Hz; the DSP no longer clamps Rate, Swarm, Level, Drift, Seed, Diffusion, Stereo Spread or Mix; Diffusion and Stereo Spread are labelled `×` (a ratio), Mix stays `%` (a true fraction).
 - **2026-11-25 — Cursors and note names:** hover is the little +, press is the little dot, never the hand (§24). MIDI 0 = C-2, MIDI 60 = C3 from one shared helper (Pitch convention).
 
