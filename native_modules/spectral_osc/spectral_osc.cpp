@@ -157,7 +157,7 @@ static void init_tables() {
 
 static double clampd(double x, double lo, double hi) {
   if (!(x == x)) return lo;
-  return x < lo ? lo : (x > hi ? hi : x);
+  return x < lo ? lo : (x > hi ? hi : x);  // SAFETY: helper for the domain guards below; NaN maps to lo
 }
 
 // In-place iterative radix-2 FFT (forward, e^{-i}) on gRe/gIm, length len (<= kFft).
@@ -214,7 +214,7 @@ static void shape_coef(int shape, double A, double B, int n, double* a, double* 
   if (n < 1) return;
   switch (shape) {
     case 0: {  // Center Edge
-      const double p = clampd(A, 0.001, 0.999);
+      const double p = clampd(A, 0.001, 0.999);  // SAFETY: div-by-zero (Center Edge position at 0 or 1)
       const Knot k[2] = {
         { 0.0, 0.0, 1.0 / p - 1.0 / (1.0 - p) },
         { p, -2.0, 1.0 / (1.0 - p) - 1.0 / p },
@@ -223,14 +223,14 @@ static void shape_coef(int shape, double A, double B, int n, double* a, double* 
       break;
     }
     case 1: {  // Pulse: +1 on [0,w), -1 on [w,1), DC removed
-      const double w = clampd(A, 0.001, 0.999);
+      const double w = clampd(A, 0.001, 0.999);  // SAFETY: div-by-zero (Pulse width at 0 or 1)
       const double peak = (2.0 - 2.0 * w) > 2.0 * w ? (2.0 - 2.0 * w) : 2.0 * w;
       const Knot k[2] = { { 0.0, 2.0, 0.0 }, { w, -2.0, 0.0 } };
       knots_coef(k, 2, n, 1.0 / peak, a, b);
       break;
     }
     case 2: {  // Trisaw: 0 -> 1 at p/2 -> -1 at 1-p/2 -> 0
-      const double p = clampd(A, 0.001, 0.999);
+      const double p = clampd(A, 0.001, 0.999);  // SAFETY: div-by-zero (Trisaw position at 0 or 1)
       const double up = 2.0 / p;
       const double down = -2.0 / (1.0 - p);
       const Knot k[2] = { { 0.5 * p, 0.0, down - up }, { 1.0 - 0.5 * p, 0.0, up - down } };
@@ -238,15 +238,15 @@ static void shape_coef(int shape, double A, double B, int n, double* a, double* 
       break;
     }
     case 3: {  // Formant: Gaussian in log2(n) around 2^(7A), width 0.1..3 octaves, cosine phase
-      const double centerOct = 7.0 * clampd(A, 0.0, 1.0);
-      const double width = 0.1 + 2.9 * clampd(B, 0.0, 1.0);
+      const double centerOct = 7.0 * A;
+      const double width = 0.1 + 2.9 * B;
       const double x = (dsp_ln((double)n) * 1.4426950408889634 - centerOct) / width;
       *a = dsp_exp(-0.5 * x * x);
       break;
     }
     case 4: {  // Comb: saw (Center Edge 0.5 series) times a raised-cosine comb
-      const double spacing = dsp_exp2(1.0 + 4.0 * clampd(A, 0.0, 1.0));
-      const double depth = clampd(B, 0.0, 1.0);
+      const double spacing = dsp_exp2(1.0 + 4.0 * A);
+      const double depth = B;
       double s = 0.0, co = 1.0;
       dsp_sin_cos_turns(wrap01((double)n / spacing), &s, &co);
       const double comb = 1.0 - depth * 0.5 * (1.0 + co);
@@ -264,9 +264,9 @@ static const double kWarpKnots[13] = {
 };
 
 static double asym_skew_k(double B) {
-  const double pos = clampd(B, 0.0, 1.0) * 12.0;
+  const double pos = clampd(B, 0.0, 1.0) * 12.0;  // SAFETY: warp-knot table index (pos 0..12 indexes kWarpKnots)
   int i = (int)dsp_floor(pos);
-  if (i > 11) i = 11;
+  if (i > 11) i = 11;  // SAFETY: warp-knot table index
   const double f = pos - (double)i;
   return kWarpKnots[i] + (kWarpKnots[i + 1] - kWarpKnots[i]) * f;
 }
@@ -317,7 +317,7 @@ static void build_spectrum(int shape, double A, double B, double* sa, double* sb
     return;
   }
   if (shape == 5) {
-    const double sharp = clampd(A, 0.0, 1.0);
+    const double sharp = A;
     const double k = asym_skew_k(B);
     for (int j = 0; j < kFft; j += 1) {
       gRe[j] = asym_value(sharp, k, (double)j / (double)kFft);
@@ -329,7 +329,7 @@ static void build_spectrum(int shape, double A, double B, double* sa, double* sb
     for (int n = 1; n <= kMaxK; n += 1) { sa[n] = sc * gRe[n]; sb[n] = -sc * gIm[n]; }
     return;
   }
-  const double st = clampd(A, 0.0, 1.0);
+  const double st = A;
   if (shape == 6) {  // Glass
     const double s = 1.2 + 0.8 * st;
     for (int k = 1; k <= 12; k += 1) {
@@ -351,13 +351,13 @@ static void build_spectrum(int shape, double A, double B, double* sa, double* sb
 static bool shape_has_sine(int shape) { return (shape >= 0 && shape <= 2) || shape == 6 || shape == 7; }
 
 static double sine_r(double s) {
-  const double v = clampd(s, 0.0, 1.0);
+  const double v = s;
   return 1.0 - v * v * v;
 }
 
 // Band-limit taper for harmonic n of a table with top harmonic K.
 static double taper(int n, int K, double gibbs) {
-  const double G = clampd(gibbs, 0.0, 1.0);
+  const double G = gibbs;
   if (G >= 0.999999) return 1.0;
   const double x = (double)n / (double)(K + 1);
   const double p = 2.0 / (1.0 - G);
@@ -409,8 +409,8 @@ static double bank_gain(double mn, double mx) {
 
 static int shape_index(double s) {
   int v = (int)dsp_floor(s + 0.5);
-  if (v < 0) v = 0;
-  if (v > kShapeCount - 1) v = kShapeCount - 1;
+  if (v < 0) v = 0;  // SAFETY: shape index
+  if (v > kShapeCount - 1) v = kShapeCount - 1;  // SAFETY: shape index
   return v;
 }
 
@@ -459,8 +459,8 @@ static void table_pick(State& st, double hmax, int* lo, int* hi, double* w) {
   st.lastTable = j;
   const double lnNext = (j + 1 < kTableCount) ? gTab[j + 1].lnK : gLnTop;
   double x = (dsp_ln(hmax) - gTab[j].lnK) / (lnNext - gTab[j].lnK);
-  if (x > 1.0) x = 1.0;
-  if (x < 0.0) x = 0.0;
+  if (x > 1.0) x = 1.0;  // SAFETY: table crossfade fraction 0..1 (index math)
+  if (x < 0.0) x = 0.0;  // SAFETY: table crossfade fraction 0..1 (index math)
   if (j == kTableCount - 1 && dsp_ln(hmax) >= gLnTop) { *lo = j; *hi = j; *w = 1.0; return; }
   *lo = j - 1;
   *hi = j;
@@ -533,9 +533,9 @@ extern "C" void soemdsp_spectral_osc_set_target(int handle, double shape, double
   State* st = slot(handle);
   if (!st) return;
   st->tShape = (double)shape_index(shape);
-  st->tA = clampd(A, 0.0, 1.0);
-  st->tB = clampd(B, 0.0, 1.0);
-  st->tG = clampd(gibbs, 0.0, 1.0);
+  st->tA = A == A ? A : 0.0;  // NaN guard; the Shape A definition owns the range
+  st->tB = B == B ? B : 0.0;  // NaN guard; the Shape B definition owns the range
+  st->tG = gibbs == gibbs ? gibbs : 0.0;  // NaN guard; the Gibbs definition owns the range
   st->tKeep = keepDc >= 0.5 ? 1 : 0;  // NaN / missing -> Free run
   if (!st->built) {
     build_full(*st, st->live, (int)st->tShape, st->tA, st->tB, st->tG, st->tKeep);
@@ -580,7 +580,7 @@ extern "C" int soemdsp_spectral_osc_work(int handle, double sampleRate) {
       st.building = 0;
       const double sr = sampleRate > 1.0 ? sampleRate : 44100.0;
       st.fadeLen = (int)(kFadeSeconds * sr);
-      if (st.fadeLen < 1) st.fadeLen = 1;
+      if (st.fadeLen < 1) st.fadeLen = 1;  // SAFETY: crossfade length is at least 1 sample
       st.fadeLeft = st.fadeLen;
     }
   }
