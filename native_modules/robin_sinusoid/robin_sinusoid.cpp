@@ -229,7 +229,7 @@ extern "C" void soemdsp_robin_sinusoid_process_block(
   if (!state) {
     return;
   }
-  const int safeFrameCount = frameCount < 1 ? 1 : (frameCount > kMaxBlockFrames ? kMaxBlockFrames : frameCount);
+  const int safeFrameCount = frameCount < 1 ? 1 : (frameCount > kMaxBlockFrames ? kMaxBlockFrames : frameCount);  // SAFETY: buffer bounds: frameCount indexes the block buffers
   for (int frame = 0; frame < safeFrameCount; frame += 1) {
     state->blockOut[frame] = robinSample(
       *state,
