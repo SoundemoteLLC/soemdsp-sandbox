@@ -1354,7 +1354,25 @@ class SandboxServer(BaseHTTPRequestHandler):
             }
         )
 
+    def update_user_preset_info_name(self, path: Path, name: str) -> None:
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, TypeError):
+            return
+        if not isinstance(payload, dict):
+            return
+        info = payload.get("info")
+        if not isinstance(info, dict):
+            payload["info"] = {"name": name}
+        else:
+            info["name"] = name
+        try:
+            path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        except OSError:
+            return
+
     def rename_user_preset(self) -> None:
+
         parsed = urlparse(self.path)
         params = parse_qs(parsed.query)
         raw_name = str(params.get("filename", [""])[0] or "").strip()
@@ -1405,6 +1423,7 @@ class SandboxServer(BaseHTTPRequestHandler):
         except OSError as exc:
             self.send_json({"ok": False, "error": f"preset rename failed: {exc}"}, status=500)
             return
+        self.update_user_preset_info_name(dest_path, new_stem)
         self.send_json(
             {
                 "ok": True,
@@ -1476,7 +1495,7 @@ class SandboxServer(BaseHTTPRequestHandler):
                 status=400,
             )
             return False
-        if patch_format.get("version") != 1:
+        if patch_format.get("version") not in (1, 2):
             self.send_json(
                 {"ok": False, "error": f"{label} format version mismatch"},
                 status=400,

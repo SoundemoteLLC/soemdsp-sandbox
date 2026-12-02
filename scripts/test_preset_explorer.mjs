@@ -1,4 +1,4 @@
-// B2 Preset Explorer: list/search/confirm helpers, save-named endpoint, and a headless page check.
+// Preset Explorer first iteration (B2+B3): helpers, store endpoints, and a headless page check.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -11,9 +11,21 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FORBIDDEN = new Set([8765, 8766, 8080, 8090, 8081, 8082, 8084]);
+const PREFERRED_PORTS = [9333, 9321, 9334, 9340];
 const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
 
-const context = { console, URLSearchParams, location: { hostname: "127.0.0.1", protocol: "http:" } };
+const memoryStore = new Map();
+const context = {
+  console,
+  URLSearchParams,
+  location: { hostname: "127.0.0.1", protocol: "http:" },
+  localStorage: {
+    getItem: (key) => (memoryStore.has(key) ? memoryStore.get(key) : null),
+    setItem: (key, value) => memoryStore.set(String(key), String(value)),
+    removeItem: (key) => memoryStore.delete(String(key)),
+  },
+  nodeGraphMvp: { currentSavedPatchFilename: "", loadedPatchSlug: "", patch: { info: {} } },
+};
 vm.createContext(context);
 vm.runInContext(read("public/node-graph-preset-store.js"), context, { filename: "node-graph-preset-store.js" });
 vm.runInContext(read("public/node-graph-presets-page.js"), context, { filename: "node-graph-presets-page.js" });
@@ -42,6 +54,8 @@ assert.equal(Array.from(searchFoley[0].children).length, 1);
 const searchKick = Array.from(context.nodeGraphPresetExplorerFilterItems(items, "kick", "both"));
 assert.equal(searchKick[0].name, "acoustic");
 assert.deepEqual(Array.from(searchKick[0].children).map((row) => row.name), ["Kick"]);
+const searchAuthor = Array.from(context.nodeGraphPresetExplorerFilterItems(items, "studio", "both"));
+assert.equal(searchAuthor[0].name, "foley");
 
 assert.equal(context.nodeGraphPresetExplorerIsLoadOnly({ hostname: "soundemote.io", protocol: "https:", apiOk: true }), true);
 assert.equal(context.nodeGraphPresetExplorerIsLoadOnly({ hostname: "example.com", protocol: "https:", apiOk: false }), true);
@@ -74,8 +88,36 @@ const overwrite = context.nodeGraphPresetExplorerButtonState({
   hasParent: true,
 });
 assert.equal(overwrite.labels.savePreset, "Confirm Overwrite");
-console.log("ok  explorer helpers");
 
+assert.equal(context.nodeGraphPresetExplorerThumbPath(null), "M2 12 H94");
+const peaked = context.nodeGraphPresetExplorerThumbPath([[-0.5, 0.5], [-1, 1], [0, 0.25], [-0.2, 0.8]]);
+assert.ok(peaked.startsWith("M"), peaked);
+assert.ok(peaked.endsWith("Z"));
+assert.notEqual(peaked, "M2 12 H94");
+
+const encoded = context.nodeGraphPresetExplorerFactoryUrls({
+  type: "variation",
+  folder: "foley",
+  base: "callnow",
+  name: "Dark Tone",
+});
+assert.ok(encoded[0].includes("/foley/callnow__variations/callnow__Dark%20Tone.json"));
+
+const explorerState = () => vm.runInContext("nodeGraphPresetExplorerState", context);
+explorerState().liveId = "user:Zebra.json";
+context.nodeGraphMvp.currentSavedPatchFilename = "Zebra.json";
+const zebra = items.find((row) => row.name === "Zebra");
+const init = items.find((row) => row.name === "Init");
+assert.equal(context.nodeGraphPresetExplorerNeedsLoad(zebra), false);
+assert.equal(context.nodeGraphPresetExplorerNeedsLoad(init), true);
+assert.equal(context.nodeGraphPresetExplorerItemMatchesLive(zebra), true);
+
+context.nodeGraphPresetExplorerPersistSource("factory");
+assert.equal(memoryStore.get("soemdsp-sandbox.presetExplorer.source"), "factory");
+assert.equal(context.nodeGraphPresetExplorerStoredSource(), "factory");
+context.nodeGraphPresetExplorerPersistSource("both");
+
+console.log("ok  explorer helpers");
 const canBind = (port) => {
   const sock = net.createServer();
   return new Promise((resolve) => {
@@ -84,7 +126,9 @@ const canBind = (port) => {
   });
 };
 const pickPort = async () => {
-  if (!FORBIDDEN.has(9321) && await canBind(9321)) return 9321;
+  for (const port of PREFERRED_PORTS) {
+    if (!FORBIDDEN.has(port) && await canBind(port)) return port;
+  }
   const port = await new Promise((res, rej) => {
     const s = net.createServer();
     s.unref();
@@ -95,13 +139,24 @@ const pickPort = async () => {
   return port;
 };
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "preset-explorer-b2-"));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "preset-explorer-b3-"));
 const saved = path.join(tmp, "saved-patches");
 fs.mkdirSync(saved, { recursive: true });
 const port = await pickPort();
 const env = { ...process.env, SOEMDSP_SAVED_PATCHES: saved };
 const server = spawn(process.platform === "win32" ? "python" : "python3", [path.join(root, "server.py"), "--host", "127.0.0.1", "--port", String(port)], { cwd: root, env, stdio: "ignore" });
 const baseUrl = `http://127.0.0.1:${port}`;
+const json = async (url, options) => {
+  const response = await fetch(url, options);
+  const data = await response.json().catch(() => ({}));
+  return { status: response.status, data };
+};
+const miniPatch = (name) => ({
+  format: { kind: "soemdsp-sandbox-node-patch", version: 1 },
+  nodes: [],
+  info: { name },
+});
+
 try {
   let up = false;
   for (let i = 0; i < 80; i += 1) {
@@ -111,27 +166,72 @@ try {
   }
   if (!up) throw new Error("server did not start");
 
-  const patch = { format: { kind: "soemdsp-sandbox-node-patch", version: 1 }, nodes: [], info: { name: "Demo" } };
-  let response = await fetch(`${baseUrl}/api/patches/save-named?name=Demo`, {
+  let response = await json(`${baseUrl}/api/patches/save-named?name=Walkthrough`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(patch),
+    body: JSON.stringify(miniPatch("Walkthrough")),
   });
-  let data = await response.json();
   assert.equal(response.status, 200);
-  assert.equal(data.ok, true);
-  assert.equal(data.filename, "Demo.json");
-  assert.ok(fs.existsSync(path.join(saved, "Demo.json")));
-  response = await fetch(`${baseUrl}/api/patches/save-named?name=Demo`, {
+  assert.equal(response.data.ok, true);
+  assert.equal(response.data.filename, "Walkthrough.json");
+  assert.ok(fs.existsSync(path.join(saved, "Walkthrough.json")));
+
+  response = await json(`${baseUrl}/api/patches/save-named?name=Walkthrough`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(patch),
+    body: JSON.stringify(miniPatch("Walkthrough")),
   });
-  data = await response.json();
   assert.equal(response.status, 409);
-  assert.equal(data.ok, false);
-  console.log(`ok  save-named on port ${port}`);
+  assert.equal(response.data.ok, false);
 
+  response = await json(`${baseUrl}/api/variations/save?base=Walkthrough`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(miniPatch("Walkthrough")),
+  });
+  assert.equal(response.status, 200, JSON.stringify(response.data));
+  assert.equal(response.data.ok, true);
+  assert.equal(response.data.name, "1");
+  assert.ok(fs.existsSync(path.join(saved, "Walkthrough__variations", "Walkthrough__1.json")));
+
+  response = await json(`${baseUrl}/api/variations/save?base=Walkthrough`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(miniPatch("Walkthrough")),
+  });
+  assert.equal(response.data.name, "2");
+
+  response = await json(`${baseUrl}/api/variations/rename?base=Walkthrough&name=2&newName=Bright`, {
+    method: "POST",
+  });
+  assert.equal(response.data.ok, true, JSON.stringify(response.data));
+  assert.ok(fs.existsSync(path.join(saved, "Walkthrough__variations", "Walkthrough__Bright.json")));
+
+  response = await json(`${baseUrl}/api/variations?base=Walkthrough`);
+  assert.equal(response.data.ok, true);
+  const names = (response.data.variations || []).map((row) => row.name).sort();
+  assert.deepEqual(names, ["1", "Bright"]);
+
+  response = await json(`${baseUrl}/api/variations/remove?base=Walkthrough&name=Bright`, {
+    method: "POST",
+  });
+  assert.equal(response.data.ok, true);
+
+  response = await json(`${baseUrl}/api/patches/rename?filename=${encodeURIComponent("Walkthrough.json")}&name=${encodeURIComponent("Walkthrough Renamed")}`, {
+    method: "POST",
+  });
+  assert.equal(response.data.ok, true, JSON.stringify(response.data));
+  assert.ok(fs.existsSync(path.join(saved, "Walkthrough Renamed.json")));
+  assert.ok(fs.existsSync(path.join(saved, "Walkthrough Renamed__variations", "Walkthrough Renamed__1.json")));
+
+  response = await json(`${baseUrl}/api/patches/remove?filename=${encodeURIComponent("Walkthrough Renamed.json")}`, {
+    method: "POST",
+  });
+  assert.equal(response.data.ok, true);
+  assert.ok(!fs.existsSync(path.join(saved, "Walkthrough Renamed.json")));
+  assert.ok(!fs.existsSync(path.join(saved, "Walkthrough Renamed__variations")));
+
+  console.log(`ok  store endpoints on port ${port}`);
   const loadPlaywright = () => {
     const candidates = [
       path.join(root, "package.json"),
@@ -152,9 +252,14 @@ try {
     page.on("pageerror", (e) => errors.push(String(e)));
     await page.goto(`${baseUrl}/?mode=circuitbuilder&v=${Date.now()}`, { waitUntil: "domcontentloaded", timeout: 120000 });
     await page.waitForFunction(() => document.body.dataset.nodeBootFinished === "interface-ready", null, { timeout: 180000 });
+
     const result = await page.evaluate(async () => {
       openNodeGraphUnifiedWindowPage("presets");
-      await new Promise((r) => setTimeout(r, 80));
+      const started = Date.now();
+      while (nodeGraphPresetExplorerState.loading && Date.now() - started < 15000) {
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      await new Promise((r) => setTimeout(r, 50));
       const panel = document.getElementById("nodePresetsPage");
       const nav = document.querySelector('[data-unified-page="presets"]');
       const titles = document.querySelectorAll("#nodePresetsPageBody [title]").length;
@@ -170,10 +275,12 @@ try {
         titles,
         pointers,
         loadOnly: nodeGraphPresetExplorerState.loadOnly,
+        playButtons: document.querySelectorAll(".node-preset-explorer-play").length,
+        rowCount: document.querySelectorAll(".node-preset-explorer-row").length,
       };
     });
     assert.equal(result.open, true, "presets panel should open");
-    assert.equal(result.nav, true, "📄 nav button should exist");
+    assert.equal(result.nav, true, "nav button should exist");
     assert.equal(result.navLabel, "Presets");
     assert.equal(result.search, true);
     assert.equal(result.switchCount, 3);
@@ -181,32 +288,258 @@ try {
     assert.equal(result.saveHidden, false, "localhost should not be load-only");
     assert.equal(result.titles, 0, "explorer body must not use title=");
     assert.equal(result.pointers, 0, "explorer must not use a pointer cursor");
-    assert.equal(errors.length, 0, `page errors: ${errors.join("\n")}`);
+    assert.equal(result.loadOnly, false);
+    assert.ok(result.playButtons > 0, "rows should have a play button");
+    assert.ok(result.rowCount > 0, "the list should have rows");
 
-    const confirm = await page.evaluate(() => {
-      const state = nodeGraphPresetExplorerState;
-      const items = nodeGraphPresetExplorerAllItems();
-      const picked = items.find((row) => row.type === "preset") || items[0]?.children?.[0];
-      if (!picked) return { skipped: true };
-      state.selectedId = picked.id;
-      state.confirm = null;
+    const features = await page.evaluate(async () => {
+      const out = {};
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const settle = async () => {
+        const started = Date.now();
+        while (nodeGraphPresetExplorerState.loading && Date.now() - started < 15000) await wait(50);
+        await wait(30);
+      };
+      const findFactoryPreset = () => {
+        const all = nodeGraphPresetExplorerAllItems();
+        for (const row of all) {
+          if (row.type === "preset" && row.source === "factory") return row;
+          if (row.type === "folder") {
+            const child = (row.children || []).find((item) => item.type === "preset" && item.source === "factory");
+            if (child) return child;
+          }
+        }
+        return null;
+      };
+
+      const search = document.getElementById("nodePresetExplorerSearch");
+      search.value = "init";
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+      await wait(20);
+      out.searchNames = [...document.querySelectorAll(".node-preset-explorer-row .node-preset-explorer-name")].map((el) => el.textContent);
+      out.searchClearedConfirm = nodeGraphPresetExplorerState.confirm == null;
+      search.value = "";
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+      await wait(20);
+
+      const press = async (key) => {
+        document.querySelector(`.node-preset-explorer-switch button[data-source="${key}"]`).click();
+        await wait(20);
+        return {
+          source: nodeGraphPresetExplorerState.source,
+          names: [...document.querySelectorAll(".node-preset-explorer-row .node-preset-explorer-source")].map((el) => el.textContent),
+          stored: localStorage.getItem("soemdsp-sandbox.presetExplorer.source"),
+        };
+      };
+      out.factory = await press("factory");
+      out.user = await press("user");
+      out.both = await press("both");
+
+      const nameField = document.getElementById("nodePresetExplorerName");
+      nameField.value = "Explorer Demo";
+      nameField.dispatchEvent(new Event("input", { bubbles: true }));
+      nodeGraphPresetExplorerState.name = "Explorer Demo";
+      nodeGraphPresetExplorerState.selectedId = "";
+      await nodeGraphPresetExplorerHandleAction("save-preset");
+      await settle();
+      out.savedPreset = nodeGraphPresetExplorerState.status;
+      out.savedPresetOk = nodeGraphPresetExplorerState.statusOk;
+      out.userAfterSave = (nodeGraphPresetExplorerState.user || []).map((row) => row.filename);
+
+      const demo = nodeGraphPresetExplorerAllItems().find((row) => row.name === "Explorer Demo" && row.source === "user");
+      out.demoId = demo?.id || "";
+      nodeGraphPresetExplorerState.selectedId = demo?.id || "";
+      nodeGraphPresetExplorerState.name = "";
+      document.getElementById("nodePresetExplorerName").value = "";
+      await nodeGraphPresetExplorerHandleAction("save-variation");
+      await settle();
+      out.savedVariation = nodeGraphPresetExplorerState.status;
+      const afterVar = nodeGraphPresetExplorerAllItems();
+      const demoNow = afterVar.find((row) => row.id === demo?.id) || afterVar.find((row) => row.name === "Explorer Demo");
+      out.variationNames = (demoNow?.variationItems || []).map((row) => row.name);
+      out.demoOpen = Boolean(nodeGraphPresetExplorerState.openIds[demoNow?.id]);
+      out.itemNames = afterVar.map((row) => row.name);
+      if (!demoNow) return out;
+
+      const historyBefore = (typeof nodeGraphMvp !== "undefined" && Array.isArray(nodeGraphMvp.historySnapshots))
+        ? nodeGraphMvp.historySnapshots.length
+        : 0;
+      const historyIndexBefore = nodeGraphMvp?.historyIndex ?? -1;
+      const factoryCandidates = [];
+      for (const row of nodeGraphPresetExplorerAllItems()) {
+        if (row.type === "preset" && row.source === "factory") factoryCandidates.push(row);
+        if (row.type === "folder") {
+          for (const child of row.children || []) {
+            if (child.type === "preset" && child.source === "factory") factoryCandidates.push(child);
+          }
+        }
+      }
+      const loadTarget = factoryCandidates.find((row) => nodeGraphPresetExplorerNeedsLoad(row)) || factoryCandidates[0] || demoNow;
+      nodeGraphPresetExplorerState.selectedId = loadTarget.id;
+      nodeGraphPresetExplorerState.confirm = null;
       renderNodeGraphPresetExplorer();
       document.querySelector('[data-explorer-action="load"]').click();
-      const first = document.querySelector('[data-explorer-action="load"]').textContent;
-      const firstConfirm = state.confirm?.type;
-      const next = items.find((row) => row.id !== picked.id && row.type === "preset") || picked;
-      state.selectedId = next.id;
+      out.confirmLoad = document.querySelector('[data-explorer-action="load"]').textContent;
+      out.confirmType = nodeGraphPresetExplorerState.confirm?.type;
+      document.querySelector('[data-explorer-action="load"]').click();
+      {
+        const started = Date.now();
+        while (Date.now() - started < 15000) {
+          const status = String(nodeGraphPresetExplorerState.status || "");
+          if (/^Loaded /i.test(status) || /^The circuit is not ready/i.test(status) || nodeGraphPresetExplorerState.statusOk === false) break;
+          await wait(50);
+        }
+      }
+      out.loaded = nodeGraphPresetExplorerState.status;
+      out.loadedName = loadTarget.name;
+      out.liveId = nodeGraphPresetExplorerState.liveId;
+      out.liveRow = Boolean(document.querySelector(".node-preset-explorer-row.is-live"));
+      out.historyGrew = (nodeGraphMvp?.historySnapshots?.length || 0) > historyBefore
+        || (nodeGraphMvp?.historyIndex ?? -1) > historyIndexBefore;
+      out.loadButtonAfter = document.querySelector('[data-explorer-action="load"]').textContent;
+
+      const factoryPreset = findFactoryPreset();
+      nodeGraphPresetExplorerState.selectedId = factoryPreset?.id || "";
       nodeGraphPresetExplorerClearConfirm();
       renderNodeGraphPresetExplorer();
-      const afterSelect = document.querySelector('[data-explorer-action="load"]').textContent;
-      return { first, firstConfirm, afterSelect, skipped: false };
+      out.factorySaveLabel = document.querySelector('[data-explorer-action="save-preset"]')?.textContent;
+      out.factoryRemoveDisabled = document.querySelector('[data-explorer-action="remove"]')?.disabled === true;
+      out.factoryRenameDisabled = document.querySelector('[data-explorer-action="rename"]')?.disabled === true;
+
+      nodeGraphPresetExplorerState.selectedId = demoNow.id;
+      nodeGraphPresetExplorerState.confirm = { type: "load", id: demoNow.id };
+      renderNodeGraphPresetExplorer();
+      const other = nodeGraphPresetExplorerAllItems().find((row) => row.id !== demoNow.id && row.type === "preset") || factoryPreset;
+      const otherRow = document.querySelector(`.node-preset-explorer-row[data-id="${CSS.escape(other.id)}"]`);
+      otherRow?.click();
+      out.confirmClearedOnSelect = nodeGraphPresetExplorerState.confirm == null;
+      out.loadLabelAfterSelect = document.querySelector('[data-explorer-action="load"]')?.textContent;
+
+      const variation = (demoNow.variationItems || [])[0];
+      if (variation) {
+        nodeGraphPresetExplorerState.openIds[demoNow.id] = true;
+        nodeGraphPresetExplorerState.selectedId = variation.id;
+        nodeGraphPresetExplorerState.name = "Warm";
+        document.getElementById("nodePresetExplorerName").value = "Warm";
+        await nodeGraphPresetExplorerRename(variation);
+        await settle();
+        out.renamedVariation = nodeGraphPresetExplorerState.status;
+        const renamedParent = nodeGraphPresetExplorerAllItems().find((row) => row.name === "Explorer Demo");
+        out.variationNamesAfterRename = (renamedParent?.variationItems || []).map((row) => row.name);
+        const warm = (renamedParent?.variationItems || []).find((row) => row.name === "Warm");
+        if (warm) {
+          nodeGraphPresetExplorerState.selectedId = warm.id;
+          await nodeGraphPresetExplorerRemove(warm);
+          await settle();
+          out.removedVariation = nodeGraphPresetExplorerState.status;
+        }
+      }
+
+      nodeGraphPresetExplorerState.selectedId = (nodeGraphPresetExplorerAllItems().find((row) => row.name === "Explorer Demo") || {}).id || "";
+      nodeGraphPresetExplorerState.name = "Explorer Demo 2";
+      document.getElementById("nodePresetExplorerName").value = "Explorer Demo 2";
+      const selectedPreset = nodeGraphPresetExplorerSelected(nodeGraphPresetExplorerAllItems());
+      await nodeGraphPresetExplorerRename(selectedPreset);
+      await settle();
+      out.renamedPreset = nodeGraphPresetExplorerState.status;
+      out.userAfterRename = (nodeGraphPresetExplorerState.user || []).map((row) => row.filename);
+
+      const renamed = nodeGraphPresetExplorerAllItems().find((row) => row.name === "Explorer Demo 2");
+      if (renamed) {
+        nodeGraphPresetExplorerState.selectedId = renamed.id;
+        await nodeGraphPresetExplorerRemove(renamed);
+        await settle();
+        out.removedPreset = nodeGraphPresetExplorerState.status;
+      }
+
+      const previousLoadOnly = nodeGraphPresetExplorerState.loadOnly;
+      nodeGraphPresetExplorerState.loadOnly = true;
+      renderNodeGraphPresetExplorer();
+      out.loadOnlySaveHidden = document.querySelector('[data-explorer-action="save-preset"]')?.hidden === true;
+      out.loadOnlyRemoveHidden = document.querySelector('[data-explorer-action="remove"]')?.hidden === true;
+      out.loadOnlyRenameHidden = document.querySelector('[data-explorer-action="rename"]')?.hidden === true;
+      out.loadOnlyLoadVisible = document.querySelector('[data-explorer-action="load"]')?.hidden === false;
+      out.loadOnlyPlayVisible = document.querySelectorAll(".node-preset-explorer-play").length > 0;
+      nodeGraphPresetExplorerState.loadOnly = previousLoadOnly;
+      renderNodeGraphPresetExplorer();
+
+      window.__playCalls = [];
+      const originalPlay = window.setNodeGraphLiveOutputEnabled;
+      window.setNodeGraphLiveOutputEnabled = async (enabled) => {
+        window.__playCalls.push(Boolean(enabled));
+      };
+      for (const row of nodeGraphPresetExplorerAllItems()) {
+        if (row.type === "folder") nodeGraphPresetExplorerState.openIds[row.id] = true;
+      }
+      renderNodeGraphPresetExplorer();
+      const factoryTarget = findFactoryPreset();
+      nodeGraphPresetExplorerState.liveId = "not-this-row";
+      nodeGraphPresetExplorerState.confirm = { type: "load", id: factoryTarget?.id };
+      renderNodeGraphPresetExplorer();
+      const playButton = document.querySelector(`.node-preset-explorer-row[data-id="${CSS.escape(factoryTarget.id)}"] .node-preset-explorer-play`);
+      out.auditionPlayFound = Boolean(playButton);
+      out.auditionTarget = factoryTarget?.id || "";
+      if (playButton) playButton.click();
+      else if (factoryTarget) await nodeGraphPresetExplorerAudition(factoryTarget);
+      {
+        const started = Date.now();
+        while (window.__playCalls.length === 0 && Date.now() - started < 15000) await wait(50);
+        await wait(30);
+      }
+      out.auditionPlayCalls = window.__playCalls.slice();
+      out.auditionStatus = nodeGraphPresetExplorerState.status;
+      out.auditionLiveId = nodeGraphPresetExplorerState.liveId;
+      out.auditionConfirmCleared = nodeGraphPresetExplorerState.confirm == null;
+      out.auditionSelected = nodeGraphPresetExplorerState.selectedId === factoryTarget?.id;
+      window.setNodeGraphLiveOutputEnabled = originalPlay;
+
+      out.titles = document.querySelectorAll("#nodePresetsPageBody [title]").length;
+      out.pointers = [...document.querySelectorAll("#nodePresetsPageBody *")].filter((el) => getComputedStyle(el).cursor === "pointer").length;
+      return out;
     });
-    if (!confirm.skipped) {
-      assert.equal(confirm.first, "Confirm Load");
-      assert.equal(confirm.firstConfirm, "load");
-      assert.equal(confirm.afterSelect, "Load");
-    }
-    console.log("ok  explorer page");
+
+    assert.ok(features.searchNames.some((name) => /init/i.test(name)), `search should find Init, got ${features.searchNames}`);
+    assert.equal(features.searchClearedConfirm, true);
+    assert.equal(features.factory.source, "factory");
+    assert.ok(features.factory.names.every((name) => name === "Folder" || name === "Factory"), JSON.stringify(features.factory.names));
+    assert.equal(features.factory.stored, "factory");
+    assert.equal(features.user.source, "user");
+    assert.ok(features.user.names.every((name) => name === "User"), `user switch ${JSON.stringify(features.user.names)}`);
+    assert.equal(features.both.source, "both");
+    assert.ok(features.savedPresetOk, features.savedPreset);
+    assert.ok(features.userAfterSave.includes("Explorer Demo.json"), JSON.stringify(features.userAfterSave));
+    assert.match(features.savedVariation, /Saved variation 1/i);
+    assert.deepEqual(features.variationNames, ["1"]);
+    assert.equal(features.confirmLoad, "Confirm Load");
+    assert.equal(features.confirmType, "load");
+    assert.match(features.loaded, /Loaded /i, features.loaded);
+    assert.equal(features.liveRow, true);
+    assert.equal(features.historyGrew, true, "Load should create an undo point");
+    assert.equal(features.loadButtonAfter, "Load");
+    assert.equal(features.factorySaveLabel, "Save as user preset");
+    assert.equal(features.factoryRemoveDisabled, true);
+    assert.equal(features.factoryRenameDisabled, true);
+    assert.equal(features.confirmClearedOnSelect, true);
+    assert.equal(features.loadLabelAfterSelect, "Load");
+    assert.match(features.renamedVariation, /Renamed to Warm/i);
+    assert.deepEqual(features.variationNamesAfterRename, ["Warm"]);
+    assert.match(features.removedVariation, /Removed Warm/i);
+    assert.match(features.renamedPreset, /Renamed to Explorer Demo 2/i);
+    assert.ok(features.userAfterRename.includes("Explorer Demo 2.json"), JSON.stringify(features.userAfterRename));
+    assert.match(features.removedPreset, /Removed Explorer Demo 2/i);
+    assert.equal(features.loadOnlySaveHidden, true);
+    assert.equal(features.loadOnlyRemoveHidden, true);
+    assert.equal(features.loadOnlyRenameHidden, true);
+    assert.equal(features.loadOnlyLoadVisible, true);
+    assert.equal(features.loadOnlyPlayVisible, true);
+    assert.deepEqual(features.auditionPlayCalls, [true], `play should start live playback, got ${JSON.stringify(features.auditionPlayCalls)}`);
+    assert.equal(features.auditionConfirmCleared, true);
+    assert.equal(features.auditionSelected, true);
+    assert.match(features.auditionStatus, /Playing /i);
+    assert.equal(features.titles, 0);
+    assert.equal(features.pointers, 0);
+    assert.equal(errors.length, 0, `page errors: ${errors.join("\n")}`);
+    console.log("ok  explorer page features");
   } finally {
     await browser.close();
   }
