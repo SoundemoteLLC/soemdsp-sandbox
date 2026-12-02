@@ -71,8 +71,8 @@ static double hash3d(int ix, int iy, int iz, int seed) {
 }
 
 static double fade(double t, double smoothness) {
-  const double x = clamp(t, 0.0, 1.0);
-  const double s = clamp(smoothness, 0.0, 1.0);
+  const double x = clamp(t, 0.0, 1.0);  // SAFETY: the fade position is a 0..1 fraction (polynomial domain)
+  const double s = smoothness;
   if (s <= 0.0) return x;
   const double hermite = x * x * (3.0 - 2.0 * x);
   if (s <= 0.5) {
@@ -203,7 +203,7 @@ static double fieldAt(
   double smoothness,
   double span
 ) {
-  const int mode = clamp_int(motion, 0, 1);
+  const int mode = clamp_int(motion, 0, 1);  // SAFETY: Motion choice index
   if (mode == kMotionVolume) {
     // Time walks Z; XY stay put → morph / boil in place.
     return fbm3d(
@@ -225,22 +225,20 @@ static double fieldAt(
 // Mono face: mid = 0.5 + (bipolar*0.5)*c  (same as scaling bipolar by c then → 0…1).
 // Audio:     bipolar_out = clamp11(bipolar * c)  — same expansion, stay bipolar.
 static double applyContrastBipolar(double bipolar, double contrast) {
-  const double c = contrast < 0.0 ? 0.0 : contrast;
-  return clamp11(bipolar * c);
+  return bipolar * contrast;
 }
 
 static double bipolarToMono(double bipolar, double contrast) {
   // Equivalent: mono = 0.5 * (1 + applyContrastBipolar(bipolar, contrast))
   double mid = bipolar * 0.5 + 0.5;
-  const double c = contrast < 0.0 ? 0.0 : contrast;
-  if (c != 1.0) {
-    mid = 0.5 + (mid - 0.5) * c;
+  if (contrast != 1.0) {
+    mid = 0.5 + (mid - 0.5) * contrast;
   }
-  return clamp(mid, 0.0, 1.0);
+  return clamp(mid, 0.0, 1.0);  // SAFETY: face pixel value 0..1 (display only, the audio is not clamped)
 }
 
 static int normalizeMotion(int motion) {
-  return clamp_int(motion, 0, 1);
+  return clamp_int(motion, 0, 1);  // SAFETY: Motion choice index
 }
 
 }  // namespace
@@ -280,12 +278,12 @@ extern "C" double soemdsp_fbm_field_eval_at(
   double scale,
   double smoothness
 ) {
-  const int safeSeed = clamp_int(seedInt, 0, 99999);
-  const int safeOctaves = clamp_int(octaves, 1, 8);
-  const double safePers = clamp(persistence, 0.0, 0.99);
-  const double safeLac = clamp(lacunarity, 1.0, 4.0);
-  const double safeScale = scale < 0.000001 ? 0.000001 : scale;
-  const double safeSmooth = clamp(smoothness, 0.0, 1.0);
+  const int safeSeed = seedInt;
+  const int safeOctaves = octaves;
+  const double safePers = persistence;
+  const double safeLac = lacunarity;
+  const double safeScale = scale;
+  const double safeSmooth = smoothness;
   return safe_bounded(fbm2d(
     worldX, worldY, safeSeed, safeOctaves, safePers, safeLac, safeScale, safeSmooth
   ));
@@ -319,18 +317,18 @@ extern "C" void soemdsp_fbm_field_sample(
   }
   s.hasStarted = true;
 
-  const int safeSeed = clamp_int(seedInt, 0, 99999);
-  const int safeOctaves = clamp_int(octaves, 1, 8);
-  const double safePers = clamp(persistence, 0.0, 0.99);
-  const double safeLac = clamp(lacunarity, 1.0, 4.0);
-  const double safeScale = scale < 0.000001 ? 0.000001 : scale;
-  const double safeSmooth = clamp(smoothness, 0.0, 1.0);
-  const double safeZoom = zoom < 0.05 ? 0.05 : zoom;
-  const double safeFreq = frequency < 0.0 ? 0.0 : frequency;
-  const double safeRate = sampleRate < 1.0 ? 1.0 : sampleRate;
-  const double safeContrast = contrast < 0.0 ? 0.0 : contrast;
+  const int safeSeed = seedInt;
+  const int safeOctaves = octaves;
+  const double safePers = persistence;
+  const double safeLac = lacunarity;
+  const double safeScale = scale;
+  const double safeSmooth = smoothness;
+  const double safeZoom = zoom < 0.05 ? 0.05 : zoom;  // SAFETY: div-by-zero (span = 1 / zoom)
+  const double safeFreq = frequency < 0.0 ? 0.0 : frequency;  // SAFETY: a negative Frequency would run the field clock backwards (the Frequency min is 0)
+  const double safeRate = sampleRate < 1.0 ? 1.0 : sampleRate;  // SAFETY: sample-rate guard (div-by-zero)
+  const double safeContrast = contrast;
   // Brightness: overall field gain (face mono + jacks). ≥0.
-  const double safeBright = brightness < 0.0 ? 0.0 : brightness;
+  const double safeBright = brightness;
   const double span = 1.0 / safeZoom;
   const int mode = normalizeMotion(motion);
   const double t = s.time;
@@ -380,17 +378,17 @@ extern "C" int soemdsp_fbm_field_fill_grid(
   int motion,
   double brightness
 ) {
-  int w = width < 1 ? 1 : (width > kMaxGridW ? kMaxGridW : width);
-  int h = height < 1 ? 1 : (height > kMaxGridH ? kMaxGridH : height);
-  const int safeSeed = clamp_int(seedInt, 0, 99999);
-  const int safeOctaves = clamp_int(octaves, 1, 8);
-  const double safePers = clamp(persistence, 0.0, 0.99);
-  const double safeLac = clamp(lacunarity, 1.0, 4.0);
-  const double safeScale = scale < 0.000001 ? 0.000001 : scale;
-  const double safeSmooth = clamp(smoothness, 0.0, 1.0);
-  const double safeZoom = zoom < 0.05 ? 0.05 : zoom;
-  const double safeContrast = contrast < 0.0 ? 0.0 : contrast;
-  const double safeBright = brightness < 0.0 ? 0.0 : brightness;
+  int w = width < 1 ? 1 : (width > kMaxGridW ? kMaxGridW : width);  // SAFETY: buffer bounds (the face grid)
+  int h = height < 1 ? 1 : (height > kMaxGridH ? kMaxGridH : height);  // SAFETY: buffer bounds (the face grid)
+  const int safeSeed = seedInt;
+  const int safeOctaves = octaves;
+  const double safePers = persistence;
+  const double safeLac = lacunarity;
+  const double safeScale = scale;
+  const double safeSmooth = smoothness;
+  const double safeZoom = zoom < 0.05 ? 0.05 : zoom;  // SAFETY: div-by-zero (span = 1 / zoom)
+  const double safeContrast = contrast;
+  const double safeBright = brightness;
   const double span = 1.0 / safeZoom;
   const double ang = rotate * kTwoPi;
   const double cosR = soemdsp_maths::dsp_cos(ang);
@@ -417,7 +415,7 @@ extern "C" int soemdsp_fbm_field_fill_grid(
       // Contrast → mid-grey; Brightness → mono * brightness toward black (0).
       // Audio: bipolar * contrast * brightness → silence at 0.
       const double mono = bipolarToMono(safe_bounded(bipolar), safeContrast);
-      gGridMono[j * w + i] = (float)clamp(mono * safeBright, 0.0, 1.0);
+      gGridMono[j * w + i] = (float)clamp(mono * safeBright, 0.0, 1.0);  // SAFETY: face pixel value 0..1 (display only, the audio is not clamped)
     }
   }
   gGridW = w;
