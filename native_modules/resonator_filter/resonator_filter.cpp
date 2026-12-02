@@ -56,7 +56,7 @@ static double waveEllipse(double phaseCycles, double ellipseC) {
   double sinX = dsp_sin(phaseCycles * kTwoPi);
   double cosX = dsp_cos(phaseCycles * kTwoPi);
   double sqrtVal = sqrt_newton(cosX * cosX + (ellipseC * sinX) * (ellipseC * sinX));
-  if (sqrtVal < 1e-12) sqrtVal = 1e-12;
+  if (sqrtVal < 1e-12) sqrtVal = 1e-12;  // SAFETY: div-by-zero
   return cosX / sqrtVal;
 }
 
@@ -103,7 +103,7 @@ static double ladderTapStep(double y[5], double input, double a, int mode, int s
 
 static inline double ladderCoefficient(double cutoffHz, double sampleRate) {
   double rawWc = kTwoPi * cutoffHz / sampleRate;
-  double wc = clamp(rawWc, 1e-9, kPi * 0.98);
+  double wc = clamp(rawWc, 1e-9, kPi * 0.98);  // SAFETY: filter coefficient stays stable (0 < wc < pi)
   double s = dsp_sin_0_pi(wc);
   double c = dsp_cos_0_pi(wc);
   double t = dsp_tan_neg_halfquarter(0.25 * (wc - kPi));
@@ -160,10 +160,10 @@ extern "C" double soemdsp_resonator_filter_sample(
   ResonatorState& s = gPool[handle - 1];
 
   const double safeRate = sampleRate < 1.0 ? 44100.0 : sampleRate;
-  const double freqNorm = clamp(frequency, 0.0, 1.0);
-  const double reso = clamp(resonance, 0.0, 1.0);
-  const double chaos = clamp(chaosAmount, 0.0, 1.0);
-  const int safeMode = mode < 0 ? 0 : (mode > 2 ? 2 : mode);
+  const double freqNorm = frequency;
+  const double reso = resonance;
+  const double chaos = chaosAmount;
+  const int safeMode = mode < 0 ? 0 : (mode > 2 ? 2 : mode);  // SAFETY: Mode is a choice index
 
   if (safeMode == 0 || safeMode == 1) {
     // Sinusoid / Triangle resonator
@@ -195,7 +195,7 @@ extern "C" double soemdsp_resonator_filter_sample(
     inputSignal = s.osc2Value + s.osc1SelfMod + inputSignal;
 
     const double freq1 = frequencyHz * osc1Ratio * freqModAmt * 0.1 * inputSignal;
-    const double clampedFreq1 = clamp(freq1, -safeRate * 0.5, safeRate * 0.5);
+    const double clampedFreq1 = clamp(freq1, -safeRate * 0.5, safeRate * 0.5);  // SAFETY: Nyquist
     s.phase1 = s.phase1 + clampedFreq1 / safeRate;
     s.phase1 = s.phase1 - dsp_floor(s.phase1);
     const double phaseOffset1 = inputSignal * phaseModAmt;
@@ -211,7 +211,7 @@ extern "C" double soemdsp_resonator_filter_sample(
 
     const double fm2 = freqModAmt * 4.53126 * inputSignal + s.osc2SelfMod * 3.0;
     const double freq2 = frequencyHz * osc2Ratio * fm2;
-    const double clampedFreq2 = clamp(freq2, -safeRate * 0.5, safeRate * 0.5);
+    const double clampedFreq2 = clamp(freq2, -safeRate * 0.5, safeRate * 0.5);  // SAFETY: Nyquist
     s.phase2 = s.phase2 + clampedFreq2 / safeRate;
     s.phase2 = s.phase2 - dsp_floor(s.phase2);
 
