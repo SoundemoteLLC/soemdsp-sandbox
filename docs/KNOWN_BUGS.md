@@ -186,7 +186,7 @@ These were already on the earlier bug log. Fixed items include their commit hash
 - **Fixed:** 2026-12-01, confirmed solved by the owner
 - **Notes:** Logged earlier. No detail recorded yet.
 
-### Elan's `cursor: move` breaks the no-arrow-cursor lint
+### Elan's `cursor: move` breaks the no-arrow-cursor lint — RESOLVED (approved exception)
 
-- **Status:** open, waiting on Argi's decision
+- **Status:** resolved, kept as an approved exception (2026-12-01): the owner likes the four-way move cursor on the Patch View label
 - **Notes:** `cursor: move` at `styles.css` around line 12715 (`cfbaa592`) breaks the no-arrow-cursor lint (APP_POLICY §24).
