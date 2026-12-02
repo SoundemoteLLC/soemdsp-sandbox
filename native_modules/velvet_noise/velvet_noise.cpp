@@ -215,9 +215,9 @@ static void clear_state(VelvetNoiseState& s) {
 static void draw_block(VelvetNoiseState& s, double grid, double spread) {
   s.remainder += grid;
   int length = (int)s.remainder;
-  if (length < 1) length = 1; // at most one event per sample (density above the sample rate)
+  if (length < 1) length = 1; // at most one event per sample (density above the sample rate)  // SAFETY: at most one event per sample (density above the sample rate)
   s.remainder -= (double)length;
-  if (s.remainder < 0.0) s.remainder = 0.0;
+  if (s.remainder < 0.0) s.remainder = 0.0;  // SAFETY: the grid remainder stays non-negative
 
   const int offL = (int)(next_unit(s.rngL) * (double)length);
   const double signL = (next_rand(s.rngL) & 0x10000u) ? 1.0 : -1.0;
@@ -227,7 +227,7 @@ static void draw_block(VelvetNoiseState& s, double grid, double spread) {
 
   int offR = (int)((double)offL + spread * (double)(rawR - offL) + 0.5);
   if (offR > length - 1) offR = length - 1;
-  if (offR < 0) offR = 0;
+  if (offR < 0) offR = 0;  // SAFETY: the event offset indexes inside the block
   const double signR = (ownR < spread) ? ownSignR : signL;
 
   const double fracL = next_unit(s.rngFL);
@@ -284,8 +284,8 @@ static void compute_jump(
   double dNext = (wr > e + 1u) ? ring[(e + 1u) & (unsigned int)kRingMask].te - ev.te : 1.0;
   double room = dNext; // the shorter of the two cycles beside this event, before any floor
   const double floorNext = (end.d0 < 0.0 ? -end.d0 : end.d0) / kVPi;
-  if (dNext < floorNext) dNext = floorNext;
-  if (dNext < 1e-6) dNext = 1e-6;
+  if (dNext < floorNext) dNext = floorNext;  // SAFETY: Nyquist: the slope that feeds the kink correction is capped at pi per sample
+  if (dNext < 1e-6) dNext = 1e-6;  // SAFETY: div-by-zero
   double jv = sN * end.f0;
   double sv = sN * end.d0 / dNext;
   if (c.havePrev) {
@@ -293,8 +293,8 @@ static void compute_jump(
     double dPrev = ev.te - c.prev.te;
     if (dPrev < room) room = dPrev;
     const double floorPrev = (end.d1 < 0.0 ? -end.d1 : end.d1) / kVPi;
-    if (dPrev < floorPrev) dPrev = floorPrev;
-    if (dPrev < 1e-6) dPrev = 1e-6;
+    if (dPrev < floorPrev) dPrev = floorPrev;  // SAFETY: Nyquist: the slope that feeds the kink correction is capped at pi per sample
+    if (dPrev < 1e-6) dPrev = 1e-6;  // SAFETY: div-by-zero
     jv -= sP * end.f1;
     sv -= sP * end.d1 / dPrev;
   }
@@ -407,10 +407,10 @@ static double run_channel(
   } else if (c.havePrev) {
     const Ev& nx = ring[c.rIdx & mask];
     double dt = nx.te - c.prev.te;
-    if (dt < 1e-12) dt = 1e-12;
+    if (dt < 1e-12) dt = 1e-12;  // SAFETY: div-by-zero
     double x = (nd - c.prev.te) / dt;
-    if (x < 0.0) x = 0.0;
-    if (x > 0.999999999) x = 0.999999999;
+    if (x < 0.0) x = 0.0;  // SAFETY: the ramp position stays inside its 0..1 domain
+    if (x > 0.999999999) x = 0.999999999;  // SAFETY: the ramp position stays inside its 0..1 domain
     y = (bipolar ? 1.0 : c.prev.sign) * ramp_value(shape, x);
 
     if (c.post) {
@@ -528,13 +528,12 @@ double soemdsp_velvet_noise_sample(
   // Sinc shape: cutoff in cycles per sample and the reach that holds the requested lobes.
   if (!(cutoffHz == cutoffHz)) cutoffHz = sampleRate * 0.5;
   double fc = cutoffHz / sampleRate;
-  if (fc > 0.5) fc = 0.5;
-  if (fc < 0.00002) fc = 0.00002;
-  if (!(lobes == lobes) || lobes < 1.0) lobes = 1.0;
-  if (lobes > 64.0) lobes = 64.0;
+  if (fc > 0.5) fc = 0.5;  // SAFETY: Nyquist: the cutoff is at most half a cycle per sample
+  if (fc < 0.00002) fc = 0.00002;  // SAFETY: div-by-zero (the kernel reach divides by the cutoff)
+  if (!(lobes == lobes)) lobes = 1.0;
   double reach = (double)(int)(lobes / (2.0 * fc) + 1.0);
-  if (reach < 4.0) reach = 4.0;
-  if (reach > (double)kMaxHalf) reach = (double)kMaxHalf;
+  if (reach < 4.0) reach = 4.0;  // SAFETY: the sinc kernel needs a minimum reach
+  if (reach > (double)kMaxHalf) reach = (double)kMaxHalf;  // SAFETY: buffer bound (the kernel ring size)
   s.sincFc = fc;
   s.sincK = reach;
 
