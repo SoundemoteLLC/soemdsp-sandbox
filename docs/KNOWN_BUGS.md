@@ -4,9 +4,11 @@ This is the shared list of bugs Argi has reported, kept here for every bot and h
 
 ## Open
 
-### A module overlapping another module sends its clicks to the one underneath (Inv over Keyboard presses a key)
+### A module overlapping another module sends its clicks to the one underneath (Inv over Keyboard presses a key) — FIXED
 
 - **Reported:** 2026-12-01, by the owner
+- **Fixed:** 2026-12-01, `e9e7739b`. Root cause (two parts). (1) `nodeGraphGlHitPointerDown` (and the right click and hover help paths) returned early for any native target such as the Keyboard surface (`nodeGraphGlHitKeepsNativeTarget`) without asking whether a module drawn in front covers the point. A module's HTML has pointer-events off, so a front module with no native control of its own (Inv) lets the press fall through to the control behind it, which took the key press. New `nodeGraphGlHitNativeCovered` (`public/node-graph-gl-graph.js`) makes a native target under a front plate count as covered, so the front module is hit, selected and dragged; the Keyboard's own document right-click handler and the hover help use it too. (2) Raising a module (every select / press raises it) re-sorted the drawn layers but not the hit-test plate records, so a raised module was drawn in front yet still counted as behind the module it covers. `nodeGraphModuleRaiseToFront` now calls `nodeGraphGlGraphSyncStackOrder`.
+- **Verification:** `scripts/test_module_zorder_hit.mjs` (headless Chrome: Inv in front of Keyboard takes the press, is selected and gets the right click; the keys still play where Inv does not reach; Keyboard in front keeps the shared part; raising either module swaps who takes it). Failed before the fix.
 - **Symptoms:** When a module (for example Inv) overlaps another (for example Keyboard), clicking the part of Inv that covers the keyboard presses a key instead of selecting or using Inv. Z order does not seem to apply to selection or clicks.
 - **Notes:** Expected: the module drawn on top wins every click, drag, selection and display interaction, and selecting a module raises it to match what is drawn.
 
