@@ -4,6 +4,14 @@ This is the shared list of bugs Argi has reported, kept here for every bot and h
 
 ## Open
 
+### Modules show no IO by default — FIXED
+
+- **Reported:** 2026-11-26 (as "Output Mono shows no IO by default"); the owner confirmed 2026-12-01 that it is not just Output Mono and not intended.
+- **Fixed:** 2026-12-01, `2077003d`. Root cause (two parts). (1) A module added to the patch was rebuilt into the GL chrome before its jack positions were published, so it got no IO pills (its jacks are switched off in View A, the pills are the only IO shown), and nothing rebuilt it after the publish. It showed no IO until something else redrew. `nodeGraphGlGraphIoPills` now remembers such a module and `nodeGraphModuleGeometryPublishFromDom` triggers one rebuild when its jacks land. (2) Modules with no pill strip (Portal, Meta In / Out, Voice jacks, Metamodule, Group) had their jacks switched off by View A with no pills to stand for them, so they never showed IO. View A now only collapses the jacks of modules that have the strip.
+- **Verification:** `scripts/test_default_io_visible.mjs` (headless Chrome: 6 display modules and 4 portal modules added to an empty patch show pills / jacks with no other redraw; a module with `ui.ioHidden` stays without pills; View B unchanged). `scripts/test_io_view_compact_label_browser.mjs` still passes.
+- **Symptoms:** A module added from the browser or a patch spawns with no visible IO circles. Every display module (Output, Gain, PolyBLEP, Input) showed empty strips until a redraw, and Portal modules showed no jacks at all in View A. Tab (View B) showed the full jacks.
+- **Notes:** The 2026-11-27 recheck called this intended View A behavior ("compact side pills and no individual jacks"). It was half right: View A collapses jacks into pills, but the pills themselves were missing. Saved patches that hide a module's IO (`ui.ioHidden`) are untouched.
+
 ### Viewport In changes circuit-builder grid lighting; grid nearly vanishes after removal — FIXED
 
 - **Reported:** 2026-12-01
@@ -103,11 +111,6 @@ This is the shared list of bugs Argi has reported, kept here for every bot and h
 - **Reported:** 2026-11-27, by Argi
 - **Fixed:** 2026-11-27, `bec022e3`. Targeted browser probe confirms the old GL title is hidden during edit, committed text appears, and cancel restores the committed title.
 - **Notes:** Title edit/commit/cancel now dirties only the owning module's GL value chrome and presents once per completed action.
-
-### Output Mono shows no IO by default — RECLASSIFIED
-
-- **Reported:** 2026-11-26, by Argi
-- **Rechecked:** 2026-11-27. Current IO View A intentionally shows compact side pills and hides individual jacks for every module; Tab opens View B and displays the full jacks. This is global IO-view behavior, not an Output Mono initialization fault. No module-specific code change is indicated.
 
 ### Text redraws during drag, pan, zoom, and wire pull
 
