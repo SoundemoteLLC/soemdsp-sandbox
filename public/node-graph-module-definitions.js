@@ -8946,7 +8946,7 @@ const nodeGraphModuleDefinitions = (
         "step": "any",
         "unit": "ERB",
         "nonlinearSlider": false,
-        "tooltip": "How wide each band of the tail is smeared, in ERBs (one ERB is about one critical band). 0 keeps each bin's energy in place: a held tone has a little grain from the random phase each frame, but noise is a smooth wash with no metallic repeat at the FFT Size. 1 (the default) spreads each band by about one critical band, so a tone decays as a soft hiss instead of a slow warble. Higher values, up to 4, make a wider, more diffuse wash. The energy store and the decay times stay the same; only the resynthesis is smeared, and the smear preserves energy. Every frame uses a new random phase; Width still sets Left/Right decorrelation."
+        "tooltip": "How wide each band of the tail is smeared, in ERBs (one ERB is about one critical band). 0 keeps each bin's energy in place (a tiny amount above 0 sounds the same): a held tone has a little grain from the random phase each frame, but noise is a smooth wash with no metallic repeat at the FFT Size. 1 (the default) spreads each band by about one critical band, so a tone decays as a soft hiss instead of a slow warble. Higher values, up to 4, make a wider, more diffuse wash. The energy store and the decay times stay the same; only the resynthesis is smeared, and the smear preserves energy. Every frame uses a new random phase; Width still sets Left/Right decorrelation."
       },
       {
         "key": "diffusion",

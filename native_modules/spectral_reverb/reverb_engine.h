@@ -3,7 +3,7 @@
 // (after an optional pre-delay of whole hops and a Build swell) is added into an energy store that decays exponentially.
 // Damping shortens the decay of the high bins inside the decay itself (air-absorption shape), so the tail darkens as it
 // rings out. Hold stops the decay. Resynthesis smears each bin's energy across a Gaussian whose width is Spread x ERB(f)
-// (one ERB is about one critical band; 0 leaves the bins unsmeared), then gives every frame a fresh random phase, so a
+// (one ERB is about one critical band; 0 is the limit of a vanishingly small width: each bin keeps its own energy), then gives every frame a fresh random phase, so a
 // tone decays as a band of hiss rather than a warbling sinusoid and noise does not ring at the window length. Width
 // offsets the right channel's phase from the left. The smear is energy-preserving (source-normalised).
 // Diffusion: a Schroeder allpass chain (8 stages, ~11-140 ms, decorrelated L/R when Width > 0) on the wet tail only,
@@ -129,6 +129,7 @@ struct Core {
   float smearK[maxCam];      // unnormalised Gaussian taps, index = |delta cam|
   int scatterI[maxBins];     // bin k -> cam index + fraction (scatter and gather share this map)
   float scatterT[maxBins];
+  float smearIdent[maxBins]; // gather with no blur: the grid's identity map, so Spread 0 is the limit of a tiny width
   float inPhase[2][maxBins], prevIn[2][maxBins], prevPow[2][maxBins], inputEnv[maxBins]; // Split: phase, power, and a peak-held input envelope
   float psi[maxBins];        // Split: tracked tonal phase (turns)
   float avgRe[maxBins], avgIm[maxBins]; // Split: averaged phase-advance deviation from the bin centre
@@ -137,7 +138,7 @@ struct Core {
   float coherentGain[gainSteps + 1];
   int size, overlap, position, hop, cursor, written, samples, preFrames, camCount, smearRadius, silentIn;
   float inject, buildCoef, outScale, width, averaging, tonalLevelGain, tonalSmoothCoef, inputEnvFall;
-  bool smearOn, holding, fault, splitOn;
+  bool holding, fault, splitOn;
   Settings applied;
   bool dirty;
   unsigned int rng;
@@ -157,6 +158,7 @@ struct Core {
       tonalSmooth[k] = tonalBlend[k] = tonalAmt[k] = 0; tonalOn[k] = false;
       psi[k] = random01(); offset[k] = random01() - .5f;
     }
+    smearRadius = 0;
     diffuser.clear();
     build_coherent_gain();
     // The pre-delay ring is not cleared: `written` keeps frames that were never written out of reach.
@@ -227,29 +229,42 @@ struct Core {
       if (i >= camCount - 1) { scatterI[k] = camCount - 1; scatterT[k] = 0; }
       else { scatterI[k] = i; scatterT[k] = (float)(pos - i); }
     }
-    smearOn = s.spread > 1e-6;
-    if (!smearOn) { smearRadius = 0; return; }
+    // Do not clamp the radius to at least 1: a vanishing width must be a Dirac on the grid (radius 0).
+    // The old `spread > 1e-6` bypass plus `r < 1 -> r = 1` meant 0 was a straight copy but 1e-5 still
+    // scatter/gathered through the Cam grid, which is not the identity, and the two sounded different.
+    if (s.spread <= 0) { smearRadius = 0; return; }
     const double pointsPerErb = span > 1e-12 ? (camCount - 1) / span : 1;
     const double sigma = s.spread * pointsPerErb / 2.3548200450309493; // FWHM = Spread ERB, 2 sqrt(2 ln 2)
     int r = (int)__builtin_ceil(3.0 * sigma);
-    if (r < 1) r = 1;
+    if (r < 0) r = 0;
     if (r > camCount - 1) r = camCount - 1;
     smearRadius = r;
+    if (r == 0) return;
     const double inv = 1.0 / (sigma * sigma);
     for (int d = 0; d <= r; ++d) smearK[d] = (float)soemdsp_maths::dsp_exp(-0.5 * (double)d * d * inv);
   }
 
-  // Energy-preserving smear: scatter bins onto the Cam grid, source-normalised Gaussian blur, gather back.
-  void smearBand(const float* src, float* dest, int count) {
-    if (!smearOn) { for (int k = 0; k < count; ++k) dest[k] = src[k]; return; }
-    for (int j = 0; j < camCount; ++j) cam[j] = camOut[j] = 0;
+  void scatterEnergy(const float* src, int count) {
+    for (int j = 0; j < camCount; ++j) cam[j] = 0;
     for (int k = 0; k < count; ++k) {
       const int i = scatterI[k];
       const float t = scatterT[k], e = src[k];
       cam[i] += e * (1.f - t);
       if (i + 1 < camCount) cam[i + 1] += e * t;
     }
+  }
+
+  void gatherEnergy(const float* grid, float* dest, int count) {
+    for (int k = 0; k < count; ++k) {
+      const int i = scatterI[k];
+      const float u = scatterT[k];
+      dest[k] = grid[i] * (1.f - u) + (i + 1 < camCount ? grid[i + 1] * u : 0);
+    }
+  }
+
+  void blurCam() {
     const int r = smearRadius;
+    for (int j = 0; j < camCount; ++j) camOut[j] = 0;
     for (int i = 0; i < camCount; ++i) {
       if (cam[i] <= 0) continue;
       const int lo = i - r < 0 ? 0 : i - r;
@@ -259,15 +274,27 @@ struct Core {
       const float scale = wsum > 1e-20f ? cam[i] / wsum : 0;
       for (int j = lo; j <= hi; ++j) camOut[j] += scale * smearK[j >= i ? j - i : i - j];
     }
-    // Sample the Cam grid at every bin (the inverse of the scatter map) and scale so total energy is kept.
-    // Depositing only at cam-point bin frequencies would leave holes above ~1.5 kHz at 2048/4x (a comb).
+  }
+
+  // Energy-preserving smear. Radius 0 (Spread 0 or a vanishing width) is the identity: each bin keeps
+  // its energy. A tiny non-zero width uses the same map; scatter/gather remapping is cancelled so the
+  // sound approaches that identity instead of jumping onto the Cam grid.
+  void smearBand(const float* src, float* dest, int count) {
+    if (smearRadius <= 0) { for (int k = 0; k < count; ++k) dest[k] = src[k]; return; }
+    scatterEnergy(src, count);
+    gatherEnergy(cam, smearIdent, count); // I: grid remap, no blur
+    blurCam();
+    gatherEnergy(camOut, dest, count);    // S: remapped and blurred
+    // w=1 at the first non-zero radius so the onset is src plus a little bleed, not a sudden remap;
+    // it falls away by the default Spread 1 so the wide smear is the Cam-grid Gaussian as before.
+    const int r = smearRadius;
+    const float w = r <= 1 ? 1.0f : (float)soemdsp_maths::dsp_exp(-0.5 * (double)(r - 1) * (double)(r - 1) / 16.0);
     float energyIn = 0, energyOut = 0;
-    for (int j = 0; j < camCount; ++j) energyIn += camOut[j];
     for (int k = 0; k < count; ++k) {
-      const int i = scatterI[k];
-      const float u = scatterT[k];
-      const float e = camOut[i] * (1.f - u) + (i + 1 < camCount ? camOut[i + 1] * u : 0);
-      dest[k] = e; energyOut += e;
+      dest[k] += w * (src[k] - smearIdent[k]);
+      if (dest[k] < 0) dest[k] = 0; // a residual must not go negative
+      energyIn += src[k];
+      energyOut += dest[k];
     }
     if (energyOut > 1e-30f && energyIn != energyOut) {
       const float scale = energyIn / energyOut;

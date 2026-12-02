@@ -10,7 +10,7 @@ const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(x.memory.buffer,
 assert.deepEqual(meta.parameters.map(p => p.key), ['fftSize', 'hopMode', 'hold', 'decaySeconds', 'damping', 'dampingHz', 'preDelayMs', 'buildMs', 'width', 'spread', 'diffusion', 'split', 'mix']);
 assert.ok(meta.parameters.every(p => p.tooltip && p.tooltip.length > 40), 'every parameter has a tips-panel description');
 assert.equal(meta.parameters.find(p => p.key === 'preDelayMs').defaultValue, '0');
-assert.equal(call('version'), 6);
+assert.equal(call('version'), 7);
 assert.equal(meta.parameters.find(p => p.key === 'diffusion').defaultValue, '0.6');
 assert.equal(meta.parameters.find(p => p.key === 'split').defaultValue, '0');
 assert.equal(meta.parameters.find(p => p.key === 'spread').defaultValue, '1');
@@ -331,6 +331,32 @@ report.saw = {};
   assert.ok(qMax < .7 && qMax / Math.max(qMin, 1e-6) < 3, `Split does not flip on a steady saw (quarters ${q})`);
 }
 
+
+// 10b. Spread 0 is the identity limit of a tiny width (no bypass that changes character).
+{
+  function renderSpread(spread) {
+    setup(h, {decay: 4, damping: 0, pre: 0, build: 0, spread, diffusion: 0, split: 0, width: 0});
+    settle(h); call('reset', h);
+    const n = 1 << 16;
+    const out = new Float64Array(n);
+    for (let i = 0; i < n; ++i) {
+      const v = i < sr * 0.2 ? saw110(i) : 0;
+      out[i] = call('sample', h, v, v, 1);
+    }
+    return out;
+  }
+  const a = renderSpread(0), b = renderSpread(1e-5);
+  let ab = 0, aa = 0, bb = 0, peak = 0;
+  for (let i = 0; i < a.length; ++i) {
+    ab += a[i] * b[i]; aa += a[i] * a[i]; bb += b[i] * b[i];
+    const d = Math.abs(a[i] - b[i]); if (d > peak) peak = d;
+  }
+  const corr = ab / Math.sqrt(aa * bb + 1e-30);
+  const rms = Math.sqrt(aa / a.length);
+  report.spreadContinuity = {corr: +corr.toFixed(6), peakAbs: +peak.toFixed(8), peakOverRms: +(peak / (rms + 1e-30)).toFixed(6)};
+  assert.ok(corr > 0.9999, `Spread 0 and 1e-5 are near-identical (corr ${corr})`);
+  assert.ok(peak / (rms + 1e-30) < 1e-3, `Spread 0 vs 1e-5 peak/rms ${peak / (rms + 1e-30)}`);
+}
 
 // 10d. Split holds the tonal decision through the tail after the input stops.
 // Feed a 110 Hz saw, then silence; measure the 8th harmonic in the late tail (after the analysis window has emptied).

@@ -1,6 +1,6 @@
 # Spectral Reverb
 
-Module Browser: Spectral. Native `spectral_reverb` version 6, graph type 298
+Module Browser: Spectral. Native `spectral_reverb` version 7, graph type 298
 (`spectralReverb`). A long, diffuse tail with no feedback delay network.
 
 ## How it works
@@ -34,6 +34,8 @@ index about 0.42). Version 4 removes Motion and the tracked phase entirely, and
 smears energy with Spread. Version 5 added two audible options for the remaining warble on a held pitched sound.
 Version 6 makes Split hold its last decision through the tail after the input stops, and
 makes Diffusion a longer, wet-scaled allpass that is clearly audible across its range.
+Version 7 makes Spread continuous at 0: a vanishing width is the identity (each bin
+keeps its energy), not a Cam-grid remap that used to make 0 and 0.00001 sound different.
 
 Resynthesis is then:
 
@@ -41,9 +43,13 @@ Resynthesis is then:
   Spread x ERB(f), with ERB(f) = 24.7 x (0.00437 f + 1) (Moore and Glasberg).
   One ERB is about one critical band. The smear runs on a uniform ERB-number
   (Cam) grid so the kernel is constant-width in Cam (a cheap blur, energy
-  preserved by source-normalised weights and a final scale). Spread 0 skips the
-  smear (random-phase bins only). The energy store, decay, damping, Build and
-  Pre-Delay are unchanged.
+  preserved by source-normalised weights and a final scale). Spread 0 is the
+  identity limit of a vanishingly small width: each bin keeps its own energy
+  (random-phase bins only, no bypass that remaps through the grid). A tiny
+  width adds the blurred Cam path minus the grid's unblurred remap, so the
+  sound stays at that identity until the Gaussian actually bleeds; by Spread 1
+  the correction has faded and the smear is the Cam-grid Gaussian as before.
+  The energy store, decay, damping, Build and Pre-Delay are unchanged.
 - Phase: every frame, every bin gets a new random phase (the same draw on Left
   and Right). Width adds a fixed per-bin offset, in turns, to the right channel
   only: 0 is mono, 100% is fully decorrelated. There is no phase tracker, no
@@ -118,7 +124,7 @@ input. Latency is the FFT Size (one window), reported for delay compensation.
 | Pre-Delay | 0 .. 300 ms | 0 ms | whole hops |
 | Build | 0 .. 2000 ms | 60 ms | swell, energy kept |
 | Width | 0 .. 100% | 100% | L/R phase decorrelation |
-| Spread | 0 .. 4 ERB | 1 ERB | FWHM of the Gaussian smear in critical bands; 0 = unsmeared random-phase bins |
+| Spread | 0 .. 4 ERB | 1 ERB | FWHM of the Gaussian smear in critical bands; 0 is unsmeared (the limit of a tiny width) |
 | Diffusion | 0 .. 100% | 60% | allpass diffuser on the wet tail (how much / how long, ~11-140 ms); 0 = off |
 | Split | 0 .. 100% | 0% | tonal/noisy split (held through the tail); 0 = all bands smeared + random phase |
 | Mix | 0 .. 100% | 40% | dry delayed by FFT Size |
@@ -140,7 +146,7 @@ Display: the shared WebGL spectral style face (Mini Waterfall default).
 - Spread, a steady 1 kHz tone (envelope modulation index = std / mean; median = the frequency below which half the modulation power
   lies) and steady noise (700 .. 1400 Hz band) at 2048/4x, Decay 4 s:
   - Spread 0: tone index 0.485, median 18.6 Hz, level 5.7 dB; noise index 0.464, median 143 Hz, ringing 0.008, level 5.8 dB.
-  - Spread 1 (default): tone index 0.507, median 52.5 Hz, level 6.0 dB; noise index 0.462, median 144 Hz, ringing 0.008, level 5.8 dB.
+  - Spread 1 (default): tone index 0.508, median 52.5 Hz, level 6.0 dB; noise index 0.462, median 144 Hz, ringing 0.008, level 5.8 dB.
   - Spread 3: tone index 0.479, median 127.9 Hz, level 5.9 dB; noise index 0.460, median 145 Hz, ringing 0.009, level 5.8 dB.
   The index stays in the random-phase / Rayleigh range; Spread raises the tone's median rate out of the 5 .. 15 Hz warble band. Noise is not metallic at any of these settings. Tail levels stay on the Decay 4 s calibration (+6.0 dB expected).
 - Warble fixes, a band-limited 110 Hz saw (8th harmonic envelope 820-940 Hz) and
@@ -153,7 +159,8 @@ Display: the shared WebGL spectral style face (Mini Waterfall default).
 - Diffusion, an impulse at Decay 2 s, 2048/4x: the getter follows configure. Correlation of the wet tail vs Diffusion 0 is 0.679 at 60% and 0.133 at 100%. Energy centroid 198.7 / 337.5 / 438.2 ms at 0 / 60% / 100%. Level vs 0 is -0.47 dB at 60% and -2.38 dB at 100% (equal-power mix, no compressor).
 - CPU (one core, JS per-sample calls included): 3.17% at 2048/4x, 3.19% 4096/4x, 5.15% 2048/8x, 3.19% 16384/4x, 9.30% 512/16x. At 2048/4x the four warble-fix
   combos were 3.23% (baseline), 3.83% (A), 4.09% (B), 3.79% (A+B).
-- Memory: 15.09 MB per instance from the memory pool (two cores; the pre-delay history is most of it, plus the longer diffuser delay lines), fixed: it does not grow with Decay.
+- Spread continuity (2048/4x, a short 110 Hz saw then silence): Spread 0 vs 1e-5 correlation 1.000000, peak absolute difference 2.4e-7 (1e-6 of RMS).
+- Memory: 15.15 MB per instance from the memory pool (two cores; the pre-delay history is most of it, plus the longer diffuser delay lines), fixed: it does not grow with Decay.
 Graph: scripts/test_spectral_chain_engine.mjs (head publishes, member joins with
 one latency, bypassed member passes frames, other Overlap runs).
 Browser: scripts/test_spectral_reverb_browser.mjs (spawn, native audio, UI
@@ -163,3 +170,4 @@ History: replaces the spectral tail prototype that was inside Noise Convolution
 Reverb (native v8, removed in v9). Version 4 removes Motion (native v3).
 Version 5 added Diffusion (wet-tail allpass) and Split (tonal/noisy resynthesis).
 Version 6 holds Split through the tail and makes Diffusion longer and wet-scaled.
+Version 7 makes Spread continuous at 0.
