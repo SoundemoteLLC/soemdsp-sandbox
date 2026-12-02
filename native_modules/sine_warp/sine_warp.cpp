@@ -90,7 +90,7 @@ static inline double eval_wave(double carrierPhase, double warp, int mode, doubl
   const double wp = warp_prime(carrierPhase, warp);
   double dt1 = wp * dt;
   if (!(dt1 > 0.0)) dt1 = 0.0;
-  if (dt1 > 0.5) dt1 = 0.5;
+  if (dt1 > 0.5) dt1 = 0.5;  // SAFETY: Nyquist: the BLAMP width stays under half a cycle
   y += kTwoPi * dt1 * poly_blamp(t1, dt1);
   return y;
 }
@@ -142,13 +142,13 @@ extern "C" double soemdsp_sine_warp_sample(
   const double freq = (frequencyHz == frequencyHz) ? frequencyHz : 0.0;
   double phaseInc = freq / sr;
   if (increment == increment) phaseInc += increment;
-  if (phaseInc > 0.5) phaseInc = 0.5;
-  if (phaseInc < -0.5) phaseInc = -0.5;
+  if (phaseInc > 0.5) phaseInc = 0.5;  // SAFETY: Nyquist
+  if (phaseInc < -0.5) phaseInc = -0.5;  // SAFETY: Nyquist
   const double dt = phaseInc < 0.0 ? -phaseInc : phaseInc;
 
   int waveMode = (int)(mode + (mode >= 0.0 ? 0.5 : -0.5));
-  if (waveMode < 0) waveMode = 0;
-  if (waveMode > 1) waveMode = 1;
+  if (waveMode < 0) waveMode = 0;  // SAFETY: Out choice index
+  if (waveMode > 1) waveMode = 1;  // SAFETY: Out choice index
 
   const double rv = (reset == reset) ? reset : 0.0;
   const bool rising = unipolar_trigger_hit(rv, &s.lastReset);
@@ -174,7 +174,7 @@ extern "C" double soemdsp_sine_warp_sample(
   // Ongoing Reset BLEP while syncT is within one cycle of the discontinuity.
   if (s.syncT >= 0.0) {
     // poly_blep(0)=-1 → y becomes yNew + jump*(-1) = yBefore at the reset instant.
-    y += s.syncJump * poly_blep(s.syncT, dt > 1.0e-12 ? dt : 1.0e-12);
+    y += s.syncJump * poly_blep(s.syncT, dt > 1.0e-12 ? dt : 1.0e-12);  // SAFETY: div-by-zero (Frequency 0)
     s.syncT += dt;
     if (s.syncT >= 1.0 || !(dt > 0.0)) {
       s.syncT = -1.0;
