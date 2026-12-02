@@ -57,13 +57,13 @@ static double waveEllipseFull(double phase, double A, double bSin, double bCos, 
   double cosX = dsp_cos(phase * kTwoPi);
   double apc = A + cosX;
   double sqrtVal = sqrt_newton(apc * apc + (C * sinX) * (C * sinX));
-  if (sqrtVal < 1e-12) sqrtVal = 1e-12;
+  if (sqrtVal < 1e-12) sqrtVal = 1e-12;  // SAFETY: div-by-zero
   return (apc * bCos + (C * sinX) * bSin) / sqrtVal;
 }
 
 static inline double onePoleCoefficient(double cutoffHz, double sampleRate) {
   double rawWc = kTwoPi * cutoffHz / sampleRate;
-  double wc = clamp(rawWc, 1e-9, kPi * 0.98);
+  double wc = clamp(rawWc, 1e-9, kPi * 0.98);  // SAFETY: the one-pole coefficient angle stays inside 0..pi (Nyquist, stability)
   double s = dsp_sin_0_pi(wc);
   double c = dsp_cos_0_pi(wc);
   double t = dsp_tan_neg_halfquarter(0.25 * (wc - kPi));
@@ -123,9 +123,9 @@ extern "C" double soemdsp_yellowjacket_filter_sample(
   YellowjacketState& s = gPool[handle - 1];
 
   const double safeRate = sampleRate < 1.0 ? 44100.0 : sampleRate;
-  const double freqNorm = clamp(frequency, 0.0, 1.0);
-  const double reso = clamp(resonance, 0.0, 1.0);
-  const double chaos = clamp(chaosAmount, 0.0, 1.0);
+  const double freqNorm = frequency;
+  const double reso = resonance;
+  const double chaos = chaosAmount;
 
   double maxPitch, resDropPoint;
   if (safeRate <= 44100.0) { maxPitch = 87.7; resDropPoint = 0.77; }
@@ -146,7 +146,7 @@ extern "C" double soemdsp_yellowjacket_filter_sample(
 
   const double a = onePoleCoefficient(cutoffHz, safeRate);
 
-  double inputSignal = clamp(input * 4.0, -7.0, 7.0);
+  double inputSignal = input * 4.0;
   inputSignal = s.oscSelfMod + 1.04025 * inputSignal + s.lastOutValue;
 
   const double incAmt = (frequencyHz * 1.9400625 * inputSignal) / safeRate;
