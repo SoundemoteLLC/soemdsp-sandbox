@@ -10,6 +10,14 @@ Reported 2026-12-01 by DISPLAY-IO-2 (not by the owner). A Display chain that can
 
 ## Fixed
 
+### Bug-panel log floods with parameter changed / parameter synced — FIXED
+
+- **Reported:** 2026-12-02, by the owner
+- **Fixed:** 2026-12-02, `04f01660`. `setNodeGraphScriptStatus()` in `public/node-graph-script-status.js` still updates the help strip for every status, but routine per-tweak statuses are filtered out of the `SE.VM` / bug-panel log in one shared place. Autosave messages, errors (including a quiet status with a "; schedule blocked" suffix), and real status changes still log. Also silenced as equally spammy on the same path: metadata synced, slider adjusted, seed changed, parameter returned to default, and timing synced. Explicit "parameter reset to default" still logs.
+- **Verification:** `scripts/test_script_status_quiet_log.mjs`.
+- **Symptoms:** Every parameter tweak writes `LIVE vm [status] parameter changed` and `LIVE vm [status] parameter synced` into the bug-icon log. Nothing turns those lines off. Autosave messages should keep appearing.
+- **Notes:** Parameter writes share the script-status bridge. The help strip / status pills still need the updates; only the log should stay quiet.
+
 ### Engine start fails with "error" (nodeGraphTriggerLaw is not a function) — FIXED
 
 - **Reported:** 2026-12-02, by the owner (the Engine panel showed `error` with the plan row replaced by a PORTAL_DEBUG line)
