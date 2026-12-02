@@ -133,7 +133,7 @@ extern "C" double soemdsp_random_walk_sample(
     return one_pole_lowpass(s.lowpassOutput, noise, safeFrequency, rate) * safeLevel;
   }
   const double step = safeMethod == 3 ? (noise > 0.0 ? stepSize : -stepSize) : noise * stepSize;
-  s.out = clamp11(s.out + step);  // SAFETY: the walk is a bipolar -1..1 signal (not a knob)
+  s.out = reflect11(s.out + step);  // SAFETY: walk reflects within -1..1 (Argi rule)
   const double mixed = s.out * randomMix + noise * whiteNoiseMix;
   return safe(one_pole_lowpass(s.lowpassOutput, mixed, safeFrequency, rate) * safeLevel);
 }

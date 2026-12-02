@@ -4,7 +4,7 @@
 // Canonical homes (nested, matching soemdsp):
 //   soemdsp::constant -- kPI / kTAU / kPIz2 / k1z3 / kPlanck (+ compat aliases; see constant.h)
 //   soemdsp::debug    -- safe / is_bad / is_nan / default_if_zero / default_if_near_zero  (see debug.h)
-//   soemdsp::math     -- clamp, clamp01, clamp11, wrap01, wrap01_frac, wrap01f, wrap11(_closed)/wrap_radians/wrap/floor/ceil, lerp, morph_width01, naive_trisaw, naive_trisaw_center, naive_analog_square, sqrt_newton, xorshift32, ...
+//   soemdsp::math     -- clamp, clamp01, clamp11, reflect11, wrap01, wrap01_frac, wrap01f, wrap11(_closed)/wrap_radians/wrap/floor/ceil, lerp, morph_width01, naive_trisaw, naive_trisaw_center, naive_analog_square, sqrt_newton, xorshift32, ...
 // Flat soemdsp_maths:: is a compatibility mirror for existing modules.
 #pragma once
 
@@ -35,6 +35,18 @@ static inline double dsp_ceil(double x) {
 }
 
 static inline double dsp_fabs(double x) { return x < 0.0 ? -x : x; }
+
+// Random-walk boundary (Argi rule): a walk stays within -1..+1 by REFLECTING off the
+// rails (x > 1 becomes 2 - x, x < -1 becomes -2 - x, repeated for big steps), never by
+// clipping. Depth/Amplitude scales the walk afterward and is never clamped.
+// In-range values pass through bit-exactly; non-finite input returns 0.
+static inline double reflect11(double x) {
+  if (x >= -1.0 && x <= 1.0) return x;
+  if (soemdsp::debug::is_bad(x)) return 0.0;  // SAFETY: non-finite input
+  double t = x + 1.0;                          // in-range window is 0..2; fold with period 4
+  t -= 4.0 * dsp_floor(t * 0.25);
+  return (t <= 2.0 ? t : 4.0 - t) - 1.0;
+}
 
 static inline bool near_planck(double a, double b) {
   return dsp_fabs(a - b) < soemdsp::constant::kPlanck;
@@ -282,6 +294,7 @@ using soemdsp::math::mind;
 using soemdsp::math::dsp_floor;
 using soemdsp::math::dsp_ceil;
 using soemdsp::math::dsp_fabs;
+using soemdsp::math::reflect11;
 using soemdsp::math::near_planck;
 using soemdsp::math::silent_planck;
 using soemdsp::math::wrap01;
