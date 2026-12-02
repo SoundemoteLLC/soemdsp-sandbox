@@ -57,6 +57,12 @@ function nodeGraphBlobToDataUrl(blob) {
   });
 }
 
+// The recording becomes a real WAV File and goes through the same load path
+// as Load File / a desktop drop (decode -> sample buffer -> patch sample ->
+// node pointer -> one commit). A new player is added without its own history
+// step (record: false) so it is in the patch right away; showNodeGraphModule
+// otherwise defers the add by two frames and the sample pointer is written
+// onto a patch that does not have the node yet.
 async function spawnNodeGraphSamplePlayerFromRendered(clientX, clientY, targetNodeId = "") {
   if (!nodeGraphMvp?.rendered?.samples?.length || typeof renderedNodeGraphWavBlob !== "function") {
     if (typeof setNodeInteractionHelp === "function") {
@@ -65,56 +71,23 @@ async function spawnNodeGraphSamplePlayerFromRendered(clientX, clientY, targetNo
     return "";
   }
   const blob = renderedNodeGraphWavBlob(nodeGraphMvp.rendered);
-  const dataUrl = await nodeGraphBlobToDataUrl(blob);
-  const sampleId = normalizeNodeGraphSampleId(`rendered-${Date.now()}`);
-  const name = nodeGraphRenderedSampleDownloadName().replace(/\.wav$/i, "");
-  const reference = typeof normalizeNodeGraphSampleReference === "function"
-    ? normalizeNodeGraphSampleReference({
-      channels: 2,
-      dataUrl,
-      frames: nodeGraphMvp.rendered.frames,
-      id: sampleId,
-      name,
-      sampleRate: nodeGraphMvp.rendered.sampleRate || nodeGraphMvp.sampleRate,
-    })
-    : { dataUrl, id: sampleId, name };
-  if (typeof decodeNodeGraphSampleDataUrl === "function") {
-    try {
-      const decoded = await decodeNodeGraphSampleDataUrl(dataUrl, name);
-      if (decoded && nodeGraphMvp.sampleBuffers instanceof Map) {
-        nodeGraphMvp.sampleBuffers.set(sampleId, decoded);
-      }
-    } catch (_error) {
-      /* live decode can catch up later */
-    }
-  }
+  const name = nodeGraphRenderedSampleDownloadName();
+  const file = new File([blob], name, { type: "audio/wav", lastModified: Date.now() });
   const point = typeof nodeGraphClientPoint === "function"
     ? nodeGraphClientPoint({ clientX, clientY })
     : null;
   const nodeId = targetNodeId || (typeof showNodeGraphModule === "function"
-    ? showNodeGraphModule("samplePlayer", point, { status: "sample player added" })
+    ? showNodeGraphModule("samplePlayer", point, { status: "sample player added", record: false })
     : "");
-  if (!nodeId) {
+  if (!nodeId || !nodeGraphPatchNode(nodeId)) {
     return "";
   }
-  const patch = cloneNodeGraphPatch(nodeGraphMvp.patch);
-  const samples = new Map(
-    (typeof normalizeNodeGraphPatchSamples === "function"
-      ? normalizeNodeGraphPatchSamples(patch.samples)
-      : []).map((entry) => [entry.id, entry]),
-  );
-  samples.set(sampleId, reference);
-  patch.samples = [...samples.values()];
-  const node = patch.nodes.find((candidate) => candidate.id === nodeId);
-  if (node) {
-    node.sample = { id: sampleId };
-    node.params = { ...(node.params || {}), sample: String(patch.samples.length) };
-  }
-  commitNodeGraphPatch(patch, { status: targetNodeId ? "sample loaded into player" : "sample player loaded" });
-  if (typeof setNodeGraphNodeSelection === "function") {
-    setNodeGraphNodeSelection([nodeId]);
-  }
-  return nodeId;
+  // Unique location per recording so a second recording does not replace the
+  // first one's PCM (the sample id comes from the source path).
+  const loaded = await loadNodeGraphAudioFileIntoSamplePlayer(nodeId, file, {
+    sourcePath: `recording-${Date.now()}/${name}`,
+  });
+  return loaded ? nodeId : "";
 }
 
 let nodeGraphRenderedSampleDropMenu = null;
@@ -172,16 +145,100 @@ function openNodeGraphRenderedSampleDropMenu(clientX, clientY) {
   menu.querySelector("button:not(:disabled)")?.focus({ preventScroll: true });
 }
 
-function dropNodeGraphRenderedSampleAt(clientX, clientY) {
-  const target = document.elementFromPoint(clientX, clientY)?.closest?.("[data-node][data-node-type]");
-  if (target) {
-    if (target.dataset.nodeType === "samplePlayer") {
-      spawnNodeGraphSamplePlayerFromRendered(clientX, clientY, target.dataset.node);
+// Module under a drop point. Modules are drawn by the GL graph, so the DOM
+// module (pointer-events off) is not what elementFromPoint returns; fall back
+// to the GL plate boxes, topmost first, the same boxes the pointer hit test uses.
+function nodeGraphDropTargetModuleAt(clientX, clientY) {
+  const el = document.elementFromPoint(clientX, clientY)?.closest?.("[data-node][data-node-type]");
+  if (el) {
+    return { id: String(el.dataset.node || ""), type: String(el.dataset.nodeType || "") };
+  }
+  const plates = typeof nodeGraphGlGraphState === "object" ? (nodeGraphGlGraphState?.plates || []) : [];
+  const point = plates.length && typeof nodeGraphClientToZoomSurfacePoint === "function"
+    ? nodeGraphClientToZoomSurfacePoint(clientX, clientY)
+    : null;
+  if (!point) {
+    return null;
+  }
+  for (let i = plates.length - 1; i >= 0; i -= 1) {
+    const plate = plates[i];
+    if (plate.textBox) continue;
+    if (point.x >= plate.x && point.x <= plate.x + plate.w && point.y >= plate.y && point.y <= plate.y + plate.h) {
+      const id = String(plate.id || "");
+      return { id, type: String(nodeGraphPatchNode(id)?.type || "") };
     }
-    return Boolean(target.dataset.nodeType === "samplePlayer");
+  }
+  return null;
+}
+
+function dropNodeGraphRenderedSampleAt(clientX, clientY) {
+  const target = nodeGraphDropTargetModuleAt(clientX, clientY);
+  if (target) {
+    if (target.type === "samplePlayer") {
+      spawnNodeGraphSamplePlayerFromRendered(clientX, clientY, target.id);
+    }
+    return Boolean(target.type === "samplePlayer");
   }
   openNodeGraphRenderedSampleDropMenu(clientX, clientY);
   return true;
+}
+
+const nodeGraphSampleFileDropPattern = /\.(wav|wave|mp3|ogg|oga|opus|flac|m4a|aac)$/i;
+
+function nodeGraphDragHasFiles(event) {
+  return [...(event.dataTransfer?.types || [])].includes("Files");
+}
+
+// Audio file from the desktop dropped on a Sample Player: decode and attach it
+// the same way the Sample Player's Load File input does (one file, one commit).
+async function dropNodeGraphAudioFileOnSamplePlayer(clientX, clientY, files) {
+  const target = nodeGraphDropTargetModuleAt(clientX, clientY);
+  if (!target || target.type !== "samplePlayer") {
+    if (typeof setNodeInteractionHelp === "function") {
+      setNodeInteractionHelp("Drop audio files on a Sample Player.");
+    }
+    return false;
+  }
+  const file = [...(files || [])].find((candidate) => String(candidate?.type || "").startsWith("audio/")
+    || nodeGraphSampleFileDropPattern.test(String(candidate?.name || "")));
+  if (!file || typeof loadNodeGraphSampleForNode !== "function") {
+    if (typeof setNodeInteractionHelp === "function") {
+      setNodeInteractionHelp("That is not an audio file.");
+    }
+    return false;
+  }
+  return loadNodeGraphAudioFileIntoSamplePlayer(target.id, file);
+}
+
+// One audio File into one Sample Player, the way its Load File input does it.
+async function loadNodeGraphAudioFileIntoSamplePlayer(nodeId, file, loadOptions = {}) {
+  beginNodeGraphSampleLoadLock({ total: 1, title: "Loading sample" });
+  updateNodeGraphSampleLoadLock({ index: 1, total: 1, name: file.name || "audio" });
+  let loaded = 0;
+  let error = "";
+  try {
+    if (nodeGraphSampleRamWouldExceed(0)) {
+      error = "Memory budget reached.";
+    } else {
+      await loadNodeGraphSampleForNode(nodeId, file, {
+        ...loadOptions,
+        commit: false,
+        persist: false,
+        livePlan: false,
+        record: false,
+        syncDisplay: false,
+      });
+      loaded = 1;
+    }
+  } catch (loadError) {
+    error = String(loadError?.message || loadError || "load failed");
+    nodeGraphMvp.sampleLoadErrors?.set?.(nodeId, error);
+  }
+  await finishNodeGraphSampleLoadBatch(nodeId, { count: loaded, playlist: false, error });
+  if (loaded && typeof setNodeGraphNodeSelection === "function") {
+    setNodeGraphNodeSelection([nodeId]);
+  }
+  return Boolean(loaded);
 }
 
 function bindNodeGraphRenderedSampleDownloadDrag() {
@@ -218,6 +275,11 @@ function bindNodeGraphRenderedSampleDownloadDrag() {
   }
   workspace.dataset.renderedSampleDropBound = "true";
   workspace.addEventListener("dragover", (event) => {
+    if (nodeGraphDragHasFiles(event)) {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "copy";
+      return;
+    }
     if (![...event.dataTransfer.types].includes("application/x-soemdsp-rendered-sample")) {
       return;
     }
@@ -225,6 +287,11 @@ function bindNodeGraphRenderedSampleDownloadDrag() {
     event.dataTransfer.dropEffect = "copy";
   });
   workspace.addEventListener("drop", (event) => {
+    if (nodeGraphDragHasFiles(event)) {
+      event.preventDefault();
+      dropNodeGraphAudioFileOnSamplePlayer(event.clientX, event.clientY, event.dataTransfer.files);
+      return;
+    }
     if (![...event.dataTransfer.types].includes("application/x-soemdsp-rendered-sample")) {
       return;
     }
