@@ -28,31 +28,6 @@
   }
 
   /**
-   * Exact 0 -> fallback (greppable missing/unset).
-   * Non-zero (incl. non-number) pass through; use finiteOr for NaN/Infinity.
-   *
-   * FOR MISSING/UNSET ONLY -- never call on live user display knobs every
-   * paint/normalize. Prefer absent/undefined/null checks for those, or a
-   * one-shot legacy migrate (schema/marker), not zero->fallback forever.
-   */
-  function defaultIfZero(value, fallback) {
-    return value === 0 ? fallback : value;
-  }
-
-  /**
-   * |value| < eps -> fallback. eps is required (no silent default).
-   * Same policy as defaultIfZero: missing/unset / engine-safe only.
-   */
-  function defaultIfNearZero(value, fallback, eps) {
-    const n = Number(value);
-    const e = Number(eps);
-    if (Number.isFinite(n) && Number.isFinite(e) && Math.abs(n) < e) {
-      return fallback;
-    }
-    return value;
-  }
-
-  /**
    * Clamp to [0, 1]. Non-finite -> clamp01(fallback); finite 0 is valid.
    * Ultimate fallback of a non-finite fallback is 0.
    */
@@ -177,8 +152,6 @@
     seedMix,
     seedToRngState,
     finiteOr,
-    defaultIfZero,
-    defaultIfNearZero,
     clamp01,
     clamp,
     normalizeCanvasTileRect,

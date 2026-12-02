@@ -853,17 +853,6 @@ function additiveGraphApplySync(graph, syncRatio = 1, formant = 1, shift = 0, mo
   return graph;
 }
 
-/** @deprecated use additiveGraphApplyFrequencySkew */
-function additiveGraphApplyFrequencySlope(
-  graph, scale = 0, skew = 0, curveMode = 0, lerpFrom = null,
-) {
-  // Old Scale±1 ≈ mild high/low stretch toward collapse; keep patches from hard-failing.
-  const s = additiveGraphClamp(nodeGraphFiniteNumber(scale), -1, 1);
-  const low = s < 0 ? 1 + Math.abs(s) * 23 : 1;
-  const high = s > 0 ? 1 + Math.abs(s) * 23 : 1;
-  return additiveGraphApplyFrequencySkew(graph, low, high, skew, curveMode, lerpFrom);
-}
-
 /**
  * Snap x = r/r0 to nearest integer multiple (1,2,3,…) or dyadic division (1/2,1/4,…).
  */
@@ -1036,24 +1025,6 @@ function additiveGraphApplyQuantizeFreq(
   if (!affectFund) from[0] = fund;
   graph.ratioLerp = { from, to };
   return { graph, lerpFrom: new Float32Array(to) };
-}
-
-/** @deprecated use additiveGraphApplyQuantizeFreq */
-function additiveGraphApplyHarmonicMath(
-  graph,
-  multiplyDivide = 0,
-  addSubtract = 0,
-  quantize = 0,
-  smoothAmount = 0,
-  smoothStyle = 0,
-  lerpFrom = null,
-) {
-  return additiveGraphApplyQuantizeFreq(graph, quantize, 0, 1, lerpFrom);
-}
-
-/** @deprecated use additiveGraphApplyQuantizeFreq */
-function additiveGraphApplyFrequencyMath(graph, multiplyDivide = 0, addSubtract = 0, lerpFrom = null) {
-  return additiveGraphApplyQuantizeFreq(graph, 0, 0, 1, lerpFrom);
 }
 
 // --- Noisy modulation sources (once-per-quantum, GPU-friendly state machines) ---
@@ -1375,25 +1346,6 @@ function additiveGraphApplyLadderFilter(
   return graph;
 }
 
-/** @deprecated normalized API — prefer additiveGraphFilterResponseGainHz */
-function additiveGraphFilterResponseGain(x, mode, cutoffNorm, slopeDbOct, curveKind, skew) {
-  // Interpret x/cutoffNorm as fractions of an arbitrary Nyquist=1 Hz for legacy callers.
-  const f = additiveGraphClamp(x, 0, 1);
-  const fc = additiveGraphClamp(cutoffNorm, 0, 1);
-  return additiveGraphFilterResponseGainHz(f, mode, fc, slopeDbOct, curveKind, skew);
-}
-
-/** Sample N points on a linear 0…1 freq axis (legacy / tests). */
-function additiveGraphFilterResponseCurve(mode, cutoffNorm, slopeDbOct, curveKind, skew, samples = 128) {
-  const n = Math.max(2, Math.round(nodeGraphFiniteNumber(samples, 128)));
-  const ys = new Float32Array(n);
-  for (let i = 0; i < n; i += 1) {
-    const x = n <= 1 ? 0 : i / (n - 1);
-    ys[i] = additiveGraphFilterResponseGain(x, mode, cutoffNorm, slopeDbOct, curveKind, skew);
-  }
-  return ys;
-}
-
 /**
  * Filter response on Additive Out’s log-Hz axis (overlay-compatible).
  * curveKind "rational" → Linear Filter (slope 0…1 + skew).
@@ -1572,13 +1524,6 @@ function additiveGraphApplyButterworthFilter(
   return graph;
 }
 
-/** @deprecated alias — Additive “Analog Filter” renamed Butterworth Filter */
-function additiveGraphApplyAnalogFilter(graph, mode, cutoffHz, slopeDbOct, skew, fundHz, sampleRate) {
-  return additiveGraphApplyButterworthFilter(
-    graph, mode, cutoffHz, slopeDbOct, skew, fundHz, sampleRate,
-  );
-}
-
 /** Apply rational-curve spectral filter (Linear Filter module). */
 function additiveGraphApplyLinearFilter(graph, mode, cutoffHz, slope01, skew, fundHz, sampleRate, curveMode = 0) {
   const H = graph.harmonics;
@@ -1597,21 +1542,6 @@ function additiveGraphApplyLinearFilter(graph, mode, cutoffHz, slope01, skew, fu
     );
   }
   return graph;
-}
-
-/** @deprecated use applyButterworth / applyLinear */
-function additiveGraphApplySlopeFilter(
-  graph, mode, cutoffHz, slope, curveKind, skew, fundHz, sampleRate,
-) {
-  if (curveKind === "rational" || curveKind === "linear" || curveKind === "bipolarRational") {
-    return additiveGraphApplyLinearFilter(
-      graph, mode, cutoffHz, slope, skew, fundHz, sampleRate,
-      curveKind === "bipolarRational" ? 1 : 0,
-    );
-  }
-  return additiveGraphApplyButterworthFilter(
-    graph, mode, cutoffHz, slope, skew, fundHz, sampleRate,
-  );
 }
 
 /**
@@ -1759,15 +1689,6 @@ function additiveGraphApplyGrowl(
       amp: toAmp ? new Float32Array(toAmp) : null,
     },
   };
-}
-
-/** @deprecated alias — Bubble module uses additiveGraphApplyGrowl under the hood. */
-function additiveGraphApplyBubble(
-  graph, rotation, skew, skewCurve, curveMode, cutoff, brickwall, lerpFrom,
-) {
-  return additiveGraphApplyGrowl(
-    graph, rotation, skew, skewCurve, curveMode, cutoff, brickwall, lerpFrom,
-  );
 }
 
 /**
@@ -2070,15 +1991,6 @@ function additiveGraphEffectiveRatio(graph, harmonicIndex, blockFrame = 0, block
   return nodeGraphFiniteNumber(graph?.ratio?.[i]);
 }
 
-/** @deprecated use additiveGraphApplyNoisyFreq */
-function additiveGraphApplyNoisy(
-  graph, amount, speedHz, walks, sampleRate, blockFrames, noiseMode, lerpFrom, seed,
-) {
-  return additiveGraphApplyNoisyFreq(
-    graph, amount, speedHz, walks, sampleRate, blockFrames, noiseMode, lerpFrom, seed,
-  );
-}
-
 /** Shortest-path lerp on unit circle [0,1). */
 function additiveGraphLerpPhase01(from, to, t) {
   let d = (nodeGraphFiniteNumber(to)) - (nodeGraphFiniteNumber(from));
@@ -2378,34 +2290,6 @@ function additiveGraphEffectiveAmp(graph, harmonicIndex, blockFrame = 0, blockFr
     return lerp.from[i] + (lerp.to[i] - lerp.from[i]) * t;
   }
   return nodeGraphFiniteNumber(graph?.amplitude?.[i]);
-}
-
-/** Legacy combined Additive Effect dispatcher (retired module / tests). */
-function additiveGraphApplyEffect(graph, mode, parA, parB, parC, parD, effectState) {
-  const out = additiveGraphClonePayload(graph);
-  if (!out) return { graph: null, state: effectState };
-  const state = effectState || {};
-  const m = String(mode || "LinearFilter");
-  const filterMode = additiveGraphNormalizeFilterMode(parC);
-  if (m === "LinearFilter" || m === "0") {
-    // Legacy: parA=slope 0…1, parB=cutoffHz, parD→skew; fund/sr defaulted.
-    const skew = (nodeGraphFiniteNumber(parD)) * 2 - 1;
-    additiveGraphApplyLinearFilter(out, filterMode, parB, parA, skew, 100, 44100);
-  } else if (m === "AnalogFilter" || m === "ButterworthFilter" || m === "1") {
-    const skew = (nodeGraphFiniteNumber(parD)) * 2 - 1;
-    additiveGraphApplyButterworthFilter(out, filterMode, parB, parA, skew, 100, 44100);
-  } else if (m === "Growl" || m === "Bubble" || m === "2") {
-    // parA=rotation, parB=skew amount, parC=skewCurve 0…1 → −1…+1
-    const curve = (nodeGraphFiniteNumber(parC)) * 2 - 1;
-    const applied = additiveGraphApplyGrowl(out, parA, parB, curve);
-    if (applied?.graph) {
-      // Legacy path ignores lerp state.
-    }
-  } else if (m === "Noisy" || m === "NoisyFreq" || m === "3") {
-    const noisy = additiveGraphApplyNoisyFreq(out, parA, parB, state.walks);
-    state.walks = noisy.walks;
-  }
-  return { graph: out, state };
 }
 
 /** Linear pan −1…+1 → { left, right } gains (sum = 1). Wraps past ±1. */

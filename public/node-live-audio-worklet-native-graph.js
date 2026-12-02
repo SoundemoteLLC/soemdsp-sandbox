@@ -2082,11 +2082,6 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphDstPortId = function mapNativeGra
   return this.mapNativeGraphSrcPortId(port, type, nodeId);
 };
 
-/** @deprecated Prefer mapNativeGraphSrcPortId / mapNativeGraphDstPortId. */
-NodeLiveAudioProcessor.prototype.mapNativeGraphPortId = function mapNativeGraphPortId(port) {
-  return this.mapNativeGraphDstPortId(port);
-};
-
 NodeLiveAudioProcessor.prototype.pushNativeGraphParam = function pushNativeGraphParam(
   native,
   hash,
@@ -10057,12 +10052,6 @@ NodeLiveAudioProcessor.prototype.nativeYellowGraphFullyNative =
       sawYellow = true;
     }
     return sawYellow;
-  };
-
-/** @deprecated use nativeYellowGraphFullyNative */
-NodeLiveAudioProcessor.prototype.nativeYellowGraphA1Only =
-  function nativeYellowGraphA1Only() {
-    return this.nativeYellowGraphFullyNative();
   };
 
 /**
