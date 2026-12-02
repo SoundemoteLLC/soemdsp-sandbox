@@ -34,12 +34,17 @@ constexpr int kDarknessDefaultStages = 3;
 // Gaussian window FIR (Window shape). sigma is set so the -6 dB point
 // matches a single boxcar of the same Darkness (sinc 0.5 at 0.603 fs/W;
 // a Gaussian reaches 0.5 at 0.187 fs/sigma => sigma = 0.3106 W). Taps
-// span +/- 4 sigma (odd length), DC-normalized, physically capped at
-// 2048. Stages is ignored in Window mode.
+// span +/- 4 sigma, DC-normalized, physically capped at 2048. The peak
+// sits at the continuous center 4*sigma (not an integer half-length) so
+// modulating Darkness does not zipper. Sigma follows the knob with a
+// short one-pole (1 ms) so block-rate updates still glide. Stages is
+// ignored in Window mode.
 constexpr int kWindowMaxTaps = 2048;
-constexpr int kWindowFade = 64;
+constexpr int kShapeFade = 64;
+constexpr int kGaussLutN = 4096;
 constexpr double kWindowSigmaPerWidth = 0.3106;
 constexpr double kWindowSigmaSpan = 4.0;
+constexpr double kWindowSigmaTauSec = 0.001;
 constexpr int kDarknessShapeBoxcar = 0;
 constexpr int kDarknessShapeWindow = 1;
 constexpr int kWaveformTrisaw = 0;
@@ -488,20 +493,6 @@ double convolveWindowFir(const WindowFir& f, const double* taps, int length) {
   return y;
 }
 
-int windowLengthForWidth(double w) {
-  const double sigma = kWindowSigmaPerWidth * w;
-  double span = kWindowSigmaSpan * sigma;
-  int half = (int)span;
-  if ((double)half < span) half += 1;
-  if (half < 1) half = 1;
-  int L = 2 * half + 1;
-  if (L > kWindowMaxTaps) {
-    L = kWindowMaxTaps;
-    if ((L & 1) == 0) L -= 1;
-  }
-  return L;
-}
-
 double darknessKindSample(int kind, double dry, double box, double win) {
   if (kind == 2) return win;
   if (kind == 1) return box;
@@ -545,11 +536,9 @@ struct HyperpluckState {
   WindowFir winL;
   WindowFir winR;
   double winTaps[kWindowMaxTaps];
-  double winTapsOld[kWindowMaxTaps];
   int winLength;
-  int winLengthOld;
-  int winFade;
-  double winLastW;
+  double winSigma;
+  double winLastSigma;
   int darkKind;
   int darkKindFrom;
   int shapeFade;
@@ -582,9 +571,8 @@ void resetPhases(HyperpluckState& s) {
   resetWindowFir(s.winL);
   resetWindowFir(s.winR);
   s.winLength = 0;
-  s.winLengthOld = 0;
-  s.winFade = 0;
-  s.winLastW = 0.0;
+  s.winSigma = 0.0;
+  s.winLastSigma = -1.0;
   s.darkKind = -1;
   s.darkKindFrom = -1;
   s.shapeFade = 0;
@@ -670,27 +658,53 @@ extern "C" void soemdsp_hyperpluck_set_seed(int handle, double seed) {
   restartFromSeed(s);
 }
 
-void rebuildWindowTaps(HyperpluckState& s, double w) {
-  if (s.winLength > 0) {
-    for (int i = 0; i < s.winLength; i++) s.winTapsOld[i] = s.winTaps[i];
-    s.winLengthOld = s.winLength;
-    s.winFade = kWindowFade;
+double gGaussLut[kGaussLutN + 1];
+bool gGaussLutReady = false;
+
+void ensureGaussLut() {
+  if (gGaussLutReady) return;
+  for (int i = 0; i <= kGaussLutN; i++) {
+    const double u = kWindowSigmaSpan * ((double)i / (double)kGaussLutN);
+    gGaussLut[i] = dsp_exp(-0.5 * u * u);
   }
-  const double sigma = kWindowSigmaPerWidth * w;
-  const int L = windowLengthForWidth(w);
-  const int half = L / 2;
-  const double invSig = (sigma > 1.0e-12) ? 1.0 / sigma : 0.0;
+  gGaussLutReady = true;
+}
+
+double gaussLut(double absUOverSigma) {
+  if (absUOverSigma >= kWindowSigmaSpan) return 0.0;
+  const double x = absUOverSigma * ((double)kGaussLutN / kWindowSigmaSpan);
+  int i = (int)x;
+  if (i >= kGaussLutN) return gGaussLut[kGaussLutN];
+  const double f = x - (double)i;
+  return gGaussLut[i] + (gGaussLut[i + 1] - gGaussLut[i]) * f;
+}
+
+void rebuildWindowTapsFromSigma(HyperpluckState& s, double sigma) {
+  ensureGaussLut();
+  if (!(sigma > 1.0e-12)) {
+    s.winLength = 0;
+    s.winLastSigma = sigma;
+    return;
+  }
+  double center = kWindowSigmaSpan * sigma;
+  int L = (int)(center + center) + 1;
+  if (L < 3) L = 3;
+  if (L > kWindowMaxTaps) {
+    L = kWindowMaxTaps;
+    center = 0.5 * (double)(L - 1);
+  }
+  const double invSig = 1.0 / sigma;
   double sum = 0.0;
   for (int i = 0; i < L; i++) {
-    const double u = (double)(i - half) * invSig;
-    const double tap = dsp_exp(-0.5 * u * u);
+    double u = (double)i - center; if (u < 0.0) u = -u;
+    const double tap = gaussLut(u * invSig);
     s.winTaps[i] = tap;
     sum += tap;
   }
   const double inv = (sum > 0.0) ? 1.0 / sum : 1.0;
   for (int i = 0; i < L; i++) s.winTaps[i] *= inv;
   s.winLength = L;
-  s.winLastW = w;
+  s.winLastSigma = sigma;
 }
 
 extern "C" void soemdsp_hyperpluck_process_block(
@@ -750,6 +764,7 @@ extern "C" void soemdsp_hyperpluck_process_block(
     restartFromSeed(s);
   }
   s.lastReset = reset;
+  const double sigmaSlew = 1.0 - dsp_exp(-1.0 / (kWindowSigmaTauSec * safeSampleRate));
 
   double hzOff[kMaxVoices];
   fillVoiceCents(hzOff, voiceCount, algo, spreadHz);
@@ -842,8 +857,13 @@ extern "C" void soemdsp_hyperpluck_process_block(
     const bool useWindow = (darknessShapeId == kDarknessShapeWindow);
     pushWindowFir(s.winL, dryL);
     pushWindowFir(s.winR, dryR);
-    if (useWindow && !bypass && (s.winLength == 0 || s.winLastW != wDark)) {
-      rebuildWindowTaps(s, wDark);
+    const double targetSigma =
+      (useWindow && !bypass) ? kWindowSigmaPerWidth * wDark : 0.0;
+    s.winSigma += (targetSigma - s.winSigma) * sigmaSlew;
+    if (s.winSigma < 1.0e-12) s.winSigma = 0.0;
+    else if ((s.winSigma > targetSigma ? s.winSigma - targetSigma : targetSigma - s.winSigma) < 1.0e-12) s.winSigma = targetSigma;
+    if (useWindow && s.winSigma != s.winLastSigma) {
+      rebuildWindowTapsFromSigma(s, s.winSigma);
     }
     const int targetKind = bypass ? 0 : (useWindow ? 2 : 1);
     if (s.darkKind < 0) {
@@ -853,32 +873,21 @@ extern "C" void soemdsp_hyperpluck_process_block(
     } else if (s.darkKind != targetKind) {
       s.darkKindFrom = s.darkKind;
       s.darkKind = targetKind;
-      s.shapeFade = kWindowFade;
+      s.shapeFade = kShapeFade;
     }
     const bool needWin =
-      (!bypass && useWindow) ||
-      (s.shapeFade > 0 && (s.darkKind == 2 || s.darkKindFrom == 2)) ||
-      (s.winFade > 0);
+      (useWindow && s.winLength > 0) ||
+      (s.shapeFade > 0 && (s.darkKind == 2 || s.darkKindFrom == 2));
     double winL = dryL;
     double winR = dryR;
     if (needWin && s.winLength > 0) {
       winL = convolveWindowFir(s.winL, s.winTaps, s.winLength);
       winR = convolveWindowFir(s.winR, s.winTaps, s.winLength);
-      if (s.winFade > 0 && s.winLengthOld > 0) {
-        const double a = (double)s.winFade / (double)kWindowFade;
-        const double oldL = convolveWindowFir(s.winL, s.winTapsOld, s.winLengthOld);
-        const double oldR = convolveWindowFir(s.winR, s.winTapsOld, s.winLengthOld);
-        winL = oldL * a + winL * (1.0 - a);
-        winR = oldR * a + winR * (1.0 - a);
-        s.winFade -= 1;
-      }
-    } else if (s.winFade > 0) {
-      s.winFade = 0;
     }
     double outLeft = darknessKindSample(s.darkKind, dryL, boxL, winL);
     double outRight = darknessKindSample(s.darkKind, dryR, boxR, winR);
     if (s.shapeFade > 0) {
-      const double a = (double)s.shapeFade / (double)kWindowFade;
+      const double a = (double)s.shapeFade / (double)kShapeFade;
       const double fromL = darknessKindSample(s.darkKindFrom, dryL, boxL, winL);
       const double fromR = darknessKindSample(s.darkKindFrom, dryR, boxR, winR);
       outLeft = fromL * a + outLeft * (1.0 - a);
@@ -978,5 +987,5 @@ extern "C" double soemdsp_hyperpluck_voice_amp(int handle, int index) {
 }
 
 extern "C" int soemdsp_hyperpluck_version() {
-  return 7; // Darkness Shape: Boxcar (default) or Gaussian window; width 1 = off
+  return 8; // Window: continuous-center Gaussian, slewed sigma, no kernel crossfade
 }

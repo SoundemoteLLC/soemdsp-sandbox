@@ -14,8 +14,8 @@ const mod = await WebAssembly.compile(fs.readFileSync(wasmPath));
 const x = (await WebAssembly.instantiate(mod, {})).exports;
 if (typeof x.soemdsp_hyperpluck_version === "function") {
   const ver = x.soemdsp_hyperpluck_version();
-  if (ver < 7) {
-    throw new Error(`expected hyperpluck version >= 7, got ${ver}`);
+  if (ver < 8) {
+    throw new Error(`expected hyperpluck version >= 8, got ${ver}`);
   }
 }
 
@@ -291,5 +291,71 @@ console.log("\nComb / sidelobe check, 1 voice, 0 detune, 100 Hz saw, Darkness 16
 reportComb("Boxcar, Stages 1", renderLong(16, 1, 0, 1, 0));
 reportComb("Boxcar, Stages 3", renderLong(16, 1, 0, 3, 0));
 reportComb("Window", renderLong(16, 1, 0, 3, 1));
+
+// HF artifact check: 2000 Hz sine (Sawmorph), Darkness ramp 2->32 over 1 s.
+// Residual after removing the local 2000 Hz tone should stay close to Boxcar
+// (Window used to spike to ~0.11 from kernel-length jumps + restarting fades).
+function residual2000(sig, start) {
+  const freq = 2000;
+  const W = Math.round(SR / freq) * 2;
+  const w = 2 * Math.PI * freq / SR;
+  const out = new Float64Array(sig.length);
+  for (let i = start; i < sig.length; i++) {
+    const a0 = Math.max(0, i - W + 1);
+    let sc = 0, ss = 0, cc = 0, s2 = 0, cs = 0;
+    for (let k = a0; k < i + 1; k++) {
+      const c = Math.cos(w * k), s = Math.sin(w * k);
+      sc += sig[k] * c; ss += sig[k] * s;
+      cc += c * c; s2 += s * s; cs += c * s;
+    }
+    const det = cc * s2 - cs * cs;
+    const A = (s2 * sc - cs * ss) / det;
+    const B = (cc * ss - cs * sc) / det;
+    out[i] = sig[i] - (A * Math.cos(w * i) + B * Math.sin(w * i));
+  }
+  let sum = 0, peak = 0, n = 0;
+  for (let i = start; i < out.length; i++) {
+    sum += out[i] * out[i];
+    n += 1;
+    const a = Math.abs(out[i]);
+    if (a > peak) peak = a;
+  }
+  return { rms: Math.sqrt(sum / n), peak };
+}
+
+function renderSineRamp(shape, block) {
+  const total = SR;
+  const L = new Float64Array(total);
+  const h = x.soemdsp_hyperpluck_create();
+  x.soemdsp_hyperpluck_set_seed(h, 0);
+  let written = 0;
+  while (written < total) {
+    const n = Math.min(block, total - written);
+    const d = 2 + 30 * (written / total);
+    x.soemdsp_hyperpluck_process_block(
+      h, 2000, SR, 0, 1, 1, 0, 6, 6, 20000, 0, 0, 0, 0, d, 3, shape, n
+    );
+    const ptrL = x.soemdsp_hyperpluck_block_output_left_ptr(h) >> 3;
+    L.set(heapF64().subarray(ptrL, ptrL + n), written);
+    written += n;
+  }
+  x.soemdsp_hyperpluck_destroy(h);
+  return L;
+}
+
+console.log("\nSine residual (2000 Hz, Darkness 2->32 / 1 s) after removing the local tone:");
+const startRes = Math.floor(0.08 * SR);
+for (const [name, shape, block] of [
+  ["Boxcar ramp/1", 0, 1],
+  ["Window ramp/1", 1, 1],
+  ["Boxcar ramp/64", 0, 64],
+  ["Window ramp/64", 1, 64],
+]) {
+  const rec = residual2000(renderSineRamp(shape, block), startRes);
+  console.log(`  ${name.padEnd(18)} rms ${rec.rms.toExponential(3)}  peak ${rec.peak.toExponential(3)}`);
+  if (name.startsWith("Window") && rec.peak > 0.02) {
+    throw new Error(`${name} residual peak ${rec.peak} is still clicky (expected << 0.02)`);
+  }
+}
 
 console.log("\nAll Hyperpluck Darkness checks passed.");
