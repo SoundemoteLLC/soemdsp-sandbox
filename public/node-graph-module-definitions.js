@@ -8846,7 +8846,7 @@ const nodeGraphModuleDefinitions = (
       { kind: "cells", params: [["buildMs", "Build"], ["decaySeconds", "Decay"], ["damping", "Damping"]], h: 40 },
       { kind: "cells", params: [["dampingHz", "Damping Frequency"], ["preDelayMs", "Pre-Delay"]], h: 40 },
       { kind: "cells", params: [["spread", "Spread"], ["blur", "Blur"], ["split", "Split"]], h: 40 },
-      { kind: "cells", params: [["width", "Width"], ["mix", "Mix"], ["shimmer", "Shimmer"], ["interval", "Interval"]], h: 40 },
+      { kind: "cells", params: [["width", "Width"], ["mix", "Mix"], ["shimmer", "Shimmer"], ["interval", "Interval", "bipolar"]], h: 40 },
     ],
     parameters: [
       ...NODE_GRAPH_SPECTRAL_CHAIN_FFT.spectralReverb,
@@ -8993,12 +8993,13 @@ const nodeGraphModuleDefinitions = (
         "label": "Interval",
         "defaultValue": "12",
         "min": "-24",
-        "mid": "12",
+        "mid": "0",
         "max": "24",
         "step": "any",
         "unit": "st",
         "showSign": true,
-        "tooltip": "Pitch shift of the shimmered energy, in semitones. +12 (the default) is up an octave each hop; negative values descend. Fractions are fine. Energy is split across fractional bins."
+        "bipolar": true,
+        "tooltip": "Pitch shift of the shimmered energy, in semitones. 0 (the centre) leaves pitch alone. +12 (the default) is up an octave each hop; negative values descend. Fractions are fine. Energy is split across fractional bins."
       },
       {
         "key": "mix",

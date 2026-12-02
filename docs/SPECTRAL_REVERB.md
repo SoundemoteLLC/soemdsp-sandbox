@@ -134,7 +134,7 @@ input. Latency is the FFT Size (one window), reported for delay compensation.
 | Blur | 0 .. 1000 ms | 0 ms | smear time constant of the soft white wash under the tail (X ms = tau X ms); 0 = off (the default). Nonlinear slider so small times stay usable. |
 | Split | 0 .. 100% | 0% | tonal/noisy split (held through the tail); 0 = all bands smeared + random phase |
 | Shimmer | 0 .. 100% | 0% | share of the energy store pitch-shifted by Interval each hop; 0 = off (continuous) |
-| Interval | -24 .. +24 st | +12 st | shimmer pitch shift in semitones (fractions OK); +12 = up an octave per hop |
+| Interval | -24 .. +24 st | +12 st | bipolar, 0 at centre; shimmer pitch shift in semitones (fractions OK); +12 (the default) = up an octave per hop; 0 leaves pitch alone |
 | Mix | 0 .. 100% | 40% | dry delayed by FFT Size |
 
 Face: FFT Size / Overlap row, Hold button, then Build / Decay / Damping, Damping
