@@ -1,5 +1,39 @@
 # Safe Cleanup Report
 
+## Round 2
+
+Started 2026-12-02 from clean master at 6f51ad90. Local commits only.
+
+### Task 1: Nonzero NaN Substitutions
+
+Commit c6038dad removes 36 numeric nonzero NaN substitutions and the four
+Multiply-to-1 ternaries. Controls retain their last finite effective value,
+initialized from the existing module control initialization, instead of
+choosing a new musical default. Both raw and modulated non-finite control
+math are rejected before wrapping or integer conversion. Negative finite
+values are preserved.
+
+The invalid calculated Pitch Quantizer result now writes zero on every
+output for that sample. Invalid host pitch-reference updates leave the
+previous reference unchanged. Invalid XY numeric modulation returns zero
+instead of the unipolar midpoint. The redundant HP/LP cross-parameter fallback
+was removed as well.
+
+All new guards are marked SAFETY with their specific reason. No parameter
+defaults or tooltip definitions were changed. The checker moved from 486
+to 446 warnings; this is not a clean scan.
+
+### Task 2: Graph-Level Frequency Ceilings
+
+Both requested maxHz-to-20000 substitutions were already removed by
+1bf863a7. Rechecked Robin Supersaw and Hyperpluck graph call sites: they read
+g.speedLimitHz and only intersect it with Nyquist, computed from engine_sr.
+No replacement default was added and no engine code change was needed here.
+
+Separate native oscillator internals still contain ceiling substitutions,
+as previously reported. They are outside the named graph call sites and
+remain unchanged in this bounded round.
+
 Date: 2026-12-02. Local commits only; nothing pushed.
 
 ## Item Outcomes
