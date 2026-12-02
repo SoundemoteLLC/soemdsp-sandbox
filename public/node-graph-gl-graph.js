@@ -2027,9 +2027,19 @@ function nodeGraphGlGraphIoStrip(id) {
   return [box.y, box.y + pitch + 1, col[0], col[1], col[2], 1];
 }
 
-/** A jack is drawn unless the IO view has jacks off; the pills (pseudo-jacks) are always drawn as cutouts. */
+/**
+ * A jack is drawn unless the IO view has jacks off; the pills (pseudo-jacks) are always drawn as cutouts. The IO view
+ * only collapses the IO of modules that have the pill strip (the display layout). A module without it (Portal, Meta
+ * In / Out, Voice jacks, Metamodule, Group: title + jacks only) has no pill to stand for its jacks, so it keeps them.
+ */
 function nodeGraphGlGraphIoJackShown(jack) {
-  return Boolean(jack && (jack.pill || !nodeGraphGlGraphIoJacksOff()));
+  if (!jack) return false;
+  if (jack.pill || !nodeGraphGlGraphIoJacksOff()) return true;
+  // Looked up once per module per rebuild: this runs for every jack on every draw.
+  const cache = nodeGraphGlGraphState.ioOverflow || (nodeGraphGlGraphState.ioOverflow = new Map());
+  const key = "collapses:" + jack.id;
+  if (!cache.has(key)) cache.set(key, nodeGraphGlGraphIoOverlay(jack.id));
+  return !cache.get(key);
 }
 
 /** The IO view has the jack cutouts switched off (View A). */
@@ -2138,8 +2148,33 @@ function nodeGraphGlGraphIoPills(id) {
       result[io] = { x: ports[0].x, y: shellBox.y + pitch / 2, count: ports.length, connected };
     }
   }
+  if (!result && !nodeGraphGlGraphState.view && el?.querySelector(".node-io-column .node-port")
+    && !(geo?.box && Array.isArray(geo.ports) && geo.ports.length && shellBox)) {
+    // A module that was just added is rebuilt before its layout and jack positions are published (one frame after
+    // the layout). Without them it has no pills, and nothing else would rebuild it afterwards: it stayed without IO
+    // until something else redrew. Remember it; nodeGraphGlGraphPillsGeometryReady rebuilds once its geometry lands.
+    (nodeGraphGlGraphState.pillsPending || (nodeGraphGlGraphState.pillsPending = new Set())).add(String(id));
+  }
   cache.set(key, result);
   return result;
+}
+
+/**
+ * The module's geometry was just published (nodeGraphModuleGeometryPublishFromDom). When the last rebuild had to
+ * leave this module without its IO pills because it could not be measured yet, rebuild once now so they appear.
+ * One rebuild per frame however many modules finish together; no timer.
+ */
+function nodeGraphGlGraphPillsGeometryReady(id) {
+  const state = nodeGraphGlGraphState;
+  if (!state.pillsPending || !state.pillsPending.delete(String(id))) return;
+  if (state.pillsRebuildFrame) return;
+  state.pillsRebuildFrame = window.requestAnimationFrame(() => {
+    state.pillsRebuildFrame = 0;
+    if (typeof nodeGraphGlGraphPaint !== "function") return;
+    if (typeof nodeGraphPortCenterCacheBegin === "function") nodeGraphPortCenterCacheBegin();
+    try { nodeGraphGlGraphPaint({}); }
+    finally { if (typeof nodeGraphPortCenterCacheEnd === "function") nodeGraphPortCenterCacheEnd(); }
+  });
 }
 
 /** Where a cable to a jack that lives in a pill ends: the pill. null when the jack is drawn where it is. */

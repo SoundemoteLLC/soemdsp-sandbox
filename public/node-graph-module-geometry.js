@@ -305,7 +305,12 @@ function nodeGraphModuleGeometryPublishFromDom(nodeId, options = {}) {
     ports,
     paramJacks,
   };
-  if (options.store !== false) nodeGraphModuleGeometryById.set(id, geo);
+  if (options.store !== false) {
+    nodeGraphModuleGeometryById.set(id, geo);
+    // The GL chrome may have been rebuilt while this module's jacks were not published (just added, or the jacks
+    // were being re-read): its IO pills are placed from these ports, so they get their rebuild now.
+    if (ports.length && typeof nodeGraphGlGraphPillsGeometryReady === "function") nodeGraphGlGraphPillsGeometryReady(id);
+  }
   return geo;
 }
 
