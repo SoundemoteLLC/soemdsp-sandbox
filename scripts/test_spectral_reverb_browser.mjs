@@ -24,9 +24,9 @@ NodeLiveAudioProcessor.prototype.processNativeGraphQuantum=function(...args) {
   const g=this.nativeGraph,h=g.soemdsp_graph_node_native_handle(this.nativeGraphHandle,this.fnv1aHash32(String(id)));
   const size=g.soemdsp_spectral_reverb_fft_size(h),busy=g.soemdsp_spectral_reverb_busy(h),error=g.soemdsp_spectral_reverb_error(h);
   const low=g.soemdsp_spectral_reverb_bin_decay_seconds(h,Math.round(500*size/sampleRate)),high=g.soemdsp_spectral_reverb_bin_decay_seconds(h,Math.round(10000*size/sampleRate));
-  const pre=g.soemdsp_spectral_reverb_pre_delay_ms(h),motion=g.soemdsp_spectral_reverb_motion_hz(h),latency=g.soemdsp_graph_latency_samples?g.soemdsp_graph_latency_samples(this.nativeGraphHandle):-1;
+  const pre=g.soemdsp_spectral_reverb_pre_delay_ms(h),spread=g.soemdsp_spectral_reverb_spread(h),latency=g.soemdsp_graph_latency_samples?g.soemdsp_graph_latency_samples(this.nativeGraphHandle):-1;
   this.testReverbFrames=(this.testReverbFrames||0)+1;
-  if(this.testReverbFrames%32===0)this.port.postMessage({type:'test-reverb',size,busy,error,low,high,pre,motion,latency});
+  if(this.testReverbFrames%32===0)this.port.postMessage({type:'test-reverb',size,busy,error,low,high,pre,spread,latency});
  }
  return result;
 };`;
@@ -56,14 +56,14 @@ NodeLiveAudioProcessor.prototype.processNativeGraphQuantum=function(...args) {
   const first=await page.evaluate(()=>window.testReverb);
   assert.ok(Math.abs(first.low-3.91)<.05&&Math.abs(first.high-1.74)<.05,'defaults reach the engine: '+JSON.stringify(first));
   assert.equal(first.latency,2048);
-  assert.equal(first.motion,20,'Motion defaults to 20 Hz: a warble that is the same for tones and noise');
+  assert.equal(first.spread,1,'Spread defaults to 1 ERB');
   const set=(key,value)=>page.evaluate(({id,key,value})=>updateNodeSliderCurrentValue(nodeGraphSliderForParameter(id,key),String(value)),{id:ids.reverb,key,value});
   await set('decaySeconds',10); await set('damping',0);
   await page.waitForFunction(()=>Math.abs(window.testReverb?.low-10)<.01&&Math.abs(window.testReverb?.high-10)<.01,null,{timeout:15000});
   await set('preDelayMs',100);
   await page.waitForFunction(()=>Math.abs(window.testReverb?.pre-100)<6.5,null,{timeout:15000}); // whole hops: within half a hop
-  await set('motionHz',30);
-  await page.waitForFunction(()=>window.testReverb?.motion===30,null,{timeout:15000});
+  await set('spread',3);
+  await page.waitForFunction(()=>window.testReverb?.spread===3,null,{timeout:15000});
   await set('hold',1);
   await page.waitForFunction(()=>window.testReverb?.low===-1,null,{timeout:15000});
   await set('hold',0);
@@ -80,5 +80,5 @@ NodeLiveAudioProcessor.prototype.processNativeGraphQuantum=function(...args) {
   }
   assert.deepEqual(errors,[]);await page.evaluate(()=>setNodeGraphLiveOutputEnabled(false));
   console.log(JSON.stringify({first,last}));
-  console.log('Spectral Reverb browser: spawn, native audio, Decay / Damping / Pre-Delay / Motion / Hold / FFT Size from the UI, desktop and phone GL pass.');
+  console.log('Spectral Reverb browser: spawn, native audio, Decay / Damping / Pre-Delay / Spread / Hold / FFT Size from the UI, desktop and phone GL pass.');
 }finally{await browser.close();}

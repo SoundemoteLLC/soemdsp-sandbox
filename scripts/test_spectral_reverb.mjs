@@ -7,15 +7,18 @@ const wasm = process.argv[2] || new URL('../native_modules/spectral_reverb/spect
 const x = (await WebAssembly.instantiate(fs.readFileSync(wasm), {})).instance.exports;
 const call = (k, ...a) => x['soemdsp_spectral_reverb_' + k](...a);
 const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(x.memory.buffer, call('metadata_json'), call('metadata_json_size'))));
-assert.deepEqual(meta.parameters.map(p => p.key), ['fftSize', 'hopMode', 'hold', 'decaySeconds', 'damping', 'dampingHz', 'preDelayMs', 'buildMs', 'width', 'motionHz', 'mix']);
+assert.deepEqual(meta.parameters.map(p => p.key), ['fftSize', 'hopMode', 'hold', 'decaySeconds', 'damping', 'dampingHz', 'preDelayMs', 'buildMs', 'width', 'spread', 'mix']);
 assert.ok(meta.parameters.every(p => p.tooltip && p.tooltip.length > 40), 'every parameter has a tips-panel description');
 assert.equal(meta.parameters.find(p => p.key === 'preDelayMs').defaultValue, '0');
-assert.equal(call('version'), 3);
+assert.equal(call('version'), 4);
+assert.equal(meta.parameters.find(p => p.key === 'spread').defaultValue, '1');
+assert.equal(meta.parameters.find(p => p.key === 'spread').unit, 'ERB');
+assert.ok(!meta.parameters.some(p => p.key === 'motionHz'));
 const sr = 48000;
-const defaults = {size: 2048, decay: 4, damping: .6, dampHz: 2500, pre: 0, build: 60, width: 1, motion: 20, hold: 0};
+const defaults = {size: 2048, decay: 4, damping: .6, dampHz: 2500, pre: 0, build: 60, width: 1, spread: 1, hold: 0};
 function setup(h, o) {
   const p = {...defaults, ...o};
-  assert.equal(call('configure', h, p.size, p.decay, p.damping, p.dampHz, p.pre, p.build, p.width, p.motion, p.hold, sr), 0);
+  assert.equal(call('configure', h, p.size, p.decay, p.damping, p.dampHz, p.pre, p.build, p.width, p.spread, p.hold, sr), 0);
   if (p.overlap) assert.equal(call('set_overlap', h, p.overlap), 0);
   return p;
 }
@@ -101,10 +104,10 @@ for (const decay of [1, 4, 12]) {
   assert.ok(Math.abs(lo / expect - 1) < .1 && Math.abs(hi / expect - 1) < .1, `decay ${decay}: ${lo} / ${hi} vs ${expect}`);
 }
 
-// 4. Damping: high bands decay faster inside the decay (tilt grows with time), per the bin decay times.
+// 4. Damping: high bands decay faster inside the decay (tilt grows with time), per the bin decay times. At Spread 0 so the measured high band is the bin decay, not energy smeared in from lower bins.
 report.damping = {};
 for (const damping of [0, .3, .6, 1]) {
-  setup(h, {decay: 4, damping, dampHz: 2500, pre: 0, build: 0}); settle(h); call('reset', h);
+  setup(h, {decay: 4, damping, dampHz: 2500, pre: 0, build: 0, spread: 0}); settle(h); call('reset', h);
   const burst = sr / 2, n = burst + sr * 3 + 8192;
   const [l] = render(h, n, i => { const v = i < burst ? noise() * .3 : 0; return [v, v]; });
   const start = burst + 4096;
@@ -193,10 +196,10 @@ assert.ok(report.widthCorrelation[0] > .95 && Math.abs(report.widthCorrelation[1
   const [l] = render(h, 8192, () => [noise() * .1, 0]); assert.ok(l.every(Number.isFinite));
 }
 
-// 10b. Warble. Every bin evolves the same way (a continuously tracked phase plus a random drift set by Motion in Hz), so a tone and
-// noise warble alike and at a rate that does not follow FFT Size. Measured on the envelope (Hilbert magnitude) of the wet signal
-// (of a 700 .. 1400 Hz band for noise): its modulation index (std / mean), and the frequency below which half of the modulation
-// power lies (0.5 .. 400 Hz). Noise is also checked for ringing: the largest autocorrelation of its tail over lags of 2 .. 300 ms.
+// 10b. Spread. Resynthesis smears energy by Spread x ERB(f) then uses a random phase each frame.
+// Measured on the envelope (Hilbert magnitude) of the wet signal (of a 700 .. 1400 Hz band for noise):
+// modulation index (std / mean), and the frequency below which half of the modulation power lies (0.5 .. 400 Hz).
+// Noise is also checked for ringing: the largest autocorrelation of its tail over lags of 2 .. 300 ms.
 function envelope(sig, lo = 0, hi = sr / 2) {
   const n = sig.length, re = Float64Array.from(sig), im = new Float64Array(n); fft(re, im);
   const a = Math.max(1, Math.round(lo * n / sr)), b = Math.min(n / 2 - 1, Math.round(hi * n / sr));
@@ -226,32 +229,26 @@ function wetTail(o) { // the tail of a steady tone (or noise) at Decay 4 s: leve
   const m = modulation(o.noise ? envelope(out, 700, 1400) : envelope(out));
   return {...m, levelDb: 10 * Math.log10(wet / dry), ringing: o.noise ? peakCorrelation(out, Math.round(sr * .002), Math.round(sr * .3)) : 0};
 }
-const sizes = [[1024, 4], [2048, 4], [4096, 4], [8192, 4]], round = (v, d = 3) => +v.toFixed(d);
-report.warble = {};
-for (const [size, overlap] of sizes) {
-  const key = `${size}/${overlap}x`, o = {size, overlap}, r = report.warble[key] = {};
-  const still = wetTail({...o, motion: 0}), toneAt = wetTail({...o, motion: 5}), tone = wetTail({...o, motion: 20}), tone30 = wetTail({...o, motion: 30}), wild = wetTail({...o, motion: 200});
-  const nz = wetTail({...o, motion: 20, noise: true}), nz0 = wetTail({...o, motion: 0, noise: true}), nz30 = wetTail({...o, motion: 30, noise: true}), nzWild = wetTail({...o, motion: 200, noise: true});
-  r.tone = {motion0Index: round(still.index), motion0LevelDb: round(still.levelDb, 1), motion5MedianHz: round(toneAt.median, 1), motion20Index: round(tone.index), motion20MedianHz: round(tone.median, 1),
-    motion20LevelDb: round(tone.levelDb, 1), motion30MedianHz: round(tone30.median, 1), motion200Index: round(wild.index)};
-  r.noise = {motion0Ringing: round(nz0.ringing), motion20Index: round(nz.index), motion20MedianHz: round(nz.median, 0), motion20Ringing: round(nz.ringing), motion20LevelDb: round(nz.levelDb, 1),
-    motion30Ringing: round(nz30.ringing), motion200Index: round(nzWild.index), motion200Ringing: round(nzWild.ringing)};
-  assert.ok(still.index < .02, `Motion 0: the tail of a steady tone is steady (${key}: ${still.index})`);
-  assert.ok(tone.index > .25 && tone.index < .7, `Motion 20: a tone warbles (${key}: ${tone.index})`);
-  assert.ok(nz.index > .3 && nz.index < .7, `Motion 20: noise has the same modulation depth (${key}: ${nz.index})`);
-  assert.ok(Math.abs(tone.index - nz.index) < .15, `the same Motion warbles tone and noise alike (${key}: ${tone.index} vs ${nz.index})`);
-  assert.ok(wild.index > .3 && nzWild.index > .3, `Motion 200 is the random-phase wash (${key}: ${wild.index}, ${nzWild.index})`);
-  assert.ok(Math.abs(tone.levelDb - 6) < 2.5 && Math.abs(nz.levelDb - 6) < 2 && Math.abs(nz0.levelDb - 6) < 2 && Math.abs(still.levelDb - 6) < 2.5,
-    `tail levels keep the calibration at Decay 4 s (${key}: ${tone.levelDb}, ${nz.levelDb}, ${nz0.levelDb}, ${still.levelDb} dB, expected 6.0)`);
-  assert.ok(nzWild.ringing < .06, `Motion 200: no ringing on noise (${key}: ${nzWild.ringing})`);
-  assert.ok(nz30.ringing < .06, `Motion 30 removes the ringing on noise (${key}: ${nz30.ringing})`);
-  assert.ok(nz.ringing < (size === 1024 ? .35 : .06), `the default Motion leaves noise a wash (${key}: ${nz.ringing})`);
-}
+const round = (v, d = 3) => +v.toFixed(d);
+report.spread = {};
 {
-  const at = k => Object.values(report.warble).map(v => v.tone[k]), spread = k => Math.max(...at(k)) / Math.min(...at(k));
-  report.warbleMedianSpreadAtMotion20 = round(spread('motion20MedianHz'), 2);
-  assert.ok(report.warbleMedianSpreadAtMotion20 < 2, `the warble rate at Motion 20 does not follow FFT Size (${at('motion20MedianHz')})`);
-  assert.ok(report.warble['2048/4x'].tone.motion20MedianHz > report.warble['2048/4x'].tone.motion5MedianHz * 1.8, 'Motion sets the warble rate');
+  const o = {size: 2048, overlap: 4};
+  for (const spread of [0, 1, 3]) {
+    const tone = wetTail({...o, spread}), nz = wetTail({...o, spread, noise: true});
+    report.spread[spread] = {
+      tone: {index: round(tone.index), medianHz: round(tone.median, 1), levelDb: round(tone.levelDb, 1)},
+      noise: {index: round(nz.index), medianHz: round(nz.median, 0), ringing: round(nz.ringing), levelDb: round(nz.levelDb, 1)},
+    };
+    assert.ok(tone.index > .25 && tone.index < .7, `Spread ${spread}: tone index is a random-phase / band envelope (${tone.index})`);
+    assert.ok(nz.index > .3 && nz.index < .7, `Spread ${spread}: noise index ${nz.index}`);
+    assert.ok(nz.ringing < .06, `Spread ${spread}: noise is not metallic (${nz.ringing})`);
+    assert.ok(Math.abs(tone.levelDb - 6) < 2.5 && Math.abs(nz.levelDb - 6) < 2,
+      `Spread ${spread}: tail levels keep the calibration at Decay 4 s (${tone.levelDb}, ${nz.levelDb} dB, expected 6.0)`);
+  }
+  const s0 = report.spread[0], s1 = report.spread[1], s3 = report.spread[3];
+  assert.ok(s1.tone.medianHz > 30, `default Spread 1 is not a slow 10 Hz warble (${s1.tone.medianHz} Hz)`);
+  assert.ok(s1.tone.medianHz > s0.tone.medianHz * 1.2, `Spread 1 is faster than unsmeared random phase (${s0.tone.medianHz} -> ${s1.tone.medianHz})`);
+  assert.ok(s3.tone.medianHz > s1.tone.medianHz, `Spread 3 is faster still (${s1.tone.medianHz} -> ${s3.tone.medianHz})`);
 }
 
 // 11. CPU (% of one core at 48 kHz) and memory.

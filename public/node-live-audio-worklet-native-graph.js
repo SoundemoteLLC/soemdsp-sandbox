@@ -748,7 +748,7 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphParamId = function mapNativeGraph
     const ids = { fftSize: P.NATIVE_GRAPH_PARAM_STAGES, hopMode: P.NATIVE_GRAPH_PARAM_MODE, hold: P.NATIVE_GRAPH_PARAM_WAVEFORM,
       decaySeconds: P.NATIVE_GRAPH_PARAM_TIME_NUMERATOR, damping: P.NATIVE_GRAPH_PARAM_FEEDBACK, dampingHz: P.NATIVE_GRAPH_PARAM_FREQUENCY,
       preDelayMs: P.NATIVE_GRAPH_PARAM_OFFSET_MS, buildMs: P.NATIVE_GRAPH_PARAM_WIDTH, width: P.NATIVE_GRAPH_PARAM_PAN,
-      motionHz: P.NATIVE_GRAPH_PARAM_LFO_RATE, mix: P.NATIVE_GRAPH_PARAM_MIX };
+      spread: P.NATIVE_GRAPH_PARAM_LFO_RATE, mix: P.NATIVE_GRAPH_PARAM_MIX };
     if (Object.prototype.hasOwnProperty.call(ids, k)) return ids[k];
   }
   if (t === "earlyReflectionConvolution") {
@@ -6444,7 +6444,7 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       push("fftSize", P.NATIVE_GRAPH_PARAM_STAGES, disc("fftSize", 2048));
       push("hopMode", P.NATIVE_GRAPH_PARAM_MODE, disc("hopMode", 4));
       push("hold", P.NATIVE_GRAPH_PARAM_WAVEFORM, disc("hold", 0));
-      for (const [key, value] of Object.entries({ decaySeconds: 4, damping: .6, dampingHz: 2500, preDelayMs: 0, buildMs: 60, width: 1, motionHz: 20, mix: .4 })) {
+      for (const [key, value] of Object.entries({ decaySeconds: 4, damping: .6, dampingHz: 2500, preDelayMs: 0, buildMs: 60, width: 1, spread: 1, mix: .4 })) {
         push(key, this.mapNativeGraphParamId(type, key), cont(key, value));
       }
       continue;

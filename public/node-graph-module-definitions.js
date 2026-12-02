@@ -8821,7 +8821,7 @@ const nodeGraphModuleDefinitions = (
       { kind: "cells", params: [["decaySeconds", "Decay"], ["damping", "Damping"]], h: 40 },
       { kind: "cells", params: [["dampingHz", "Damping Frequency"], ["preDelayMs", "Pre-Delay"]], h: 40 },
       { kind: "cells", params: [["buildMs", "Build"], ["width", "Width"]], h: 40 },
-      { kind: "cells", params: [["motionHz", "Motion"], ["mix", "Mix"]], h: 40 },
+      { kind: "cells", params: [["spread", "Spread"], ["mix", "Mix"]], h: 40 },
     ],
     parameters: [
       ...NODE_GRAPH_SPECTRAL_CHAIN_FFT.spectralReverb,
@@ -8917,17 +8917,16 @@ const nodeGraphModuleDefinitions = (
         "tooltip": "Stereo width of the tail. 100% gives Left and Right independent phases (fully decorrelated, wide even from a mono source); 0 gives both the same phases (a centred tail). Each side keeps its own energy, so a hard-panned source still rings on its side."
       },
       {
-        "key": "motionHz",
-        "label": "Motion",
-        "kind": "frequency",
-        "defaultValue": "20",
+        "key": "spread",
+        "label": "Spread",
+        "defaultValue": "1",
         "min": "0",
-        "mid": "20",
-        "max": "200",
+        "mid": "1",
+        "max": "4",
         "step": "any",
-        "unit": "Hz",
-        "nonlinearSlider": true,
-        "tooltip": "How fast the tail wobbles. Every band of the tail drifts in frequency by up to this many Hz around where it sits, the drift redrawn at random about this many times a second, so tones and noise alike shimmer and warble at about that rate, whatever the FFT Size (larger sizes top out lower, as their bands are narrower). At 0 the tail is phase-continuous: a held tone rings smooth and steady, but noise rings metallic, repeating every FFT Size. From about 20 Hz the repeat dissolves into a wash; at the top the phase is random every frame, the wash of a random-phase reverb."
+        "unit": "ERB",
+        "nonlinearSlider": false,
+        "tooltip": "How wide each band of the tail is smeared, in ERBs (one ERB is about one critical band). 0 keeps each bin's energy in place: a held tone has a little grain from the random phase each frame, but noise is a smooth wash with no metallic repeat at the FFT Size. 1 (the default) spreads each band by about one critical band, so a tone decays as a soft hiss instead of a slow warble. Higher values, up to 4, make a wider, more diffuse wash. The energy store and the decay times stay the same; only the resynthesis is smeared, and the smear preserves energy. Every frame uses a new random phase; Width still sets Left/Right decorrelation."
       },
       {
         "key": "mix",
