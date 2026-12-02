@@ -113,7 +113,7 @@ static double frac01(double x) { return x - dsp_floor(x); }
 static void update_stats(SeqState& s, double sp, double rot, double w, int nLen) {
   if (sp == s.statSpacing && rot == s.statRotate && w == s.statGate && nLen == s.statLength) return;
   s.statSpacing = sp; s.statRotate = rot; s.statGate = w; s.statLength = nLen;
-  const int count = nLen > 0 ? (nLen < 256 ? nLen : 256) : 64;
+  const int count = nLen > 0 ? (nLen < 256 ? nLen : 256) : 64;  // SAFETY: loop bound for the accent scan
   double lo = 1.0e9, hi = -1.0e9;
   for (int k = 0; k < count; k++) {
     const double a = step_peak(rot + (double)k * sp, w);
@@ -127,8 +127,8 @@ static void update_stats(SeqState& s, double sp, double rot, double w, int nLen)
 static double exaggerate(const SeqState& s, double a, double amount) {
   const double range = s.accMax - s.accMin;
   if (!(amount > 0.0) || !(range > 1.0e-9)) return a;
-  const double norm = clamp((a - s.accMin) / range, 0.0, 1.0);
-  return a + (norm - a) * clamp(amount, 0.0, 1.0);
+  const double norm = clamp((a - s.accMin) / range, 0.0, 1.0);  // SAFETY: exaggerate normalization domain: an accent outside the scanned loop pins to its ends
+  return a + (norm - a) * amount;
 }
 
 // Peak of a unit-edge gate of width w (edges one unit wide): normalizes a
@@ -222,20 +222,20 @@ extern "C" double soemdsp_blit_trigger_sample(
 ) {
   if (handle < 1 || handle > kMaxInstances) return 0.0;
   SeqState& s = gPool[handle - 1];
-  const double hostRate = maxd(1.0, safe(sampleRate));
+  const double hostRate = maxd(1.0, safe(sampleRate));  // SAFETY: div-by-zero (sample rate)
   const double lvl = safe(level);
   const double sp = clamp(safe(spacing), 1.0, 1.0e6);
   // Loop Shift moves Rotate by this much at every loop wrap (Length > 0).
-  const double shift = frac01(clamp(safe(loopShift), 0.0, 1.0));
+  const double shift = frac01(safe(loopShift));
   if (!(shift > 0.0)) s.shiftAcc = 0.0;
-  const double rotKnob = clamp(safe(rotate), 0.0, 1.0);
+  const double rotKnob = safe(rotate);
   const double rot = rotKnob + s.shiftAcc;
   // Gate 0 is the limit of a tiny gate, not "off": the steps keep their
   // relative accents (Exaggerate, Velocity, trigger, Step). Level is the off.
   const double w = clamp(safe(gate), 1.0e-6, 64.0);
   const int nLen = (int)(clamp(safe(length), 0.0, 4096.0) + 0.5);
   s.trigger = 0.0;
-  const double exAmt = clamp(safe(exaggerateAmount), 0.0, 1.0);
+  const double exAmt = safe(exaggerateAmount);
   if (exAmt > 0.0) update_stats(s, sp, rot, w, nLen);
 
   // Rate is steps per second: grid samples per host sample = Rate x Spacing /
@@ -244,8 +244,8 @@ extern "C" double soemdsp_blit_trigger_sample(
   // Edge unit (grid samples): Sharpness 0 = one grid sample (soft bump at slow
   // Rates), 1 = one host sample (crisp spike), log in between. Never under
   // one host sample, so the shape is band-limited for the host (anti-alias).
-  const double sharp = clamp(safe(sharpness), 0.0, 1.0);
-  const double unit = perHost >= 1.0 ? perHost : maxd(perHost, dsp_exp(sharp * dsp_ln(maxd(perHost, 1.0e-9))));
+  const double sharp = safe(sharpness);
+  const double unit = perHost >= 1.0 ? perHost : maxd(perHost, dsp_exp(sharp * dsp_ln(maxd(perHost, 1.0e-9))));  // SAFETY: ln domain: the grid step must be positive
 
   if (dynamic_trigger_hit(safe(reset), &s.resetPrev)) {
     s.loopStart = s.time;
@@ -271,7 +271,7 @@ extern "C" double soemdsp_blit_trigger_sample(
       if (nLen > 0 && s.nextStep >= nLen) {
         // Loop restart on a whole grid sample: the alignment repeats (or, with
         // Loop Shift, moves on by Loop Shift).
-        const double loopLen = maxd(1.0, dsp_ceil((double)nLen * sp + rotNow));
+        const double loopLen = maxd(1.0, dsp_ceil((double)nLen * sp + rotNow));  // SAFETY: div-by-zero (loop length floor)
         if (s.time - s.loopStart < loopLen) break;
         s.loopStart += loopLen;
         s.nextStep = 0;
