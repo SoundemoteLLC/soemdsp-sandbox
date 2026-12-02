@@ -564,6 +564,12 @@ void main() {
   // queued; the caller bakes the queue a little per frame and re-records.
   // key -> { family, weight, camBake, chars, scale, prio }
   const textAtlasQueue = new Map();
+  // Fitted camera text: weight|family|wantBake|maxWidth*64|text -> fitted bake px.
+  // The base size is measured once to choose the fit and never drawn, so the
+  // sweeps retire its atlas; the memo keeps the fit so later records ask for
+  // the fitted atlas directly instead of re-measuring with a fallback.
+  const textFitMemo = new Map();
+  const TEXT_FIT_MEMO_MAX = 4096;
   // Camera atlas textures replaced (grown) while a kept mesh may still point
   // at them. Deleted only by a sweep that knows nothing references them.
   const textAtlasRetiring = new Set();
@@ -3029,7 +3035,22 @@ void main() {
     // texel-for-pixel. Sizes below FACE_TEXT_MIN and the Performance-view tiles
     // (exactText false: their size follows the view zoom) keep the shared atlas.
     let faceBake = !cam && batch.exactText !== false && px >= FACE_TEXT_MIN && px <= FACE_TEXT_MAX ? px : 0;
-    let atlas = nodeGraphGlLinesTextAtlas(family, weight, str, faceBake || wantBake, lazy, faceBake > 0);
+    // Fitted camera text reuses its remembered fit size (same text, font and
+    // on-screen size: wantBake carries zoom x device scale, maxWidth is screen
+    // px). Pan never changes the key, so a record at a pan end or a cull wake
+    // draws the fitted atlas instead of a fallback for the swept base size.
+    const fitKey = cam && !capped && Number(options.maxWidth) > 0 && !EMOJI_HINT.test(str)
+      ? `${weight}|${family}|${wantBake}|${Math.round(Number(options.maxWidth) * k * 64)}|${str}`
+      : "";
+    const fitMemo = fitKey ? textFitMemo.get(fitKey) : undefined;
+    let fitted = false;
+    let atlas = null;
+    if (fitMemo > 0) {
+      atlas = nodeGraphGlLinesTextAtlas(family, weight, str, fitMemo, lazy);
+      if (atlas) { wantBake = fitMemo; px = fitMemo / devScale; fitted = true; }
+    } else {
+      atlas = nodeGraphGlLinesTextAtlas(family, weight, str, faceBake || wantBake, lazy, faceBake > 0);
+    }
     if (!atlas) return;
     if (faceBake > 0 && atlas.bakePx !== px) faceBake = 0;
     let g = px / atlas.bakePx;
@@ -3056,9 +3077,13 @@ void main() {
     // size below the fit and bake that size, so the run is still sampled 1:1
     // (a resampled squeeze is what made fitted titles soft). Sizes are
     // quantised, so many titles share a few atlases.
-    if (cam && !capped && !hasEmoji && maxW > 0 && width > maxW && Math.abs(atlas.bakePx - wantBake) < 0.02) {
+    if (cam && !fitted && !capped && !hasEmoji && maxW > 0 && width > maxW && Math.abs(atlas.bakePx - wantBake) < 0.02) {
       const fitBake = Math.floor(wantBake * (maxW / width) * 2) / 2;
       if (fitBake >= TEXT_CAM_BAKE_MIN) {
+        if (fitKey) {
+          if (textFitMemo.size >= TEXT_FIT_MEMO_MAX) textFitMemo.clear();
+          textFitMemo.set(fitKey, fitBake);
+        }
         const fitAtlas = nodeGraphGlLinesTextAtlas(family, weight, str, fitBake, lazy);
         if (fitAtlas && Math.abs(fitAtlas.bakePx - fitBake) < 0.02) {
           atlas = fitAtlas;

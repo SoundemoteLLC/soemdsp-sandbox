@@ -4619,10 +4619,21 @@ function nodeGraphGlGraphSharpenWanted() {
   return Boolean(nodeGraphGlGraphState.sharpen?.want);
 }
 
+/**
+ * A sharpen request made after the last camera frame (the record at a pan or
+ * zoom end) has no viewFrame left to start the settle loop, so the job stayed
+ * paused until the camera moved again. Start the loop here: it runs on
+ * requestAnimationFrame only until the camera is still, then resumes the job.
+ */
+function nodeGraphGlGraphSharpenWaitForIdle(sh) {
+  sh.paused = true;
+  if (typeof scheduleNodeGraphViewTextQuality === "function") scheduleNodeGraphViewTextQuality();
+}
+
 function nodeGraphGlGraphSharpenResume() {
   const sh = nodeGraphGlGraphSharpenState();
   if (!sh.want || sh.raf) return;
-  if (!nodeGraphGlGraphSharpenIdle()) { sh.paused = true; return; }
+  if (!nodeGraphGlGraphSharpenIdle()) { nodeGraphGlGraphSharpenWaitForIdle(sh); return; }
   sh.paused = false;
   sh.raf = requestAnimationFrame(nodeGraphGlGraphSharpenTick);
 }
@@ -4685,7 +4696,7 @@ function nodeGraphGlGraphSharpenTick() {
   const state = nodeGraphGlGraphState;
   if (!sh.want || state.view) return;
   // Moving again: defer everything left; the settle loop resumes the job.
-  if (!nodeGraphGlGraphSharpenIdle()) { sh.queue = null; sh.paused = true; return; }
+  if (!nodeGraphGlGraphSharpenIdle()) { sh.queue = null; nodeGraphGlGraphSharpenWaitForIdle(sh); return; }
   const mesh = state.mesh;
   // No valid mesh: the next full present records at the settled scale and asks again.
   if (!mesh || mesh.gen !== state.gen || typeof nodeGraphGlLinesTextAtlasBakeNext !== "function") { sh.queue = null; return; }
@@ -5443,8 +5454,31 @@ function nodeGraphGlGraphPresentTile(face) {
   }
 }
 
+/**
+ * End of a camera gesture (options.cameraOnly: pan, WASD, pinch or zoom-drag
+ * release) can keep the module records: only the camera changed. Modules the
+ * cull flush just woke with no record yet join the mesh first (the same rule
+ * as the B-101 wake rebuild).
+ */
+function nodeGraphGlGraphCameraEndCanRetain() {
+  const state = nodeGraphGlGraphState;
+  if (state.view || !state.mesh || state.mesh.gen !== state.gen) return false;
+  if (!nodeGraphGlGraphEnsureRecordedPlatesInMesh()) return false;
+  return Boolean(state.mesh && state.mesh.gen === state.gen);
+}
+
 /** Full rebuild from the patch. Returns true when GL owns cables. */
 function nodeGraphGlGraphPaint(options = {}) {
+  // Camera end: redraw the cables only and keep every module stack as drawn.
+  // A full re-record here redrew all text with lazy fallback atlases: after a
+  // zoom it was a second visible pass before the exact sizes landed, and after
+  // a pan it lost fitted sizes and left labels soft.
+  if (options.cameraOnly === true && !options.lite && !options.gesture && nodeGraphGlGraphCameraEndCanRetain()) {
+    nodeGraphGlGraphRebuild({ ...options, gesture: true });
+    nodeGraphGlGraphPresent({ retainPlates: true });
+    nodeGraphGlHitInstall();
+    return true;
+  }
   if (!options.lite && !options.gesture && nodeGraphMvp) {
     for (const connection of nodeGraphMvp.connections || []) {
       if (typeof markNodeGraphWireEndpointsConnected === "function") {

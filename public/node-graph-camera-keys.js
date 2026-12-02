@@ -57,7 +57,7 @@
     cam.vz = 0;
     if (typeof clearNodeGraphViewportGestureClass === "function") clearNodeGraphViewportGestureClass();
     if (typeof flushNodeGraphViewportImmediate === "function") {
-      flushNodeGraphViewportImmediate({ zoom: true, pan: true, persist: true });
+      flushNodeGraphViewportImmediate({ zoom: true, pan: true, persist: true, cameraOnly: true });
     }
   }
 

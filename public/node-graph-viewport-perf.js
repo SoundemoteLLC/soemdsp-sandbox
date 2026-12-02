@@ -446,7 +446,8 @@ function flushNodeGraphViewportOnPointerUp(options = {}) {
   if (typeof scheduleNodeGraphViewportCullRefresh === "function") {
     scheduleNodeGraphViewportCullRefresh();
   }
-  flushNodeGraphViewportHeavyChrome({ full: true });
+  // Every caller ends a camera gesture: the GL graph keeps its module records.
+  flushNodeGraphViewportHeavyChrome({ full: true, cameraOnly: options.cameraOnly !== false });
   if (options.persist !== false) {
     scheduleNodeGraphWorkspaceViewPersist();
   }
@@ -623,6 +624,7 @@ function flushNodeGraphViewportHeavyChrome(options = {}) {
       skipHeatmap: true,
       skipScopes: false,
       skipSelection: false,
+      cameraOnly: options.cameraOnly === true,
     });
   }
   if (typeof scheduleNodeGraphModuleScopeDraw === "function") {
@@ -1527,7 +1529,7 @@ function flushNodeGraphViewportImmediate(options = {}) {
       });
     }
   } else {
-    flushNodeGraphViewportHeavyChrome({ full: true });
+    flushNodeGraphViewportHeavyChrome({ full: true, cameraOnly: options.cameraOnly === true });
   }
   if (options.persist !== false) {
     scheduleNodeGraphWorkspaceViewPersist();
