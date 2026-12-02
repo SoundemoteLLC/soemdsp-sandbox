@@ -58,14 +58,14 @@ extern "C" void soemdsp_henon_map_sample(
   HenonMapState& s = gPool[handle - 1];
 
   const bool resetActive = reset > 0.0;
-  const double safeRate = rate > 0.0 ? rate : 0.0;
-  const double safeA = clamp(safe_bounded(a), 0.0, 2.0);
-  const double safeB = clamp11(safe_bounded(b));
-  const double rateHz = sampleRate < 1.0 ? 1.0 : sampleRate;
+  const double safeRate = rate > 0.0 ? rate : 0.0;  // SAFETY: a negative rate has no meaning (equals the Rate min)
+  const double safeA = safe_bounded(a);
+  const double safeB = safe_bounded(b);
+  const double rateHz = sampleRate < 1.0 ? 1.0 : sampleRate;  // SAFETY: sample-rate guard (div-by-zero)
 
   if (resetActive || !s.hasStarted) {
-    s.x = clamp11(safe_bounded(seedX));
-    s.y = clamp11(safe_bounded(seedY));
+    s.x = safe_bounded(seedX);
+    s.y = safe_bounded(seedY);
     s.phase = 0.0;
     s.hasStarted = true;
   }
@@ -77,8 +77,8 @@ extern "C" void soemdsp_henon_map_sample(
       s.phase -= 1.0;
       const double nextX = 1.0 - safeA * s.x * s.x + s.y;
       const double nextY = safeB * s.x;
-      s.x = clamp(safe_bounded(nextX), -4.0, 4.0);
-      s.y = clamp(safe_bounded(nextY), -4.0, 4.0);
+      s.x = clamp(safe_bounded(nextX), -4.0, 4.0);  // SAFETY: divergence guard: the map escapes to infinity for some A / B; keeps the state finite
+      s.y = clamp(safe_bounded(nextY), -4.0, 4.0);  // SAFETY: divergence guard: the map escapes to infinity for some A / B; keeps the state finite
       iterations++;
     }
     if (s.phase >= 1.0) {
