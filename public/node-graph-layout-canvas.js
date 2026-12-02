@@ -910,6 +910,7 @@ function nodeGraphLayoutCanvasOpen(mode = "perform", options = {}) {
   }
   nodeGraphMvp.layoutCanvasMode = next;
   nodeGraphMvp.layoutCanvasActive = true;
+  syncNodeGraphLayoutCanvasSettingsControl();
   if (next === "perform") {
     // Embed waits for Play on the module. Starting AudioContext here has no
     // user gesture, so Chrome suspends it and later Play stays silent.
@@ -974,6 +975,7 @@ function nodeGraphLayoutCanvasSwitchModeInPlace(next) {
   document.body.classList.toggle("node-layout-canvas-edit", next === "edit");
   stage.classList.toggle("node-layout-canvas-edit", next === "edit");
   nodeGraphMvp.layoutCanvasMode = next;
+  syncNodeGraphLayoutCanvasSettingsControl();
   nodeGraphMvp.layoutCanvasActive = true;
   nodeGraphLayoutCanvasSyncArrangeBar();
   return ids.length;
@@ -1007,6 +1009,7 @@ function nodeGraphLayoutCanvasClose(options = {}) {
   }
   nodeGraphMvp.layoutCanvasMode = "off";
   nodeGraphMvp.layoutCanvasActive = false;
+  syncNodeGraphLayoutCanvasSettingsControl();
   const hud = document.getElementById("nodeGraphCanvasDebugHud");
   if (hud) hud.remove();
   const stage = document.getElementById("nodeScreenSoloStage");

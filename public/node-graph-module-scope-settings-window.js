@@ -620,6 +620,10 @@ function restoreNodeGraphTraceDisplaySettingsWindowFromState(state = {}) {
   if (typeof nodeGraphCaptureTraceDisplaySettingsBaseline === "function") {
     nodeGraphCaptureTraceDisplaySettingsBaseline();
   }
+  // The window comes back after a refresh with the target set last: show its Canvas pin boxes for that display.
+  if (typeof syncNodeGraphLayoutCanvasSettingsControl === "function") {
+    syncNodeGraphLayoutCanvasSettingsControl();
+  }
 }
 
 /**
