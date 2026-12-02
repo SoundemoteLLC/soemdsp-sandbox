@@ -10,6 +10,23 @@ Reported 2026-12-01 by DISPLAY-IO-2 (not by the owner). A Display chain that can
 
 ## Fixed
 
+### Subpixel glow collapses when Gap is large — FIXED
+
+- **Reported:** 2026-12-02, by the owner
+- **Fixed:** 2026-12-02, `85cb297c`. Root cause: the in-pass `profile()` glow radius was proportional to the gapped core width, so raising Gap shrank the halo with the site and the RGB elements looked like hard thin pixels. `maskProfile()` now keeps the default-gap look at Gap 0.2 or below, and above that grows the inward and outward spreads from the default-gap stripe softness by gap / 0.2, so the glow keeps bleeding into the dark matrix while the gaps stay visible. Scanlines still use the unscaled `profile()`. Same shader on the per-display lane path and the Viewport chain path.
+- **Verification:** `scripts/test_subpixel.mjs`. Headless Chrome renders at Gap 0.2 / 0.5 / 0.85 (Pixel Size 24, Glow 0.25): default-gap before and after are identical (0 pixels changed); larger gaps keep a soft halo and a visible dark matrix.
+- **Symptoms:** Raising Gap on the Subpixel picture module kills the soft glow, so the RGB sites look like hard separate pixels instead of keeping that soft bleed into the dark matrix.
+- **Notes:** Area: `public/modules/subpixel/subpixel-gl.js`.
+
+### Subpixel layout choices are cramped on the face — FIXED
+
+- **Reported:** 2026-12-02, by the owner
+- **Fixed:** 2026-12-02, `85cb297c`. The six long layout names were a divided `kind: "choices"` button row that did not have enough room. Layout now uses the shared face choice switch (`kind: "cells"`, one horizontal cell). The parameter key, values (0–5) and labels are unchanged, so saved patches load as they did.
+- **Verification:** `scripts/test_subpixel.mjs` (face row is the choice switch; the six choice labels and range are unchanged).
+- **Symptoms:** The six layout names (Stripe RGB, Stripe BGR, Stripe RGB H, PenTile, Aperture Grille, Shadow Mask) are shown as a divided button row that does not have enough room, so the labels are hard to read.
+- **Notes:** Area: `public/modules/subpixel/subpixel-register.js`.
+
+
 ### Bug-panel log floods with parameter changed / parameter synced — FIXED
 
 - **Reported:** 2026-12-02, by the owner
