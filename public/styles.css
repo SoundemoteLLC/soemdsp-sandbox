@@ -13455,8 +13455,11 @@ html.soemdsp-whole-module .node-layout-canvas-arrange-bar {
   color: #000;
 }
 
-/* Display Settings stays above the Canvas stage (Arrange right-click opens it there). */
-body.node-layout-canvas-active #nodeTraceDisplaySettingsPopover:not([hidden]) {
+/* Command Center pages stay above the Canvas stage (Arrange right-click opens Display Settings there).
+   Display Settings used to be the only page raised, so every other page opened behind the stage. */
+body.node-layout-canvas-active .node-unified-window:not([hidden]),
+body.node-layout-canvas-active #nodeTraceDisplaySettingsPopover:not([hidden]),
+body.node-layout-canvas-active .node-command-center-dock:not([hidden]) {
   z-index: 200080 !important;
 }
 
