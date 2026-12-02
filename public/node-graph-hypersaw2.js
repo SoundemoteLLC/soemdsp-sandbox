@@ -7,7 +7,7 @@ function nodeGraphHypersaw2LoadWasm() {
   if (nodeGraphHypersaw2Wasm.promise || typeof fetch !== "function" || typeof WebAssembly === "undefined") {
     return;
   }
-  nodeGraphHypersaw2Wasm.promise = fetch("/native_modules/hypersaw2/hypersaw2.wasm")
+  nodeGraphHypersaw2Wasm.promise = fetch("/native_modules/hypersaw2/hypersaw2.wasm?v=hsf03")
     .then((response) => {
       if (!response.ok) throw new Error(`hypersaw2 wasm HTTP ${response.status}`);
       return response.arrayBuffer();

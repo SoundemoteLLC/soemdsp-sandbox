@@ -7,6 +7,7 @@
 #pragma once
 
 #include <soemdsp/soemdsp.hpp>
+#include <soemdsp/math/atan2.h>
 
 namespace soemdsp::oscillator {
 
@@ -83,6 +84,17 @@ inline double dsf_sawmorph_kernel(double turns, const DsfSawmorphCoeffs& c) {
   return cosx * qr - sinx * qi;
 }
 
+// Closed-form integral of the DSF pulse: I = sum_{h=1}^{inf} a^{h-1} sin(2 pi h t) / (2 pi h).
+// Equals atan2(a sin theta, 1 - a cos theta) / (2 pi a). Used to evaluate a frozen
+// (dt = 0) saw at the held phase, and to prime the leaky integrator from rest.
+inline double dsf_sawmorph_integral(double turns, const DsfSawmorphCoeffs& c) {
+  const double a = c.twoK2 > 0.0 ? 1.0 / c.twoK2 : 1.0;  // SAFETY: a is 1/2^{k^2}; 0 would mean divide-by-zero in the integral
+  double sinx = 0.0, cosx = 0.0;
+  dsp_sin_cos_turns(turns, &sinx, &cosx);
+  if (!(a > 0.0)) return sinx / kTwoPi;
+  return soemdsp::math::atan2_approx(a * sinx, 1.0 - a * cosx) / (kTwoPi * a);
+}
+
 inline double dsf_sawmorph_sample(
   double& accumulator,
   double turns,
@@ -92,22 +104,32 @@ inline double dsf_sawmorph_sample(
   double morph,
   double partials = 20000.0
 ) {
-  const double sr = sampleRate > 1.0 ? sampleRate : 48000.0;
-  const double absHz = frequencyHz < 0.0 ? -frequencyHz : frequencyHz;
-  const double safeHz = absHz > 1.0e-6 ? absHz : 1.0e-6;
+  const double sr = sampleRate > 1.0 ? sampleRate : 48000.0;  // SAFETY: a non-positive sample rate is meaningless
+  const double absHz = (frequencyHz == frequencyHz)
+    ? (frequencyHz < 0.0 ? -frequencyHz : frequencyHz)
+    : 0.0;  // SAFETY: non-finite Hz is not a rate
+  const double absStep = (phaseStep == phaseStep)
+    ? (phaseStep < 0.0 ? -phaseStep : phaseStep)
+    : 0.0;  // SAFETY: non-finite dt is not a phase increment
+  // When the Frequency knob is 0 but a phase increment is patched, rate follows dt.
+  const double rateHz = absHz > 0.0 ? absHz : absStep * sr;
+
   // Soft ceiling only (same as dsf_oscillator): audible Nyquist tracking intact
   // through ~0.023 Hz at 48 kHz. Not a brightness limiter.
   constexpr double kMaxPartials = 1048576.0;
-  double exactPartials = (sr * 0.5) / safeHz - 1.0;
-  if (exactPartials < 1.0) exactPartials = 1.0;
-  if (exactPartials > kMaxPartials) exactPartials = kMaxPartials;
-  {
-    double cap = partials < 1.0 ? 1.0 : partials;
-    if (cap > kMaxPartials) cap = kMaxPartials;
-    if (exactPartials > cap) exactPartials = cap;
+  double cap = partials < 1.0 ? 1.0 : partials;  // SAFETY: at least the fundamental; not a brightness limiter
+  if (cap > kMaxPartials) cap = kMaxPartials;  // SAFETY: finite working set for the kernel / cap
+  double exactPartials;
+  // SAFETY: Nyquist/Hz at 0 Hz is Inf; partial count is already capped, so skip the divide.
+  if (!(rateHz > 0.0) || (sr * 0.5) >= (cap + 1.0) * rateHz) {
+    exactPartials = cap;
+  } else {
+    exactPartials = (sr * 0.5) / rateHz - 1.0;
+    if (exactPartials < 1.0) exactPartials = 1.0;  // SAFETY: at least the fundamental
+    if (exactPartials > cap) exactPartials = cap;  // SAFETY: already-capped working set
   }
   double loPartials = dsp_floor(exactPartials);
-  if (loPartials < 1.0) loPartials = 1.0;
+  if (loPartials < 1.0) loPartials = 1.0;  // SAFETY: at least the fundamental
   const double hiPartials = loPartials < kMaxPartials ? loPartials + 1.0 : loPartials;
   const double fraction = hiPartials > loPartials ? exactPartials - loPartials : 0.0;
 
@@ -115,12 +137,36 @@ inline double dsf_sawmorph_sample(
   DsfSawmorphCoeffs hi;
   dsf_sawmorph_prepare(lo, morph, loPartials);
   if (fraction > 0.0) dsf_sawmorph_prepare(hi, morph, hiPartials);
-  const double rawLo = dsf_sawmorph_kernel(wrap01(turns), lo);
+  const double phase01 = wrap01(turns);
+  const double integralLo = dsf_sawmorph_integral(phase01, lo);
+  const double integral = fraction > 0.0
+    ? integralLo + (dsf_sawmorph_integral(phase01, hi) - integralLo) * fraction
+    : integralLo;
+
+  // Held phase (dt = 0): output the integrated DSF saw at the current phase.
+  // No leak, no divide-by-zero. Prime the accumulator so a later un-freeze continues cleanly.
+  if (!(absStep > 0.0)) {
+    accumulator = integral;
+    double out = integral * lo.ampAdjust;
+    if (!(out == out) || out < -1.0e6 || out > 1.0e6) {
+      accumulator = 0.0;
+      out = 0.0;
+    }
+    return out;
+  }
+
+  // Prime from rest / Reset so low Hz starts on the wave instead of rising from 0.
+  if (accumulator == 0.0) accumulator = integral;
+
+  const double rawLo = dsf_sawmorph_kernel(phase01, lo);
   const double raw = fraction > 0.0
-    ? rawLo + (dsf_sawmorph_kernel(wrap01(turns), hi) - rawLo) * fraction
+    ? rawLo + (dsf_sawmorph_kernel(phase01, hi) - rawLo) * fraction
     : rawLo;
 
-  const double leak = maxd(0.0005, kTwoPi * safeHz / (20.0 * sr));
+  // Leak is f/20 per second, same as BLIT (kBlitLeakDivisor). No 0.0005 floor:
+  // that floor made acc_ss proportional to f and silenced very low Hz, so 0.01 Hz
+  // would not be continuous with the held 0 Hz DC.
+  const double leak = kTwoPi * rateHz / (20.0 * sr);
   accumulator = accumulator * (1.0 - leak) + raw * phaseStep;
   double out = accumulator * lo.ampAdjust;
   if (!(out == out) || out < -1.0e6 || out > 1.0e6) {

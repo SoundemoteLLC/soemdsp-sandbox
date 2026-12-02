@@ -196,14 +196,16 @@ static inline double hypersaw_walk(
   const double nyq = sr * 0.5;
   if (freq > nyq) freq = nyq;  // SAFETY: Nyquist
 
-  const double jitter = jitterHz > 0.0 ? jitterHz : 0.0;  // SAFETY: a negative rate is meaningless (the Speed min is 0)
+  const double jitter = (jitterHz == jitterHz) ? jitterHz : 0.0;  // SAFETY: NaN
   const double noise = randomBipolar(j.rng);
   const double period = 1.0 / sr;
   const double jitterIncRaw = jitter * period;
-  const double jitterInc = jitterIncRaw < 0.0 ? 0.0 : (jitterIncRaw > 1.0 ? 1.0 : jitterIncRaw);  // SAFETY: step probability stays a 0..1 fraction of the sample period (Nyquist)
+  const double incAbs = jitterIncRaw < 0.0 ? -jitterIncRaw : jitterIncRaw;
+  const double jitterInc = incAbs > 1.0 ? 1.0 : incAbs;  // SAFETY: step magnitude stays a 0..1 fraction of the sample period (Nyquist)
   double stepSize = rational_curve01(jitterInc, 0.99);
-  if (stepSize < 0.0) stepSize = 0.0;  // SAFETY: derived step size stays 0..1
-  if (stepSize > 1.0) stepSize = 1.0;  // SAFETY: derived step size stays 0..1
+  if (stepSize < 0.0) stepSize = 0.0;  // SAFETY: derived step magnitude stays 0..1
+  if (stepSize > 1.0) stepSize = 1.0;  // SAFETY: derived step magnitude stays 0..1
+  if (jitterIncRaw < 0.0) stepSize = -stepSize;
 
   if (fixedSteps) {
     j.out += noise > 0.0 ? stepSize : -stepSize;
@@ -322,16 +324,14 @@ static inline int choice01(double v) {
 }
 
 static inline double clamp_pos_scale(double s) {
-  if (!(s > 0.0)) return 1.0;
-  if (s > 64.0) return 64.0;
-  if (s < 1.0e-6) return 1.0e-6;
+  if (!(s > 0.0)) return 0.0;  // SAFETY: NaN / non-positive scale is no walk room
   return s;
 }
 
 // Distance source 0 Wavelength (∝ f), 1 Division (1/N).
 static inline double distance_scale(int source, double freqHz, int voiceCount) {
   if (source == 0) {
-    const double f = (freqHz > 1.0e-12) ? freqHz : kDistancePivotHz;
+    const double f = freqHz < 0.0 ? -freqHz : freqHz;
     return clamp_pos_scale(f / kDistancePivotHz);
   }
   return 1.0 / (voiceCount > 0 ? static_cast<double>(voiceCount) : 1.0);
@@ -407,11 +407,10 @@ extern "C" void soemdsp_hypersaw2_sample(
   const bool collapseDistribute = !(distributePhase < 0.5);
   const double randomAmt = (randomizePhase == randomizePhase) ? randomizePhase : 0.0;
   double vibDist = (vibratoDistance == vibratoDistance) ? vibratoDistance : 0.0;
-  const double vibHz = (vibratoSpeedHz == vibratoSpeedHz && vibratoSpeedHz > 0.0)
-    ? vibratoSpeedHz : 0.0;
+  const double vibHz = (vibratoSpeedHz == vibratoSpeedHz) ? vibratoSpeedHz : 0.0;  // SAFETY: NaN
   double vibPhaseV = (vibratoPhaseVary == vibratoPhaseVary) ? vibratoPhaseVary : 0.0;
   double jDistanceTarget = (jitterDistance == jitterDistance) ? jitterDistance : 0.0;
-  const double jSpeed = (jitterSpeed == jitterSpeed && jitterSpeed > 0.0) ? jitterSpeed : 0.0;
+  const double jSpeed = (jitterSpeed == jitterSpeed) ? jitterSpeed : 0.0;  // SAFETY: NaN
   const double cs = centerSide;
   int wave = (int)(waveform + (waveform >= 0.0 ? 0.5 : -0.5));
   if (wave < 0) wave = 0;  // SAFETY: waveform index (switch bound)
@@ -443,7 +442,7 @@ extern "C" void soemdsp_hypersaw2_sample(
   const double blepDt = phaseIncrement < 0.0 ? -phaseIncrement : phaseIncrement;
 
   double oscAbs = freq < 0.0 ? -freq : freq;
-  const double fForDist = (oscAbs > 1.0e-12) ? oscAbs : kDistancePivotHz;
+  const double fForDist = oscAbs;
   const int jDistSrc = choice01(jitterDistanceSource);
   const int vDistSrc = choice01(vibratoDistanceSource);
   const double jDistScale = distance_scale(jDistSrc, fForDist, voiceCount);
@@ -452,7 +451,7 @@ extern "C" void soemdsp_hypersaw2_sample(
   const double vibAmp = vibDist * vDistScale;
   const int fixedSteps = choice01(jitterSteps) == 0 ? 1 : 0;
   const double walkLpfHz = (jitterFilterHz == jitterFilterHz && jitterFilterHz > 0.0)
-    ? jitterFilterHz : 0.0;
+    ? jitterFilterHz : 0.0;  // SAFETY: a negative cutoff would make the one-pole unstable
 
   double leftSum = 0.0;
   double rightSum = 0.0;
@@ -464,8 +463,10 @@ extern "C" void soemdsp_hypersaw2_sample(
   s.masterPhase = wrap01(s.masterPhase + phaseIncrement);
 
   // Original vibOsc_: one LFO, phaseOffset 0.5, run once per sample.
-  if (vibHz > 0.0) {
-    s.vibOscPhase = wrap01(s.vibOscPhase + hz_to_increment(vibHz, sr));
+  if (vibHz != 0.0) {
+    // Signed Hz / sr: hz_to_increment() zeros non-positive rates, which would
+    // swallow a backwards LFO. wrap01 already accepts a negative increment.
+    s.vibOscPhase = wrap01(s.vibOscPhase + vibHz / sr);
   }
   const double vibOffset = 1.0;
 
@@ -564,7 +565,7 @@ extern "C" int soemdsp_hypersaw2_max_voices() {
 }
 
 extern "C" int soemdsp_hypersaw2_version() {
-  return 52; // Sawmorph: shared band-limited DSF saw-to-sine waveform
+  return 55; // 0 Hz scale uncapped; signed Vibrato / Jitter Speed
 }
 
 // Reset trigger below full height: move the phase |h| of the way to where a
