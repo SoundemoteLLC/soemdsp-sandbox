@@ -96,14 +96,11 @@ extern "C" void soemdsp_chua_attractor_sample(
     s.x += dx * stepDt;
     s.y += dy * stepDt;
     s.z += dz * stepDt;
-    if (s.x != s.x || s.y != s.y || s.z != s.z) {
+    if (!__builtin_isfinite(s.x) || !__builtin_isfinite(s.y) || !__builtin_isfinite(s.z)) {  // SAFETY: non-finite; restart from the seed
       resetChuaState(s);
       break;
     }
   }
-  s.x = clamp(s.x, -20.0, 20.0);  // SAFETY: divergence guard: keeps the integrator state finite; Argi to confirm the +-20 bound
-  s.y = clamp(s.y, -20.0, 20.0);  // SAFETY: divergence guard: keeps the integrator state finite; Argi to confirm the +-20 bound
-  s.z = clamp(s.z, -20.0, 20.0);  // SAFETY: divergence guard: keeps the integrator state finite; Argi to confirm the +-20 bound
 }
 
 extern "C" double soemdsp_chua_attractor_x(int handle) {
