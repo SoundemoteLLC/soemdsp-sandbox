@@ -52,6 +52,7 @@
 // and wet are already time-aligned.
 
 #include <soemdsp/soemdsp.hpp>
+#include "../shared/dark_velvet_pulse.h"
 #include <soemdsp/utility/memory_pool.h>
 #if defined(__wasm_simd128__)
 #include <wasm_simd128.h>
@@ -84,8 +85,8 @@ static inline int delay_size_for(double sampleRate) {
   if (sampleRate > 768000.0) sampleRate = 768000.0;
   return (int)__builtin_ceil(kMaxLengthSeconds * sampleRate) + kMaxPulseWidth + 8;
 }
-static const double kLeak = 0.9999;
-static const double kLnLeak = -1.0000500033335824e-4; // ln(kLeak)
+static const double kLeak = SOEMDSP_DVN_LEAK;
+static const double kLnLeak = SOEMDSP_DVN_LN_LEAK;
 static const double kFadeSeconds = 0.02;
 // One engine block (graph_engine kMaxBlockFrames). The delay lines keep this
 // many extra cells as a mirror of the start, so a block-sized read that
@@ -207,15 +208,14 @@ static inline unsigned int seed_right(unsigned int seed) {
 
 // width >= 1, any real value: n whole samples plus one at weight f.
 static inline void set_tap(TapChan& ch, int index, int start, double width, double sign) {
-  const int n = (int)width;
-  const double f = width - (double)n;
-  const double leakN = soemdsp_maths::dsp_exp((double)n * kLnLeak);
+  SoemdspDvnPulseCoeffs c;
+  soemdsp_dvn_pulse_coeffs(width, sign, &c);
   ch.start[index] = start;
-  ch.mid[index] = start + n;
-  ch.end[index] = f > 0.0 ? ch.mid[index] + 1 : ch.mid[index];
-  ch.gain[index] = sign / width;
-  ch.cMid[index] = leakN * (1.0 - f);
-  ch.cEnd[index] = leakN * kLeak * f;
+  ch.mid[index] = start + c.n;
+  ch.end[index] = start + c.endOffset;
+  ch.gain[index] = c.gain;
+  ch.cMid[index] = c.cMid;
+  ch.cEnd[index] = c.cEnd;
 }
 
 static inline void finish_channel(TapChan& ch) {
@@ -229,9 +229,7 @@ static inline void finish_channel(TapChan& ch) {
 // A pulse's energy factor on noise: sum of its squared weights times gain^2,
 // (n + f^2) / w^2. At whole widths this is 1 / w.
 static inline double width_energy(double w) {
-  const int n = (int)w;
-  const double f = w - (double)n;
-  return ((double)n + f * f) / (w * w);
+  return soemdsp_dvn_width_energy(w);
 }
 
 // Fills `t` from the given settings. Every tap draws the same number of random
@@ -639,10 +637,7 @@ static Layout gLayout = { gLayoutPos, gLayoutWidth, gLayoutLevel, gLayoutPosR, g
 
 // Same sanitising as the audio path (soemdsp_velvet_reverb_sample).
 static inline double clean_width(double darkness) {
-  double width = (darkness == darkness) ? darkness : 1.0;
-  if (width < 1.0) width = 1.0;
-  if (width > (double)kMaxPulseWidth) width = (double)kMaxPulseWidth;
-  return width;
+  return soemdsp_dvn_clean_width(darkness, (double)kMaxPulseWidth);
 }
 static inline double clean_tail(double tailDarkness) {
   double tail = (tailDarkness == tailDarkness && tailDarkness > 0.0) ? tailDarkness : 0.0; // 0 = off

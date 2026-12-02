@@ -10,6 +10,7 @@
 // Random from the module Seed (seed_mix; no slot index). Fractional voices like Hypersaw. Hard voice cap 128; UI ≤32.
 
 #include <soemdsp/soemdsp.hpp>
+#include "../shared/dark_velvet_pulse.h"
 #include <soemdsp/oscillator/dsf_sawmorph.h>
 
 namespace {
@@ -19,6 +20,11 @@ using namespace soemdsp_maths;
 constexpr int kMaxInstances = 128;
 constexpr int kMaxVoices = 128;
 constexpr int kMaxBlockFrames = 2048;
+// Physical cap for the running-sum history. The Darkness parameter
+// definition (min/max/hardMax) is the source of ranges; this only
+// sizes the buffer (hardMax 1024 + 2 for a fractional end).
+constexpr int kDarknessMaxWidth = 1024;
+constexpr int kDarknessHist = kDarknessMaxWidth + 2;
 constexpr int kWaveformTrisaw = 0;
 constexpr int kWaveformSaw = 1;
 constexpr int kWaveformRamp = 2;
@@ -382,6 +388,35 @@ struct VoiceState {
   double sawmorphAccumulator;
 };
 
+struct DarknessChan {
+  double integral;
+  int write;
+  double hist[kDarknessHist];
+};
+
+void resetDarknessChan(DarknessChan& c) {
+  c.integral = 0.0;
+  c.write = 0;
+  for (int i = 0; i < kDarknessHist; i++) c.hist[i] = 0.0;
+}
+
+// Width 1 is an exact no-op so existing patches stay bit-identical.
+double applyDarkness(DarknessChan& c, double x, double darkness) {
+  const double w = soemdsp_dvn_clean_width(darkness, (double)kDarknessMaxWidth);
+  c.integral = soemdsp_dvn_integrate(c.integral, x);
+  c.write += 1;
+  if (c.write >= kDarknessHist) c.write = 0;
+  c.hist[c.write] = c.integral;
+  if (!(w > 1.0)) return x;
+  SoemdspDvnPulseCoeffs coeff;
+  soemdsp_dvn_pulse_coeffs(w, 1.0, &coeff);
+  int mid = c.write - coeff.midOffset;
+  int end = c.write - coeff.endOffset;
+  if (mid < 0) mid += kDarknessHist;
+  if (end < 0) end += kDarknessHist;
+  return soemdsp_dvn_apply(c.hist[c.write], c.hist[mid], c.hist[end], coeff);
+}
+
 double playbackPhase(const VoiceState& v, double multiply) {
   return wrap01(v.phase + v.phaseLayout * multiply);
 }
@@ -414,6 +449,8 @@ struct HyperpluckState {
   int layoutCount;
   unsigned int rng;
   unsigned int seed;  // module Seed (seed_param_u32)
+  DarknessChan darkL;
+  DarknessChan darkR;
 };
 
 static HyperpluckState gPool[kMaxInstances];
@@ -436,6 +473,8 @@ void resetPhases(HyperpluckState& s) {
     s.voices[v].phase = 0.0;
     s.voices[v].sawmorphAccumulator = 0.0;
   }
+  resetDarknessChan(s.darkL);
+  resetDarknessChan(s.darkR);
 }
 
 void publishVoicesMono(HyperpluckState& s, int voiceCount, double lastFrac, double multiply) {
@@ -533,6 +572,7 @@ extern "C" void soemdsp_hyperpluck_process_block(
   double phaseAlgorithm,
   double phaseMultiply,
   double morph,
+  double darkness,
   int frameCount
 ) {
   if (handle < 1 || handle > kMaxInstances) return;
@@ -653,8 +693,12 @@ extern "C" void soemdsp_hyperpluck_process_block(
     }
     if (!(left * 0.0 == 0.0)) left = 0.0;
     if (!(right * 0.0 == 0.0)) right = 0.0;
-    const double outLeft = clamp(left, -1.5, 1.5) * safeLevel;
-    const double outRight = clamp(right, -1.5, 1.5) * safeLevel;
+    const double outLeft = applyDarkness(
+      s.darkL, clamp(left, -1.5, 1.5) * safeLevel, darkness
+    );
+    const double outRight = applyDarkness(
+      s.darkR, clamp(right, -1.5, 1.5) * safeLevel, darkness
+    );
     const double outMono = (outLeft + outRight) * 0.5;
     s.blockOutLeft[frame] = outLeft;
     s.blockOutRight[frame] = outRight;
@@ -683,7 +727,7 @@ extern "C" void soemdsp_hyperpluck_sample(
 ) {
   soemdsp_hyperpluck_process_block(
     handle, frequencyHz, sampleRate, detuneHz, voicesExact, level,
-    stereoMode, detuneAlgorithm, waveform, maxVoiceHz, resetGate, 0.0, 0.0, 0.5, 1
+    stereoMode, detuneAlgorithm, waveform, maxVoiceHz, resetGate, 0.0, 0.0, 0.5, 1.0, 1
   );
 }
 
@@ -748,5 +792,5 @@ extern "C" double soemdsp_hyperpluck_voice_amp(int handle, int index) {
 }
 
 extern "C" int soemdsp_hyperpluck_version() {
-  return 3; // Sawmorph: shared band-limited DSF saw-to-sine waveform
+  return 4; // Darkness: Dark Velvet boxcar on the mixed bank (width 1 = off)
 }

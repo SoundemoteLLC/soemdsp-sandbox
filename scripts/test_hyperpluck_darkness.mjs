@@ -1,0 +1,215 @@
+// Darkness 1 is bit-identical to the pre-Darkness Hyperpluck bank.
+// Also reports spectral centroid over time for Darkness 1 vs 16 (32-voice exponential).
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const wasmPath = path.join(root, "native_modules", "hyperpluck", "hyperpluck.wasm");
+const goldenPath = path.join(root, "scripts", "fixtures", "hyperpluck-darkness1-golden.f64");
+
+const mod = await WebAssembly.compile(fs.readFileSync(wasmPath));
+const x = (await WebAssembly.instantiate(mod, {})).exports;
+if (typeof x.soemdsp_hyperpluck_version === "function") {
+  const ver = x.soemdsp_hyperpluck_version();
+  if (ver < 4) {
+    throw new Error(`expected hyperpluck version >= 4, got ${ver}`);
+  }
+}
+
+const SR = 48000;
+
+function heapF64() {
+  return new Float64Array(x.memory.buffer);
+}
+
+function render(opts) {
+  const h = x.soemdsp_hyperpluck_create();
+  x.soemdsp_hyperpluck_set_seed(h, opts.seed ?? 0);
+  const frames = opts.frames;
+  x.soemdsp_hyperpluck_process_block(
+    h,
+    opts.frequencyHz ?? 100,
+    SR,
+    opts.detuneHz ?? 5,
+    opts.voices ?? 7,
+    opts.level ?? 1,
+    opts.stereoMode ?? 0,
+    opts.detuneAlgorithm ?? 6,
+    opts.waveform ?? 1,
+    opts.maxVoiceHz ?? 20000,
+    opts.resetGate ?? 0,
+    opts.phaseAlgorithm ?? 0,
+    opts.phaseMultiply ?? 0,
+    opts.morph ?? 0.5,
+    opts.darkness ?? 1,
+    frames
+  );
+  const ptrL = x.soemdsp_hyperpluck_block_output_left_ptr(h) >> 3;
+  const ptrR = x.soemdsp_hyperpluck_block_output_right_ptr(h) >> 3;
+  const ptrM = x.soemdsp_hyperpluck_block_output_mono_ptr(h) >> 3;
+  const heap = heapF64();
+  const L = heap.slice(ptrL, ptrL + frames);
+  const R = heap.slice(ptrR, ptrR + frames);
+  const M = heap.slice(ptrM, ptrM + frames);
+  x.soemdsp_hyperpluck_destroy(h);
+  return { L, R, M };
+}
+
+// --- bit-identity at Darkness 1 ---
+const FRAMES = 2048;
+const got = render({ frames: FRAMES, darkness: 1 });
+const golden = fs.readFileSync(goldenPath);
+const expect = new Float64Array(golden.buffer, golden.byteOffset, golden.byteLength / 8);
+const gotAll = new Float64Array(FRAMES * 3);
+gotAll.set(got.L, 0);
+gotAll.set(got.R, FRAMES);
+gotAll.set(got.M, FRAMES * 2);
+if (expect.length !== gotAll.length) {
+  throw new Error(`golden length ${expect.length} != got ${gotAll.length}`);
+}
+let mismatches = 0;
+let first = -1;
+for (let i = 0; i < expect.length; i++) {
+  if (expect[i] !== gotAll[i]) {
+    if (first < 0) first = i;
+    mismatches += 1;
+  }
+}
+if (mismatches) {
+  throw new Error(`Darkness 1 is not bit-identical: ${mismatches} samples differ, first at ${first} expect=${expect[first]} got=${gotAll[first]}`);
+}
+console.log("PASS Darkness 1 is bit-identical to the pre-Darkness golden (2048 frames, L/R/Mono).");
+
+// --- centroid over 4 s, 32 voices, exponential ---
+function hann(n) {
+  const w = new Float64Array(n);
+  for (let i = 0; i < n; i++) w[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (n - 1)));
+  return w;
+}
+
+function fftMagR(real) {
+  const n = real.length;
+  const n2 = n / 2;
+  // Naive DFT is too slow; use iterative radix-2 FFT.
+  const re = new Float64Array(real);
+  const im = new Float64Array(n);
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) {
+      const tr = re[i]; re[i] = re[j]; re[j] = tr;
+    }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = (-2 * Math.PI) / len;
+    const wlenRe = Math.cos(ang);
+    const wlenIm = Math.sin(ang);
+    for (let i = 0; i < n; i += len) {
+      let wr = 1, wi = 0;
+      for (let j = 0; j < len / 2; j++) {
+        const uRe = re[i + j], uIm = im[i + j];
+        const vRe = re[i + j + len / 2] * wr - im[i + j + len / 2] * wi;
+        const vIm = re[i + j + len / 2] * wi + im[i + j + len / 2] * wr;
+        re[i + j] = uRe + vRe;
+        im[i + j] = uIm + vIm;
+        re[i + j + len / 2] = uRe - vRe;
+        im[i + j + len / 2] = uIm - vIm;
+        const nwr = wr * wlenRe - wi * wlenIm;
+        wi = wr * wlenIm + wi * wlenRe;
+        wr = nwr;
+      }
+    }
+  }
+  const mag = new Float64Array(n2 + 1);
+  for (let k = 0; k <= n2; k++) mag[k] = Math.hypot(re[k], im[k]);
+  return mag;
+}
+
+function centroidHz(frame, window, sr) {
+  const n = frame.length;
+  const x = new Float64Array(n);
+  for (let i = 0; i < n; i++) x[i] = frame[i] * window[i];
+  const mag = fftMagR(x);
+  let num = 0, den = 0;
+  const df = sr / n;
+  for (let k = 0; k < mag.length; k++) {
+    num += mag[k] * k * df;
+    den += mag[k];
+  }
+  return den > 0 ? num / den : 0;
+}
+
+function meanIn(times, values, t0, t1) {
+  let s = 0, n = 0;
+  for (let i = 0; i < times.length; i++) {
+    if (times[i] >= t0 && times[i] < t1) {
+      s += values[i];
+      n += 1;
+    }
+  }
+  return n ? s / n : NaN;
+}
+
+function summarize(name, signal) {
+  const windowN = 4096;
+  const hop = 2400;
+  const win = hann(windowN);
+  const times = [];
+  const cents = [];
+  for (let a = 0; a + windowN <= signal.length; a += hop) {
+    times.push((a + windowN * 0.5) / SR);
+    cents.push(centroidHz(signal.subarray(a, a + windowN), win, SR));
+  }
+  const late = [];
+  for (let i = 0; i < times.length; i++) if (times[i] >= 0.5) late.push(cents[i]);
+  const mean = late.reduce((a, b) => a + b, 0) / late.length;
+  const std = Math.sqrt(late.reduce((a, b) => a + (b - mean) ** 2, 0) / late.length);
+  const ptp = Math.max(...late) - Math.min(...late);
+  const rec = {
+    name,
+    early: meanIn(times, cents, 0.02, 0.15),
+    mid: meanIn(times, cents, 0.8, 1.2),
+    late: meanIn(times, cents, 3.4, 3.95),
+    std,
+    ptp,
+  };
+  const fmt = (v) => v.toFixed(1).padStart(7);
+  console.log(
+    `  ${name.padEnd(28)} early ${fmt(rec.early)}  mid ${fmt(rec.mid)}  late ${fmt(rec.late)}  std ${fmt(rec.std)}  ptp ${fmt(rec.ptp)} Hz`
+  );
+  return rec;
+}
+
+function renderLong(darkness, voices, detuneHz) {
+  const maxBlock = x.soemdsp_hyperpluck_max_block_frames();
+  const total = SR * 4;
+  const L = new Float64Array(total);
+  const h = x.soemdsp_hyperpluck_create();
+  x.soemdsp_hyperpluck_set_seed(h, 0);
+  let written = 0;
+  while (written < total) {
+    const n = Math.min(maxBlock, total - written);
+    x.soemdsp_hyperpluck_process_block(
+      h, 100, SR, detuneHz, voices, 1, 0, 6, 1, 20000, 0, 0, 0, 0.5, darkness, n
+    );
+    const ptrL = x.soemdsp_hyperpluck_block_output_left_ptr(h) >> 3;
+    const heap = heapF64();
+    L.set(heap.subarray(ptrL, ptrL + n), written);
+    written += n;
+  }
+  x.soemdsp_hyperpluck_destroy(h);
+  return L;
+}
+
+console.log("\nSpectral centroid, 32 voices, exponential, 100 Hz saw, 4 s, 48 kHz:");
+for (const detune of [5, 20]) {
+  console.log(`=== Detune ${detune} Hz ===`);
+  const a = renderLong(1, 32, detune);
+  const b = renderLong(16, 32, detune);
+  summarize(`exp, Darkness 1`, a);
+  summarize(`exp, Darkness 16`, b);
+}
+
+console.log("\nAll Hyperpluck Darkness checks passed.");

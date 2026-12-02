@@ -280,7 +280,7 @@ extern "C" void soemdsp_hyperpluck_process_block(
   int handle, double frequencyHz, double sampleRate, double detuneHz,
   double voicesExact, double level, double stereoMode, double detuneAlgorithm,
   double waveform, double maxVoiceHz, double resetGate, double phaseAlgorithm,
-  double phaseMultiply, double morph, int frameCount
+  double phaseMultiply, double morph, double darkness, int frameCount
 );
 extern "C" int soemdsp_hyperpluck_block_output_left_ptr(int handle);
 extern "C" int soemdsp_hyperpluck_block_output_right_ptr(int handle);
@@ -18158,6 +18158,7 @@ static void process_hyperpluck(Circuit& g, Node& node, int frames) {
     const double phaseAlgorithm = control_effective(node.shape);
     const double phaseMultiply = control_audio(g, node.offset, frameIndexForHz);
     const double morph = control_audio(g, node.phaseParam, frameIndexForHz);
+    const double darkness = control_audio(g, node.level, frameIndexForHz);
     double freq = resolve_osc_hz(
       g, frameIndexForHz, liveF, livePitch, node.frequency, referenceVoltage, srD
     );
@@ -18167,7 +18168,7 @@ static void process_hyperpluck(Circuit& g, Node& node, int frames) {
     if (maxHz > nyq) maxHz = nyq;
     soemdsp_hyperpluck_process_block(
       node.nativeHandle, freq, srD, detune, voicesExact, amp, stereoMode,
-      detuneAlgorithm, waveform, maxHz, resetGate, phaseAlgorithm, phaseMultiply, morph, nFrames
+      detuneAlgorithm, waveform, maxHz, resetGate, phaseAlgorithm, phaseMultiply, morph, darkness, nFrames
     );
   };
 

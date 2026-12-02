@@ -380,8 +380,9 @@ const nonzeroStarts = (a, to = a.length) => { let c = 0, prev = 0; for (let i = 
 // ---- Darkness spawn range: slider max 64, mid 2, mid-skew curve; hardMax 1024
 {
   const defs = fs.readFileSync(path.join(root, "public", "node-graph-module-definitions.js"), "utf8");
-  const dk = defs.slice(defs.indexOf('key: "darkness",'), defs.indexOf('key: "darkness",') + 280);
-  const before = defs.slice(defs.indexOf('key: "darkness",') - 280, defs.indexOf('key: "darkness",'));
+  const dkAt = defs.indexOf('key: "darkness",', defs.indexOf('velvetReverb:'));
+  const dk = defs.slice(dkAt, dkAt + 280);
+  const before = defs.slice(dkAt - 280, dkAt);
   check(/max: "64"/.test(dk) && /mid: "2"/.test(dk) && /sliderCurve: "skew"/.test(dk) && /hardMax: "1024"/.test(before) && /nonlinearSlider: true/.test(dk),
     "Darkness: spawn max 64, mid 2, mid-skew curve, hardMax 1024");
 }
