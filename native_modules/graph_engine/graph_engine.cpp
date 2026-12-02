@@ -280,7 +280,7 @@ extern "C" void soemdsp_hyperpluck_process_block(
   int handle, double frequencyHz, double sampleRate, double detuneHz,
   double voicesExact, double level, double stereoMode, double detuneAlgorithm,
   double waveform, double maxVoiceHz, double resetGate, double phaseAlgorithm,
-  double phaseMultiply, double morph, double darkness, double darknessStages, int frameCount
+  double phaseMultiply, double morph, double darkness, double darknessStages, double darknessShape, int frameCount
 );
 extern "C" int soemdsp_hyperpluck_block_output_left_ptr(int handle);
 extern "C" int soemdsp_hyperpluck_block_output_right_ptr(int handle);
@@ -5106,8 +5106,9 @@ static void init_node_defaults(Node& n, int typeId) {
     (typeId == kTypeNoiseConvReverb) ? 0.0 : // Spectral Shape
     (typeId == kTypeHypersaw2) ? 0.0 // vibratoDistanceTilt
       : (typeId == kTypeCombPluck || typeId == kTypeModeResonator) ? 0.0 // Edge Curve (straight ramp)
+      : (typeId == kTypeHyperpluck) ? 0.0 // darknessShape: 0 Boxcar, 1 Window
       : 1.0,
-    false
+    typeId == kTypeHyperpluck
   );
   init_control(
     n.lpfFrequency,
@@ -18161,6 +18162,7 @@ static void process_hyperpluck(Circuit& g, Node& node, int frames) {
     const double morph = control_audio(g, node.phaseParam, frameIndexForHz);
     const double darkness = control_audio(g, node.level, frameIndexForHz);
     const double darknessStages = control_effective(node.feedback);
+    const double darknessShape = control_effective(node.saturate);
     double freq = resolve_osc_hz(
       g, frameIndexForHz, liveF, livePitch, node.frequency, referenceVoltage, srD
     );
@@ -18170,7 +18172,7 @@ static void process_hyperpluck(Circuit& g, Node& node, int frames) {
     if (maxHz > nyq) maxHz = nyq;
     soemdsp_hyperpluck_process_block(
       node.nativeHandle, freq, srD, detune, voicesExact, amp, stereoMode,
-      detuneAlgorithm, waveform, maxHz, resetGate, phaseAlgorithm, phaseMultiply, morph, darkness, darknessStages, nFrames
+      detuneAlgorithm, waveform, maxHz, resetGate, phaseAlgorithm, phaseMultiply, morph, darkness, darknessStages, darknessShape, nFrames
     );
   };
 

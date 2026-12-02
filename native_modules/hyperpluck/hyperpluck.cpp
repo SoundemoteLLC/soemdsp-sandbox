@@ -31,6 +31,17 @@ constexpr int kDarknessHist = kDarknessMaxWidth + 2;
 // Each stage is already gain 1/width (DC unity). Width 1 bypasses every stage.
 constexpr int kDarknessMaxStages = 6;
 constexpr int kDarknessDefaultStages = 3;
+// Gaussian window FIR (Window shape). sigma is set so the -6 dB point
+// matches a single boxcar of the same Darkness (sinc 0.5 at 0.603 fs/W;
+// a Gaussian reaches 0.5 at 0.187 fs/sigma => sigma = 0.3106 W). Taps
+// span +/- 4 sigma (odd length), DC-normalized, physically capped at
+// 2048. Stages is ignored in Window mode.
+constexpr int kWindowMaxTaps = 2048;
+constexpr int kWindowFade = 64;
+constexpr double kWindowSigmaPerWidth = 0.3106;
+constexpr double kWindowSigmaSpan = 4.0;
+constexpr int kDarknessShapeBoxcar = 0;
+constexpr int kDarknessShapeWindow = 1;
 constexpr int kWaveformTrisaw = 0;
 constexpr int kWaveformSaw = 1;
 constexpr int kWaveformRamp = 2;
@@ -442,6 +453,61 @@ double applyDarkness(DarknessChan* stages, double x, double darkness, int stageC
   return bypass ? x : audible;
 }
 
+int clampDarknessShape(double shape) {
+  if (!(shape == shape)) return kDarknessShapeBoxcar;
+  int n = (int)(shape + (shape >= 0.0 ? 0.5 : -0.5));
+  if (n < kDarknessShapeBoxcar) n = kDarknessShapeBoxcar;
+  if (n > kDarknessShapeWindow) n = kDarknessShapeWindow;
+  return n;
+}
+
+struct WindowFir {
+  double delay[kWindowMaxTaps];
+  int write;
+};
+
+void resetWindowFir(WindowFir& f) {
+  f.write = 0;
+  for (int i = 0; i < kWindowMaxTaps; i++) f.delay[i] = 0.0;
+}
+
+void pushWindowFir(WindowFir& f, double x) {
+  f.write += 1;
+  if (f.write >= kWindowMaxTaps) f.write = 0;
+  f.delay[f.write] = x;
+}
+
+double convolveWindowFir(const WindowFir& f, const double* taps, int length) {
+  double y = 0.0;
+  int idx = f.write;
+  for (int i = 0; i < length; i++) {
+    y += f.delay[idx] * taps[i];
+    idx -= 1;
+    if (idx < 0) idx += kWindowMaxTaps;
+  }
+  return y;
+}
+
+int windowLengthForWidth(double w) {
+  const double sigma = kWindowSigmaPerWidth * w;
+  double span = kWindowSigmaSpan * sigma;
+  int half = (int)span;
+  if ((double)half < span) half += 1;
+  if (half < 1) half = 1;
+  int L = 2 * half + 1;
+  if (L > kWindowMaxTaps) {
+    L = kWindowMaxTaps;
+    if ((L & 1) == 0) L -= 1;
+  }
+  return L;
+}
+
+double darknessKindSample(int kind, double dry, double box, double win) {
+  if (kind == 2) return win;
+  if (kind == 1) return box;
+  return dry;
+}
+
 double playbackPhase(const VoiceState& v, double multiply) {
   return wrap01(v.phase + v.phaseLayout * multiply);
 }
@@ -476,6 +542,17 @@ struct HyperpluckState {
   unsigned int seed;  // module Seed (seed_param_u32)
   DarknessChan darkL[kDarknessMaxStages];
   DarknessChan darkR[kDarknessMaxStages];
+  WindowFir winL;
+  WindowFir winR;
+  double winTaps[kWindowMaxTaps];
+  double winTapsOld[kWindowMaxTaps];
+  int winLength;
+  int winLengthOld;
+  int winFade;
+  double winLastW;
+  int darkKind;
+  int darkKindFrom;
+  int shapeFade;
 };
 
 static HyperpluckState gPool[kMaxInstances];
@@ -502,6 +579,15 @@ void resetPhases(HyperpluckState& s) {
     resetDarknessChan(s.darkL[st]);
     resetDarknessChan(s.darkR[st]);
   }
+  resetWindowFir(s.winL);
+  resetWindowFir(s.winR);
+  s.winLength = 0;
+  s.winLengthOld = 0;
+  s.winFade = 0;
+  s.winLastW = 0.0;
+  s.darkKind = -1;
+  s.darkKindFrom = -1;
+  s.shapeFade = 0;
 }
 
 void publishVoicesMono(HyperpluckState& s, int voiceCount, double lastFrac, double multiply) {
@@ -584,6 +670,29 @@ extern "C" void soemdsp_hyperpluck_set_seed(int handle, double seed) {
   restartFromSeed(s);
 }
 
+void rebuildWindowTaps(HyperpluckState& s, double w) {
+  if (s.winLength > 0) {
+    for (int i = 0; i < s.winLength; i++) s.winTapsOld[i] = s.winTaps[i];
+    s.winLengthOld = s.winLength;
+    s.winFade = kWindowFade;
+  }
+  const double sigma = kWindowSigmaPerWidth * w;
+  const int L = windowLengthForWidth(w);
+  const int half = L / 2;
+  const double invSig = (sigma > 1.0e-12) ? 1.0 / sigma : 0.0;
+  double sum = 0.0;
+  for (int i = 0; i < L; i++) {
+    const double u = (double)(i - half) * invSig;
+    const double tap = dsp_exp(-0.5 * u * u);
+    s.winTaps[i] = tap;
+    sum += tap;
+  }
+  const double inv = (sum > 0.0) ? 1.0 / sum : 1.0;
+  for (int i = 0; i < L; i++) s.winTaps[i] *= inv;
+  s.winLength = L;
+  s.winLastW = w;
+}
+
 extern "C" void soemdsp_hyperpluck_process_block(
   int handle,
   double frequencyHz,
@@ -601,6 +710,7 @@ extern "C" void soemdsp_hyperpluck_process_block(
   double morph,
   double darkness,
   double darknessStages,
+  double darknessShape,
   int frameCount
 ) {
   if (handle < 1 || handle > kMaxInstances) return;
@@ -611,6 +721,7 @@ extern "C" void soemdsp_hyperpluck_process_block(
   const double spreadHz = maxd(0.0, safe(detuneHz));
   const double safeLevel = safe(level);
   const int darknessStageCount = clampDarknessStages(darknessStages);
+  const int darknessShapeId = clampDarknessShape(darknessShape);
   int wave = static_cast<int>(floorD(safe(waveform) + 0.5));
   if (wave < 0) wave = 0;
   if (wave > kWaveformMax) wave = kWaveformMax;
@@ -722,12 +833,58 @@ extern "C" void soemdsp_hyperpluck_process_block(
     }
     if (!(left * 0.0 == 0.0)) left = 0.0;
     if (!(right * 0.0 == 0.0)) right = 0.0;
-    const double outLeft = applyDarkness(
-      s.darkL, clamp(left, -1.5, 1.5) * safeLevel, darkness, darknessStageCount
-    );
-    const double outRight = applyDarkness(
-      s.darkR, clamp(right, -1.5, 1.5) * safeLevel, darkness, darknessStageCount
-    );
+    const double dryL = clamp(left, -1.5, 1.5) * safeLevel;
+    const double dryR = clamp(right, -1.5, 1.5) * safeLevel;
+    const double boxL = applyDarkness(s.darkL, dryL, darkness, darknessStageCount);
+    const double boxR = applyDarkness(s.darkR, dryR, darkness, darknessStageCount);
+    const double wDark = soemdsp_dvn_clean_width(darkness, (double)kDarknessMaxWidth);
+    const bool bypass = !(wDark > 1.0);
+    const bool useWindow = (darknessShapeId == kDarknessShapeWindow);
+    pushWindowFir(s.winL, dryL);
+    pushWindowFir(s.winR, dryR);
+    if (useWindow && !bypass && (s.winLength == 0 || s.winLastW != wDark)) {
+      rebuildWindowTaps(s, wDark);
+    }
+    const int targetKind = bypass ? 0 : (useWindow ? 2 : 1);
+    if (s.darkKind < 0) {
+      s.darkKind = targetKind;
+      s.darkKindFrom = targetKind;
+      s.shapeFade = 0;
+    } else if (s.darkKind != targetKind) {
+      s.darkKindFrom = s.darkKind;
+      s.darkKind = targetKind;
+      s.shapeFade = kWindowFade;
+    }
+    const bool needWin =
+      (!bypass && useWindow) ||
+      (s.shapeFade > 0 && (s.darkKind == 2 || s.darkKindFrom == 2)) ||
+      (s.winFade > 0);
+    double winL = dryL;
+    double winR = dryR;
+    if (needWin && s.winLength > 0) {
+      winL = convolveWindowFir(s.winL, s.winTaps, s.winLength);
+      winR = convolveWindowFir(s.winR, s.winTaps, s.winLength);
+      if (s.winFade > 0 && s.winLengthOld > 0) {
+        const double a = (double)s.winFade / (double)kWindowFade;
+        const double oldL = convolveWindowFir(s.winL, s.winTapsOld, s.winLengthOld);
+        const double oldR = convolveWindowFir(s.winR, s.winTapsOld, s.winLengthOld);
+        winL = oldL * a + winL * (1.0 - a);
+        winR = oldR * a + winR * (1.0 - a);
+        s.winFade -= 1;
+      }
+    } else if (s.winFade > 0) {
+      s.winFade = 0;
+    }
+    double outLeft = darknessKindSample(s.darkKind, dryL, boxL, winL);
+    double outRight = darknessKindSample(s.darkKind, dryR, boxR, winR);
+    if (s.shapeFade > 0) {
+      const double a = (double)s.shapeFade / (double)kWindowFade;
+      const double fromL = darknessKindSample(s.darkKindFrom, dryL, boxL, winL);
+      const double fromR = darknessKindSample(s.darkKindFrom, dryR, boxR, winR);
+      outLeft = fromL * a + outLeft * (1.0 - a);
+      outRight = fromR * a + outRight * (1.0 - a);
+      s.shapeFade -= 1;
+    }
     const double outMono = (outLeft + outRight) * 0.5;
     s.blockOutLeft[frame] = outLeft;
     s.blockOutRight[frame] = outRight;
@@ -756,7 +913,7 @@ extern "C" void soemdsp_hyperpluck_sample(
 ) {
   soemdsp_hyperpluck_process_block(
     handle, frequencyHz, sampleRate, detuneHz, voicesExact, level,
-    stereoMode, detuneAlgorithm, waveform, maxVoiceHz, resetGate, 0.0, 0.0, 0.5, 1.0, 3.0, 1
+    stereoMode, detuneAlgorithm, waveform, maxVoiceHz, resetGate, 0.0, 0.0, 0.5, 1.0, 3.0, 0.0, 1
   );
 }
 
@@ -821,5 +978,5 @@ extern "C" double soemdsp_hyperpluck_voice_amp(int handle, int index) {
 }
 
 extern "C" int soemdsp_hyperpluck_version() {
-  return 6; // Darkness Stages 1-6 (default 3); width 1 = off, bit-identical
+  return 7; // Darkness Shape: Boxcar (default) or Gaussian window; width 1 = off
 }

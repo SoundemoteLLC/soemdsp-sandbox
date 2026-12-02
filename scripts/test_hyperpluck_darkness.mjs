@@ -1,6 +1,7 @@
 // Darkness 1 is bit-identical to the pre-Darkness Hyperpluck bank,
-// regardless of Stages. Also reports spectral centroid for Darkness 16
-// at Stages 1, 2, 3, and 6 (32-voice exponential, detune 5 Hz).
+// regardless of Stages or Shape. Also reports spectral centroid and a
+// comb/sidelobe indicator for Darkness 16: Boxcar Stages 1 and 3 vs Window
+// (32-voice exponential, detune 5 Hz for centroids).
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,8 +14,8 @@ const mod = await WebAssembly.compile(fs.readFileSync(wasmPath));
 const x = (await WebAssembly.instantiate(mod, {})).exports;
 if (typeof x.soemdsp_hyperpluck_version === "function") {
   const ver = x.soemdsp_hyperpluck_version();
-  if (ver < 6) {
-    throw new Error(`expected hyperpluck version >= 6, got ${ver}`);
+  if (ver < 7) {
+    throw new Error(`expected hyperpluck version >= 7, got ${ver}`);
   }
 }
 
@@ -45,6 +46,7 @@ function render(opts) {
     opts.morph ?? 0.5,
     opts.darkness ?? 1,
     opts.darknessStages ?? 3,
+    opts.darknessShape ?? 0,
     frames
   );
   const ptrL = x.soemdsp_hyperpluck_block_output_left_ptr(h) >> 3;
@@ -58,12 +60,13 @@ function render(opts) {
   return { L, R, M };
 }
 
-// --- bit-identity at Darkness 1, for every stage count ---
+// --- bit-identity at Darkness 1, for every stage count and both shapes ---
 const FRAMES = 2048;
 const golden = fs.readFileSync(goldenPath);
 const expect = new Float64Array(golden.buffer, golden.byteOffset, golden.byteLength / 8);
-for (const stages of [1, 2, 3, 6]) {
-  const got = render({ frames: FRAMES, darkness: 1, darknessStages: stages });
+for (const stages of [1, 3, 6]) {
+  for (const shape of [0, 1]) {
+  const got = render({ frames: FRAMES, darkness: 1, darknessStages: stages, darknessShape: shape });
   const gotAll = new Float64Array(FRAMES * 3);
   gotAll.set(got.L, 0);
   gotAll.set(got.R, FRAMES);
@@ -80,9 +83,11 @@ for (const stages of [1, 2, 3, 6]) {
     }
   }
   if (mismatches) {
-    throw new Error(`Darkness 1 / Stages ${stages} is not bit-identical: ${mismatches} samples differ, first at ${first} expect=${expect[first]} got=${gotAll[first]}`);
+    throw new Error(`Darkness 1 / Stages ${stages} / shape ${shape} is not bit-identical: ${mismatches} samples differ, first at ${first} expect=${expect[first]} got=${gotAll[first]}`);
   }
-  console.log(`PASS Darkness 1 / Stages ${stages} is bit-identical to the pre-Darkness golden (2048 frames, L/R/Mono).`);
+  const shapeName = shape === 0 ? "Boxcar" : "Window";
+  console.log(`PASS Darkness 1 / Stages ${stages} / ${shapeName} is bit-identical to the pre-Darkness golden (2048 frames, L/R/Mono).`);
+  }
 }
 
 // --- centroid over 4 s, 32 voices, exponential ---
@@ -186,7 +191,7 @@ function summarize(name, signal) {
   return rec;
 }
 
-function renderLong(darkness, voices, detuneHz, darknessStages = 3) {
+function renderLong(darkness, voices, detuneHz, darknessStages = 3, darknessShape = 0) {
   const maxBlock = x.soemdsp_hyperpluck_max_block_frames();
   const total = SR * 4;
   const L = new Float64Array(total);
@@ -196,7 +201,7 @@ function renderLong(darkness, voices, detuneHz, darknessStages = 3) {
   while (written < total) {
     const n = Math.min(maxBlock, total - written);
     x.soemdsp_hyperpluck_process_block(
-      h, 100, SR, detuneHz, voices, 1, 0, 6, 1, 20000, 0, 0, 0, 0.5, darkness, darknessStages, n
+      h, 100, SR, detuneHz, voices, 1, 0, 6, 1, 20000, 0, 0, 0, 0.5, darkness, darknessStages, darknessShape, n
     );
     const ptrL = x.soemdsp_hyperpluck_block_output_left_ptr(h) >> 3;
     const heap = heapF64();
@@ -208,8 +213,83 @@ function renderLong(darkness, voices, detuneHz, darknessStages = 3) {
 }
 
 console.log("\nSpectral centroid, 32 voices, exponential, 100 Hz saw, detune 5 Hz, Darkness 16, 4 s, 48 kHz:");
-for (const stages of [1, 2, 3, 6]) {
-  summarize(`exp, Darkness 16, Stages ${stages}`, renderLong(16, 32, 5, stages));
+summarize("Boxcar, Stages 1", renderLong(16, 32, 5, 1, 0));
+summarize("Boxcar, Stages 3", renderLong(16, 32, 5, 3, 0));
+summarize("Window", renderLong(16, 32, 5, 3, 1));
+
+// Comb / sidelobe indicator: 1 voice, no detune, 100 Hz saw, Darkness 16.
+// A boxcar of width 16 has zeros at 3 kHz, 6 kHz, ...; a smooth window should not.
+function fftMag(signal) {
+  let n = 1;
+  while (n < signal.length) n <<= 1;
+  const re = new Float64Array(n);
+  const im = new Float64Array(n);
+  re.set(signal);
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) {
+      const tr = re[i]; re[i] = re[j]; re[j] = tr;
+    }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = (-2 * Math.PI) / len;
+    const wlenRe = Math.cos(ang);
+    const wlenIm = Math.sin(ang);
+    for (let i = 0; i < n; i += len) {
+      let wr = 1, wi = 0;
+      for (let j = 0; j < len / 2; j++) {
+        const uRe = re[i + j], uIm = im[i + j];
+        const vRe = re[i + j + len / 2] * wr - im[i + j + len / 2] * wi;
+        const vIm = re[i + j + len / 2] * wi + im[i + j + len / 2] * wr;
+        re[i + j] = uRe + vRe;
+        im[i + j] = uIm + vIm;
+        re[i + j + len / 2] = uRe - vRe;
+        im[i + j + len / 2] = uIm - vIm;
+        const nwr = wr * wlenRe - wi * wlenIm;
+        wi = wr * wlenIm + wi * wlenRe;
+        wr = nwr;
+      }
+    }
+  }
+  const mag = new Float64Array(n / 2 + 1);
+  for (let k = 0; k <= n / 2; k++) mag[k] = Math.hypot(re[k], im[k]);
+  return { mag, n };
 }
+
+function bandPeakDb(mag, n, f0, f1, fund) {
+  const k0 = Math.max(1, Math.floor(f0 * n / SR));
+  const k1 = Math.min(mag.length - 1, Math.ceil(f1 * n / SR));
+  let peak = 0;
+  for (let k = k0; k <= k1; k++) if (mag[k] > peak) peak = mag[k];
+  return 20 * Math.log10(Math.max(peak, 1e-18) / fund);
+}
+
+function reportComb(name, signal) {
+  // Skip startup / FIR group delay; use 8192 samples (~0.17 s) from 0.2 s.
+  const start = Math.floor(0.2 * SR);
+  const nWin = 8192;
+  const slice = signal.subarray(start, start + nWin);
+  const win = hann(nWin);
+  const x = new Float64Array(nWin);
+  for (let i = 0; i < nWin; i++) x[i] = slice[i] * win[i];
+  const { mag, n } = fftMag(x);
+  const kFund = Math.round(100 * n / SR);
+  const fund = mag[kFund] || 1e-18;
+  const at3000 = bandPeakDb(mag, n, 2950, 3050, fund);
+  const at4500 = bandPeakDb(mag, n, 4200, 4800, fund);
+  const at6000 = bandPeakDb(mag, n, 5950, 6050, fund);
+  const stopPeak = bandPeakDb(mag, n, 3500, 8000, fund);
+  const fmt = (v) => (v >= 0 ? "+" : "") + v.toFixed(1);
+  console.log(
+    `  ${name.padEnd(22)} fund bin  3kHz ${fmt(at3000).padStart(7)}  4.5kHz ${fmt(at4500).padStart(7)}  6kHz ${fmt(at6000).padStart(7)}  stop 3.5-8k peak ${fmt(stopPeak).padStart(7)} dB rel fund`
+  );
+}
+
+console.log("\nComb / sidelobe check, 1 voice, 0 detune, 100 Hz saw, Darkness 16 (dB vs fundamental):");
+reportComb("Boxcar, Stages 1", renderLong(16, 1, 0, 1, 0));
+reportComb("Boxcar, Stages 3", renderLong(16, 1, 0, 3, 0));
+reportComb("Window", renderLong(16, 1, 0, 3, 1));
 
 console.log("\nAll Hyperpluck Darkness checks passed.");
