@@ -40,6 +40,10 @@ extern "C" int soemdsp_polyblep_create();
 extern "C" void soemdsp_polyblep_destroy(int handle);
 extern "C" void soemdsp_polyblep_reset(int handle);
 extern "C" void soemdsp_polyblep_set_antialias(int handle, int on);
+extern "C" void soemdsp_polyblep_sample_reset_masked(
+  int handle, double phaseBefore, double phaseAfter, double phaseIncrement,
+  int waveform, double level, double morph, int tapMask, int clearState
+);
 extern "C" void soemdsp_polyblep_process_block(
   int handle, int frameCount, double phase0, double phaseIncrement,
   int waveform, double level, double morph, int tapMask
@@ -3099,6 +3103,11 @@ struct Node {
   double phase; // polyBlep running phase (radians)
   double lastReset; // Live Reset rising-edge latch (persists across blocks)
   bool singleActive; // PolyBLEP Cycle = Single trigger: playing the one cycle since the last Reset
+  // PolyBLEP Reset: one rising edge split over consecutive hit samples (a BLEP-ed driver).
+  double resetEdgeDistance; // distance to the reset point (radians) at the edge's first hit
+  double resetEdgeAdvance;  // phase advanced since that hit (radians)
+  double resetEdgeSum;      // sum of h over this edge's hits so far
+  int resetEdgeLength;      // hit samples in this edge so far (0 = not inside an edge)
   double singleAcc;  // cycles rendered since that Reset
   // RoundShape Robin dither. Offset is cycles; Off leaves it at 0.
   unsigned int robinDitherRng;
@@ -5339,6 +5348,10 @@ static void init_node_defaults(Node& n, int typeId) {
   init_control(n.gradSnapSmooth, 0.0, false);
   n.phase = 0.0;
   n.lastReset = 0.0;
+  n.resetEdgeDistance = 0.0;
+  n.resetEdgeAdvance = 0.0;
+  n.resetEdgeSum = 0.0;
+  n.resetEdgeLength = 0;
   n.singleActive = false;
   n.singleAcc = 0.0;
   n.appliedSeed = -1.0;
@@ -6896,6 +6909,10 @@ static inline void single_cycle_advance(Node& node, double phaseInc) {
   if (node.singleAcc >= 1.0 - 1e-9) node.singleActive = false;
 }
 
+// Longest run of consecutive rising Reset hits treated as one driver edge. A
+// PolyBLEP edge spans 2-3 samples; slower rises are split into runs this long.
+static const int kResetEdgeMaxSamples = 4;
+
 static void process_polyblep(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const float sr = g.sampleRate < 1.0f ? 44100.0f : g.sampleRate;
@@ -6965,7 +6982,10 @@ static void process_polyblep(Circuit& g, Node& node, int frames) {
   if (!liveReset) {
     // Cable gone → clear latch so the next connect can rising-edge.
     node.lastReset = 0.0;
+    node.resetEdgeLength = 0;
   }
+  // Antialiasing On also band-limits the follower's own jump at each Reset hit.
+  const bool antialiasJump = control_effective(node.lfoStyle) >= 0.5;
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     morph = shape_param_01(node);
@@ -6976,17 +6996,46 @@ static void process_polyblep(Circuit& g, Node& node, int frames) {
     );
 
     bool restart = false;
+    bool clearNative = false;
+    const double phaseBefore = freePhase;
+    const bool wasPlaying = !single || node.singleActive;
     if (liveReset) {
       const double rv = g.mixReset[f];
       if (unipolar_trigger_hit(rv, &node.lastReset)) {
         // Reset trigger: height h moves the phase |h| of the way to 0
         // (h < 0 the long way); a full-height hit also clears native state.
+        // Sub-sample sync (docs/SYNC_RESET_SUBSAMPLE_PLAN.md): an antialiased
+        // driver's rising edge arrives as hits on consecutive samples (e.g.
+        // 70% then 30%). Those are one edge: each later hit moves h of the
+        // distance the edge's first hit measured, less the phase advanced
+        // since, so the parts add up to exactly one reset, landing at the
+        // edge's height-weighted centre in time. The split itself carries the
+        // sub-sample timing; nothing but the Reset signal is read. Negative
+        // (long-way) hits keep moving |h| of the remaining way, sample by sample.
         const double h = unipolar_trigger_height(rv);
-        if (h >= 1.0 || h <= -1.0) soemdsp_polyblep_reset(node.nativeHandle);
-        freePhase = partial_reset_phase(freePhase, 0.0, h, kTwoPi);
+        clearNative = (h >= 1.0 || h <= -1.0);
+        if (h > 0.0 && node.resetEdgeLength > 0 && node.resetEdgeLength < kResetEdgeMaxSamples
+            && node.resetEdgeSum < 1.0 - 1e-9) {
+          freePhase = wrap_phase_pi(
+            freePhase + h * (node.resetEdgeDistance - node.resetEdgeAdvance)
+          );
+          node.resetEdgeLength += 1;
+          node.resetEdgeSum += h;
+        } else {
+          node.resetEdgeLength = h > 0.0 ? 1 : 0;
+          node.resetEdgeSum = h;
+          node.resetEdgeAdvance = 0.0;
+          node.resetEdgeDistance = partial_reset_delta(freePhase, 0.0, 1.0, kTwoPi);
+          freePhase = partial_reset_phase(freePhase, 0.0, h, kTwoPi);
+        }
         restart = true;
+      } else {
+        node.resetEdgeLength = 0;
       }
       node.lastReset = rv;
+    }
+    if (clearNative && !(antialiasJump && wasPlaying)) {
+      soemdsp_polyblep_reset(node.nativeHandle);
     }
     if (single) {
       if (!single_cycle_gate(node, restart)) {
@@ -7012,9 +7061,18 @@ static void process_polyblep(Circuit& g, Node& node, int frames) {
     if (phaseInc > 0.5) phaseInc = 0.5;
     if (phaseInc < -0.5) phaseInc = -0.5;
     const double renderPhase = wrap_phase_pi(freePhase + phaseParamNow * kTwoPi);
-    soemdsp_polyblep_sample_masked(
-      node.nativeHandle, renderPhase, phaseInc, waveform, level, morph, mask
-    );
+    if (restart && antialiasJump && wasPlaying) {
+      // BLEP on the follower's jump: the reset lands on this sample, so the
+      // band-limited step is half old waveform, half new here, all new after.
+      soemdsp_polyblep_sample_reset_masked(
+        node.nativeHandle, wrap_phase_pi(phaseBefore + phaseParamNow * kTwoPi), renderPhase,
+        phaseInc, waveform, level, morph, mask, clearNative ? 1 : 0
+      );
+    } else {
+      soemdsp_polyblep_sample_masked(
+        node.nativeHandle, renderPhase, phaseInc, waveform, level, morph, mask
+      );
+    }
     const double out = soemdsp_polyblep_out(node.nativeHandle);
     if (mask & kTapOut) {
       node.buf[kPortMono][f] = out;
@@ -7028,6 +7086,7 @@ static void process_polyblep(Circuit& g, Node& node, int frames) {
     if (mask & kTapSine) node.buf[kPortSine][f] = soemdsp_polyblep_sine(node.nativeHandle);
     node_update_hist_from_frame(node, f);
     freePhase = wrap_phase_pi(freePhase + kTwoPi * phaseInc);
+    if (node.resetEdgeLength > 0) node.resetEdgeAdvance += kTwoPi * phaseInc;
     if (single) single_cycle_advance(node, phaseInc);
   }
   node.phase = freePhase;

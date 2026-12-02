@@ -1,7 +1,7 @@
 # Plan: Sub-sample driver / follower sync reset
 
 **Audience:** Codex, implementing in soemdsp-sandbox.  
-**Status:** design plan. Implement nothing until this is handed off.  
+**Status:** PolyBLEP follower implemented (Argi go, 2026-12-01); other oscillators pending. See *Implementation status* at the end.  
 **Related:** [APP_POLICY.md](./APP_POLICY.md), [GATES_TRIGGERS.md](./GATES_TRIGGERS.md).
 
 ## Naming
@@ -102,3 +102,20 @@ Argi could not tell by ear whether the remaining roughness is the analog Reset c
 Follow [APP_POLICY.md](./APP_POLICY.md): no timer polling, audio only during play, prefer shared code. JS is the interface; C++ runs the circuit. Do not add a JS DSP twin of this Reset path.
 
 Work in a git worktree on its own branch. Merge only with Argi's approval. Do not pull, rebase, or push other people's unpushed work.
+
+## Implementation status (2026-12-01)
+
+**Done, PolyBLEP follower only** (`process_polyblep` in `graph_engine.cpp`, `soemdsp_polyblep_sample_reset_masked` in `polyblep.cpp`). No library edits; the unipolar trigger law is unchanged.
+
+- **Step 2 (proportional, sums to one):** back-to-back rising hits (h > 0, at most `kResetEdgeMaxSamples` = 4 samples, heights summing to at most 1) are one edge. The first hit moves |h| of the way as before and records the distance to the reset point; each later hit moves h of that distance less the phase advanced since. The parts add up to exactly one reset, landing at the edge's height-weighted centre in time, which is how the sub-sample position is recovered from the Reset signal alone. Negative (long-way) hits and isolated hits behave exactly as before.
+- **Step 3 (BLEP on the follower):** with Antialiasing On, a hit sample renders the mean of the waveform at the phase without the reset and with it (a PolyBLEP step landing on that sample); later samples are all new. Antialiasing Off keeps the raw jump.
+- **Steps 4, 5:** not needed (Reset is proportional; no threshold path in PolyBLEP).
+- **Step 7:** a naive driver edge has no fraction left; it still gets the follower BLEP, not timing.
+- **Test:** `scripts/test_polyblep_sync_subsample.mjs` (energy between driver harmonics, 44.1 kHz, follower 2.37x driver).
+
+**Measured** (sine follower, energy between driver harmonics, before -> after): antialiased 0..1 square driver: 10.3-sample period -23.8 -> -29.7 dB, 4411 Hz -20.0 -> -24.0 dB, 1234.5 Hz -24.5 -> -36.2 dB. Naive square: about -7.5 dB either way (jitter, cannot be fixed). DSF defaults: unchanged within 1.4 dB. Saw follower, antialiased 0..1 driver: 10.3 samples -22.6 -> -25.1, 1234.5 Hz -20.8 -> -26.5, 4411 Hz -14.4 -> -13.3 dB.
+
+**Open (needs Argi):**
+- A **bipolar** antialiased square (-1..1) still syncs badly (about -3 dB between harmonics, before and after). Cause: under the unipolar trigger law its *falling* edge fires negative (long-way) hits whose total size depends on where the edge fell between samples ((1-a)^2 or a^2), so every cycle gets a different long-way nudge. A naive square's falling edge fires nothing. Fixing it means changing the trigger law (e.g. a downward zero crossing counted from 0, like the upward one) in `trigger.h` and app-wide. Until then a 0..1 driver (e.g. Amplitude 0.5 plus a 0.5 Bias) is the clean way to drive Reset.
+- The other oscillators that use `partial_reset_phase` (Sinc, Additive, DSF, ...) do not have the edge composition or the follower BLEP yet, so a back-to-back pair of hits now lands differently on PolyBLEP than on Sinc. Moving the composition into `trigger.h` so all share it needs Architect approval (APP_POLICY §19).
+- The wider uses (Sample & Hold, dividers, envelope retriggers) are untouched.

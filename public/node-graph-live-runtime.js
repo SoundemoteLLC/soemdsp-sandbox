@@ -534,7 +534,7 @@ async function sendNodeGraphLiveNativeModule(liveNode, entry) {
 // Chrome caps wasm memories per process (~100); many standalone instances
 // hit that cap. Slim is for small used-sets when per-module files exist;
 // huge patches / site deploys should use combined.
-const nodeGraphLiveCombinedNativeModuleUrl = "native_modules/combined/soemdsp_combined.wasm?v=paste13-fretting1-mutator-gate2-fret-quantizer-3-fret-quantizer-7-fret-contact-4-quantizer-bias1-ncr12-ncrtail1-latency1-pdc1-sres1-gsnap1-spec3-spec3b1-spec3b2-spec3b3-spec3b4-spec3c1-spec3c2-inghost1-specjoin1-specverb1-specverb2-unitrig2-specverb3-frzrate1-ncrlen1-frzdecay1-hpdark1-hpdark2-hpstg1-hpwin1-hpwinfx1-specverb5-hpphrst1";
+const nodeGraphLiveCombinedNativeModuleUrl = "native_modules/combined/soemdsp_combined.wasm?v=paste13-fretting1-mutator-gate2-fret-quantizer-3-fret-quantizer-7-fret-contact-4-quantizer-bias1-ncr12-ncrtail1-latency1-pdc1-sres1-gsnap1-spec3-spec3b1-spec3b2-spec3b3-spec3b4-spec3c1-spec3c2-inghost1-specjoin1-specverb1-specverb2-unitrig2-specverb3-frzrate1-ncrlen1-frzdecay1-hpdark1-hpdark2-hpstg1-hpwin1-hpwinfx1-specverb5-hpphrst1-syncsub1";
 
 /** @type {null|"slim"|"combined"} */
 let nodeGraphLiveNativeWasmLoadModeResolved = null;

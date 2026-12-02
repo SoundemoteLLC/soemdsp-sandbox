@@ -150,11 +150,20 @@ function hitHeights(gates, frames) {
       { params: [[P_FREQ, 330], [P_WAVE, 5]], reset: true, gates: gatesFor([[100, 1], [700, 0.5]]) },
       { params: [[P_FREQ, 500], [P_WAVE, 3], [P_TIMING, 1]], reset: true, gates: gatesFor([[50, 1], [400, 1], [450, -0.5]]) },
     ];
+    // Antialiasing Off: bit-identical. Antialiasing On (default) also band-limits the
+    // follower's jump on each hit sample (half old, half new waveform), so there only
+    // the hit samples may differ.
+    let pbHitOnly = 0;
     for (const c of pbCases) {
-      const o = { type: POLYBLEP, frames: 1500, ...c };
-      if (sameBits(render(x, o), render(base, o))) pbSame += 1;
+      const off = { type: POLYBLEP, frames: 1500, ...c, params: [...c.params, [P_LFO_STYLE, 0]] };
+      if (sameBits(render(x, off), render(base, off))) pbSame += 1;
+      const on = { type: POLYBLEP, frames: 1500, ...c };
+      const a = render(x, on), b = render(base, on);
+      const hits = c.gates ? hitHeights(c.gates, 1500) : new Map();
+      if (a.every((v, i) => hits.has(i) || Object.is(v, b[i]))) pbHitOnly += 1;
     }
-    check(pbSame === pbCases.length, `polyblep: Free run, Reset and Single trigger bit-identical to the baseline build (${pbSame}/${pbCases.length})`);
+    check(pbSame === pbCases.length, `polyblep (Antialiasing Off): Free run, Reset and Single trigger bit-identical to the baseline build (${pbSame}/${pbCases.length})`);
+    check(pbHitOnly === pbCases.length, `polyblep (Antialiasing On): only Reset hit samples differ from the baseline build (${pbHitOnly}/${pbCases.length})`);
   } else {
     console.log("skip  baseline comparison (pass a baseline wasm as the 2nd argument)");
   }
@@ -175,18 +184,33 @@ function hitHeights(gates, frames) {
   for (const bl of [1, 0]) {
     const sinc = render(x, { type: SINC, params: sincParams(freq, lobes, bl), reset: true, gates, frames: 1500 });
     let worst = 0;
-    for (let i = 120; i < 1500; i++) worst = Math.max(worst, Math.abs(sinc[i] - sincKernel(wrap01((ramp[i] + 1) / 2), lobes, bl, freq)));
+    // Up to the back-to-back pair: PolyBLEP now takes consecutive rising hits as one
+    // driver edge (sub-sample sync, docs/SYNC_RESET_SUBSAMPLE_PLAN.md); Sinc does not yet.
+    for (let i = 120; i <= 1200; i++) worst = Math.max(worst, Math.abs(sinc[i] - sincKernel(wrap01((ramp[i] + 1) / 2), lobes, bl, freq)));
     check(worst < 2e-5, `sinc ${bl ? "Band Limit" : "Ideal"}: renders at PolyBLEP's phase through 8 hard/partial/long-way Reset hits (worst ${worst.toExponential(2)})`);
   }
-  // Model check: the phase each hit lands on follows partial_reset_phase on the free phase.
-  let p = 0, worst = 0;
+  // Model check: the phase each hit lands on follows partial_reset_phase on the free phase,
+  // except that back-to-back rising hits are one edge: each later one moves h of the
+  // distance the edge's first hit measured, less the phase advanced since (0.9 + 0.1 = one reset).
+  let p = 0, worst = 0, edgeLen = 0, edgeSum = 0, edgeDist = 0, edgeAdv = 0;
   const hitAt = hitHeights(gates, 1500);
   for (let i = 0; i < 1500; i++) {
-    if (hitAt.has(i)) p = partialReset(p, hitAt.get(i)); // the hit sample already renders at the moved phase
+    if (hitAt.has(i)) {
+      const hh = hitAt.get(i);
+      if (hh > 0 && edgeLen > 0 && edgeLen < 4 && edgeSum < 1 - 1e-9) {
+        p = wrap01(p + hh * (edgeDist - edgeAdv));
+        edgeLen += 1; edgeSum += hh;
+      } else {
+        edgeLen = hh > 0 ? 1 : 0; edgeSum = hh; edgeAdv = 0;
+        edgeDist = -p - Math.floor(-p + 0.5);
+        p = partialReset(p, hh); // the hit sample already renders at the moved phase
+      }
+    } else edgeLen = 0;
     worst = Math.max(worst, Math.abs(Math.sin(Math.PI * p) - Math.sin(Math.PI * (ramp[i] + 1) / 2)));
     p = wrap01(p + freq / SR);
+    if (edgeLen > 0) edgeAdv += freq / SR;
   }
-  check(worst < 1e-6, `polyblep reference: hits move the rendered phase |h| of the way to 0 (h<0 the long way) (worst ${worst.toExponential(2)})`);
+  check(worst < 1e-6, `polyblep reference: hits move the rendered phase |h| of the way to 0 (h<0 the long way; back-to-back rising hits add up to one reset) (worst ${worst.toExponential(2)})`);
 }
 
 // ---------------------------------------------------------------- 3. hard reset restarts the cycle exactly

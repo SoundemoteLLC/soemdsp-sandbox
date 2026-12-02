@@ -129,6 +129,7 @@ if (unipolar_trigger_hit(resetIn, &lastReset)) { /* zero phasors / rewind */ }
 - `0 → −1` does **not** reset (negative is rest).
 - No thru-sum unless the module has Reset in **and** Reset out; then `clamp(internal + in, -1, +1)` like Gate/Trigger.
 - Unplugged Reset is 0 (`lastReset = 0`) so the next cable-in can hit.
+- **Oscillator Reset is different on purpose** (`resetTrigger: true` oscillators): it uses the hit's height. A hit of height `h` moves the phase `|h|` of the way to the cycle start (`h < 0` the long way), via `unipolar_trigger_height` + `partial_reset_phase`. **PolyBLEP** also takes back-to-back rising hits (up to 4 samples, heights summing to at most 1) as one driver edge, so an antialiased edge split 70/30 over two samples adds up to one reset at the edge's sub-sample time, and with Antialiasing On it band-limits its own jump on each hit sample. See `SYNC_RESET_SUBSAMPLE_PLAN.md`.
 
 ---
 

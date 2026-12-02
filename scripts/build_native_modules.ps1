@@ -246,7 +246,7 @@ $modules = @(
   @{ Name = "formant_filter"; Simd = $false; Exports = @("soemdsp_formant_filter_create", "soemdsp_formant_filter_destroy", "soemdsp_formant_filter_reset", "soemdsp_formant_filter_reset_osc", "soemdsp_formant_filter_set_sub_pw", "soemdsp_formant_filter_source", "soemdsp_formant_filter_source_direct", "soemdsp_formant_filter_sample", "soemdsp_formant_filter_eval_response", "soemdsp_formant_filter_eval_buffer", "soemdsp_formant_filter_version", "soemdsp_formant_filter_metadata_json", "soemdsp_formant_filter_metadata_json_size") }
   @{ Name = "shooting_star_explosion"; Simd = $false; Exports = @("soemdsp_shooting_star_explosion_power", "soemdsp_shooting_star_explosion_version", "soemdsp_shooting_star_explosion_metadata_json", "soemdsp_shooting_star_explosion_metadata_json_size") }
   @{ Name = "polyblep"; Simd = $false; Exports = @(
-    "soemdsp_polyblep_create", "soemdsp_polyblep_destroy", "soemdsp_polyblep_reset", "soemdsp_polyblep_set_antialias",
+    "soemdsp_polyblep_create", "soemdsp_polyblep_destroy", "soemdsp_polyblep_reset", "soemdsp_polyblep_set_antialias", "soemdsp_polyblep_sample_reset_masked",
     "soemdsp_polyblep_sample", "soemdsp_polyblep_sample_masked",
     "soemdsp_polyblep_process_block", "soemdsp_polyblep_block_out_ptr", "soemdsp_polyblep_max_block_frames",
     "soemdsp_polyblep_out", "soemdsp_polyblep_saw", "soemdsp_polyblep_ramp",
