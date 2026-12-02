@@ -26,11 +26,11 @@ struct State {
   void geometry(int count,double spreadOct,double contour,double stereo,double rate) {
     if(geometryCount==count&&spread==spreadOct&&curve==contour&&width==stereo&&seenRevision==revision)return;
     const bool first=geometryCount<0;geometryCount=count;spread=spreadOct;curve=contour;width=stereo;seenRevision=revision;
-    ratioRamp=(int)(.01*rate);if(ratioRamp<1)ratioRamp=1;
+    ratioRamp=(int)(.01*rate);if(ratioRamp<1)ratioRamp=1;  // SAFETY: the ramp is at least 1 sample (div-by-zero)
     const int depth=changing?(current>next?current:next):count;
     const double root=center(),lnF=soemdsp_maths::dsp_ln(config.high/config.low),lnQ=soemdsp_maths::dsp_ln(config.highQ/config.lowQ);
     for(int c=0;c<2;++c)for(int i=0;i<depth;++i) {
-      const double p=count>1?soemdsp::math::clamp01((double)i/(count-1)):0;
+      const double p=count>1?soemdsp::math::clamp01((double)i/(count-1)):0;  // SAFETY: stage position is a 0..1 fraction (distribution domain)
       const double stereoFactor=soemdsp_maths::dsp_exp((c?.5:-.5)*stereo*.6931471805599453);
       double ratio;
       if(config.tuning)ratio=config.low*soemdsp_maths::dsp_exp(soemdsp::allpass::distribution(p,config.fShape)*lnF)/root;
@@ -51,7 +51,7 @@ struct State {
     if(lastRate&&lastRate!=rate)reset();lastRate=rate;error=configError?1:0;
     desired=count;if(geometryCount<0)current=next=count;
     if(!changing&&current!=desired){next=desired;fade=0;changing=true;}
-    geometry(changing?next:current,spreadOct,soemdsp::math::clamp11(contour),stereo,rate);
+    geometry(changing?next:current,spreadOct,contour,stereo,rate);
     if(lastDirection!=direction){targetDirection=direction?-1:1;if(lastDirection<0)directionFactor=targetDirection;else directionRamp=(int)(.01*rate);lastDirection=direction;}
     if(directionRamp){directionFactor+=(targetDirection-directionFactor)/directionRamp;--directionRamp;}
     if(lastMode!=config.mode){if(lastMode<0)modeAmount=config.mode;else modeRamp=(int)(.01*rate);lastMode=config.mode;}
@@ -68,8 +68,8 @@ struct State {
           s.lastHz=hz;s.lastDirection=directionFactor;s.lastMode=modeAmount;s.lastQ=s.q;
           const auto one=soemdsp::allpass::one_pole(hz,rate);
           const auto two=soemdsp::allpass::biquad(hz,s.q,rate);
-          s.a=soemdsp::math::clamp11((1-modeAmount)*one.b0*directionFactor+modeAmount*two.b0);
-          s.k1=soemdsp::math::clamp11(1-modeAmount+modeAmount*two.inner*directionFactor);
+          s.a=soemdsp::math::clamp11((1-modeAmount)*one.b0*directionFactor+modeAmount*two.b0);  // SAFETY: allpass coefficient stays in -1..1 (sqrt(1-a^2) domain)
+          s.k1=soemdsp::math::clamp11(1-modeAmount+modeAmount*two.inner*directionFactor);  // SAFETY: lattice coefficient stays in -1..1 (sqrt(1-k^2) domain)
           s.b=__builtin_sqrt(1-s.a*s.a);s.l1=__builtin_sqrt(1-s.k1*s.k1);
         }
         // Nested orthogonal lattice realizes Robin's second-order allpass; k1=1 reduces it to first order.
@@ -79,7 +79,7 @@ struct State {
         if(modeAmount==0&&!modeRamp)s.innerState=0;
         if(i+1==current)old=x;if(i+1==next)fresh=x;
       }
-      const double wet=changing?old+blend*(fresh-old):old;output[c]=outputGain*(inputs[c]+soemdsp::math::clamp01(mix)*(wet-inputs[c]));
+      const double wet=changing?old+blend*(fresh-old):old;output[c]=outputGain*(inputs[c]+mix*(wet-inputs[c]));
     }
     if(ratioRamp)--ratioRamp;
     if(changing){fade+=1/(.05*rate);if(fade>=1){current=next;changing=false;for(auto& channel:stages)for(int i=current;i<maximum;++i)channel[i].state=channel[i].innerState=0;}}
