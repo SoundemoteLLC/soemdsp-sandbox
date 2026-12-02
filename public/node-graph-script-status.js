@@ -1,10 +1,28 @@
+// Routine per-tweak statuses still update the help strip, but they must not
+// flood the bug-panel log. Errors (ok === false) always log, including a
+// quiet message with a suffix such as "; schedule blocked".
+const NODE_GRAPH_SCRIPT_STATUS_QUIET_LOG = new Set([
+  "parameter changed",
+  "parameter synced",
+  "metadata synced",
+  "slider adjusted",
+  "seed changed",
+  "parameter returned to default",
+  "timing synced",
+]);
+
+function nodeGraphScriptStatusIsQuietLog(message, ok = true) {
+  if (!ok) return false;
+  return NODE_GRAPH_SCRIPT_STATUS_QUIET_LOG.has(String(message || "").trim());
+}
+
 function setNodeGraphScriptStatus(message, ok = true) {
   // View Script page removed — surface status on the interaction help strip.
   if (typeof setNodeInteractionHelp === "function" && message) {
     setNodeInteractionHelp(String(message));
   }
-  // Every status also lands in the debug button log.
-  if (message && window.SE) {
+  // Every other status lands in the debug button log.
+  if (message && window.SE && !nodeGraphScriptStatusIsQuietLog(message, ok)) {
     if (ok) window.SE.VM(`[status] ${message}`);
     else window.SE.ERROR(`[status] ${message}`, "status");
   }
