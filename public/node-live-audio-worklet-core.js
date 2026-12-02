@@ -337,7 +337,7 @@ class NodeLiveAudioProcessor extends AudioWorkletProcessor {
     this.nativeSoftwaveReady = false;
     this.henonMapStates = new Map();
     this.rayBouncerStates = new Map();
-    this.chuaAttractorStates = new Map();
+    this.strangeAttractorStates = new Map();
     this.wirdoSpiralStates = new Map();
     this.blubbStates = new Map();
     this.mushroomStates = new Map();

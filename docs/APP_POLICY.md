@@ -175,7 +175,7 @@ Only these live-audio types exist in the efficient build:
 | `lorenzAttractor` | Lorenz chaos CV (X/Y/Z) |
 | `logisticMap` | Logistic-map chaos CV |
 | `henonMap` | Hénon-map chaos CV (X/Y) |
-| `chuaAttractor` | Chua chaos CV (X/Y/Z) |
+| `strangeAttractor` | Strange attractor chaos CV (X/Y/Z): 18 algorithms incl. Lorenz and Chua |
 | `rayBouncer` | Ellipse billiard chaos CV (X/Y) |
 | `chordMemory` | 4-slot pitch latch / arp |
 | `chordSequencer` | Progression scale/root sequencer |
@@ -240,7 +240,7 @@ polyBlep → ladderFilter → softClipper → reverbEffect → pingPongDelay →
    expAdsr / linearEnvelope / pluckEnvelope /
    flowerChildEnvelopeFollower /
    delayEffect / soemReverb / pll /
-   lorenzAttractor / logisticMap / henonMap / chuaAttractor / rayBouncer /
+   lorenzAttractor / logisticMap / henonMap / strangeAttractor / rayBouncer /
    chordMemory / chordSequencer / pitchQuantizer / turingMachine /
    fractalBrownianNoise / piNoise / randomWalk / pulseExplosion /
    spiral / fractalSpiral / logSpiral / blubb / boing / keplerBouwkamp /

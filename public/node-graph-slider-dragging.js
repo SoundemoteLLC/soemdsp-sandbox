@@ -130,6 +130,28 @@ function nodeGraphTakePendingParamSnaps(nodeId) {
   return [...set];
 }
 
+// A choice parameter whose definition carries choiceParamPresets ({ choiceParam: { choiceKey: { param: { value, label } } } })
+// sets the sliders listed for the new choice to their values when the user changes it (Strange Attractor: each Algorithm starts
+// from its classic coefficients). Runs inside the choice edit, so the same history step records it.
+function nodeGraphApplyChoiceParamPresets(nodeId, patchNode, key) {
+  const definition = typeof nodeGraphModuleDefinitions === "object" ? nodeGraphModuleDefinitions?.[patchNode?.type] : null;
+  const set = definition?.choiceParamPresets?.[key]?.[String(patchNode?.params?.[key] ?? "")];
+  if (!set) return;
+  const nextParams = { ...(patchNode.params || {}) };
+  for (const [param, spec] of Object.entries(set)) {
+    const value = Number(spec?.value);
+    if (!Number.isFinite(value)) continue;
+    nextParams[param] = normalizeNodeGraphPatchParameter(patchNode.type, param, value, patchNode.paramMeta?.[param]);
+    const slider = document.getElementById(`node-${nodeId}-${param}`);
+    if (!slider) continue;
+    slider.dataset.domainValue = String(value);
+    slider.value = String(typeof nodeSliderThumbDisplayValue === "function" ? nodeSliderThumbDisplayValue(slider, value) : value);
+    if (typeof syncNodeSliderReadout === "function") syncNodeSliderReadout(slider);
+  }
+  patchNode.params = nextParams;
+}
+
+
 function syncNodeGraphPatchParameterFromSlider(slider, options = {}) {
   const node = slider?.closest(".dsp-node")?.dataset.node;
   const key = slider?.dataset.param;
@@ -242,6 +264,10 @@ function syncNodeGraphPatchParameterFromSlider(slider, options = {}) {
     && typeof nodeGraphAdditiveGeneratorSyncSlopeRange === "function"
   ) {
     nodeGraphAdditiveGeneratorSyncSlopeRange(node, patchNode, priorParams);
+  }
+  // A choice with choiceParamPresets (Strange Attractor Algorithm) sets the sliders it lists to that choice's values.
+  if (patchNode.params[key] !== priorValue) {
+    nodeGraphApplyChoiceParamPresets(node, patchNode, key);
   }
   // Value-only writes (mid-frame drag coalesce): domain is already on the
   // patch; skip graph-face / history / transport side effects until a full sync.
@@ -490,6 +516,9 @@ function syncNodeGraphParameterVisualsForNodeElement(nodeElement) {
   }
   if (typeof nodeGraphSyncInactiveParamRows === "function") {
     nodeGraphSyncInactiveParamRows(nodeElement);
+  }
+  if (typeof nodeGraphSyncChoiceParamLabels === "function") {
+    nodeGraphSyncChoiceParamLabels(nodeElement);
   }
   for (const visual of nodeElement.querySelectorAll("[data-parameter-visual]")) {
     visual.syncFromParameters?.();

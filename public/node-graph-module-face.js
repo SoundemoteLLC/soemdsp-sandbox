@@ -1756,6 +1756,15 @@ const NODE_GRAPH_FACE_INACTIVE_PARAMS = Object.freeze({
   hyperpluck: Object.freeze({
     darknessStages: { anyOf: [{ when: "darknessShape", values: [1] }] },
   }),
+  // Strange Attractor: sliders A..G an algorithm does not read (choiceIds of node-graph-module-definitions.js strangeAttractor).
+  strangeAttractor: Object.freeze({
+    coefB: { anyOf: [{ when: "algorithm", values: [11, 15] }] },
+    coefC: { anyOf: [{ when: "algorithm", values: [2, 8, 11, 13, 14, 15] }] },
+    coefD: { anyOf: [{ when: "algorithm", values: [0, 2, 3, 6, 8, 11, 13, 14, 15] }] },
+    coefE: { anyOf: [{ when: "algorithm", values: [0, 2, 3, 6, 7, 8, 11, 13, 14, 15, 16, 17] }] },
+    coefF: { anyOf: [{ when: "algorithm", values: [0, 2, 3, 6, 7, 8, 10, 11, 13, 14, 15, 16, 17] }] },
+    coefG: { anyOf: [{ when: "algorithm", values: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17] }] },
+  }),
 });
 
 const NODE_GRAPH_FACE_INACTIVE_ROW_CLASS = "node-face-param-inactive";
@@ -1784,12 +1793,49 @@ function nodeGraphSyncInactiveParamRows(el) {
   }
 }
 
+/**
+ * Choice-driven slider names: a definition's choiceParamPresets names the generic sliders that set choiceLabelParam for the
+ * current choice (Strange Attractor sliders A..G read sigma / rho / beta for Lorenz). A slider the current choice does not list
+ * shows its definition label. A user alias still wins. Runs on the shared parameter-visuals path, so it follows the choice on
+ * every edit and patch load with no timer.
+ */
+function nodeGraphSyncChoiceParamLabels(el) {
+  const definition = typeof nodeGraphModuleDefinitions === "object" ? nodeGraphModuleDefinitions?.[el?.dataset?.nodeType] : null;
+  const presets = definition?.choiceParamPresets;
+  if (!presets || !el?.querySelectorAll) return;
+  let changed = false;
+  for (const [choiceParam, byChoice] of Object.entries(presets)) {
+    const keys = (definition.parameters || []).find((p) => p?.key === choiceParam)?.choiceKeys || [];
+    const input = nodeGraphModuleFaceInput(el, choiceParam);
+    if (!input) continue;
+    const current = byChoice[keys[Math.round(nodeGraphModuleFaceValue(input))]] || {};
+    for (const parameter of definition.parameters || []) {
+      if (parameter?.choiceLabelParam !== choiceParam) continue;
+      const label = current[parameter.key]?.label || parameter.label;
+      const row = el.querySelector(`.node-parameter-row[data-param="${CSS.escape(parameter.key)}"]`);
+      const control = row?.querySelector(".node-parameter-control");
+      if (!control || control.dataset.defaultParamLabel === label) continue;
+      control.dataset.defaultParamLabel = label;
+      const slider = control.querySelector("input[type='range']");
+      if (slider?.dataset?.alias) continue;
+      control.dataset.paramLabel = label;
+      control.setAttribute("aria-label", label);
+      const readout = control.querySelector(".node-slider-readout") || row.querySelector(".node-slider-readout");
+      if (readout) readout.dataset.paramLabel = label;
+      if (slider && typeof syncNodeSliderReadout === "function") syncNodeSliderReadout(slider);
+      changed = true;
+    }
+  }
+  if (changed && typeof nodeSliderReadoutEditRefreshChrome === "function") nodeSliderReadoutEditRefreshChrome();
+}
+
 if (typeof globalThis !== "undefined") {
   globalThis.NODE_GRAPH_FACE_INACTIVE_PARAMS = NODE_GRAPH_FACE_INACTIVE_PARAMS;
   globalThis.NODE_GRAPH_FACE_INACTIVE_ROW_CLASS = NODE_GRAPH_FACE_INACTIVE_ROW_CLASS;
   globalThis.NODE_GRAPH_FACE_INACTIVE_STRIPE_CSS = NODE_GRAPH_FACE_INACTIVE_STRIPE_CSS;
   globalThis.nodeGraphFaceInactiveRuleHolds = nodeGraphFaceInactiveRuleHolds;
   globalThis.nodeGraphSyncInactiveParamRows = nodeGraphSyncInactiveParamRows;
+  globalThis.nodeGraphSyncChoiceParamLabels = nodeGraphSyncChoiceParamLabels;
 }
 
 function nodeGraphModuleFaceDrawGl(batch, el, w, ox, oy, z) {

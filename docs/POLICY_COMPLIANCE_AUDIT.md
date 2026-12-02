@@ -41,7 +41,7 @@ Examples that already load/call native on **main thread** for offline (and workl
 | `polyBlep`, `blit`, `osc` | `modules/polyBlep/poly-blep-live-evaluator.js` |
 | `antisaw` | `node-graph-antisaw.js` |
 | `bradley2a` | `node-graph-bradley-2a.js` |
-| `chuaAttractor` | `node-graph-chua-attractor.js` |
+| `strangeAttractor` | `node-graph-strange-attractor.js` |
 | `henonMap` | `node-graph-henon-map.js` |
 | `logisticMap` | `node-graph-logistic-map.js` |
 | `lorenzAttractor` | `node-graph-lorenz-attractor.js` |

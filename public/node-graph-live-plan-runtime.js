@@ -574,7 +574,7 @@ function createNodeGraphLiveRuntime(plan, previousRuntime = null) {
   const logisticMapStates = new Map();
   const henonMapStates = new Map();
   const rayBouncerStates = new Map();
-  const chuaAttractorStates = new Map();
+  const strangeAttractorStates = new Map();
   const pitchQuantizerStates = new Map();
   const softwaveOscStates = new Map();
   const curveOscStates = new Map();
@@ -632,8 +632,8 @@ function createNodeGraphLiveRuntime(plan, previousRuntime = null) {
     if (node.type === "rayBouncer") {
       rayBouncerStates.set(node.id, createNodeGraphRayBouncerState());
     }
-    if (node.type === "chuaAttractor") {
-      chuaAttractorStates.set(node.id, createNodeGraphChuaAttractorState());
+    if (node.type === "strangeAttractor") {
+      strangeAttractorStates.set(node.id, createNodeGraphStrangeAttractorState());
     }
     if (node.type === "pitchQuantizer") {
       pitchQuantizerStates.set(node.id, createNodeGraphPitchQuantizerState());
@@ -977,7 +977,7 @@ function createNodeGraphLiveRuntime(plan, previousRuntime = null) {
     logisticMapStates,
     henonMapStates,
     rayBouncerStates,
-    chuaAttractorStates,
+    strangeAttractorStates,
     pitchQuantizerStates,
     softwaveOscStates,
     curveOscStates,
@@ -1210,8 +1210,8 @@ function updateNodeGraphLiveRuntimePlan(runtime, plan) {
   if (!runtime.rayBouncerStates) {
     runtime.rayBouncerStates = new Map();
   }
-  if (!runtime.chuaAttractorStates) {
-    runtime.chuaAttractorStates = new Map();
+  if (!runtime.strangeAttractorStates) {
+    runtime.strangeAttractorStates = new Map();
   }
   if (!runtime.pitchQuantizerStates) {
     runtime.pitchQuantizerStates = new Map();
@@ -1361,8 +1361,8 @@ function updateNodeGraphLiveRuntimePlan(runtime, plan) {
     if (node.type === "rayBouncer" && !runtime.rayBouncerStates.has(node.id)) {
       runtime.rayBouncerStates.set(node.id, createNodeGraphRayBouncerState());
     }
-    if (node.type === "chuaAttractor" && !runtime.chuaAttractorStates.has(node.id)) {
-      runtime.chuaAttractorStates.set(node.id, createNodeGraphChuaAttractorState());
+    if (node.type === "strangeAttractor" && !runtime.strangeAttractorStates.has(node.id)) {
+      runtime.strangeAttractorStates.set(node.id, createNodeGraphStrangeAttractorState());
     }
     if (node.type === "pitchQuantizer" && !runtime.pitchQuantizerStates.has(node.id)) {
       runtime.pitchQuantizerStates.set(node.id, createNodeGraphPitchQuantizerState());
@@ -1741,9 +1741,9 @@ function updateNodeGraphLiveRuntimePlan(runtime, plan) {
       runtime.rayBouncerStates.delete(id);
     }
   }
-  for (const id of [...runtime.chuaAttractorStates.keys()]) {
+  for (const id of [...runtime.strangeAttractorStates.keys()]) {
     if (!nodeIds.has(id)) {
-      runtime.chuaAttractorStates.delete(id);
+      runtime.strangeAttractorStates.delete(id);
     }
   }
   for (const id of [...runtime.pitchQuantizerStates.keys()]) {

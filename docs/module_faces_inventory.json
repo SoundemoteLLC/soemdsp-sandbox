@@ -792,7 +792,7 @@
   "customFolder": ""
  },
  {
-  "type": "chuaAttractor",
+  "type": "strangeAttractor",
   "faceLayout": "spawn",
   "chrome": "LayoutA",
   "layout": "",

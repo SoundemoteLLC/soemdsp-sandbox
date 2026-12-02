@@ -370,10 +370,10 @@ NodeLiveAudioProcessor.prototype._setPlanImpl = function _setPlanImpl(plan, mess
         this.rayBouncerStates.delete(id);
       }
     }
-    for (const id of [...this.chuaAttractorStates.keys()]) {
+    for (const id of [...this.strangeAttractorStates.keys()]) {
       if (!ids.has(id)) {
-        this.destroyChuaAttractorNativeState(this.chuaAttractorStates.get(id));
-        this.chuaAttractorStates.delete(id);
+        this.destroyStrangeAttractorNativeState(this.strangeAttractorStates.get(id));
+        this.strangeAttractorStates.delete(id);
       }
     }
     for (const id of [...this.wirdoSpiralStates.keys()]) {

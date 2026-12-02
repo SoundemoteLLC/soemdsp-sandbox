@@ -1056,11 +1056,11 @@ const nodeGraphModuleStoreCatalog = Object.freeze({
     notes: ["chaos", "discrete map", "2D attractor"],
   },
   // rayBouncer: chromeless catalog (public/modules/rayBouncer/*-register.js).
-  chuaAttractor: {
+  strangeAttractor: {
     category: "chaos",
-    description: "Double-scroll chaos with a different lobe feel than Lorenz—another chaotic CV palette.",
-    label: "Chua Attractor",
-    notes: ["double scroll", "circuit chaos", "3D attractor"],
+    description: "Chaos explorer: 18 strange attractors (Lorenz, Aizawa, Thomas, Chua and more) as X/Y/Z CV, with rotation.",
+    label: "Strange Attractor",
+    notes: ["chaos", "3D attractor", "Lorenz", "Chua", "Aizawa", "Thomas", "rotation"],
   },
   chaosfly: {
     category: "chaos",
@@ -3625,9 +3625,9 @@ const nodeGraphJsSourceEntriesByType = Object.freeze({
     source: "public/modules/chromaColor/chroma-color-gl.js",
     sourceUrl: "https://github.com/SoundemoteLLC/soemdsp-sandbox/blob/master/public/modules/chromaColor/chroma-color-gl.js",
   },
-  chuaAttractor: {
-    source: "native_modules/chua_attractor/chua_attractor.cpp",
-    sourceUrl: "https://github.com/SoundemoteLLC/soemdsp-sandbox/blob/master/native_modules/chua_attractor/chua_attractor.cpp",
+  strangeAttractor: {
+    source: "native_modules/strange_attractor/strange_attractor.cpp",
+    sourceUrl: "https://github.com/SoundemoteLLC/soemdsp-sandbox/blob/master/native_modules/strange_attractor/strange_attractor.cpp",
   },
   classicFxStubs: {
     source: "public/modules/classicFxStubs/classic-fx-stubs-worklet-evaluator.js",

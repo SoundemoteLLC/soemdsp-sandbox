@@ -258,7 +258,7 @@ NodeLiveAudioProcessor.NATIVE_GRAPH_TYPE_IDS = Object.freeze({
   lorenzAttractor: 78,
   logisticMap: 79,
   henonMap: 80,
-  chuaAttractor: 81,
+  strangeAttractor: 81,
   rayBouncer: 82,
   chordMemory: 83,
   chordSequencer: 84,
@@ -1599,7 +1599,7 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphSrcPortId = function mapNativeGra
     if (p === "y" || p === "displayy") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_RIGHT;
   }
   if (
-    t === "lorenzAttractor" || t === "henonMap" || t === "chuaAttractor"
+    t === "lorenzAttractor" || t === "henonMap" || t === "strangeAttractor"
     || t === "rayBouncer" || t === "ellipsoid" || t === "snowflake"
     || t === "spiral" || t === "fractalSpiral" || t === "logSpiral"
     || t === "blubb" || t === "boing" || t === "keplerBouwkamp"
@@ -7906,12 +7906,21 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       push("amplitude", P.NATIVE_GRAPH_PARAM_AMPLITUDE, cont("amplitude", 1));
       continue;
     }
-    if (type === "chuaAttractor") {
+    if (type === "strangeAttractor") {
+      // mode=algorithm, frequency=speed, shape/width/center/mix/resonance/feedback/level = sliders A..G,
+      // inLow/inHigh/outLow = Rotate X/Y/Z (cycles).
+      push("algorithm", P.NATIVE_GRAPH_PARAM_MODE, disc("algorithm", 0));
       push("speed", P.NATIVE_GRAPH_PARAM_FREQUENCY, cont("speed", 1));
-      push("alpha", P.NATIVE_GRAPH_PARAM_SHAPE, cont("alpha", 15.6));
-      push("beta", P.NATIVE_GRAPH_PARAM_WIDTH, cont("beta", 28));
-      push("m0", P.NATIVE_GRAPH_PARAM_CENTER, cont("m0", -1.143));
-      push("m1", P.NATIVE_GRAPH_PARAM_MIX, cont("m1", -0.714));
+      push("coefA", P.NATIVE_GRAPH_PARAM_SHAPE, cont("coefA", 10));
+      push("coefB", P.NATIVE_GRAPH_PARAM_WIDTH, cont("coefB", 28));
+      push("coefC", P.NATIVE_GRAPH_PARAM_CENTER, cont("coefC", 2.6666666666666665));
+      push("coefD", P.NATIVE_GRAPH_PARAM_MIX, cont("coefD", 0));
+      push("coefE", P.NATIVE_GRAPH_PARAM_RESONANCE, cont("coefE", 0));
+      push("coefF", P.NATIVE_GRAPH_PARAM_FEEDBACK, cont("coefF", 0));
+      push("coefG", P.NATIVE_GRAPH_PARAM_LEVEL, cont("coefG", 0));
+      push("rotateX", P.NATIVE_GRAPH_PARAM_IN_LOW, cont("rotateX", 0));
+      push("rotateY", P.NATIVE_GRAPH_PARAM_IN_HIGH, cont("rotateY", 0));
+      push("rotateZ", P.NATIVE_GRAPH_PARAM_OUT_LOW, cont("rotateZ", 0));
       push("amplitude", P.NATIVE_GRAPH_PARAM_AMPLITUDE, cont("amplitude", 1));
       continue;
     }
@@ -11610,7 +11619,7 @@ NodeLiveAudioProcessor.prototype.nativeGraphPortNames = function nativeGraphPort
     // Face source is DisplayX/DisplayY — publish both logical + Display aliases.
     if (
       type === "lorenzAttractor"
-      || type === "chuaAttractor"
+      || type === "strangeAttractor"
       || type === "henonMap"
       || type === "rayBouncer"
     ) {
@@ -11690,7 +11699,7 @@ NodeLiveAudioProcessor.prototype.nativeGraphPortNames = function nativeGraphPort
     if (type === "vectorscopeTransform" || type === "rotate3dTo2d") return ["Y"];
     if (
       type === "lorenzAttractor"
-      || type === "chuaAttractor"
+      || type === "strangeAttractor"
       || type === "henonMap"
       || type === "rayBouncer"
     ) {
@@ -11768,7 +11777,7 @@ NodeLiveAudioProcessor.prototype.nativeGraphPortNames = function nativeGraphPort
     }
     if (
       type === "lorenzAttractor"
-      || type === "chuaAttractor"
+      || type === "strangeAttractor"
       || type === "henonMap"
       || type === "rayBouncer"
     ) {
