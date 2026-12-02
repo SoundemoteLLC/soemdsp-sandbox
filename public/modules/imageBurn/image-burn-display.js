@@ -391,7 +391,7 @@ function nodeGraphImageBurnStepParams(nodeId) {
   const speed = Number(nodeGraphMvp?.live?.speedMultiplier);
   // While Viewport In / Out are in the patch the circuit view is the picture being worked on, so the effect keeps running with the engine
   // stopped (it would otherwise hold its last frame and the screen would freeze).
-  const screenLive = typeof nodeGraphScreenFxState === "object" && nodeGraphScreenFxState?.active === true;
+  const screenLive = typeof nodeGraphScreenFxState === "object" && nodeGraphScreenFxState?.live === true;
   return {
     hang: nodeGraphImageBurnReadParam(nodeId, "hang", 0.55),
     burn: nodeGraphImageBurnReadParam(nodeId, "burn", 0.75),

@@ -22,6 +22,9 @@ const NODE_GRAPH_SCREEN_FX_MAX = 4096;
 
 const nodeGraphScreenFxState = {
   active: false,
+  // True while the picture modules keep running with the engine stopped or paused: the Viewport chain (active) or the Display
+  // chain (Display In / Out in the patch). Every picture module reads this one flag (its CircuitLive / ShouldAnimate check).
+  get live() { return this.active || this.display.on; },
   kit: null,
   scene: null,
   views: [null, null],
