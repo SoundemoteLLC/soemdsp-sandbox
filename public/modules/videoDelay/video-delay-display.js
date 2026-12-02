@@ -71,6 +71,31 @@ function nodeGraphVideoDelayCircuitLive() {
   return true;
 }
 
+/**
+ * This frame's Video Delay Step options without the picture or the publish id, and run: whether this frame takes a step (the
+ * Frames period counts on clockHost). The face draw and the Display chain lanes (node-graph-display-lanes.js) both read it.
+ */
+function nodeGraphVideoDelayStepOptions(nodeId, clockHost) {
+  const period = nodeGraphVideoDelayPeriod(nodeId);
+  if (clockHost._videoDelayPeriod !== period) {
+    clockHost._videoDelayPeriod = period;
+    clockHost._videoDelayFrameAcc = period;
+  }
+  clockHost._videoDelayFrameAcc = (Number(clockHost._videoDelayFrameAcc) || 0) + 1;
+  const run = clockHost._videoDelayFrameAcc >= period;
+  if (run) clockHost._videoDelayFrameAcc = 0;
+  // Bounds come from the parameter definitions (the reader folds MOD cables and clips to them).
+  return {
+    run,
+    decay: nodeGraphVideoDelayReadParam(nodeId, "decay", 0.94),
+    mix: nodeGraphVideoDelayReadParam(nodeId, "mix", 0.7),
+    zoom: nodeGraphVideoDelayReadParam(nodeId, "zoom", 0.12),
+    twist: nodeGraphVideoDelayReadParam(nodeId, "twist", 0),
+    panX: Math.max(-1, Math.min(1, nodeGraphVideoDelayReadParam(nodeId, "panX", 0) + 0.55 * nodeGraphVideoGraphAudioLatest(nodeId, "X"))),
+    panY: Math.max(-1, Math.min(1, nodeGraphVideoDelayReadParam(nodeId, "panY", 0) + 0.55 * nodeGraphVideoGraphAudioLatest(nodeId, "Y"))),
+  };
+}
+
 function drawNodeGraphVideoDelayFaceItem(_renderer, item, pixelRatio) {
   const slot = item?.slot;
   const face = item?.screenElement || slot?.scopeElement;
@@ -84,17 +109,6 @@ function drawNodeGraphVideoDelayFaceItem(_renderer, item, pixelRatio) {
     return;
   }
   const nodeId = slot.nodeId;
-  // Bounds come from the parameter definitions (the reader folds MOD cables and clips to them).
-  const decay = nodeGraphVideoDelayReadParam(nodeId, "decay", 0.94);
-  const mix = nodeGraphVideoDelayReadParam(nodeId, "mix", 0.7);
-  const zoom = nodeGraphVideoDelayReadParam(nodeId, "zoom", 0.12);
-  const twist = nodeGraphVideoDelayReadParam(nodeId, "twist", 0);
-  const panX = Math.max(-1, Math.min(1,
-    nodeGraphVideoDelayReadParam(nodeId, "panX", 0) + 0.55 * nodeGraphVideoGraphAudioLatest(nodeId, "X"),
-  ));
-  const panY = Math.max(-1, Math.min(1,
-    nodeGraphVideoDelayReadParam(nodeId, "panY", 0) + 0.55 * nodeGraphVideoGraphAudioLatest(nodeId, "Y"),
-  ));
   const picture = typeof nodeGraphPictureRead === "function"
     ? (nodeGraphPictureRead(nodeId, "rgba") || nodeGraphPictureRead(nodeId, "📺"))
     : null;
@@ -111,25 +125,8 @@ function drawNodeGraphVideoDelayFaceItem(_renderer, item, pixelRatio) {
     return;
   }
   if (!frozen && typeof nodeGraphVideoDelayGlStep === "function") {
-    const period = nodeGraphVideoDelayPeriod(nodeId);
-    if (canvas._videoDelayPeriod !== period) {
-      canvas._videoDelayPeriod = period;
-      canvas._videoDelayFrameAcc = period;
-    }
-    canvas._videoDelayFrameAcc = (Number(canvas._videoDelayFrameAcc) || 0) + 1;
-    if (canvas._videoDelayFrameAcc >= period) {
-      canvas._videoDelayFrameAcc = 0;
-      nodeGraphVideoDelayGlStep(host, {
-        nodeId,
-        decay,
-        mix,
-        zoom,
-        twist,
-        panX,
-        panY,
-        picture,
-      });
-    }
+    const opts = nodeGraphVideoDelayStepOptions(nodeId, canvas);
+    if (opts.run) nodeGraphVideoDelayGlStep(host, { ...opts, nodeId, picture });
   }
   if (typeof nodeGraphVideoDelayGlPresent === "function") {
     nodeGraphVideoDelayGlPresent(host, ctx, canvas.width, canvas.height);
@@ -159,5 +156,16 @@ if (typeof nodeGraphModuleScopeCustomRenderers === "object" && nodeGraphModuleSc
 if (typeof nodeGraphModuleScopeRegisterFaceWipe === "function") {
   nodeGraphModuleScopeRegisterFaceWipe("videoDelayFace", (canvas) => {
     wipeNodeGraphVideoDelayScreensToColdBoot(canvas);
+  });
+}
+// Display chain: each display keeps its own delay history (a lane-owned ping-pong pair); steps every Frames period.
+if (typeof nodeGraphDisplayLaneRegister === "function") {
+  nodeGraphDisplayLaneRegister("videoDelay", {
+    options: nodeGraphVideoDelayStepOptions,
+    gl: "VideoDelay",
+    key: "_videoDelayGl",
+    surface: "read",
+    animated: true,
+    step: (host, o) => (o.run ? nodeGraphVideoDelayGlStep(host, o) : true),
   });
 }

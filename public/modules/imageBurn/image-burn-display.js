@@ -380,6 +380,31 @@ function nodeGraphImageBurnScheduleRepaint(slotOrNodeId) {
   }
 }
 
+/**
+ * This frame's Image Ghost step values (knob + MOD, bounded by the definitions): the face draw and the Display chain lanes
+ * (node-graph-display-lanes.js) both read them.
+ */
+function nodeGraphImageBurnStepParams(nodeId) {
+  const lit = nodeGraphImageBurnEffectiveBrightness(nodeId);
+  const fbInfo = nodeGraphImageBurnFeedbackDeposit(lit, nodeGraphImageBurnReadParam(nodeId, "feedback", 0));
+  // Transport pause only. A quiet patch must still fade Hang / Burn / Blur.
+  const speed = Number(nodeGraphMvp?.live?.speedMultiplier);
+  // While Viewport In / Out are in the patch the circuit view is the picture being worked on, so the effect keeps running with the engine
+  // stopped (it would otherwise hold its last frame and the screen would freeze).
+  const screenLive = typeof nodeGraphScreenFxState === "object" && nodeGraphScreenFxState?.active === true;
+  return {
+    hang: nodeGraphImageBurnReadParam(nodeId, "hang", 0.55),
+    burn: nodeGraphImageBurnReadParam(nodeId, "burn", 0.75),
+    blur: nodeGraphImageBurnReadParam(nodeId, "blur", 0.45),
+    contrast: nodeGraphImageBurnReadParam(nodeId, "blacks", 0),
+    lit,
+    deposit: fbInfo.deposit,
+    accumulate: Boolean(fbInfo.accumulate),
+    paused: !screenLive && ((typeof scopePaintIsVisualPaused === "function" && scopePaintIsVisualPaused())
+      || (Number.isFinite(speed) && speed <= 0)),
+  };
+}
+
 function drawNodeGraphImageBurnFaceItem(renderer, item, pixelRatio) {
   const slot = item?.slot;
   const face = item?.screenElement || slot?.scopeElement;
@@ -410,12 +435,7 @@ function drawNodeGraphImageBurnFaceItem(renderer, item, pixelRatio) {
   // Bounds come from the parameter definitions (the reader folds MOD cables and clips to them).
   const size = nodeGraphImageBurnModulatedParam(nodeId, "size", 1, { min: 0, max: 2 });
 
-  const blacks = nodeGraphImageBurnReadParam(nodeId, "blacks", 0);
-  const feedback = nodeGraphImageBurnReadParam(nodeId, "feedback", 0);
-  const hang = nodeGraphImageBurnReadParam(nodeId, "hang", 0.55);
-  const burn = nodeGraphImageBurnReadParam(nodeId, "burn", 0.75);
-  const blur = nodeGraphImageBurnReadParam(nodeId, "blur", 0.45);
-  const contrast = blacks;
+  const { hang, burn, blur, contrast, lit, deposit, accumulate, paused } = nodeGraphImageBurnStepParams(nodeId);
   const w = canvas.width;
   const h = canvas.height;
 
@@ -473,19 +493,6 @@ function drawNodeGraphImageBurnFaceItem(renderer, item, pixelRatio) {
   if (imageReady || textureIn?.texture) {
     face._imageBurnSeenReady = true;
   }
-  const lit = nodeGraphImageBurnEffectiveBrightness(slot?.nodeId);
-  const fbInfo = nodeGraphImageBurnFeedbackDeposit(lit, feedback);
-  const deposit = fbInfo.deposit;
-  const accumulate = Boolean(fbInfo.accumulate);
-
-  // Transport pause only. A quiet patch must still fade Hang / Burn / Blur.
-  const speed = Number(nodeGraphMvp?.live?.speedMultiplier);
-  // While Viewport In / Out are in the patch the circuit view is the picture being worked on, so the effect keeps running with the engine
-  // stopped (it would otherwise hold its last frame and the screen would freeze).
-  const screenLive = typeof nodeGraphScreenFxState === "object" && nodeGraphScreenFxState?.active === true;
-  const paused = !screenLive && ((typeof scopePaintIsVisualPaused === "function" && scopePaintIsVisualPaused())
-    || (Number.isFinite(speed) && speed <= 0));
-
   // Residual + dry flash both in the GL present (Brightness never hides burn).
   const stampReady = imageReady || Boolean(textureIn?.texture);
   // Always draw dry for current In energy so the face tracks the wire / Output
@@ -739,4 +746,19 @@ function syncNodeGraphImageBurnDisplaySettingsControls(root) {
 
 if (typeof nodeGraphModuleScopeCustomRenderers === "object" && nodeGraphModuleScopeCustomRenderers) {
   nodeGraphModuleScopeCustomRenderers.imageBurnFace = drawNodeGraphImageBurnFaceItem;
+}
+// Display chain: each display keeps its own ghost (a lane-owned residual pair, the 📺 in stamped every frame).
+if (typeof nodeGraphDisplayLaneRegister === "function") {
+  nodeGraphDisplayLaneRegister("imageBurn", {
+    options: (nodeId) => {
+      const p = nodeGraphImageBurnStepParams(nodeId);
+      return { hang: p.hang, burn: p.burn, blur: p.blur, contrast: p.contrast, deposit: p.deposit, accumulate: p.accumulate, imageSize: nodeGraphImageBurnModulatedParam(nodeId, "size", 1, { min: 0, max: 2 }), paused: p.paused };
+    },
+    ensure: (host, w, h) => nodeGraphImageBurnGlEnsure(host, w, h),
+    step: (host, o) => nodeGraphImageBurnGlStep(host, { ...o, textureIn: o.picture }),
+    dispose: (host) => nodeGraphImageBurnGlDestroy(host),
+    key: "_imageBurnGl",
+    surface: "read",
+    animated: true,
+  });
 }
