@@ -746,9 +746,9 @@ function nodeGraphTransportHandleAction(action, button) {
     if (typeof nodeGraphStopLiveRecording === "function") {
       nodeGraphStopLiveRecording();
     }
-    if (typeof nodeGraphLiveSetKeepPlayingWhenUnfocused === "function") {
-      nodeGraphLiveSetKeepPlayingWhenUnfocused(false);
-    }
+    // The unfocused-play lock survives Stop, Pause, and the other transport
+    // actions. Only the explicit toggle (Ctrl+Space, Ctrl+click, left
+    // double-click on Play) turns it off.
     // Always full stop: clear both Input and Output arms, tear down engine.
     // Pause must not use this path — pause only zeros speed.
     if (typeof stopNodeGraphLiveEngineFully === "function") {

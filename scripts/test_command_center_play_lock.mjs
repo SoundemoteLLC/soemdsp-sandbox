@@ -169,6 +169,57 @@ try {
     assert.equal(dblState[item.lockKey], true, item.name + " double-click should show the lock glyph");
   }
 
+  // Lock must survive pause, stop, and a later play. Only the explicit
+  // toggle turns it off.
+  await resetTransport();
+  await probe("#nodeTransportPlay", "double");
+  await waitPlaying(true);
+  // Pause only applies once the engine is fully playing, not while "starting".
+  await page.waitForFunction(() => {
+    const t = typeof nodeGraphLiveTransportUiState === "function" ? nodeGraphLiveTransportUiState() : "";
+    return t === "playing" && Boolean(nodeGraphMvp?.live?.keepPlayingWhenUnfocused);
+  }, null, { timeout: 30000 });
+  await page.evaluate(() => nodeGraphTransportHandleAction("pause"));
+  await page.waitForFunction(() => {
+    const t = typeof nodeGraphLiveTransportUiState === "function" ? nodeGraphLiveTransportUiState() : "";
+    return t === "paused" && Boolean(nodeGraphMvp?.live?.keepPlayingWhenUnfocused);
+  }, null, { timeout: 15000 });
+  let afterPause = await readState();
+  assert.equal(afterPause.transport, "paused", "pause should pause, got " + afterPause.transport);
+  assert.equal(afterPause.keep, true, "pause must keep the unfocused lock");
+  assert.equal(afterPause.toolbarLocked, true, "pause must keep the lock glyph");
+  assert.equal(afterPause.ccLocked, true, "pause must keep the Command Center lock glyph");
+
+  await page.evaluate(() => nodeGraphTransportHandleAction("play"));
+  afterPause = await waitPlaying(true);
+  assert.ok(playingish(afterPause.transport), "play after pause should resume, got " + afterPause.transport);
+  assert.equal(afterPause.keep, true, "play after pause must keep the unfocused lock");
+  assert.equal(afterPause.toolbarLocked, true, "play after pause must keep the lock glyph");
+
+  await page.evaluate(() => nodeGraphTransportHandleAction("stop"));
+  await page.waitForFunction(() => {
+    const t = typeof nodeGraphLiveTransportUiState === "function" ? nodeGraphLiveTransportUiState() : "";
+    return t === "stopped" && Boolean(nodeGraphMvp?.live?.keepPlayingWhenUnfocused);
+  }, null, { timeout: 20000 });
+  const afterStop = await readState();
+  assert.equal(afterStop.transport, "stopped", "stop should stop, got " + afterStop.transport);
+  assert.equal(afterStop.keep, true, "stop must keep the unfocused lock");
+  assert.equal(afterStop.toolbarLocked, true, "stop must keep the lock glyph while stopped");
+  assert.equal(afterStop.ccLocked, true, "stop must keep the Command Center lock glyph while stopped");
+
+  await page.evaluate(() => nodeGraphTransportHandleAction("play"));
+  const afterReplay = await waitPlaying(true);
+  assert.ok(playingish(afterReplay.transport), "play after stop should start with the lock still on, got " + afterReplay.transport);
+  assert.equal(afterReplay.keep, true, "play after stop must keep the unfocused lock");
+  assert.equal(afterReplay.toolbarLocked, true, "play after stop must keep the lock glyph");
+  assert.equal(afterReplay.ccLocked, true, "play after stop must keep the Command Center lock glyph");
+
+  await page.evaluate(() => nodeGraphLiveToggleKeepPlayingWhenUnfocused());
+  await page.waitForFunction(() => !nodeGraphMvp?.live?.keepPlayingWhenUnfocused, null, { timeout: 5000 });
+  const afterUnlock = await readState();
+  assert.equal(afterUnlock.keep, false, "the explicit lock toggle should still turn the lock off");
+  assert.equal(afterUnlock.toolbarLocked, false, "unlocking should clear the lock glyph");
+
   assert.equal(errors.length, 0, "page errors: " + errors.join(" | "));
   console.log("test_command_center_play_lock: ok");
 } finally {
