@@ -4,6 +4,10 @@ This is the shared list of bugs Argi has reported, kept here for every bot and h
 
 ## Open
 
+No open bugs right now.
+
+## Fixed
+
 ### A module overlapping another module sends its clicks to the one underneath (Inv over Keyboard presses a key) — FIXED
 
 - **Reported:** 2026-12-01, by the owner
@@ -128,7 +132,7 @@ This is the shared list of bugs Argi has reported, kept here for every bot and h
 - **Fixed:** 2026-11-27, `bec022e3`. Targeted browser probe confirms the old GL title is hidden during edit, committed text appears, and cancel restores the committed title.
 - **Notes:** Title edit/commit/cancel now dirties only the owning module's GL value chrome and presents once per completed action.
 
-### Text redraws during drag, pan, zoom, and wire pull
+### Text redraws during drag, pan, zoom, and wire pull — FIXED
 
 These reports probably share a root cause: text in the GL text and label rendering rebuilds or re-renders when it shouldn't. MasterBot owns the viewport, text, and culling rendering code and is partway through a module display rewrite (`docs/MODULE_DISPLAY_REWRITE_PLAN.md`).
 
@@ -182,10 +186,6 @@ These reports probably share a root cause: text in the GL text and label renderi
 - **Fixed:** 2026-11-26, `82380fa0`. State changes dirty owning module chrome; Grid also uses the shared GL painter/hit route. Real stopped-transport pointer/pixel tests cover plain, Shift, Ctrl and chord-slot colors without starting DSP.
 - **Symptoms:** Keyboard key color highlighting (blue, gold, and the other highlight colors) doesn't work, or works only sometimes, on any click, including Shift-click and Ctrl-click.
 - **Notes:** Argi suspects this regressed when timer polling (`setInterval`) was converted to event-driven updates, so the keyboard likely lost a refresh a timer used to drive. Check MasterBot's conversion commits `958808b4`, `9eb8b7ca`, `cb686247`, and `9ab21898` first. In Argi's words, the keyboard "doesn't really update properly" and isn't highlighting at the moment.
-
-## Logged earlier
-
-These were already on the earlier bug log. Fixed items include their commit hashes.
 
 ### Music Player will not replay after a track ends — FIXED
 
