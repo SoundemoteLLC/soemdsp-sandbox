@@ -3775,6 +3775,8 @@ function nodeGraphModuleRaiseToFront(id) {
   if (next === nodeGraphModuleRaisedId) return;
   nodeGraphModuleRaisedId = next;
   if (typeof nodeGraphModuleStackSyncDom === "function") nodeGraphModuleStackSyncDom();
+  // Clicks follow the drawn order: the hit-test records move with the module.
+  if (typeof nodeGraphGlGraphSyncStackOrder === "function") nodeGraphGlGraphSyncStackOrder();
   // The GL scene is built in stack order: rebuild it.
   if (typeof drawNodeGraphWires === "function") {
     try { drawNodeGraphWires({ gesture: true }); } catch { /* wires not ready yet */ }

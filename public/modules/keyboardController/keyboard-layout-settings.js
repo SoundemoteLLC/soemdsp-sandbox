@@ -649,6 +649,11 @@ function bindNodeGraphKeyboardControllerDisplayContextMenu() {
     if (!panel) {
       return;
     }
+    // A module drawn in front of this Keyboard owns the right click on the part they share (the GL hit handler forwards it).
+    if (typeof nodeGraphGlHitNativeCovered === "function" && typeof nodeGraphGlHitPoint === "function"
+      && nodeGraphGlHitNativeCovered(event.target, nodeGraphGlHitPoint(event))) {
+      return;
+    }
     // Keys own right-click (arp-style Trigger sweep in view-controls); no menu there.
     const surface = event.target?.closest?.(".node-keyboard-surface");
     const key = surface && typeof nodeGraphKeyboardKeyAtClient === "function"

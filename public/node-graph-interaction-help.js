@@ -20,18 +20,21 @@ function nodeGraphInteractionHelpEventTarget(event) {
   if (!workspace || !workspace.classList.contains("gl-graph-on") || !workspace.contains(native)) {
     return native;
   }
-  if (typeof nodeGraphGlHitIsLiveHtml === "function" && nodeGraphGlHitIsLiveHtml(native)) {
+  // A control under a module drawn in front of it is not under the pointer: the front module's chrome answers.
+  const covered = typeof nodeGraphGlHitNativeCovered === "function" && typeof nodeGraphGlHitPoint === "function"
+    && nodeGraphGlHitNativeCovered(native, nodeGraphGlHitPoint(event));
+  if (!covered && typeof nodeGraphGlHitIsLiveHtml === "function" && nodeGraphGlHitIsLiveHtml(native)) {
     return native;
   }
   // Face widgets keep native pointer events, so GPU chrome never sees them.
   // Map the widget under the cursor to the hidden param control (dataset.tooltip).
-  if (typeof nodeGraphModuleFaceHoverControl === "function") {
+  if (!covered && typeof nodeGraphModuleFaceHoverControl === "function") {
     const faceControl = nodeGraphModuleFaceHoverControl(event);
     if (faceControl) {
       return faceControl;
     }
   }
-  if (typeof nodeGraphGlHitKeepsNativeTarget === "function" && nodeGraphGlHitKeepsNativeTarget(native)) {
+  if (!covered && typeof nodeGraphGlHitKeepsNativeTarget === "function" && nodeGraphGlHitKeepsNativeTarget(native)) {
     return native;
   }
   if (typeof nodeGraphGlHitHoverElement === "function") {

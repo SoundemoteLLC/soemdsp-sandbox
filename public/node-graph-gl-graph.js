@@ -6037,6 +6037,35 @@ function nodeGraphGlHitCovered(id, x, y) {
   return false;
 }
 
+/**
+ * True when the press / hover target is a native element (keyboard surface, face, knob, select ...) of a module that a module
+ * plate in front covers at this point. A module's HTML stays under the module that is drawn in front of it (the modules
+ * themselves are pointer-events: none, so a front module with no native control of its own lets the press fall through to
+ * the control behind it). The front module must take the hit, like it does for jacks, labels and sliders.
+ */
+function nodeGraphGlHitNativeCovered(target, point) {
+  if (!(target instanceof Element) || !point) return false;
+  if (target.closest(".node-layout-canvas-tile, .node-floating-window, [popover], .node-context-menu")) return false;
+  const id = target.closest(".dsp-node")?.dataset?.node;
+  return Boolean(id) && nodeGraphGlHitCovered(id, point.x, point.y);
+}
+
+/**
+ * Hit-test order follows the drawn order. Raising a module to the front moves it in the module stack and in the drawn layers,
+ * but the plate / display records keep the order they were built in until the next full rebuild, and nodeGraphGlHitCovered
+ * reads that order: without this a raised module is drawn in front yet still counted as behind the module it covers.
+ * Re-sorts the same records (no rebuild) into the module stack's order.
+ */
+function nodeGraphGlGraphSyncStackOrder() {
+  const state = nodeGraphGlGraphState;
+  if (!state || !Array.isArray(state.plates) || state.plates.length < 2 || typeof nodeGraphModuleStackNodes !== "function") return;
+  const order = new Map(nodeGraphModuleStackNodes(nodeGraphMvp?.patch).map((node, i) => [String(node.id), i]));
+  const rank = (item) => order.get(String(item.id)) ?? -1;
+  // Array sort is stable: records that share a rank keep their order.
+  state.plates = state.plates.slice().sort((a, b) => rank(a) - rank(b));
+  if (Array.isArray(state.displays)) state.displays = state.displays.slice().sort((a, b) => rank(a) - rank(b));
+}
+
 /** A jack of an open list: hit before the module's own jacks, but not where a module in front covers it. */
 function nodeGraphGlHitExpandedJack(x, y) {
   for (const reg of nodeGraphGlGraphIoActiveRegions()) {
@@ -6311,10 +6340,12 @@ function nodeGraphFinishArmedWireOnParamRow(row, event) {
 
 function nodeGraphGlHitPointerDown(event) {
   if (event.button !== 0 && event.button !== 2) return;
-  if (nodeGraphGlHitIsLiveHtml(event.target)) return;
-  const keepNativeTarget = nodeGraphGlHitKeepsNativeTarget(event.target);
-  if (event.target instanceof Element && event.target.closest(".node-text-box-body, .node-text-box-input")) return;
   const point = nodeGraphGlHitPoint(event);
+  // A control under a module drawn in front of it is not under the pointer: the front module takes the press.
+  const nativeCovered = nodeGraphGlHitNativeCovered(event.target, point);
+  if (!nativeCovered && nodeGraphGlHitIsLiveHtml(event.target)) return;
+  const keepNativeTarget = !nativeCovered && nodeGraphGlHitKeepsNativeTarget(event.target);
+  if (event.target instanceof Element && event.target.closest(".node-text-box-body, .node-text-box-input")) return;
   if (!point) return;
   const hit = nodeGraphGlHitTest(point.x, point.y);
   const visibleIoHit = hit?.kind === "jack"
@@ -6533,9 +6564,10 @@ function nodeGraphGlHitContextElement(point) {
 
 function nodeGraphGlHitContextMenu(event) {
   if (event.glGraphRetarget) return;
-  if (nodeGraphGlHitIsLiveHtml(event.target) || nodeGraphGlHitKeepsNativeTarget(event.target)) return;
-  if (event.target instanceof Element && event.target.closest(".node-text-box-body, .node-text-box-input")) return;
   const point = nodeGraphGlHitPoint(event);
+  if (!nodeGraphGlHitNativeCovered(event.target, point)
+    && (nodeGraphGlHitIsLiveHtml(event.target) || nodeGraphGlHitKeepsNativeTarget(event.target))) return;
+  if (event.target instanceof Element && event.target.closest(".node-text-box-body, .node-text-box-input")) return;
   if (!point) return;
   const element = nodeGraphGlHitContextElement(point);
   if (!element) return;
