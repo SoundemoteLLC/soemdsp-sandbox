@@ -3703,8 +3703,8 @@ const nodeGraphLiveWorkletSourceFilesEfficient = [
   "./public/node-graph-stdlib/node-graph-seeded-rng-helpers.js?v=stdlib-batch3-20260715",
   "./public/node-graph-parameter-smoother-filters.js?v=smooth-gpu-3p-1",
   // Bypass passthrough maps + frame eval (shared with main thread).
-  "./public/node-graph-module-bypass.js?v=purr-1-cpluck1-nconv1-crmg1-voc1-cres47-cm1-specosc1-specren1-specnotch1-sres1-specverb1",
-  "./public/node-graph-efficient-product.js?v=purr-1-cpluck1-nconv1-crmg1-voc1-cres47-cm1-specosc1-specren1-specnotch1-sres1-specverb1",
+  "./public/node-graph-module-bypass.js?v=purr-1-cpluck1-nconv1-crmg1-voc1-cres47-cm1-specosc1-specren1-specnotch1-sres1-specverb1-specexc1",
+  "./public/node-graph-efficient-product.js?v=purr-1-cpluck1-nconv1-crmg1-voc1-cres47-cm1-specosc1-specren1-specnotch1-sres1-specverb1-specexc1",
   "./public/node-live-audio-worklet-core.js?v=softpop-ship-1",
   // Phase D: class methods extracted from core (must follow class definition).
   "./public/node-graph-segment-curves.js?v=segment-curves-1-sg-overhaul-1",
@@ -3725,7 +3725,7 @@ const nodeGraphLiveWorkletSourceFilesEfficient = [
   "./public/node-live-audio-worklet-scope-io.js?v=clap-1-modmean1-fret-input-1",
   "./public/node-live-audio-worklet-native-load.js?v=emo-shader-1",
   "./public/node-live-audio-worklet-native-exports.js?v=logic-ng-1-limits-print-2-budget-specosc1-hp23-clkdiv1",
-  "./public/node-live-audio-worklet-native-graph.js?v=paste13-fretting1-music-rewire1-music2-inplace1-fret-quantizer-1-fret-output-1-mutator-gate2-fret-quantizer-3-sample-player-1-fret-quantizer-6-fret-contact-4-quantizer-bias2-specnotch1-ncrtail1-latency1-pdc1-sres1-gsnap3-spec3-spec3b1-spec3b2-spec3b3-spec3b4-spec3c1-spec3c2-notch-f1-clkdiv1-specjoin1-specverb1-specverb2-unitrig2-specverb3-frzrate1-mprestore2-frzfollow1-specverb4-frzsnap1-frzcap1-hpdark1-hpstg1-hpwin1-specverb5-reachonly1",
+  "./public/node-live-audio-worklet-native-graph.js?v=paste13-fretting1-music-rewire1-music2-inplace1-fret-quantizer-1-fret-output-1-mutator-gate2-fret-quantizer-3-sample-player-1-fret-quantizer-6-fret-contact-4-quantizer-bias2-specnotch1-ncrtail1-latency1-pdc1-sres1-gsnap3-spec3-spec3b1-spec3b2-spec3b3-spec3b4-spec3c1-spec3c2-notch-f1-clkdiv1-specjoin1-specverb1-specverb2-unitrig2-specverb3-frzrate1-mprestore2-frzfollow1-specverb4-frzsnap1-frzcap1-hpdark1-hpstg1-hpwin1-specverb5-reachonly1-specexc1",
   "./public/node-live-audio-worklet-meta-view.js?v=voice-preview-1",
   "./public/node-live-audio-worklet-set-plan.js?v=step-register-1-limits-1-specosc1-mod-taps1-reachonly1",
   "./public/node-live-audio-worklet-clear-plan.js?v=kbd-trig-1samp-20261013",
@@ -3733,7 +3733,7 @@ const nodeGraphLiveWorkletSourceFilesEfficient = [
   "./public/node-live-audio-worklet-scope-snapshot.js?v=multi-f-20261015-lvl-beats-1-vtaps1-hp09e2c-sw4-stack1-hp23",
   "./public/lib/spectral-analysis.js?v=spectral-core-1-fcurve1",
   "./public/modules/spectrogram/spectrogram-worklet-evaluator.js?v=spectro-db-1-spectral-core1-specvis2",
-  "./public/modules/spectralDisplay/spectral-display-worklet.js?v=merge-prism-spectral-20261126-1-specren1-specnotch1-spec3-inghost1-specverb1",
+  "./public/modules/spectralDisplay/spectral-display-worklet.js?v=merge-prism-spectral-20261126-1-specren1-specnotch1-spec3-inghost1-specverb1-specexc1",
   "./public/modules/_shared/output-amplitude.js?v=output-amp-1",
   // Yellow Graph: DOMAIN param chase for MOD (DSP is native opcodes 111Ã¢â‚¬â€œ124).
   "./public/modules/additiveGraph/additive-param-smooth.js?v=main-guard-1",

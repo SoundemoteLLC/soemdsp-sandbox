@@ -298,6 +298,7 @@ const NODE_GRAPH_BYPASS_TYPE_OVERRIDES = Object.freeze({
   earlyReflectionConvolution: "pass",
   spectralGate: "pass",
   spectralNotcher: "pass",
+  spectralHarmonicExciter: "pass",
   output: "pass",
   // Nested graph: silence for now (passthrough later)
 

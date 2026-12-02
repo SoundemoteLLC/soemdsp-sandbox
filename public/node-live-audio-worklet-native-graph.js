@@ -312,6 +312,7 @@ NodeLiveAudioProcessor.NATIVE_GRAPH_TYPE_IDS = Object.freeze({
   spectralGate: 271,
   spectralNotcher: 297,
   spectralReverb: 298,
+  spectralHarmonicExciter: 299,
 });
 
 // Param IDs — keep in sync with graph_engine.cpp kParam*.
@@ -744,6 +745,10 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphParamId = function mapNativeGraph
     const ids={fftSize:22,hopMode:21,baseDelayMs:55,spreadMs:31,pivotHz:10,curve:13,feedback:50,mix:40,feedbackTiltDb:30,crossfeed:1};
     if (Object.prototype.hasOwnProperty.call(ids,k)) return ids[k];
   }
+  if (t === "spectralHarmonicExciter") {
+    const ids = { fftSize: 11, hopMode: 32, spacing: 21, stretch: 13, phaseMode: 54, drive: 42, tilt: 20, oddEven: 50, count: 30, focusLoHz: 60, focusHiHz: 59, thresholdDb: 31, mix: 40 };
+    if (Object.prototype.hasOwnProperty.call(ids, k)) return ids[k];
+  }
   if (t === "spectralReverb") {
     const ids = { fftSize: P.NATIVE_GRAPH_PARAM_STAGES, hopMode: P.NATIVE_GRAPH_PARAM_MODE, hold: P.NATIVE_GRAPH_PARAM_WAVEFORM,
       decaySeconds: P.NATIVE_GRAPH_PARAM_TIME_NUMERATOR, damping: P.NATIVE_GRAPH_PARAM_FEEDBACK, dampingHz: P.NATIVE_GRAPH_PARAM_FREQUENCY,
@@ -1089,6 +1094,7 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphSrcPortId = function mapNativeGra
     if (p === "velocity") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_RIGHT;
   }
   if (t === "spectralGate" && p === "ready") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_PHASE01;
+  if (t === "spectralHarmonicExciter" && p === "harmonics") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_SAW;
   if (t === "spectralFreeze" && p === "held") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_PHASE01;
   if (t === "earlyReflectionConvolution" && p === "ready") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_PHASE01;
   if (t === "earlyReflectionConvolution" && p === "error") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_IS_IDLE;
@@ -6469,6 +6475,13 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       push("hopMode",P.NATIVE_GRAPH_PARAM_MODE,disc("hopMode",4));
       for (const [key,value] of Object.entries({baseDelayMs:120,spreadMs:180,pivotHz:1000,curve:0,feedback:.35,mix:1,feedbackTiltDb:0,crossfeed:0})) {
         push(key,this.mapNativeGraphParamId(type,key),cont(key,value));
+      }
+      continue;
+    }
+    if (type === "spectralHarmonicExciter") {
+      for (const [key, value] of Object.entries({ fftSize: 2048, hopMode: 4, spacing: 0, phaseMode: 0 })) push(key, this.mapNativeGraphParamId(type, key), disc(key, value));
+      for (const [key, value] of Object.entries({ stretch: 0.2, drive: 0.3, tilt: 0, oddEven: 0, count: 4, focusLoHz: 0, focusHiHz: 20000, thresholdDb: -60, mix: 1 })) {
+        push(key, this.mapNativeGraphParamId(type, key), cont(key, value));
       }
       continue;
     }

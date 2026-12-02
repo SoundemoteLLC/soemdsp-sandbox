@@ -98,9 +98,19 @@ No Pitch (♯/♭) jack. No load-time aliases (APP_POLICY §1).
 
 Display (Argi: yes): `displayType: "spectralStyle"`, added to `NODE_GRAPH_SPECTRAL_FACE_MODULES` in `spectral-display-face.js`, with markers for the added partials over the input spectrum (the Notcher's `notchMarkers` path, or the same idea under a partials list). Native read-only taps, same spirit as the Notcher's: input bin power, plus each added partial's Hz and amplitude, of the running core.
 
-## 7. CPU (unmeasured)
+## 7. CPU (measured on ArchIV)
 
 Unmeasured. At a given FFT Size / Overlap the transform is the same cost as Spectral Notcher. The peak scan is one pass over the bins and is cheaper than that FFT. Harmonic writes scale with `min(peaks, 48) * Count`, or with Count alone when F is patched. Expect the module to sit in the same class as the Notcher. After it runs, Sandy measures on ArchIV and pastes the numbers here.
+
+Measured on ArchIV, 2026-12-01 (`node scripts/test_spectral_harmonic_exciter.mjs`, combined wasm in Node, 1 s of stereo audio at 48 kHz):
+
+| Case | ms per 1 s | Load |
+| --- | --- | --- |
+| Graph node, FFT 2048, 4x, 2 peaks, Count 2.5 | 34.0 | 3.4 % |
+| FFT 2048, 4x, 35 peaks, Count 32 (735 partials) | 67.5 | 6.8 % |
+| FFT 16384, 16x, 48 peaks, Count 32 (1006 partials) | 166.3 | 16.6 % |
+
+The last row is the worst case (largest window, highest overlap, full peak cap, maximum Count).
 
 A rough, unmeasured order of magnitude only: a 2048-point stereo FFT already dominates; 48 peaks times a Count of 8 is a few hundred sparse bin writes, well below that FFT.
 

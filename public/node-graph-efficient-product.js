@@ -60,6 +60,7 @@ const NODE_GRAPH_EFFICIENT_PRODUCT_AUDIO_TYPES = Object.freeze([
   "earlyReflectionConvolution",
   "spectralGate",
   "spectralNotcher",
+  "spectralHarmonicExciter",
   "robinSinusoid",
   "robinOscillator",
   "robinSupersaw",

@@ -223,6 +223,7 @@ const nodeGraphNodeLabels = Object.freeze({
   earlyReflectionConvolution: "Early Reflection Convolution",
   spectralGate: "Spectral Gate",
   spectralNotcher: "Spectral Notcher",
+  spectralHarmonicExciter: "Spectral Harmonic Exciter",
   flanger: "Flanger",
   chorus: "Chorus",
   ensemble: "Ensemble",
@@ -854,6 +855,11 @@ const NODE_GRAPH_SPECTRAL_CHAIN_FFT = {
       overlapDefault: "4",
       fftTooltip: "Analysis window and processing delay in samples. Larger resolves lower frequencies; smaller reacts faster. Edits warm and crossfade. Match the spectral module feeding this one (FFT Size and Overlap) to continue its chain with no added delay; other settings start a new chain.",
       hopTooltip: "Analysis frames per window. 8x gives smoother gain motion at about double the CPU; it does not change the delay. Edits warm and crossfade. Match the spectral module feeding this one (FFT Size and Overlap) to continue its chain with no added delay; other settings start a new chain."
+    }),
+  spectralHarmonicExciter: nodeGraphSpectralChainFftParams({
+      fftDefault: "2048",
+      overlapDefault: "4",
+      fftSmoothingType: "none"
     }),
   spectralNotcher: nodeGraphSpectralChainFftParams({
       fftDefault: "2048",
@@ -9454,6 +9460,164 @@ const nodeGraphModuleDefinitions = (
         "max": "1",
         "step": "any",
         "tooltip": "Dry/wet blend with both paths aligned to the FFT Size delay. Contrast 0, Ratio 1 and Output Gain 0 are neutral."
+      },
+    ],
+  },
+  spectralHarmonicExciter: {
+    planRole: "processor", planFreeRun: true, defaultWidthGu: 8,
+    inputs: ["In", "Left", "Right", "f"], inputLabels: { In: "Mono", f: "ƒ" }, inputAliases: { Mono: "In", "ƒ": "f" },
+    // Spectral chain as the Notcher: Out / Left / Right carry frames to a spectral module at the same FFT Size and Overlap.
+    // Harmonics is the added partials alone (same latency); a cable from it is always audio.
+    outputs: ["Mono", "Left", "Right", "Harmonics"], outputAliases: { Out: "Mono" },
+    spectralInputs: ["In", "Left", "Right"],
+    bypassMap: [{ out: "Mono", in: "In" }, { out: "Left", in: "Left" }, { out: "Right", in: "Right" }],
+    displayType: "spectralStyle",
+    displayHeightGu: 3,
+    face: [
+      nodeGraphSpectralChainFftFaceRow(),
+      { kind: "cells", params: [["spacing","Spacing","horizontal"],["stretch","Stretch"],["phaseMode","Phase","horizontal"]], h: 40 },
+      { kind: "cells", params: [["drive","Drive"],["count","Count"],["tilt","Tilt"],["oddEven","Odd/Even"],["mix","Mix"]], h: 40 },
+      { kind: "cells", params: [["focusLoHz","Focus Lo"],["focusHiHz","Focus Hi"],["thresholdDb","Threshold"]], h: 40 },
+    ],
+    parameters: [
+      ...NODE_GRAPH_SPECTRAL_CHAIN_FFT.spectralHarmonicExciter,
+      {
+        "key": "spacing",
+        "label": "Spacing",
+        "kind": "choice",
+        "choices": [
+          "Harmonic",
+          "Inharmonic"
+        ],
+        "choiceKeys": [
+          "harmonic",
+          "inharmonic"
+        ],
+        "choiceIds": [
+          0,
+          1
+        ],
+        "defaultValue": "0",
+        "min": "0",
+        "mid": "0",
+        "max": "1",
+        "step": "1",
+        "linearSmoothing": false,
+        "smoothingType": "none",
+        "displayChoices": true,
+        "divideChoicesVisibly": true
+      },
+      {
+        "key": "phaseMode",
+        "label": "Phase",
+        "kind": "choice",
+        "choices": [
+          "Locked",
+          "Free"
+        ],
+        "choiceKeys": [
+          "locked",
+          "free"
+        ],
+        "choiceIds": [
+          0,
+          1
+        ],
+        "defaultValue": "0",
+        "min": "0",
+        "mid": "0",
+        "max": "1",
+        "step": "1",
+        "linearSmoothing": false,
+        "smoothingType": "none",
+        "displayChoices": true,
+        "divideChoicesVisibly": true
+      },
+      {
+        "key": "drive",
+        "label": "Drive",
+        "defaultValue": "0.3",
+        "min": "0",
+        "mid": "0.5",
+        "max": "2",
+        "step": "any"
+      },
+      {
+        "key": "count",
+        "label": "Count",
+        "defaultValue": "4",
+        "min": "0",
+        "mid": "6",
+        "max": "32",
+        "step": "any"
+      },
+      {
+        "key": "tilt",
+        "label": "Tilt",
+        "defaultValue": "0",
+        "min": "-1",
+        "mid": "0",
+        "max": "1",
+        "step": "any"
+      },
+      {
+        "key": "oddEven",
+        "label": "Odd/Even",
+        "defaultValue": "0",
+        "min": "-1",
+        "mid": "0",
+        "max": "1",
+        "step": "any"
+      },
+      {
+        "key": "mix",
+        "label": "Mix",
+        "defaultValue": "1",
+        "min": "0",
+        "mid": "0.5",
+        "max": "1",
+        "step": "any"
+      },
+      {
+        "key": "focusLoHz",
+        "label": "Focus Lo",
+        "defaultValue": "0",
+        "min": "0",
+        "mid": "1000",
+        "max": "20000",
+        "step": "any",
+        "unit": "Hz",
+        "kind": "frequency"
+      },
+      {
+        "key": "focusHiHz",
+        "label": "Focus Hi",
+        "defaultValue": "20000",
+        "min": "0",
+        "mid": "1000",
+        "max": "20000",
+        "step": "any",
+        "unit": "Hz",
+        "kind": "frequency"
+      },
+      {
+        "key": "thresholdDb",
+        "label": "Threshold",
+        "defaultValue": "-60",
+        "min": "-120",
+        "mid": "-60",
+        "max": "0",
+        "step": "any",
+        "unit": "dB"
+      },
+      {
+        "key": "stretch",
+        "label": "Stretch",
+        "defaultValue": "0.2",
+        "min": "-1",
+        "mid": "0",
+        "max": "1",
+        "step": "any"
       },
     ],
   },

@@ -10,6 +10,7 @@
 const NODE_GRAPH_SPECTRAL_FACE_MODULES = Object.freeze({
   vocoder: Object.freeze({ styles: ["bars", "curve", "mirrorBars", "particles", "miniWaterfall"], floorDb: -72, ceilingDb: 0 }),
   spectralGate: Object.freeze({ styles: ["bandGain", "bars", "overlay", "curve"], floorDb: -110, ceilingDb: -10, boostDb: 0, rangeDb: 60 }),
+  spectralHarmonicExciter: Object.freeze({ styles: ["overlay", "curve", "bars"], floorDb: -110, ceilingDb: 0, partialMarkers: true }),
   spectralNotcher: Object.freeze({ styles: ["bandGain", "overlay", "curve", "bars"], floorDb: -110, ceilingDb: -3, boostDb: 6, rangeDb: 60, notchMarkers: true }),
   spectralContrast: Object.freeze({ styles: ["bandGain", "bars", "overlay", "curve"], floorDb: -110, ceilingDb: -10, boostDb: 18, rangeDb: 24 }),
   spectralBlur: Object.freeze({ styles: ["particles", "overlay", "miniWaterfall"], floorDb: -90, ceilingDb: 0 }),
@@ -139,6 +140,7 @@ function drawNodeGraphSpectralStyleItem(renderer, item, pixelRatio) {
     nodeGraphSpectralDraw(batch, { W, H, lo, hi, curve }, data, { ...settings, lut }, state);
   }
   if (nodeGraphSpectralFaceModule(node).notchMarkers) nodeGraphSpectralNotchMarkers(batch, nodeId, W, H, lo, hi, curve, lut, pixelRatio);
+  if (nodeGraphSpectralFaceModule(node).partialMarkers) nodeGraphSpectralPartialMarkers(batch, nodeId, W, H, lo, hi, curve, lut, pixelRatio, settings);
   if (!nodeGraphGlLinesEnd(batch) && typeof nodeGraphGlLinesFillBlack === "function") nodeGraphGlLinesFillBlack(canvas);
 }
 
@@ -163,6 +165,33 @@ function nodeGraphSpectralNotchMarkers(batch, nodeId, W, H, lo, hi, curve, lut, 
     }
     const x = Math.min(W - px, Math.max(0, Math.floor(a * W)));
     nodeGraphGlLinesRect(batch, x, 0, px, H, nodeGraphSpectralColor(lut, 1, 0.15 + 0.55 * w));
+  }
+}
+
+// Spectral Harmonic Exciter: each added partial as a cap at its level (Floor .. Ceiling, the spectrum's own scale, not clamped at
+// the top) over a faint stem, in the column the spectrum draws that frequency.
+function nodeGraphSpectralPartialMarkers(batch, nodeId, W, H, lo, hi, curve, lut, pixelRatio, settings) {
+  const hz = nodeGraphSpectralFaceBus(nodeId, "SpectralPartialHz");
+  const db = nodeGraphSpectralFaceBus(nodeId, "SpectralPartialDb");
+  if (!hz || !db) return;
+  const px = Math.max(1, Math.round(Number(pixelRatio) || 1));
+  for (let i = 0; i < hz.length && i < db.length; i += 1) {
+    const f = hz[i];
+    if (!(f >= lo) || !(f <= hi)) continue;
+    const v = nodeGraphSpectralLevel01(db[i], settings.spectralFloorDb, settings.spectralCeilingDb);
+    if (!(v > 0)) continue;
+    let a = 0;
+    let b = 1;
+    for (let k = 0; k < 30; k += 1) {
+      const m = 0.5 * (a + b);
+      if (nodeGraphFrequencyCurveHz(m, curve, lo, hi) < f) a = m;
+      else b = m;
+    }
+    const x = Math.min(W - px, Math.max(0, Math.floor(a * W)));
+    const y = Math.round(H - v * H);
+    const top = Math.max(0, y);
+    if (top < H) nodeGraphGlLinesRect(batch, x, top, px, H - top, nodeGraphSpectralColor(lut, 1, 0.22));
+    if (y >= 0 && y < H) nodeGraphGlLinesRect(batch, Math.max(0, x - px), Math.max(0, y - px), 3 * px, 2 * px, nodeGraphSpectralColor(lut, 1, 0.95));
   }
 }
 

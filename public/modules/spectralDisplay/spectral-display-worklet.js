@@ -24,6 +24,7 @@ const SPECTRAL_DISPLAY_SOURCES = Object.freeze({
   vocoder: Object.freeze({ tap: "vocoder" }),
   spectralGate: Object.freeze({ tap: "stft", prefix: "soemdsp_spectral_gate" }),
   spectralNotcher: Object.freeze({ tap: "stft", prefix: "soemdsp_spectral_notcher" }),
+  spectralHarmonicExciter: Object.freeze({ tap: "stft", prefix: "soemdsp_spectral_harmonic_exciter" }),
   spectralContrast: Object.freeze({ tap: "stft", prefix: "soemdsp_spectral_contrast" }),
   spectralBlur: Object.freeze({ lanes: Object.freeze([["A", "out"], ["B", "In"]]), inTap: Object.freeze(["B", "soemdsp_spectral_blur"]) }),
   spectralWarble: Object.freeze({ lanes: Object.freeze([["A", "out"], ["B", "In"]]), inTap: Object.freeze(["B", "soemdsp_spectral_warble"]) }),
@@ -141,6 +142,16 @@ NodeLiveAudioProcessor.prototype.spectralDisplayStft = function spectralDisplayS
     if (slots > 0 && hzPtr && wPtr && !(hzPtr % 8) && !(wPtr % 8)) {
       dataPorts.push([nodeId, "SpectralNotchHz", Float32Array.from(new Float64Array(native.memory.buffer, hzPtr, slots))]);
       dataPorts.push([nodeId, "SpectralNotchW", Float32Array.from(new Float64Array(native.memory.buffer, wPtr, slots))]);
+    }
+  }
+  // Spectral Harmonic Exciter: the partials it added this frame (Hz, level in the display power's dB scale).
+  if (fn("partial_count") && fn("partial_hz") && fn("partial_db")) {
+    const count = Math.max(0, fn("partial_count")(h) | 0);
+    const hzPtr = fn("partial_hz")(h) >>> 0;
+    const dbPtr = fn("partial_db")(h) >>> 0;
+    if (hzPtr && dbPtr && !(hzPtr % 8) && !(dbPtr % 8)) {
+      dataPorts.push([nodeId, "SpectralPartialHz", Float32Array.from(new Float64Array(native.memory.buffer, hzPtr, count))]);
+      dataPorts.push([nodeId, "SpectralPartialDb", Float32Array.from(new Float64Array(native.memory.buffer, dbPtr, count))]);
     }
   }
 };
