@@ -5979,3 +5979,35 @@ Triage totals:
 - `native_modules/videoscope/videoscope.cpp:50` (ternary; uncertain)
   `return v < lo ? lo : (v > hi ? hi : v);`
 
+
+## Cleared (batch 1, 2026-12-02)
+
+Columns: module, commit, unmarked hits before -> after (the full-tree checker, so hits in `originalcode/` reference ports and shared headers that were left alone still count), likely-param-clamp hits in the baseline triage.
+
+| Module | Commit | Unmarked before -> after | Likely param clamps (baseline) |
+|---|---|---|---|
+| spectral_notcher | 4a8aa5ac | 40 -> 0 | 29 |
+| dsf_oscillator | 59cea907 | 46 -> 4 | 12 |
+| noise_generator | 9f698a15 | 15 -> 1 | 9 |
+| ping_pong_delay | b592c707 | 57 -> 0 | 8 |
+| vcvrack_superlove_filter | 211b3838 | 22 -> 9 | 8 |
+| vactrol_envelope | 3daa4fca | 20 -> 0 | 6 |
+| random_walk | ba6e1e82 | 11 -> 0 | 5 |
+| superlove_rev2 | c50e1e70 (+ c2181d30 line endings) | 10 -> 0 | 5 |
+| velvet_noise | 9125a11b | 18 -> 14 | 5 |
+| velvet_reverb | 79e07fdd | 32 -> 20 | 4 |
+| chaosfly | 4064206a | 14 -> 0 | 4 |
+| pulse_explosion | 7f2c1582 | 12 -> 0 | 4 |
+| henon_map | 7f7a6f81 | 8 -> 0 | 5 |
+| chua_attractor | acfb0de9 | 6 -> 0 | 4 |
+| formant_filter | 0498004c | 33 -> 27 | 5 |
+| flower_child_filter | 175857f0 | 51 -> 44 | 12 |
+| resonator_filter | ffb29494 | 10 -> 2 | 2 |
+| human_filter | d9bf8524 | 9 -> 3 | 2 |
+| superlove_filter | baeebaf0 | 9 -> 0 | 3 |
+
+Totals for these modules: 423 -> 124. Whole tree now: 2225 unmarked lines (baseline was 2555).
+
+Skipped on purpose: graph_engine (dirty and mirrors Spectral Reverb), spectral_reverb (Misty mid-edit), spectral_harmonic_exciter (Sandy), polyblep and trigger.h / JS shared helpers (MasterBot), and `SuperLoveFilter.hpp` (an unused VCV reference port).
+
+Not cleared, still unmarked (judged uncertain, left alone): noise_generator line 138 (Brown deviation floor 0.001, mirrors shared `noise_colors.h`), dsf_oscillator/originalcode, flower_child_filter/originalcode, velvet_noise and velvet_reverb layout helpers, formant_filter layout and filter-bank guards.
