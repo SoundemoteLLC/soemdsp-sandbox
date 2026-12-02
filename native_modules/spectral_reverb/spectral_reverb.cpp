@@ -35,28 +35,28 @@ extern "C" int soemdsp_spectral_reverb_create() {
 }
 extern "C" void soemdsp_spectral_reverb_destroy(int h) { if (auto* s = get(h)) { soemdsp::memory_pool::release(s); pool[h - 1] = nullptr; } }
 extern "C" void soemdsp_spectral_reverb_reset(int h) { if (auto* s = get(h)) s->reset(); }
-// The ranges live in the parameter definitions. Here only safety guards: a size that is not an FFT Size choice or a rate outside
-// 8 .. 192 kHz is refused (error flag); Decay and Damping Frequency stay above zero, Damping and Width in 0 .. 1 (the decay
-// formula needs it), Pre-Delay, Build and Spread not negative, Diffusion and Split in 0 .. 1; the pre-delay history caps Pre-Delay at what it holds.
+// Parameter ranges live in the parameter definitions (APP_POLICY §25). Here only real safety guards.
 extern "C" int soemdsp_spectral_reverb_configure(int h, int size, double decay, double damping, double dampHz, double preDelayMs,
                                                  double buildMs, double width, double spread, double diffusion, double split, int hold, double rate) {
   auto* s = get(h); if (!s) return -1;
   const double values[] = {decay, damping, dampHz, preDelayMs, buildMs, width, spread, diffusion, split, rate};
+  // SAFETY: a non-finite parameter would poison the store and trip the NaN reset (silence)
   for (double v : values) if (!__builtin_isfinite(v)) { s->error = 1; return -2; }
   using namespace soemdsp_spectral_reverb;
+  // SAFETY: FFT Size must be a supported transform length; the engine only runs at 8 .. 192 kHz
   if (!valid_size(size) || rate < 8000 || rate > 192000) { s->error = 1; return -2; }
   s->desired = size;
   if (s->settings.rate != rate) { s->settings.rate = rate; s->reset(); }
   Settings next;
-  next.decay = decay > .001 ? decay : .001;
-  next.damping = soemdsp::math::clamp01(damping);
-  next.dampHz = dampHz > 1 ? dampHz : 1;
-  next.preDelayMs = preDelayMs > 0 ? preDelayMs : 0;
-  next.buildMs = buildMs > 0 ? buildMs : 0;
-  next.width = soemdsp::math::clamp01(width);
-  next.spread = spread > 0 ? spread : 0;
-  next.diffusion = soemdsp::math::clamp01(diffusion);
-  next.split = soemdsp::math::clamp01(split);
+  next.decay = decay;
+  next.damping = damping;
+  next.dampHz = dampHz;
+  next.preDelayMs = preDelayMs;
+  next.buildMs = buildMs;
+  next.width = width;
+  next.spread = spread;
+  next.diffusion = diffusion;
+  next.split = split;
   next.hold = hold != 0;
   next.rate = rate;
   s->settings = next;
@@ -75,7 +75,8 @@ extern "C" void soemdsp_spectral_reverb_chain_out(int h, soemdsp::spectral::Spec
 extern "C" void soemdsp_spectral_reverb_chain_buffers(int h, float* block) { if (auto* s = get(h)) soemdsp::spectral::chain_attach(s->cores, block); }
 extern "C" double soemdsp_spectral_reverb_chain_sample(int h, const soemdsp::spectral::SpecBus* inA, int chA,
   const soemdsp::spectral::SpecBus* inB, int chB, int f, double mix, int bypass) {
-  auto* s = get(h); if (!s || !inA || f < 0 || f >= soemdsp::spectral::kSpecMaxQuantum) return 0; // safety: a sample outside the quantum has no frame slot
+  // SAFETY: a sample outside the quantum has no frame slot
+  auto* s = get(h); if (!s || !inA || f < 0 || f >= soemdsp::spectral::kSpecMaxQuantum) return 0;
   return s->chainSample(*inA, chA & 1, inB, chB & 1, f, mix, bypass != 0);
 }
 extern "C" double soemdsp_spectral_reverb_right(int h) { auto* s = get(h); return s ? s->right : 0; }
@@ -91,7 +92,7 @@ extern "C" double soemdsp_spectral_reverb_state_bytes() { return sizeof(State); 
 extern "C" double soemdsp_spectral_reverb_bin_decay_seconds(int h, int bin) {
   auto* s = get(h); if (!s) return 0;
   const auto& c = s->cores[s->current];
-  if (bin < 0 || bin > c.size / 2) return 0;
+  if (bin < 0 || bin > c.size / 2) return 0; // SAFETY: bin index into the current FFT
   if (s->settings.hold) return -1;
   return s->settings.decay * soemdsp_spectral_reverb::damping_multiplier((double)bin * s->settings.rate / c.size, s->settings.damping, s->settings.dampHz);
 }
@@ -103,6 +104,6 @@ extern "C" double soemdsp_spectral_reverb_pre_delay_ms(int h) {
   const auto& c = s->cores[s->current];
   return c.dirty ? 0 : (c.preFrames - c.overlap / 2) * (double)(c.size / c.overlap) * 1000.0 / s->settings.rate;
 }
-extern "C" int soemdsp_spectral_reverb_version() { return 7; } // 7: Spread is continuous at 0 (source-normalised Cam Gaussian; 0 is the identity limit, no bypass path). was 6: Split holds the tonal decision through the tail; Diffusion is a longer, wet-scaled allpass (8 stages, up to ~140 ms). was 5: Diffusion (Schroeder allpass on the wet tail) and Split (smoothed tonal/noisy harmonic split). was 4: Motion removed; Spread (ERB) smears energy then random-phase resynthesis. was 3: no tone detector, every bin evolves continuously and Motion drifts it; 2 added Motion to configure
+extern "C" int soemdsp_spectral_reverb_version() { return 8; } // 8: parameter changes apply once per STFT hop and never clear the tail or diffusion buffers (smoothing no longer drops out). was 7: Spread is continuous at 0 (source-normalised Cam Gaussian; 0 is the identity limit, no bypass path). was 6: Split holds the tonal decision through the tail; Diffusion is a longer, wet-scaled allpass (8 stages, up to ~140 ms). was 5: Diffusion (Schroeder allpass on the wet tail) and Split (smoothed tonal/noisy harmonic split). was 4: Motion removed; Spread (ERB) smears energy then random-phase resynthesis. was 3: no tone detector, every bin evolves continuously and Motion drifts it; 2 added Motion to configure
 extern "C" const char* soemdsp_spectral_reverb_metadata_json() { return metadata; }
 extern "C" int soemdsp_spectral_reverb_metadata_json_size() { return sizeof(metadata) - 1; }

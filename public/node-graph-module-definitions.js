@@ -8837,11 +8837,10 @@ const nodeGraphModuleDefinitions = (
     face: [
       nodeGraphSpectralChainFftFaceRow(),
       { kind: "cells", params: [["hold", "Hold", "button", { onLabel: "Hold" }]], h: 26 },
-      { kind: "cells", params: [["decaySeconds", "Decay"], ["damping", "Damping"]], h: 40 },
+      { kind: "cells", params: [["buildMs", "Build"], ["decaySeconds", "Decay"], ["damping", "Damping"]], h: 40 },
       { kind: "cells", params: [["dampingHz", "Damping Frequency"], ["preDelayMs", "Pre-Delay"]], h: 40 },
-      { kind: "cells", params: [["buildMs", "Build"], ["width", "Width"]], h: 40 },
-      { kind: "cells", params: [["spread", "Spread"], ["diffusion", "Diffusion"]], h: 40 },
-      { kind: "cells", params: [["split", "Split"], ["mix", "Mix"]], h: 40 },
+      { kind: "cells", params: [["spread", "Spread"], ["diffusion", "Diffusion"], ["split", "Split"]], h: 40 },
+      { kind: "cells", params: [["width", "Width"], ["mix", "Mix"]], h: 40 },
     ],
     parameters: [
       ...NODE_GRAPH_SPECTRAL_CHAIN_FFT.spectralReverb,

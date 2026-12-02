@@ -56,17 +56,22 @@ struct Settings {
 // Decay-time multiplier of a bin at f Hz: 1 below the Damping Frequency, falling towards 1 - Damping above it
 // (f^2 / (f^2 + fc^2), the shape of air absorption). Floor 2% so no bin stops ringing at once.
 inline double damping_multiplier(double f, double damping, double fc) {
-  const double s = f * f / (f * f + fc * fc);
+  const double den = f * f + fc * fc;
+  const double s = den > 0 ? f * f / den : 0; // SAFETY: DC with Damping Frequency 0 is 0/0
   const double m = 1 - damping * s;
-  return m < .02 ? .02 : m;
+  return m < .02 ? .02 : m; // SAFETY: keep a bin's decay time positive so it does not mute in one hop
 }
 // Power kept per hop for a 60 dB decay over t seconds.
-inline double hop_keep(double hopSeconds, double t) { return soemdsp_maths::dsp_exp(-6 * ln10 * hopSeconds / t); }
+inline double hop_keep(double hopSeconds, double t) {
+  if (!(t > 1e-18)) t = 1e-18; // SAFETY: hop keep divides by the decay time
+  return soemdsp_maths::dsp_exp(-6 * ln10 * hopSeconds / t);
+}
 
 // Phase in turns folded to [-0.5, 0.5).
 inline float wrap_half(float x) { return x - __builtin_floorf(x + .5f); }
 
-// Time-domain allpass diffuser on the wet tail, before Mix. Diffusion 0 is a bypass (the buffers stay cleared of output).
+// Time-domain allpass diffuser on the wet tail, before Mix. Diffusion 0 is a bypass (buffers are left in place;
+// a real 0 -> on crossing clears stale delay-line content once so it does not burst back in).
 struct Diffuser {
   float buf[2][diffStages][diffMaxDelay];
   int wr[2][diffStages], delay[2][diffStages];
@@ -81,17 +86,27 @@ struct Diffuser {
   }
   void prepare(double rate, double diffusion, double width) {
     const bool next = diffusion > 1e-6;
-    if (!next) { if (on) clear(); return; }
-    on = true;
+    if (!next) {
+      // Downward 0-crossing or already off: mute in place. Do not wipe 2 MB of delay lines.
+      wetMix = 0; g = 0; on = false;
+      return;
+    }
+    if (!on) { clear(); on = true; } // real 0 -> on crossing: clear once so stale taps do not burst in
     g = (float)(0.35 + 0.4 * diffusion); // 0.35 .. 0.75: the allpass feedback, higher = denser
     wetMix = (float)diffusion;           // 0-100% is how much of the wet tail is diffused
     const double scale = (0.25 + 0.75 * diffusion) * rate * 0.001; // and how long the delays run
-    const double w = width < 0 ? 0 : width > 1 ? 1 : width;
     for (int s = 0; s < diffStages; ++s) {
-      int dL = (int)(diffMsL[s] * scale + 0.5); if (dL < 1) dL = 1; if (dL > diffMaxDelay - 1) dL = diffMaxDelay - 1;
-      int dR = (int)(diffMsR[s] * scale + 0.5); if (dR < 1) dR = 1; if (dR > diffMaxDelay - 1) dR = diffMaxDelay - 1;
+      int dL = (int)(diffMsL[s] * scale + 0.5);
+      if (dL < 1) dL = 1; // SAFETY: delay index must be at least one sample
+      if (dL > diffMaxDelay - 1) dL = diffMaxDelay - 1; // SAFETY: delay must fit the ring
+      int dR = (int)(diffMsR[s] * scale + 0.5);
+      if (dR < 1) dR = 1; // SAFETY: delay index must be at least one sample
+      if (dR > diffMaxDelay - 1) dR = diffMaxDelay - 1; // SAFETY: delay must fit the ring
       delay[0][s] = dL;
-      int d = (int)(dL + w * (dR - dL) + 0.5); if (d < 1) d = 1; delay[1][s] = d;
+      int d = (int)(dL + width * (dR - dL) + 0.5);
+      if (d < 1) d = 1; // SAFETY: delay index must be at least one sample
+      if (d > diffMaxDelay - 1) d = diffMaxDelay - 1; // SAFETY: delay must fit the ring
+      delay[1][s] = d;
     }
   }
   float stage(int c, int s, float x) {
@@ -107,7 +122,10 @@ struct Diffuser {
     float xL = (float)l, xR = (float)r, yL = xL, yR = xR;
     for (int s = 0; s < diffStages; ++s) { yL = stage(0, s, yL); yR = stage(1, s, yR); }
     // Equal-power wet/dry of two unity-gain signals (not a compressor): mid settings stay near the undiffused level.
-    const float dw = __builtin_sqrtf(1.0f - wetMix), ww = __builtin_sqrtf(wetMix);
+    float w = wetMix;
+    if (w < 0) w = 0; // SAFETY: sqrt(wetMix) is NaN below 0
+    if (w > 1) w = 1; // SAFETY: sqrt(1-wetMix) is NaN above 1
+    const float dw = __builtin_sqrtf(1.0f - w), ww = __builtin_sqrtf(w);
     l = dw * xL + ww * yL; r = dw * xR + ww * yR;
   }
 };
@@ -189,7 +207,7 @@ struct Core {
   // Level of fully phase-continuous frames against random-phase frames (see the Motion-era calibration): used on the tonal
   // share so a locked harmonic stays at the same level as the random-phase wash, not louder from amplitude-wise overlap-add.
   void build_coherent_gain() {
-    const int step = size / overlap, positions = step < 16 ? step : 16;
+    const int step = size / overlap, positions = step < 16 ? step : 16; // SAFETY: cap the coherent-gain loop to 16 window positions
     if (step <= 0 || overlap <= 0) { for (int t = 0; t <= gainSteps; ++t) coherentGain[t] = 1; tonalLevelGain = 1; return; }
     double sums[gainSteps + 1], base = 0;
     for (int t = 0; t <= gainSteps; ++t) sums[t] = 0;
@@ -218,14 +236,14 @@ struct Core {
     const double nyquist = s.rate * 0.5;
     const double e0 = erb_number(0), e1 = erb_number(nyquist), span = e1 - e0;
     int n = 8 * (int)__builtin_ceil(span > 0 ? span : 1) + 1;
-    if (n > maxCam) n = maxCam;
-    if (n < 32) n = 32;
+    if (n > maxCam) n = maxCam; // SAFETY: Cam grid must fit smearK / cam[]
+    if (n < 32) n = 32; // SAFETY: enough Cam points for a stable scatter map
     camCount = n;
     for (int k = 0; k < count; ++k) {
       const double e = erb_number((double)k * s.rate / size);
       const double pos = span > 1e-12 ? (e - e0) / span * (camCount - 1) : 0;
       int i = (int)pos;
-      if (i < 0) i = 0;
+      if (i < 0) i = 0; // SAFETY: scatter index into the Cam grid
       if (i >= camCount - 1) { scatterI[k] = camCount - 1; scatterT[k] = 0; }
       else { scatterI[k] = i; scatterT[k] = (float)(pos - i); }
     }
@@ -236,8 +254,8 @@ struct Core {
     const double pointsPerErb = span > 1e-12 ? (camCount - 1) / span : 1;
     const double sigma = s.spread * pointsPerErb / 2.3548200450309493; // FWHM = Spread ERB, 2 sqrt(2 ln 2)
     int r = (int)__builtin_ceil(3.0 * sigma);
-    if (r < 0) r = 0;
-    if (r > camCount - 1) r = camCount - 1;
+    if (r < 0) r = 0; // SAFETY: kernel radius is an index into smearK
+    if (r > camCount - 1) r = camCount - 1; // SAFETY: kernel must fit the Cam grid
     smearRadius = r;
     if (r == 0) return;
     const double inv = 1.0 / (sigma * sigma);
@@ -292,7 +310,7 @@ struct Core {
     float energyIn = 0, energyOut = 0;
     for (int k = 0; k < count; ++k) {
       dest[k] += w * (src[k] - smearIdent[k]);
-      if (dest[k] < 0) dest[k] = 0; // a residual must not go negative
+      if (dest[k] < 0) dest[k] = 0; // SAFETY: smeared energy must stay non-negative
       energyIn += src[k];
       energyOut += dest[k];
     }
@@ -319,18 +337,21 @@ struct Core {
     // Random-phase frames add up as power across the overlap: the overlap-add of `overlap` of them has 1 / overlap of the
     // power the frames carry, so the magnitude is scaled by sqrt(overlap) (white noise in = the same power out at Decay 1 s).
     outScale = (float)__builtin_sqrt((double)overlap);
-    width = (float)soemdsp::math::clamp01(s.width);
+    width = (float)s.width;
     averaging = 1.0f / (trackWindows * overlap);
     tonalSmoothCoef = (float)(1.0 - soemdsp_maths::dsp_exp(-hopSeconds / 0.2)); // ~200 ms, so Split does not flip on a steady saw
     inputEnvFall = (float)(1.0 - soemdsp_maths::dsp_exp(-hopSeconds / 0.15)); // peak-held input envelope, ~150 ms fall
     splitOn = s.split > 1e-6;
-    prepareSmear(s);
+    // Rebuild the Spread kernel only when the width or the frequency map changed. The tail store is not touched.
+    if (dirty || applied.spread != s.spread || applied.rate != s.rate) prepareSmear(s);
     diffuser.prepare(s.rate, s.diffusion, s.width);
     // A random-phase frame spreads its energy over the whole window, centred on the window's middle, so the wet path waits
     // half a window (Overlap / 2 hops) more: Pre-Delay 0 starts the tail with the dry signal instead of half a window early.
     int d = (int)(s.preDelayMs * .001 * s.rate / step + .5) + overlap / 2;
     const int cap = frameCapacity() - 1;
-    preFrames = d < 0 ? 0 : d > cap ? cap : d;
+    if (d < 0) d = 0; // SAFETY: pre-delay index into the ring
+    if (d > cap) d = cap; // SAFETY: pre-delay must fit the history buffer
+    preFrames = d;
     holding = s.hold;
     applied = s; dirty = false;
   }
@@ -376,7 +397,9 @@ struct Core {
     if (link.member && link.kernelOff) return true;
     // Pass 2: the energy store of both channels (unchanged by Spread / Split), then the Split tracker.
     float add[2], v[2];
-    const float split = splitOn ? (float)soemdsp::math::clamp01(s.split) : 0.0f;
+    float split = splitOn ? (float)s.split : 0.0f;
+    if (split < 0) split = 0; // SAFETY: tonal/noisy shares must stay non-negative
+    if (split > 1) split = 1; // SAFETY: tonal/noisy shares must stay non-negative
     for (int k = 0; k < count; ++k) {
       for (int c = 0; c < 2; ++c) {
         const float delayed = preFrames == 0 ? pre[c][slot + k] : reach ? pre[c][back + k] : 0.0f;
@@ -428,7 +451,8 @@ struct Core {
         else { if (tonalSmooth[k] > .75f) tonalOn[k] = true; }
         const float target = tonalOn[k] ? 1.0f : 0.0f;
         tonalBlend[k] += .15f * (target - tonalBlend[k]);
-        if (tonalBlend[k] < 0) tonalBlend[k] = 0; if (tonalBlend[k] > 1) tonalBlend[k] = 1;
+        if (tonalBlend[k] < 0) tonalBlend[k] = 0; // SAFETY: classifier blend is a 0-1 share
+        if (tonalBlend[k] > 1) tonalBlend[k] = 1; // SAFETY: classifier blend is a 0-1 share
         float next = psi[k] + centre + (length > 1e-6f ? (float)(soemdsp::math::atan2_approx(avgIm[k], avgRe[k]) * (1.0 / (2 * soemdsp_maths::kPi))) : 0.0f);
         next += share * wrap_half(inPhase[lead][k] - next);
         psi[k] = next - __builtin_floorf(next);
@@ -489,7 +513,8 @@ struct Core {
       // store does not write into OLA. A later non-zero sample resumes frame().
       if (!(silentIn >= size && storesSilent()) && !frame(s)) { reset(size); fault = true; return 0; }
     }
-    if (dirty || !(applied == s)) coefficients(s);
+    // Coefficients, the Spread kernel, and diffuser delays update at most once per STFT hop (in frame()).
+    // A smoothed per-sample param stream must not rebuild or clear state on every sample.
     diffuser.process(out, right);
     if (samples < 1000000000) ++samples;
     position = (position + 1) % size; return out;
@@ -498,7 +523,7 @@ struct Core {
   double chainTick(bool frameNow, const Settings& s) {
     double out = ola[0][position]; right = ola[1][position]; ola[0][position] = ola[1][position] = 0;
     if (frameNow && !frame(s)) { reset(size); fault = true; return 0; }
-    if (dirty || !(applied == s)) coefficients(s);
+    // Same as tick: apply settings on a hop (frameNow), not on every sample.
     diffuser.process(out, right);
     if (samples < 1000000000) ++samples;
     position = (position + 1) % size; return out;
@@ -554,7 +579,6 @@ struct State {
       b = cores[1 - current].tick(l, r, settings);
     }
     if (cores[current].fault || (changing && cores[1 - current].fault)) error = 1;
-    mix = soemdsp::math::clamp01(mix);
     const double da = dryAt(0, cores[current].size), dar = dryAt(1, cores[current].size);
     const int followed = current;
     double y = da + mix * (a - da); right = dar + mix * (cores[current].right - dar);
@@ -577,7 +601,7 @@ struct State {
     using namespace soemdsp::spectral;
     if (!chain) { chain = true; changing = false; slotEpoch[0] = slotEpoch[1] = ~0u; slotSize[0] = slotSize[1] = slotOverlap[0] = slotOverlap[1] = 0; }
     if (!__builtin_isfinite(mix)) { reset(); error = 1; return 0; }
-    const double y = chain_member_sample(cores, slotEpoch, slotSize, slotOverlap, out, inA, chA, inB, chB, f, soemdsp::math::clamp01(mix), bypass, right,
+    const double y = chain_member_sample(cores, slotEpoch, slotSize, slotOverlap, out, inA, chA, inB, chB, f, mix, bypass, right,
       [](Core& c, int n, int ov) { c.overlap = ov; c.reset(n); },
       [this](Core& c, bool frameNow) { return c.chainTick(frameNow, settings); });
     current = inA.a[f] & 1;

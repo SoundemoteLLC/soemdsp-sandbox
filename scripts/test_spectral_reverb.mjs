@@ -10,7 +10,7 @@ const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(x.memory.buffer,
 assert.deepEqual(meta.parameters.map(p => p.key), ['fftSize', 'hopMode', 'hold', 'decaySeconds', 'damping', 'dampingHz', 'preDelayMs', 'buildMs', 'width', 'spread', 'diffusion', 'split', 'mix']);
 assert.ok(meta.parameters.every(p => p.tooltip && p.tooltip.length > 40), 'every parameter has a tips-panel description');
 assert.equal(meta.parameters.find(p => p.key === 'preDelayMs').defaultValue, '0');
-assert.equal(call('version'), 7);
+assert.equal(call('version'), 8);
 assert.equal(meta.parameters.find(p => p.key === 'diffusion').defaultValue, '0.6');
 assert.equal(meta.parameters.find(p => p.key === 'split').defaultValue, '0');
 assert.equal(meta.parameters.find(p => p.key === 'spread').defaultValue, '1');
@@ -418,6 +418,86 @@ report.saw = {};
   assert.ok(d1.centroidMs > d0.centroidMs + 8, `higher Diffusion delays energy (0: ${d0.centroidMs} ms, 100%: ${d1.centroidMs} ms)`);
   assert.ok(dA.centroidMs > d0.centroidMs + 3, `default Diffusion delays energy (0: ${d0.centroidMs} ms, 60%: ${dA.centroidMs} ms)`);
   assert.ok(Math.abs(levelDb(d1.rms, d0.rms)) < 4 && Math.abs(levelDb(dA.rms, d0.rms)) < 4, `Diffusion level stays sane (${report.diffusion.levelDbVs0[0.6]} / ${report.diffusion.levelDbVs0[1]} dB)`);
+}
+
+// 10f. Smoothed per-sample sweeps of every knob over a sustained signal must not drop out or produce NaN.
+{
+  const mid = {decay: 4, damping: .6, dampHz: 2500, pre: 0, build: 60, width: 1, spread: 1, diffusion: .6, split: 0, hold: 0};
+  const sweeps = [
+    ['decay', 0.1, 60],
+    ['damping', 0, 1],
+    ['dampHz', 200, 16000],
+    ['pre', 0, 300],
+    ['build', 0, 2000],
+    ['width', 0, 1],
+    ['spread', 0, 4],
+    ['diffusion', 0, 1],
+    ['split', 0, 1],
+    ['hold', 0, 1],
+  ];
+  setup(h, mid);
+  settle(h);
+  const hop = 512;
+  const tone = (i) => {
+    const x = 0.2 * Math.sin(2 * Math.PI * 110 * i / sr);
+    return [x, x];
+  };
+  // Establish a stable wet level, then the reference RMS of one hop.
+  for (let i = 0; i < sr * 0.5; ++i) {
+    const v = tone(i);
+    assert.ok(Number.isFinite(call('sample', h, v[0], v[1], 1)));
+  }
+  let refE = 0;
+  for (let i = 0; i < hop; ++i) {
+    const v = tone(i);
+    const y = call('sample', h, v[0], v[1], 1);
+    assert.ok(Number.isFinite(y) && Number.isFinite(call('right', h)));
+    refE += y * y;
+  }
+  const refRms = Math.sqrt(refE / hop);
+  assert.ok(refRms > 1e-4, `sweep reference level is audible (${refRms})`);
+  const floor = refRms * 10 ** (-30 / 20); // 30 dB below the settled wet; Decay 0.1 is only ~16 dB down
+  const per = {};
+  let t = 0;
+  function apply(p) {
+    const hold = p.hold >= 0.5 ? 1 : 0;
+    assert.equal(call('configure', h, 2048, p.decay, p.damping, p.dampHz, p.pre, p.build, p.width, p.spread, p.diffusion, p.split, hold, sr), 0);
+  }
+  function run(n, paramAt) {
+    let silent = 0, worst = 0, block = 0, blockE = 0, nan = 0;
+    for (let i = 0; i < n; ++i) {
+      apply(paramAt(i / Math.max(n - 1, 1)));
+      const v = tone(t++);
+      const y = call('sample', h, v[0], v[1], 1);
+      const r = call('right', h);
+      if (!Number.isFinite(y) || !Number.isFinite(r) || call('error', h)) nan++;
+      blockE += y * y;
+      block++;
+      if (block === hop) {
+        const e = Math.sqrt(blockE / hop);
+        const drop = e > 0 && refRms > 0 ? 20 * Math.log10(refRms / e) : 99;
+        if (drop > worst) worst = drop;
+        if (e < floor) silent++;
+        block = 0; blockE = 0;
+      }
+    }
+    return {silent, worstDb: +worst.toFixed(2), nan};
+  }
+  for (const [key, lo, hi] of sweeps) {
+    const make = (x) => ({...mid, [key]: x});
+    const n = Math.floor(sr * 0.35);
+    run(Math.floor(sr * 0.1), () => mid); // brief settle at mid
+    const down = run(n, (u) => make(mid[key] + (lo - mid[key]) * u));
+    const up = run(n, (u) => make(lo + (hi - lo) * u));
+    const back = run(n, (u) => make(hi + (mid[key] - hi) * u));
+    const silent = down.silent + up.silent + back.silent;
+    const nan = down.nan + up.nan + back.nan;
+    const worstDb = Math.max(down.worstDb, up.worstDb, back.worstDb);
+    per[key] = {silent, nan, worstDb};
+    assert.equal(nan, 0, `sweep ${key}: NaN or error flag (${nan})`);
+    assert.equal(silent, 0, `sweep ${key}: ${silent} near-silent hops (worst ${worstDb} dB below ref)`);
+  }
+  report.paramSweep = {refRms: +refRms.toFixed(5), floor: +floor.toFixed(5), per};
 }
 
 // 12. CPU (% of one core at 48 kHz) and memory.

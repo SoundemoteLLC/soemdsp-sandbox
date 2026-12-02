@@ -1,6 +1,6 @@
 # Spectral Reverb
 
-Module Browser: Spectral. Native `spectral_reverb` version 7, graph type 298
+Module Browser: Spectral. Native `spectral_reverb` version 8, graph type 298
 (`spectralReverb`). A long, diffuse tail with no feedback delay network.
 
 ## How it works
@@ -129,8 +129,9 @@ input. Latency is the FFT Size (one window), reported for delay compensation.
 | Split | 0 .. 100% | 0% | tonal/noisy split (held through the tail); 0 = all bands smeared + random phase |
 | Mix | 0 .. 100% | 40% | dry delayed by FFT Size |
 
-Face: FFT Size / Overlap row, Hold button, then two controls per row (at most
-four on a row). Tips live in the docked tips panel from each param's description.
+Face: FFT Size / Overlap row, Hold button, then Build / Decay / Damping, Damping
+Frequency / Pre-Delay, Spread / Diffusion / Split, and Width / Mix (at most four
+on a row). Tips live in the docked tips panel from each param's description.
 Display: the shared WebGL spectral style face (Mini Waterfall default).
 
 ## Measured (scripts/test_spectral_reverb.mjs, 48 kHz)
@@ -160,6 +161,7 @@ Display: the shared WebGL spectral style face (Mini Waterfall default).
 - CPU (one core, JS per-sample calls included): 3.17% at 2048/4x, 3.19% 4096/4x, 5.15% 2048/8x, 3.19% 16384/4x, 9.30% 512/16x. At 2048/4x the four warble-fix
   combos were 3.23% (baseline), 3.83% (A), 4.09% (B), 3.79% (A+B).
 - Spread continuity (2048/4x, a short 110 Hz saw then silence): Spread 0 vs 1e-5 correlation 1.000000, peak absolute difference 2.4e-7 (1e-6 of RMS).
+- Smoothed per-sample sweeps of every knob (Decay, Damping, Damping Frequency, Pre-Delay, Build, Width, Spread, Diffusion, Split, Hold) over a sustained 110 Hz tone at 2048/4x, Mix 100%: no NaN and no near-silent hops. Worst hop vs the settled wet level was 5.35 dB (Damping); others were 1.38 .. 5.27 dB.
 - Memory: 15.15 MB per instance from the memory pool (two cores; the pre-delay history is most of it, plus the longer diffuser delay lines), fixed: it does not grow with Decay.
 Graph: scripts/test_spectral_chain_engine.mjs (head publishes, member joins with
 one latency, bypassed member passes frames, other Overlap runs).
@@ -171,3 +173,7 @@ Reverb (native v8, removed in v9). Version 4 removes Motion (native v3).
 Version 5 added Diffusion (wet-tail allpass) and Split (tonal/noisy resynthesis).
 Version 6 holds Split through the tail and makes Diffusion longer and wet-scaled.
 Version 7 makes Spread continuous at 0.
+Version 8 applies parameter changes once per STFT hop, rebuilds the Spread kernel
+only when the width changes, and does not clear the tail or the diffusion buffers
+while dragging (a real Diffusion 0	o on crossing clears stale delay lines once).
+Smoothed knob moves no longer drop out.
