@@ -44,7 +44,7 @@ extern "C" int soemdsp_spectral_delay_configure(int h,int size,double base,doubl
   if(total>limit) {s->error=1;return -3;}
   s->desired=size;
   if(s->settings.rate!=rate) s->reset();
-  s->settings={base,spread,pivot,soemdsp::math::clamp11(curve),feedback,rate,tiltDb,soemdsp::math::clamp01(crossfeed)};s->error=0;
+  s->settings={base,spread,pivot,curve,feedback,rate,tiltDb,crossfeed};s->error=0;
   return 0;
 }
 extern "C" double soemdsp_spectral_delay_sample(int h,double l,double r,double mix) {auto* s=get(h);return s?s->tick(l,r,mix):0;}

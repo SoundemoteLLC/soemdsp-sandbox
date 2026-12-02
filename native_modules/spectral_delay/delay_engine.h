@@ -67,7 +67,7 @@ struct Core {
     const double nyquist=s.rate*.5;
     for(int k=0;k<count;++k) {
       const double hz=(double)k*s.rate/size;
-      const double u=soemdsp::math::clamp01(hz==0 ? 0 : hz*(nyquist-s.pivot)/(hz*(nyquist-2*s.pivot)+nyquist*s.pivot));
+      const double u=soemdsp::math::clamp01(hz==0 ? 0 : hz*(nyquist-s.pivot)/(hz*(nyquist-2*s.pivot)+nyquist*s.pivot));  // SAFETY: the frequency warp position is a 0..1 domain for the delay curve
       const double shape=soemdsp::math::segment_rational01(u,s.curve);
       const double amount=s.spread<0 ? 1-shape:shape;
       const double spread=s.spread<0 ? -s.spread:s.spread;
@@ -164,7 +164,6 @@ struct State {
       warm=needed>0 ? needed:0;
     }
     if(cores[current].fault || (changing && cores[1-current].fault)) error=1;
-    mix=soemdsp::math::clamp01(mix);
     const double da=dryAt(0,cores[current].size),dar=dryAt(1,cores[current].size);
     const int followed=current;
     double y=da+mix*(a-da); right=dar+mix*(cores[current].right-dar);
@@ -187,7 +186,7 @@ struct State {
     using namespace soemdsp::spectral;
     if(!chain) { chain=true; changing=false; slotEpoch[0]=slotEpoch[1]=~0u; slotSize[0]=slotSize[1]=slotOverlap[0]=slotOverlap[1]=0; }
     if(!__builtin_isfinite(mix)) { reset(); error=1; return 0; }
-    const double y=chain_member_sample(cores,slotEpoch,slotSize,slotOverlap,out,inA,chA,inB,chB,f,soemdsp::math::clamp01(mix),bypass,right,
+    const double y=chain_member_sample(cores,slotEpoch,slotSize,slotOverlap,out,inA,chA,inB,chB,f,mix,bypass,right,
       [](Core& c,int n,int ov) { c.overlap=ov; c.reset(n); },
       [this](Core& c,bool frameNow) { return c.chainTick(frameNow,settings); });
     current=inA.a[f]&1;
