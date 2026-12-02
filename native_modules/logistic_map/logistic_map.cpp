@@ -81,12 +81,12 @@ extern "C" double soemdsp_logistic_map_sample(
   LogisticMapState& s = gPool[handle - 1];
 
   const bool resetActive = reset > 0.0;
-  const double safeRate = rate > 0.0 ? rate : 0.0;
+  const double safeRate = rate > 0.0 ? rate : 0.0;  // SAFETY: a negative rate is meaningless (the Rate min is 0)
   const double safeR = safe_bounded(r);
   const unsigned int seedU = seed_param_u32(seed);
   const int aa = (int)(antialias + (antialias >= 0.0 ? 0.5 : -0.5));
   const double safeLevel = safe_bounded(level);
-  const double rateHz = sampleRate < 1.0 ? 1.0 : sampleRate;
+  const double rateHz = sampleRate < 1.0 ? 1.0 : sampleRate;  // SAFETY: sample-rate guard (div-by-zero)
   const double dt = safeRate / rateHz;
 
   if (resetActive || !s.hasStarted || seedU != s.lastSeedU) {
@@ -102,7 +102,7 @@ extern "C" double soemdsp_logistic_map_sample(
   if (clockWired != 0) {
     if (!resetActive && clockEdge) {
       const double oldB = s.x * 2.0 - 1.0;
-      s.x = clamp(safe_bounded(safeR * s.x * (1.0 - s.x)), 0.0, 1.0);
+      s.x = safe_bounded(safeR * s.x * (1.0 - s.x));
       s.lastJump = (s.x * 2.0 - 1.0) - oldB;
       iterations = 1;
     }
@@ -111,7 +111,7 @@ extern "C" double soemdsp_logistic_map_sample(
     while (s.phase >= 1.0 && iterations < kMaxIterationsPerSample) {
       s.phase -= 1.0;
       const double oldB = s.x * 2.0 - 1.0;
-      s.x = clamp(safe_bounded(safeR * s.x * (1.0 - s.x)), 0.0, 1.0);
+      s.x = safe_bounded(safeR * s.x * (1.0 - s.x));
       s.lastJump = (s.x * 2.0 - 1.0) - oldB;
       iterations++;
     }
