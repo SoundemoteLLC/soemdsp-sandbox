@@ -10,7 +10,7 @@ const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(x.memory.buffer,
 assert.deepEqual(meta.parameters.map(p => p.key), ['fftSize', 'hopMode', 'hold', 'decaySeconds', 'damping', 'dampingHz', 'preDelayMs', 'buildMs', 'width', 'spread', 'blur', 'split', 'shimmer', 'interval', 'mix']);
 assert.ok(meta.parameters.every(p => p.tooltip && p.tooltip.length > 40), 'every parameter has a tips-panel description');
 assert.equal(meta.parameters.find(p => p.key === 'preDelayMs').defaultValue, '0');
-assert.equal(call('version'), 12);
+assert.equal(call('version'), 13);
 assert.equal(meta.parameters.find(p => p.key === 'blur').defaultValue, '0');
 assert.equal(meta.parameters.find(p => p.key === 'blur').unit, 'ms');
 assert.equal(meta.parameters.find(p => p.key === 'blur').min, '0');
