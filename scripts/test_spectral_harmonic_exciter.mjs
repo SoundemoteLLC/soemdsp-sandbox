@@ -67,10 +67,19 @@ const rms = (buf, from) => { let e = 0; for (let i = from; i < buf.length; i++) 
   check(src.length === 1 && src[0] === 300, `F patched: the one source is f0 (${src.join(", ")} Hz, peak search skipped, Threshold 0 dB ignored)`);
   check(ps.length === 4 && ps.every((p, j) => Math.abs(p.hz - (j + 2) * 300) < 1e-9), `F patched Harmonic: partials = k x f0 exactly (${ps.map((p) => p.hz).join(" ")})`);
   m.apply({ spacing: 1, stretch: 0.4 }); run(m, (i) => sine(300)(i), SIZE, 300, 1);
-  const e = 0.05 + 0.75 * 0.4, inh = m.partials(), rel = (ps, s) => Math.max(...ps.map((p, j) => Math.abs(p.hz / (300 * Math.pow(j + 2, 1 + s * e)) - 1)));
-  check(inh.length === 4 && rel(inh, 1) < 1e-6, `Inharmonic +0.4: f0·k^(1+${e.toFixed(2)}) (${inh.map((p) => p.hz.toFixed(1)).join(" ")}, rel err ${rel(inh, 1).toExponential(1)})`);
+  const rel = (ps, e) => Math.max(...ps.map((p, j) => Math.abs(p.hz / (300 * Math.pow(j + 2, 1 + e)) - 1)));
+  const inh = m.partials();
+  check(inh.length === 4 && rel(inh, 0.4) < 1e-6, `Inharmonic +0.4: f0·k^(1+0.4) (${inh.map((p) => p.hz.toFixed(1)).join(" ")}, rel err ${rel(inh, 0.4).toExponential(1)})`);
   m.apply({ stretch: -0.4 }); run(m, (i) => sine(300)(i), SIZE, 300, 1);
-  check(m.partials().length === 4 && rel(m.partials(), -1) < 1e-6, `Inharmonic -0.4: f0·k^(1-${e.toFixed(2)}) (rel err ${rel(m.partials(), -1).toExponential(1)}; never equals Harmonic)`);
+  check(m.partials().length === 4 && rel(m.partials(), -0.4) < 1e-6, `Inharmonic -0.4: f0·k^(1-0.4) (rel err ${rel(m.partials(), -0.4).toExponential(1)}; never equals Harmonic)`);
+  m.apply({ stretch: 0 }); run(m, (i) => sine(300)(i), SIZE, 300, 1);
+  check(m.partials().length === 4 && rel(m.partials(), 0) < 1e-6, "Inharmonic Stretch 0 is exactly harmonic (k·f0)");
+  m.apply({ stretch: 2 }); run(m, (i) => sine(300)(i), SIZE, 300, 1);
+  const wide = m.partials();
+  check(wide.length === 3 && rel(wide, 2) < 1e-6 && wide.every((p, i) => i === 0 || p.hz > wide[i - 1].hz),
+    `Inharmonic +2: f0·k^3, ordered, Nyquist-dropped (${wide.map((p) => p.hz.toFixed(1)).join(" ")})`);
+  m.apply({ stretch: -1 }); run(m, (i) => sine(300)(i), SIZE, 300, 1);
+  check(m.partials().length === 0, "Inharmonic Stretch -1 packs every partial onto the source, so all are dropped");
   m.apply({ spacing: 0 }); run(m, (i) => sine(300)(i), SIZE, 0, 1);
   check(m.sources().length === 0 && m.partials().length === 0, "F patched at 0 Hz adds nothing");
   m.done();
@@ -114,32 +123,57 @@ for (const [phase, nm] of [[0, "Locked"], [1, "Free"]]) for (const f of [440, 44
   const from = 4 * SIZE, a2 = amp(r.h, 2 * f, from), a1 = amp(r.h, f, from), tot = rms(r.h, from) * Math.SQRT2;
   check(Math.abs(20 * Math.log10(a2 / 0.3)) < 1 && a1 < 0.003 && a2 / tot > 0.97,
     `${nm} @ ${f} Hz: Harmonics = ${(2 * f).toFixed(1)} Hz at ${(20 * Math.log10(a2 / 0.3)).toFixed(2)} dB re source, purity ${(a2 / tot).toFixed(3)}, source left ${a1.toExponential(1)}`);
-  check(amp(r.y, 2 * f, from) > 0.25 && Math.abs(amp(r.y, f, from) - 0.3) < 0.01, `${nm} @ ${f} Hz: Mix output = source + partial`);
+  check(Math.abs(amp(r.y, 2 * f, from) - a2) < 0.002 && amp(r.y, f, from) < 0.01, `${nm} @ ${f} Hz: Mix 1 = harmonics only (no source)`);
   m.done();
 }
 { // Locked Inharmonic: phase-continuous (no wrap clicks) — the partial stays one clean sine.
   const m = make({ count: 1, spacing: 1, stretch: 0.3 });
-  const r = run(m, sine(447.3), 12 * SIZE), fk = 447.3 * Math.pow(2, 1 + 0.05 + 0.75 * 0.3), from = 4 * SIZE;
+  const r = run(m, sine(447.3), 12 * SIZE), fk = 447.3 * Math.pow(2, 1 + 0.3), from = 4 * SIZE;
   check(amp(r.h, fk, from) / (rms(r.h, from) * Math.SQRT2) > 0.97, `Locked Inharmonic: partial at ${fk.toFixed(1)} Hz is one continuous sine (purity ${(amp(r.h, fk, from) / (rms(r.h, from) * Math.SQRT2)).toFixed(3)})`);
   m.done();
 }
 
-// 7. Latency = FFT Size; Mix 0 / Drive 0 = the input delayed exactly FFT Size; Mix keeps dry and wet aligned.
+// 7. Latency = FFT Size; Mix 0 = delayed dry, Mix 1 = harmonics only, Mix 0.5 = equal blend; Harmonics jack ignores Mix.
 for (const size of [512, 2048, 8192]) {
   const m = make({ size, drive: 0 });
-  m.tick(0, 0, 0.5);
+  m.tick(0, 0, 0);
   check(x[P + "latency_for_handle"](m.h) === size, `latency_for_handle = FFT Size ${size}`);
   const sig = (i) => 0.4 * Math.sin(i * 0.031) + 0.2 * Math.sin(i * 0.17 + 1);
-  let e0 = 0, e1 = 0, eh = 0;
-  const hist = [];
-  hist.push(0);
+  let e0 = 0, eh = 0;
+  const hist = [0];
   for (let i = 1; i < 4 * size + 3000; i++) {
     hist.push(sig(i));
-    const y0 = m.tick(sig(i), sig(i), 0.5);
-    if (i >= 2 * size) { const d = hist[i - size]; e0 = Math.max(e0, Math.abs(y0 - d)); eh = Math.max(eh, Math.abs(m.harm())); }
+    const y0 = m.tick(sig(i), sig(i), 0);
+    if (i >= 2 * size) { e0 = Math.max(e0, Math.abs(y0 - hist[i - size])); eh = Math.max(eh, Math.abs(m.harm())); }
   }
-  check(e0 < 1e-5 && eh === 0, `FFT ${size}: Drive 0, Mix 0.5 = input delayed ${size} samples (max err ${e0.toExponential(1)}), Harmonics silent`);
+  check(e0 < 1e-5 && eh === 0, `FFT ${size}: Mix 0 = input delayed ${size} samples (max err ${e0.toExponential(1)}), Harmonics silent at Drive 0`);
   m.done();
+}
+{
+  const m = make({ count: 1, drive: 1 }), f = 440, from = 4 * SIZE, n = 12 * SIZE;
+  const hist = [], y0 = [], y5 = [], y1 = [], h0 = [], h5 = [], h1 = [];
+  for (let i = 0; i < n; i++) {
+    const v = sine(f)(i); hist.push(v);
+    y0.push(m.tick(v, v, 0)); h0.push(m.harm());
+  }
+  const m5 = make({ count: 1, drive: 1 }), m1 = make({ count: 1, drive: 1 });
+  for (let i = 0; i < n; i++) {
+    const v = sine(f)(i);
+    y5.push(m5.tick(v, v, 0.5)); h5.push(m5.harm());
+    y1.push(m1.tick(v, v, 1)); h1.push(m1.harm());
+  }
+  let blend = 0, dry = 0, sameH = 0;
+  for (let i = from; i < n; i++) {
+    const d = hist[i - SIZE];
+    dry = Math.max(dry, Math.abs(y0[i] - d));
+    blend = Math.max(blend, Math.abs(y5[i] - 0.5 * (d + h5[i])));
+    sameH = Math.max(sameH, Math.abs(h0[i] - h1[i]), Math.abs(h5[i] - h1[i]));
+  }
+  check(dry < 1e-5, `Mix 0 with Drive 1 = delayed dry (max err ${dry.toExponential(1)})`);
+  check(Math.abs(amp(y1, 2 * f, from) - amp(h1, 2 * f, from)) < 0.002 && amp(y1, f, from) < 0.01, "Mix 1 = harmonics only (matches the Harmonics jack, no source)");
+  check(blend < 1e-6, `Mix 0.5 = equal blend of delayed dry and harmonics (max err ${blend.toExponential(1)})`);
+  check(sameH < 1e-12, "Harmonics jack ignores Mix (identical at Mix 0, 0.5 and 1)");
+  m.done(); m5.done(); m1.done();
 }
 
 // 8. Chain: Notcher (flat) -> Exciter at the same FFT Size: the exciter adds no delay and matches a standalone exciter.
@@ -165,7 +199,29 @@ const exIds = (drive, count, mix) => [[11, 2048], [32, 4], [21, 0], [13, 0.2], [
     const ol = buf(3, 1).slice();
     for (let i = 0; i < N; i++) { const e = ref.tick(sig(b * N + i), sig(b * N + i), 1); if (b * N + i > 3 * SIZE) { worst = Math.max(worst, Math.abs(ol[i] - e)); energy += ol[i] * ol[i]; } }
   }
-  check(worst < 1e-4 && energy > 1, `chain member output = standalone exciter, same ${SIZE}-sample latency, no second FFT delay (max diff ${worst.toExponential(2)})`);
+  check(worst < 1e-4 && energy > 1, `chain member Mix 1 = standalone, same ${SIZE}-sample latency, no second FFT delay (max diff ${worst.toExponential(2)})`);
+  ref.done(); x.soemdsp_graph_destroy(g);
+}
+{
+  const g = x.soemdsp_graph_create();
+  x.soemdsp_graph_set_sample_rate(g, SR);
+  for (const [id, kind] of [[1, 132], [2, 297], [3, 299], [4, 6]]) x.soemdsp_graph_add_node(g, id, kind);
+  for (const p of [1, 2]) { x.soemdsp_graph_connect(g, 1, p, 2, p); x.soemdsp_graph_connect(g, 2, p, 3, p); x.soemdsp_graph_connect(g, 3, p, 4, p); }
+  x.soemdsp_graph_set_param(g, 2, 50, 0);
+  for (const [id, v] of exIds(0.8, 3, 0.5)) x.soemdsp_graph_set_param(g, 3, id, v);
+  x.soemdsp_graph_snap_controls(g);
+  x.soemdsp_graph_compile(g);
+  const ref = make({ drive: 0.8, count: 3, tilt: 0.1, oddEven: -0.2 });
+  const buf = (id, p) => new Float64Array(x.memory.buffer, x.soemdsp_graph_node_port_ptr(g, id, p), N);
+  let worst = 0;
+  for (let b = 0; b < 160; b++) {
+    const L = buf(1, 1), R = buf(1, 2);
+    for (let i = 0; i < N; i++) { L[i] = sig(b * N + i); R[i] = sig(b * N + i); }
+    x.soemdsp_graph_process_block(g, N);
+    const ol = buf(3, 1).slice();
+    for (let i = 0; i < N; i++) { const e = ref.tick(sig(b * N + i), sig(b * N + i), 0.5); if (b * N + i > 3 * SIZE) worst = Math.max(worst, Math.abs(ol[i] - e)); }
+  }
+  check(worst < 1e-4, `chain member Mix 0.5 = standalone equal blend (max diff ${worst.toExponential(2)})`);
   ref.done(); x.soemdsp_graph_destroy(g);
 }
 
@@ -211,6 +267,29 @@ for (const [size, overlap] of [[2048, 4], [16384, 16]]) {
   console.log(`      CPU: ${(performance.now() - t0).toFixed(1)} ms for 1 s of stereo audio (FFT ${size}, ${overlap}x, ${m.sources().length} peaks, Count 32, ${m.partials().length} partials)`);
   check(ok, `FFT ${size} ${overlap}x worst case stays finite`);
   m.done();
+}
+// 11. Every value in the parameter definition's full range stays finite (the definition is the only source of limits).
+{
+  const corners = [
+    { drive: 0, tilt: -1, oddEven: -1, count: 0, spacing: 0, stretch: -1, phase: 0, lo: 0, hi: 0, thr: -120 },
+    { drive: 2, tilt: 1, oddEven: 1, count: 32, spacing: 1, stretch: 2, phase: 1, lo: 0, hi: 20000, thr: 0 },
+    { drive: 0.3, tilt: 0, oddEven: 0, count: 4, spacing: 1, stretch: -1, phase: 0, lo: 0, hi: 20000, thr: -60 },
+    { drive: 2, tilt: -1, oddEven: 1, count: 32, spacing: 1, stretch: 2, phase: 0, lo: 20000, hi: 20000, thr: -120 },
+    { drive: 0, tilt: 1, oddEven: -1, count: 32, spacing: 1, stretch: 2, phase: 1, lo: 0, hi: 20000, thr: -120 },
+  ];
+  const mixes = [0, 0.5, 1];
+  let ok = true, any = 0;
+  for (const q of corners) for (const mix of mixes) {
+    const m = make(q);
+    for (let i = 0; i < 3 * SIZE; i++) {
+      const v = 0.2 * Math.sin(2 * Math.PI * 220 * i / SR) + 0.1 * Math.sin(2 * Math.PI * 660 * i / SR);
+      const y = m.tick(v, 0.7 * v, mix, 220, 1);
+      if (![y, m.right(), m.harm(), m.harmR()].every(Number.isFinite)) ok = false;
+      any += y * y + m.harm() * m.harm();
+    }
+    m.done();
+  }
+  check(ok && any > 0, "definition min, mid and max (Drive, Tilt, Odd/Even, Count, Stretch -1..2, Focus, Threshold, Mix 0/0.5/1) stay finite");
 }
 console.log(failures ? `${failures} FAILED` : "All Spectral Harmonic Exciter tests passed.");
 process.exit(failures ? 1 : 0);

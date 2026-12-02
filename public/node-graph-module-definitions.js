@@ -9467,7 +9467,8 @@ const nodeGraphModuleDefinitions = (
     planRole: "processor", planFreeRun: true, defaultWidthGu: 8,
     inputs: ["In", "Left", "Right", "f"], inputLabels: { In: "Mono", f: "ƒ" }, inputAliases: { Mono: "In", "ƒ": "f" },
     // Spectral chain as the Notcher: Out / Left / Right carry frames to a spectral module at the same FFT Size and Overlap.
-    // Harmonics is the added partials alone (same latency); a cable from it is always audio.
+    // Mix 0 is the delayed dry, Mix 1 is the added partials alone, Mix 0.5 is an equal blend; the published frames are that blend.
+    // Harmonics is the added partials alone (same latency, ignores Mix); a cable from it is always audio.
     outputs: ["Mono", "Left", "Right", "Harmonics"], outputAliases: { Out: "Mono" },
     spectralInputs: ["In", "Left", "Right"],
     bypassMap: [{ out: "Mono", in: "In" }, { out: "Left", in: "Left" }, { out: "Right", in: "Right" }],
@@ -9616,8 +9617,10 @@ const nodeGraphModuleDefinitions = (
         "defaultValue": "0.2",
         "min": "-1",
         "mid": "0",
-        "max": "1",
-        "step": "any"
+        "max": "2",
+        "step": "any",
+        "nonlinearSlider": true,
+        "sliderCurve": "skew"
       },
     ],
   },

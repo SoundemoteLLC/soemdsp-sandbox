@@ -7,16 +7,18 @@
 // (or, with the F jack patched, takes that one frequency) and adds new partials at 2x, 3x, 4x ... of each, straight into the
 // spectrum: only harmonics of what is playing, no intermodulation. Same STFT stack as the Spectral Notcher: periodic Hann, FFT Size
 // 512..16384 (default 2048), Overlap 1x..16x (default 4x), latency = FFT Size (dry delayed to match), a Size / Overlap edit warms a
-// second core and crossfades for 50 ms, shared FFT scratch, spectral-chain member / publisher. A second overlap-add carries the
-// added partials alone (the Harmonics output, same latency).
+// second core and crossfades for 50 ms, shared FFT scratch, spectral-chain member / publisher. Mix 0 is the delayed dry, Mix 1 is
+// the added partials alone, Mix 0.5 is an equal blend (dry + Mix * (harmonics - dry)); the chain publishes that same blend. A second
+// overlap-add carries the added partials alone (the Harmonics output, same latency, ignores Mix).
 //
 // Sources, per frame:
 //   F unpatched: peaks. A bin louder than both neighbours (L + R power), above Threshold (dB on the Notcher's bin_power_lr_sum
 //     scale: a full-scale sine on both channels reads -3 dB), whose 3-point parabolic frequency (k + delta) sits in Focus Lo..Hi.
 //     The loudest kMaxPeaks = 48 are kept.
 //   F patched (flags bit0): one source at F Hz, no search; Threshold ignored; nothing when F <= 0 or outside Focus.
-// Partials: Count C, N = ceil(C) partials at k = 2 .. N+1 (k = 1 is the source itself). Harmonic k f; Inharmonic f k^(1+e),
-// e = +-(0.05 + 0.75 |Stretch|) (never 0, the Notcher's Inharmonic law). Dropped at or above Nyquist (no fold-back). The newest one
+// Partials: Count C, N = ceil(C) partials at k = 2 .. N+1 (k = 1 is the source itself). Harmonic k f; Inharmonic f k^(1+e), where
+// Stretch is e itself (0 = exactly harmonic, -1 packs onto the source, +2 is k^3). Dropped at or above Nyquist, at or below the
+// source, or near 0 Hz (no fold-back). The newest one
 // (k = N+1) fades by C - (N - 1) (Pulse Train's fadeOf; 0 < C < 1 fades in k = 2; C = 0 adds nothing).
 // Level = Drive x Tilt taper (k / 2)^-p, p = 1.25 - 1.75 Tilt (curved: Tilt -1 = 1/k^3 mellow, +1 = gently rising) x Odd/Even
 // (-1 fades even k, +1 fades odd k, 0 both full) x the source's own amplitude, per channel.
@@ -122,8 +124,8 @@ struct Core {
       add_source(k, ks - k, f0, power[k]);
       return;
     }
-    const double thr = clampd(s.thresholdDb, -400, 400);
-    const double thrPow = dsp_exp(thr * 0.23025850929940458);  // 10^(dB / 10)
+    const double thr = s.thresholdDb;
+    const double thrPow = __builtin_isfinite(thr) ? dsp_exp(thr * 0.23025850929940458) : 0;  // 10^(dB / 10)
     for (int k = 1; k < bins - 1; ++k) {
       const double b = power[k];
       if (!(b > power[k - 1]) || !(b >= power[k + 1]) || !(b > thrPow)) continue;
@@ -141,22 +143,25 @@ struct Core {
   // pass 0: advance the per-bin phase accumulators (once per frame); 1: add the partials of channel c into (r, i);
   // 2: the same into a cleared frame (Harmonics output). Pass 1 on channel 0 also records the display list.
   void partials(int pass, int c, float* r, float* i) {
-    const double count = clampd(s.count, 0, kMaxCount);
+    // Count's only cap is the internal slot bound kMaxCount (the parameter max matches it).
+    double count = __builtin_isfinite(s.count) && s.count > 0 ? s.count : 0;
+    if (count > kMaxCount) count = kMaxCount;
     const int n = (int)dsp_ceil(count);
     if (n <= 0 || srcCount <= 0) { if (pass == 1 && c == 0) partialCount = 0; return; }
     const double fade = count - (n - 1);
     const double nyq = 0.5 * rate, perBin = size / rate, hopSec = (double)(size / overlap) / rate;
-    const double a = clampd(s.stretch, -1, 1);
-    const double e = (a < 0 ? -1.0 : 1.0) * (0.05 + 0.75 * (a < 0 ? -a : a));
-    const double p = 1.25 - 1.75 * clampd(s.tilt, -1, 1);
-    const double oe = clampd(s.oddEven, -1, 1);
+    const double e = __builtin_isfinite(s.stretch) ? s.stretch : 0;  // Stretch is e: 0 = harmonic
+    const double tilt = __builtin_isfinite(s.tilt) ? s.tilt : 0;
+    const double oe = __builtin_isfinite(s.oddEven) ? s.oddEven : 0;
+    const double p = 1.25 - 1.75 * tilt;
     const double gEven = oe < 0 ? 1 + oe : 1, gOdd = oe > 0 ? 1 - oe : 1;
-    const double drive = clampd(s.drive, 0, 4);
+    const double drive = __builtin_isfinite(s.drive) ? s.drive : 0;
     const bool inharm = s.mode == 1, free = s.phaseFree != 0;
     const bool record = pass == 1 && c == 0;
     if (record) partialCount = 0;
     for (int q = 0; q < srcCount; ++q) {
       const double f = srcHz[q];
+      if (inharm && !(1 + e > 0)) continue;  // k^(1+e) would sit at or below the source
       double pr = srcRe[c][q], pi = srcIm[c][q];  // window-centre phasor ^ k, k = 1
       const double ur = pr, ui = pi;
       for (int j = 0; j < n; ++j) {
@@ -164,6 +169,7 @@ struct Core {
         { const double t = pr * ur - pi * ui; pi = pr * ui + pi * ur; pr = t; }  // phasor ^ k
         const double ratio = inharm ? dsp_exp((1 + e) * dsp_ln((double)k)) : k;
         const double fk = f * ratio;
+        if (!__builtin_isfinite(fk) || !(fk > f) || fk < 1e-6) continue;
         if (fk >= nyq) break;
         const double kt = fk * perBin;
         const int b0 = (int)dsp_floor(kt) - 1;
@@ -226,7 +232,12 @@ struct Core {
     const float olaGain = soemdsp::spectral::stft_ola_gain(overlap);
     const bool off = link.member && link.kernelOff;
     for (int c = 0; c < 2; ++c) {
-      if (!off) partials(1, c, re[c], im[c]);
+      // Mix blends dry with the added partials, so the processed frame that finish() publishes (and a member resynthesises)
+      // is the harmonics alone: in + Mix * (harmonics - in) matches the time-domain dry + Mix * (harm - dry).
+      if (!off) {
+        for (int k = 0; k < size; ++k) { re[c][k] = 0; im[c][k] = 0; }
+        partials(1, c, re[c], im[c]);
+      }
       for (int k = 0; k < bins; ++k) {
         const double v = (double)re[c][k] * re[c][k] + (double)im[c][k] * im[c][k];
         gainDb[k] = c == 0 ? v : gainDb[k] + v;
@@ -235,12 +246,13 @@ struct Core {
       link.finish(c, pubIndex, re[c], im[c], size);
       transform(size, re[c], im[c], true);
       soemdsp::spectral::stft_overlap_add(ola[c], re[c], window, olaGain, position, size);
-      // Harmonics output: the added partials alone, through the same synthesis.
       if (off || srcCount == 0) continue;
-      for (int k = 0; k < size; ++k) { re[c][k] = 0; im[c][k] = 0; }
-      partials(2, c, re[c], im[c]);
-      for (int k = 1; k < size / 2; ++k) { re[c][size - k] = re[c][k]; im[c][size - k] = -im[c][k]; }
-      transform(size, re[c], im[c], true);
+      if (link.member) {
+        for (int k = 0; k < size; ++k) { re[c][k] = 0; im[c][k] = 0; }
+        partials(2, c, re[c], im[c]);
+        for (int k = 1; k < size / 2; ++k) { re[c][size - k] = re[c][k]; im[c][size - k] = -im[c][k]; }
+        transform(size, re[c], im[c], true);
+      }
       soemdsp::spectral::stft_overlap_add(hola[c], re[c], window, olaGain, position, size);
     }
     for (int k = 0; k < bins; ++k) {
@@ -252,14 +264,14 @@ struct Core {
 
   double tick(double left, double r, double m) {
     const double dry[2] = {input[0][position], input[1][position]};
-    const double wet[2] = {ola[0][position], ola[1][position]};
     harmL = hola[0][position]; harmR = hola[1][position];
     ola[0][position] = ola[1][position] = hola[0][position] = hola[1][position] = 0;
     input[0][position] = (float)left; input[1][position] = (float)r; ++samples;
     if (++hop == size / overlap) { hop = 0; frame(); }
     position = (position + 1) % size;
-    right = dry[1] + m * (wet[1] - dry[1]);
-    return dry[0] + m * (wet[0] - dry[0]);
+    // Mix 0 = delayed dry, Mix 1 = added partials only, Mix 0.5 = equal blend. Harmonics output ignores Mix.
+    right = dry[1] + m * (harmR - dry[1]);
+    return dry[0] + m * (harmL - dry[0]);
   }
   double chainTick(bool frameNow) {
     const double out = ola[0][position]; right = ola[1][position];
@@ -299,7 +311,7 @@ struct State {
     if (chain) reset();
     if (rate != sr) { reset(); rate = sr; }
     source(fIn, flags);
-    const double m = clampd(mix, 0, 1);
+    const double m = __builtin_isfinite(mix) ? mix : 0;
     if (!changing && (cores[current].size != desired || cores[current].overlap != desiredOverlap)) {
       Core& to = cores[1 - current];
       to.overlap = desiredOverlap; to.reset(desired); to.follow(cores[current]);
@@ -333,7 +345,7 @@ struct State {
   double chainSample(const soemdsp::spectral::SpecBus& inA, int chA, const soemdsp::spectral::SpecBus* inB, int chB, int f,
                      double mix, double sr, bool bypass, double fIn, int flags) {
     using namespace soemdsp::spectral;
-    if (!__builtin_isfinite(mix) || !__builtin_isfinite(sr) || sr <= 100) { reset(); return 0; }
+    if (!__builtin_isfinite(sr) || sr <= 100) { reset(); return 0; }
     if (rate != sr) { reset(); rate = sr; }
     if (!chain) {
       chain = true; changing = false;
@@ -341,7 +353,7 @@ struct State {
     }
     source(fIn, flags);
     const Core& before = cores[current];
-    double y = chain_member_sample(cores, slotEpoch, slotSize, slotOverlap, out, inA, chA, inB, chB, f, clampd(mix, 0, 1), bypass, right,
+    double y = chain_member_sample(cores, slotEpoch, slotSize, slotOverlap, out, inA, chA, inB, chB, f, __builtin_isfinite(mix) ? mix : 0, bypass, right,
       [&before](Core& c, int n, int ov) { const bool other = &c != &before; c.overlap = ov; c.reset(n); if (other) c.follow(before); },
       [this](Core& c, bool frameNow) { feed(c); return c.chainTick(frameNow); });
     // Harmonics output: the same per-stream crossfade on the head's samples.
@@ -387,17 +399,23 @@ extern "C" double soemdsp_spectral_harmonic_exciter_chain_sample(int h, const so
   auto* p = get(h); if (!p || !inA || f < 0 || f >= soemdsp::spectral::kSpecMaxQuantum) return 0; // safety: a sample outside the quantum has no frame slot
   return p->chainSample(*inA, chA & 1, inB, chB & 1, f, mix, rate, bypass != 0, fHz, flags);
 }
-// Drive 0..4 (level of the added partials re the source), Tilt -1..1, Odd/Even -1..1, Count 0..32 (fractional: the newest fades).
+// Drive, Tilt, Odd/Even, Count (fractional: the newest fades). Ranges live in the parameter definition, not here.
 extern "C" void soemdsp_spectral_harmonic_exciter_set_harmonics(int h, double drive, double tilt, double oddEven, double count) {
   auto* p = get(h); if (!p) return;
-  p->s.drive = clampd(drive, 0, 4); p->s.tilt = clampd(tilt, -1, 1); p->s.oddEven = clampd(oddEven, -1, 1); p->s.count = clampd(count, 0, kMaxCount);
+  p->s.drive = __builtin_isfinite(drive) ? drive : 0; p->s.tilt = __builtin_isfinite(tilt) ? tilt : 0;
+  p->s.oddEven = __builtin_isfinite(oddEven) ? oddEven : 0; p->s.count = __builtin_isfinite(count) ? count : 0;
 }
-// Spacing 0 Harmonic / 1 Inharmonic, Stretch -1..1, Phase 0 Locked / 1 Free, Focus Lo / Hi (Hz), Threshold (dB, peak mode only).
+// Spacing 0 Harmonic / 1 Inharmonic, Stretch is the Inharmonic exponent e (0 = harmonic), Phase 0 Locked / 1 Free,
+// Focus Lo / Hi (Hz), Threshold (dB, peak mode only). Ranges live in the parameter definition, not here.
 extern "C" void soemdsp_spectral_harmonic_exciter_set_source(int h, double spacing, double stretch, double phase, double focusLo, double focusHi,
   double thresholdDb) {
   auto* p = get(h); if (!p) return;
-  p->s.mode = clampd(spacing, 0, 1) >= 0.5 ? 1 : 0; p->s.stretch = clampd(stretch, -1, 1); p->s.phaseFree = clampd(phase, 0, 1) >= 0.5 ? 1 : 0;
-  p->s.focusLo = clampd(focusLo, 0, 100000); p->s.focusHi = clampd(focusHi, 0, 100000); p->s.thresholdDb = clampd(thresholdDb, -400, 400);
+  p->s.mode = __builtin_isfinite(spacing) && spacing >= 0.5 ? 1 : 0;
+  p->s.stretch = __builtin_isfinite(stretch) ? stretch : 0;
+  p->s.phaseFree = __builtin_isfinite(phase) && phase >= 0.5 ? 1 : 0;
+  p->s.focusLo = __builtin_isfinite(focusLo) ? focusLo : 0;
+  p->s.focusHi = __builtin_isfinite(focusHi) ? focusHi : 0;
+  p->s.thresholdDb = __builtin_isfinite(thresholdDb) ? thresholdDb : 0;
 }
 // One stereo sample: returns Left (Mix output), Right via _right, the added partials via _harmonics / _harmonics_right.
 // flags bit0 = F wired: fHz is the one source (no peak search).
