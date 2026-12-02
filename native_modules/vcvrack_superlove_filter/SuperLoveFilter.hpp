@@ -104,7 +104,7 @@ static double hpBpResonanceMod(double reso) {
 // VCV Rack SuperLoveFilter.hpp Softwave Tri (morph^4 + pitch softness).
 // processSample passes frequencyHz 0, so the tanh rail saturates to 1.
 static double morph_factor(double morph) {
-	const double m = clamp(morph, 0.0, 1.0);
+	const double m = clamp(morph, 0.0, 1.0);  // SAFETY: internal breadboard morph (not a knob); the 0..1 domain keeps morph^4 inside the wave
 	const double m2 = m * m;
 	const double m4 = m2 * m2;
 	return m4 * 0.999 + 0.001;
@@ -118,17 +118,17 @@ static double soft_tanh(double v) {
 }
 
 static double freq_to_pitch(double frequencyHz) {
-	const double f = frequencyHz > 1.0e-12 ? frequencyHz : 1.0e-12;
+	const double f = frequencyHz > 1.0e-12 ? frequencyHz : 1.0e-12;  // SAFETY: ln domain: pitch needs a positive frequency
 	return 69.0 + 12.0 * (dsp_ln(f / 440.0) / 0.6931471805599453);
 }
 
 static double softwaveTri(double phaseCycles, double morph, double frequencyHz) {
 	const double p = wrap01(phaseCycles);
 	const double mf = morph_factor(morph);
-	const double t = clamp(mf, 0.0, 1.0);
+	const double t = clamp(mf, 0.0, 1.0);  // SAFETY: internal breadboard morph factor (0.001..1 by construction; guards rounding)
 	const double adjusted = 0.15 + (1.0 - 0.15) * t;
 	const double scaling = soft_tanh((1.0 - (freq_to_pitch(frequencyHz) / 127.0)) * 9.0);
-	return soft_acos(clamp(dsp_sin(p * kTwoPi) * adjusted * scaling, -1.0, 1.0))
+	return soft_acos(clamp(dsp_sin(p * kTwoPi) * adjusted * scaling, -1.0, 1.0))  // SAFETY: domain: acos needs an argument within -1..1
 		/ kPi * 2.0 - 1.0;
 }
 
@@ -182,7 +182,7 @@ static double ladderTapStep(double y[5], double input, double a, int mode, int s
 
 static inline double ladderCoefficient(double cutoffHz, double sampleRate) {
 	double rawWc = kTwoPi * cutoffHz / sampleRate;
-	double wc = clamp(rawWc, 1e-9, kPi * 0.98);
+	double wc = clamp(rawWc, 1e-9, kPi * 0.98);  // SAFETY: the one-pole coefficient angle stays inside 0..pi (Nyquist, stability)
 	double s = dsp_sin_0_pi(wc);
 	double c = dsp_cos_0_pi(wc);
 	double t = dsp_tan_neg_halfquarter(0.25 * (wc - kPi));
@@ -214,11 +214,11 @@ inline double processSample(
 ) {
 	using namespace detail;
 	const double safeRate = sampleRate < 1.0 ? 44100.0 : sampleRate;
-	const double freqNorm = clamp(frequency, 0.0, 1.0);
-	const double reso = clamp(resonance, 0.0, 1.0);
-	const double n01 = clamp((noise01 == noise01) ? noise01 : 0.0, 0.0, 1.0);
+	const double freqNorm = frequency;
+	const double reso = resonance;
+	const double n01 = (noise01 == noise01) ? noise01 : 0.0;
 	const int safeMode = (int)mode;
-	const double cutoffHz = clamp(
+	const double cutoffHz = clamp(  // SAFETY: Nyquist: the cutoff stays between 0 and half the sample rate
 		pitchToFreq(jmap01(freqNorm, -12.0, 135.0)), 0.0, 0.5 * safeRate
 	);
 
