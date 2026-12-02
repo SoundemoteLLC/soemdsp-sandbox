@@ -4,6 +4,12 @@ This is the shared list of bugs Argi has reported, kept here for every bot and h
 
 ## Open
 
+### Un-showing one display from the canvas in the Command Center clears the whole canvas
+
+- **Reported:** 2026-12-01, by the owner
+- **Symptoms:** In canvas mode while arranging, the owner right-clicked to open the Command Center and un-showed one display from the canvas. All displays went away and the canvas was completely reset (the arrangement was lost).
+- **Notes:** Expected: only that one display leaves the canvas and every other display keeps its position and size, also after a refresh. Possibly related to the earlier fix that unified the DSF F-toggle canvas and arrange sources of truth (`public/node-graph-layout-canvas.js`, `ui.showInCanvas`).
+
 ### Modules show no IO by default — FIXED
 
 - **Reported:** 2026-11-26 (as "Output Mono shows no IO by default"); the owner confirmed 2026-12-01 that it is not just Output Mono and not intended.
