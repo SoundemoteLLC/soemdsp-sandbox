@@ -22,7 +22,7 @@ registerNodeGraphChromelessModule("subpixel", {
     ],
     face: [
       { kind: "choices", param: "space", labels: ["Display", "Linear"], h: 26 },
-      { kind: "choices", param: "layout", labels: ["Stripe RGB", "Stripe BGR", "Stripe RGB H", "PenTile", "Aperture Grille", "Shadow Mask"], h: 44 },
+      { kind: "cells", params: [["layout", "Layout"]], horizontal: true },
       { kind: "cells", params: [["pixelSize", "Pixel Size"], ["gap", "Gap"], ["glow", "Glow"]], h: 80 },
       { kind: "cells", params: [["scanlines", "Scanlines"], ["compensate", "Compensate"]], h: 80 },
     ],

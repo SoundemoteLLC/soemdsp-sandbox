@@ -1,4 +1,4 @@
-const NODE_GRAPH_SUBPIXEL_GL_REV = 3;
+const NODE_GRAPH_SUBPIXEL_GL_REV = 4;
 const NODE_GRAPH_SUBPIXEL_MAX = 4096;
 
 (function initNodeGraphSubpixelGl(global) {
@@ -61,6 +61,24 @@ const NODE_GRAPH_SUBPIXEL_MAX = 4096;
       return 1.0 - smoothstep(inner, max(outer, inner + 1e-5), dist);
     }
 
+    // Mask glow: same profile as above at the default Gap of 0.2 or below, so the
+    // default look is unchanged. Above that, the inward and outward spreads grow
+    // from the default-gap stripe softness (half-width 2/15) by gap / 0.2, so the
+    // halo keeps bleeding into the widening dark matrix instead of shrinking with
+    // the core. Scanlines keep calling profile() and are unaffected.
+    float maskProfile(float dist, float halfWidth) {
+      float hw = max(halfWidth, 1e-5);
+      float gap = clamp(uGap, 0.0, 1.0);
+      float useRef = step(0.20001, gap);
+      float scale = gap / 0.2;
+      float refHw = 2.0 / 15.0;
+      float spreadIn = mix(hw * 0.85 * uGlow, refHw * 0.85 * uGlow * scale, useRef);
+      float spreadOut = mix((0.35 * hw + 0.06) * uGlow, (0.35 * refHw + 0.06) * uGlow * scale, useRef);
+      float inner = max(hw - spreadIn, 0.0);
+      float outer = hw + spreadOut;
+      return 1.0 - smoothstep(inner, max(outer, inner + 1e-5), dist);
+    }
+
     float scanAt(float fy) {
       if (uScanlines <= 1e-5) return 1.0;
       float halfY = 0.5 * (1.0 - 0.85 * uScanlines);
@@ -75,14 +93,14 @@ const NODE_GRAPH_SUBPIXEL_MAX = 4096;
       if (soft) halfW *= 0.92;
       float scan = scanAt(f.y);
       vec3 mask;
-      mask.r = profile(abs(f.x - (1.0 / 6.0)), halfW) * scan;
-      mask.g = profile(abs(f.x - 0.5), halfW) * scan;
-      mask.b = profile(abs(f.x - (5.0 / 6.0)), halfW) * scan;
+      mask.r = maskProfile(abs(f.x - (1.0 / 6.0)), halfW) * scan;
+      mask.g = maskProfile(abs(f.x - 0.5), halfW) * scan;
+      mask.b = maskProfile(abs(f.x - (5.0 / 6.0)), halfW) * scan;
       return bgr ? mask.bgr : mask;
     }
 
     vec3 discMask(vec2 p, vec2 c, float radius) {
-      return vec3(profile(length(p - c), radius));
+      return vec3(maskProfile(length(p - c), radius));
     }
 
     vec3 pentileMask(vec2 frac) {

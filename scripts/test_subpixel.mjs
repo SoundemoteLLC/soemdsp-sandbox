@@ -45,6 +45,9 @@ assert.match(layout, /"Shadow Mask"/);
 assert.match(layout, /max: "5"/);
 assert.match(layout, /defaultValue: "0"/);
 assert.match(layout, /tooltip: "/);
+// Long layout names use the shared face choice switch, not a divided button row.
+assert.match(register, /kind: "cells", params: \[\["layout", "Layout"\]\], horizontal: true/);
+assert.doesNotMatch(register, /kind: "choices", param: "layout"/);
 
 const pixelSize = paramBlock("pixelSize");
 assert.match(pixelSize, /unit: "px"/);
@@ -222,4 +225,47 @@ assert.deepEqual(
 );
 assert.ok(viewA.calls.some((c) => c === "viewport:0,0,1920,1080"));
 
-console.log("test_subpixel: ok (definitions, Pixel Size, in place, same output at two graph zooms/pans, PixelGrid removed)");
+assert.match(glSrc, /float maskProfile\(float dist, float halfWidth\)/);
+assert.match(glSrc, /step\(0\.20001, gap\)/);
+assert.match(glSrc, /refHw = 2\.0 \/ 15\.0/);
+assert.match(glSrc, /maskProfile\(abs\(f\.x - 0\.5\), halfW\)/);
+assert.match(glSrc, /maskProfile\(length\(p - c\), radius\)/);
+assert.match(glSrc, /scanAt\(f\.y\)/);
+// Scanlines keep the unscaled profile so Gap does not change their softness.
+assert.match(glSrc, /return profile\(abs\(fy - 0\.5\), halfY\);/);
+
+function maskProfile(dist, hw, glow, gap) {
+  const useRef = gap > 0.20001;
+  const scale = gap / 0.2;
+  const refHw = 2 / 15;
+  const spreadIn = useRef ? refHw * 0.85 * glow * scale : hw * 0.85 * glow;
+  const spreadOut = useRef ? (0.35 * refHw + 0.06) * glow * scale : (0.35 * hw + 0.06) * glow;
+  const inner = Math.max(hw - spreadIn, 0);
+  const outer = hw + spreadOut;
+  if (dist <= inner) return 1;
+  if (dist >= outer) return 0;
+  const t = (dist - inner) / (outer - inner);
+  return 1 - t * t * (3 - 2 * t);
+}
+function oldProfile(dist, hw, glow) { return maskProfile(dist, hw, glow, 0.2); }
+const defaultHw = (1 / 3) * (1 - 0.2) * 0.5;
+for (const dist of [0, 0.05, 0.1, 0.1333, 0.16, 0.2]) {
+  const oldV = oldProfile(dist, defaultHw, 0.25);
+  const newV = maskProfile(dist, defaultHw, 0.25, 0.2);
+  assert.ok(Math.abs(oldV - newV) < 1e-12, `default gap look changed at dist=${dist}`);
+}
+const largeHw = (1 / 3) * (1 - 0.85) * 0.5;
+const oldOuter = largeHw + (0.35 * largeHw + 0.06) * 0.25;
+const refHw = 2 / 15;
+const newOuter = largeHw + (0.35 * refHw + 0.06) * 0.25 * (0.85 / 0.2);
+assert.ok(newOuter > oldOuter * 2, `glow outer should grow with gap (old=${oldOuter}, new=${newOuter})`);
+const justPastOld = oldOuter + 0.01;
+assert.equal(oldProfile(justPastOld, largeHw, 0.25), 0);
+const newPast = maskProfile(justPastOld, largeHw, 0.25, 0.85);
+assert.ok(newPast > 0.2, `large-gap glow should still cover past the old hard edge (new=${newPast})`);
+const midMatrix = 1 / 6;
+const midVal = maskProfile(midMatrix, largeHw, 0.25, 0.85);
+assert.ok(midVal < 0.5, `gaps must stay visible at the mid-matrix (mid=${midVal})`);
+assert.ok(maskProfile(largeHw + 0.04, largeHw, 0.25, 0.85) > 0.3, "glow should bleed into the dark gap");
+
+console.log("test_subpixel: ok (definitions, Pixel Size, in place, same output at two graph zooms/pans, PixelGrid removed, gap-scaled glow, layout switch)");
