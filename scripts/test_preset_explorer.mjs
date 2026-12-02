@@ -250,6 +250,9 @@ try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") errors.push(`console.error: ${msg.text()}`);
+    });
     await page.goto(`${baseUrl}/?mode=circuitbuilder&v=${Date.now()}`, { waitUntil: "domcontentloaded", timeout: 120000 });
     await page.waitForFunction(() => document.body.dataset.nodeBootFinished === "interface-ready", null, { timeout: 180000 });
 
@@ -463,35 +466,135 @@ try {
       nodeGraphPresetExplorerState.loadOnly = previousLoadOnly;
       renderNodeGraphPresetExplorer();
 
-      window.__playCalls = [];
-      const originalPlay = window.setNodeGraphLiveOutputEnabled;
-      window.setNodeGraphLiveOutputEnabled = async (enabled) => {
-        window.__playCalls.push(Boolean(enabled));
+      const snapshotLive = () => ({
+        json: typeof serializeNodeGraphPatch === "function"
+          ? serializeNodeGraphPatch(nodeGraphMvp.patch, { pretty: false })
+          : JSON.stringify(nodeGraphMvp.patch),
+        historyLen: nodeGraphMvp.historySnapshots?.length ?? 0,
+        historyIndex: nodeGraphMvp.historyIndex ?? -1,
+        historyTop: nodeGraphMvp.historySnapshots?.[nodeGraphMvp.historyIndex] || "",
+        selectedId: nodeGraphPresetExplorerState.selectedId,
+        liveId: nodeGraphPresetExplorerState.liveId,
+      });
+      const sameLive = (a, b) => a.json === b.json
+        && a.historyLen === b.historyLen
+        && a.historyIndex === b.historyIndex
+        && a.historyTop === b.historyTop
+        && a.selectedId === b.selectedId
+        && a.liveId === b.liveId;
+      const waitUntil = async (pred, ms = 20000) => {
+        const started = Date.now();
+        while (Date.now() - started < ms) {
+          if (pred()) return true;
+          await wait(50);
+        }
+        return pred();
       };
+      const playButtonFor = (id) => document.querySelector(`.node-preset-explorer-row[data-id="${CSS.escape(id)}"] .node-preset-explorer-play`);
+      window.__liveOutputCalls = [];
+      window.__commitCalls = 0;
+      window.__historyCalls = 0;
+      const originalPlay = window.setNodeGraphLiveOutputEnabled;
+      const originalCommit = window.commitNodeGraphPatch;
+      const originalHistory = window.recordNodeGraphHistory;
+      window.setNodeGraphLiveOutputEnabled = async (...args) => {
+        window.__liveOutputCalls.push(args[0]);
+        return originalPlay?.(...args);
+      };
+      window.commitNodeGraphPatch = (...args) => {
+        window.__commitCalls += 1;
+        return originalCommit(...args);
+      };
+      window.recordNodeGraphHistory = (...args) => {
+        window.__historyCalls += 1;
+        return originalHistory?.(...args);
+      };
+
       for (const row of nodeGraphPresetExplorerAllItems()) {
         if (row.type === "folder") nodeGraphPresetExplorerState.openIds[row.id] = true;
       }
       renderNodeGraphPresetExplorer();
-      const factoryTarget = findFactoryPreset();
-      nodeGraphPresetExplorerState.liveId = "not-this-row";
-      nodeGraphPresetExplorerState.confirm = { type: "load", id: factoryTarget?.id };
-      renderNodeGraphPresetExplorer();
-      const playButton = document.querySelector(`.node-preset-explorer-row[data-id="${CSS.escape(factoryTarget.id)}"] .node-preset-explorer-play`);
-      out.auditionPlayFound = Boolean(playButton);
-      out.auditionTarget = factoryTarget?.id || "";
-      if (playButton) playButton.click();
-      else if (factoryTarget) await nodeGraphPresetExplorerAudition(factoryTarget);
-      {
-        const started = Date.now();
-        while (window.__playCalls.length === 0 && Date.now() - started < 15000) await wait(50);
-        await wait(30);
+      const factoryTargets = [];
+      for (const row of nodeGraphPresetExplorerAllItems()) {
+        if (row.type === "preset" && row.source === "factory") factoryTargets.push(row);
+        if (row.type === "folder") {
+          for (const child of row.children || []) {
+            if (child.type === "preset" && child.source === "factory") factoryTargets.push(child);
+          }
+        }
       }
-      out.auditionPlayCalls = window.__playCalls.slice();
-      out.auditionStatus = nodeGraphPresetExplorerState.status;
-      out.auditionLiveId = nodeGraphPresetExplorerState.liveId;
+      const first = factoryTargets[0];
+      const second = factoryTargets.find((row) => row.id !== first?.id) || factoryTargets[1] || factoryTargets[0];
+      nodeGraphPresetExplorerState.confirm = { type: "load", id: first?.id };
+      const selectedBeforePreview = nodeGraphPresetExplorerState.selectedId;
+      renderNodeGraphPresetExplorer();
+      const beforeStart = snapshotLive();
+      const play1 = playButtonFor(first.id);
+      out.auditionPlayFound = Boolean(play1);
+      out.auditionTarget = first?.id || "";
+      if (play1) play1.click();
+      else await nodeGraphPresetExplorerAudition(first);
+      const startedOk = await waitUntil(() => (
+        nodeGraphPresetExplorerState.previewId === first.id
+        && !nodeGraphPresetExplorerPreview.starting
+        && (Boolean(nodeGraphPresetExplorerPreview.node) || /Previewing /i.test(nodeGraphPresetExplorerState.status) || nodeGraphPresetExplorerState.statusOk === false)
+      ));
+      const afterStart = snapshotLive();
+      out.previewStarted = startedOk
+        && nodeGraphPresetExplorerState.previewId === first.id
+        && Boolean(nodeGraphPresetExplorerPreview.node || nodeGraphPresetExplorerPreview.context);
+      out.previewStatusStart = nodeGraphPresetExplorerState.status;
+      out.previewLiveUnchangedStart = sameLive(beforeStart, afterStart);
+      out.previewJsonStartEqual = beforeStart.json === afterStart.json;
+      out.previewHistoryStartEqual = beforeStart.historyLen === afterStart.historyLen
+        && beforeStart.historyIndex === afterStart.historyIndex
+        && beforeStart.historyTop === afterStart.historyTop;
+      out.previewSelectedUnchanged = afterStart.selectedId === selectedBeforePreview;
+      out.previewLiveIdUnchanged = afterStart.liveId === beforeStart.liveId;
       out.auditionConfirmCleared = nodeGraphPresetExplorerState.confirm == null;
-      out.auditionSelected = nodeGraphPresetExplorerState.selectedId === factoryTarget?.id;
+      out.previewDidNotLoad = window.__commitCalls === 0 && window.__historyCalls === 0 && window.__liveOutputCalls.length === 0;
+      out.previewDuck = Boolean(nodeGraphMvp?.live?.previewDuck);
+      out.previewRow = Boolean(document.querySelector(`.node-preset-explorer-row[data-id="${CSS.escape(first.id)}"].is-preview`));
+
+      const play1Again = playButtonFor(first.id);
+      if (play1Again) play1Again.click();
+      else await nodeGraphPresetExplorerAudition(first);
+      await waitUntil(() => !nodeGraphPresetExplorerState.previewId && !nodeGraphPresetExplorerPreview.node && !nodeGraphPresetExplorerPreview.starting);
+      const afterStop = snapshotLive();
+      out.previewStopped = !nodeGraphPresetExplorerState.previewId && !nodeGraphPresetExplorerPreview.node;
+      out.previewStatusStop = nodeGraphPresetExplorerState.status;
+      out.previewLiveUnchangedStop = sameLive(beforeStart, afterStop);
+      out.previewDuckAfterStop = Boolean(nodeGraphMvp?.live?.previewDuck);
+
+      const playStart = playButtonFor(first.id);
+      if (playStart) playStart.click();
+      else await nodeGraphPresetExplorerAudition(first);
+      await waitUntil(() => nodeGraphPresetExplorerState.previewId === first.id && !nodeGraphPresetExplorerPreview.starting);
+      const play2 = playButtonFor(second.id);
+      if (play2) play2.click();
+      else await nodeGraphPresetExplorerAudition(second);
+      await waitUntil(() => nodeGraphPresetExplorerState.previewId === second.id && !nodeGraphPresetExplorerPreview.starting);
+      const afterSwap = snapshotLive();
+      out.previewSwapped = nodeGraphPresetExplorerState.previewId === second.id;
+      out.previewStatusSwap = nodeGraphPresetExplorerState.status;
+      out.previewLiveUnchangedSwap = sameLive(beforeStart, afterSwap);
+      out.previewJsonSwapEqual = beforeStart.json === afterSwap.json;
+
+      const play2Again = playButtonFor(second.id);
+      if (play2Again) play2Again.click();
+      else await nodeGraphPresetExplorerAudition(second);
+      await waitUntil(() => !nodeGraphPresetExplorerState.previewId && !nodeGraphPresetExplorerPreview.node);
+      const afterFinal = snapshotLive();
+      out.previewFinalStopped = !nodeGraphPresetExplorerState.previewId;
+      out.previewLiveUnchangedFinal = sameLive(beforeStart, afterFinal);
+      out.previewJsonFinalEqual = beforeStart.json === afterFinal.json;
+      out.previewCommitCalls = window.__commitCalls;
+      out.previewHistoryCalls = window.__historyCalls;
+      out.previewLiveOutputCalls = window.__liveOutputCalls.slice();
+
       window.setNodeGraphLiveOutputEnabled = originalPlay;
+      window.commitNodeGraphPatch = originalCommit;
+      window.recordNodeGraphHistory = originalHistory;
 
       out.titles = document.querySelectorAll("#nodePresetsPageBody [title]").length;
       out.pointers = [...document.querySelectorAll("#nodePresetsPageBody *")].filter((el) => getComputedStyle(el).cursor === "pointer").length;
@@ -532,10 +635,29 @@ try {
     assert.equal(features.loadOnlyRenameHidden, true);
     assert.equal(features.loadOnlyLoadVisible, true);
     assert.equal(features.loadOnlyPlayVisible, true);
-    assert.deepEqual(features.auditionPlayCalls, [true], `play should start live playback, got ${JSON.stringify(features.auditionPlayCalls)}`);
+    assert.equal(features.auditionPlayFound, true, "a preview button should be visible");
+    assert.equal(features.previewJsonStartEqual, true, `live JSON changed on preview start: ${features.previewStatusStart}`);
+    assert.equal(features.previewHistoryStartEqual, true, "undo stack changed on preview start");
+    assert.equal(features.previewLiveUnchangedStart, true, "live patch identity changed on preview start");
+    assert.equal(features.previewSelectedUnchanged, true, "selection must stay put during preview");
+    assert.equal(features.previewLiveIdUnchanged, true, "live mark must stay put during preview");
+    assert.equal(features.previewDidNotLoad, true, "preview must not load, commit, or arm live output");
     assert.equal(features.auditionConfirmCleared, true);
-    assert.equal(features.auditionSelected, true);
-    assert.match(features.auditionStatus, /Playing /i);
+    assert.equal(features.previewStarted, true, `preview did not start: ${features.previewStatusStart}`);
+    assert.equal(features.previewRow, true);
+    assert.match(String(features.previewStatusStart), /Previewing /i);
+    assert.equal(features.previewStopped, true, `preview did not stop: ${features.previewStatusStop}`);
+    assert.equal(features.previewLiveUnchangedStop, true, "live patch changed when preview stopped");
+    assert.equal(features.previewDuckAfterStop, false, "live output should be restored when preview stops");
+    assert.equal(features.previewSwapped, true, `preview did not swap: ${features.previewStatusSwap}`);
+    assert.equal(features.previewLiveUnchangedSwap, true, "live patch changed when preview swapped");
+    assert.equal(features.previewJsonSwapEqual, true, "live JSON changed when preview swapped");
+    assert.equal(features.previewFinalStopped, true);
+    assert.equal(features.previewLiveUnchangedFinal, true, "live patch changed after preview stop");
+    assert.equal(features.previewJsonFinalEqual, true, "live JSON was not byte-identical after preview");
+    assert.equal(features.previewCommitCalls, 0);
+    assert.equal(features.previewHistoryCalls, 0);
+    assert.deepEqual(features.previewLiveOutputCalls, []);
     assert.equal(features.titles, 0);
     assert.equal(features.pointers, 0);
     assert.equal(errors.length, 0, `page errors: ${errors.join("\n")}`);

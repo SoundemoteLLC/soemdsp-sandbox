@@ -57,7 +57,7 @@ function applyNodeGraphLiveOutputGain() {
   if (!outputGain?.gain) {
     return;
   }
-  const value = nodeGraphLiveOutputTargetGain();
+  const value = nodeGraphMvp.live.previewDuck ? 0 : nodeGraphLiveOutputTargetGain();
   const time = context?.currentTime || 0;
   try {
     outputGain.gain.cancelScheduledValues(time);
@@ -3771,7 +3771,7 @@ async function buildNodeGraphLiveWorkletBlobUrl(sourceFiles) {
   return URL.createObjectURL(blob);
 }
 
-async function createNodeGraphLiveWorkletNode(context, plan = null) {
+async function createNodeGraphLiveWorkletNode(context, plan = null, options = {}) {
   if (!context.audioWorklet || typeof AudioWorkletNode === "undefined") {
     const host = String(window.location?.hostname || "");
     const insecureHint = window.isSecureContext
@@ -3801,11 +3801,16 @@ async function createNodeGraphLiveWorkletNode(context, plan = null) {
       outputChannelCount: [2],
     },
   );
-  workletNode.port.onmessage = handleNodeGraphLiveWorkletMessage;
+  const previewOptions = options && typeof options === "object" ? options : {};
+  workletNode.port.onmessage = typeof previewOptions.onMessage === "function"
+    ? previewOptions.onMessage
+    : handleNodeGraphLiveWorkletMessage;
   nodeGraphSendMemoryBudget(workletNode); // before the engine loads, so its first modules already see the setting
-  workletNode.onprocessorerror = () => {
-    setNodeGraphLiveProcessorError("AudioWorklet processor crashed");
-  };
+  workletNode.onprocessorerror = typeof previewOptions.onProcessorError === "function"
+    ? previewOptions.onProcessorError
+    : () => {
+      setNodeGraphLiveProcessorError("AudioWorklet processor crashed");
+    };
   // Await native wasm post so setPlan is less likely to race an empty
   // nativePolyBlepReady (PolyBLEP used to throw and kill the worklet).
   // Instantiate is still async inside the worklet; evaluators must soft-silence

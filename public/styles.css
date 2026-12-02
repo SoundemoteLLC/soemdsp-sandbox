@@ -26685,6 +26685,12 @@ body[data-io-view="B"] .node-io-compact-label {
   box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent, #7fc7d9) 85%, transparent);
 }
 
+.node-preset-explorer-row.is-preview .node-preset-explorer-play,
+.node-preset-explorer-play[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--accent, #7fc7d9) 70%, transparent);
+  background: color-mix(in srgb, var(--accent, #7fc7d9) 22%, transparent);
+}
+
 .node-preset-explorer-twist,
 .node-preset-explorer-twist-spacer {
   width: 44px;

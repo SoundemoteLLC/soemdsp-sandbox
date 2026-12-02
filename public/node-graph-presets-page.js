@@ -2,8 +2,10 @@
 // Search, Both/Factory/User, one folder list, Save Preset / Save Variation /
 // Load / Remove / Rename, and first-iteration audition (▶).
 // Confirm steps clear on events, never a timer. Hosted / static sites are load-only.
-// ▶ loads a row if needed (undo point, no confirm) and starts live playback.
-// No test note, no offline render. Lazy placeholder thumbnails until peak data exists.
+// ▶ previews the chosen preset in a separate live engine. It never replaces
+// the live patch, undo stack, canvas, selection or live mark. Load is the only
+// action that replaces the live patch. No test note, no offline render.
+// Lazy placeholder thumbnails until peak data exists.
 // No WebGL, no title=.
 
 const NODE_GRAPH_PRESET_EXPLORER_SOURCE = Object.freeze({
@@ -51,7 +53,18 @@ const nodeGraphPresetExplorerState = {
   status: "",
   statusOk: true,
   loading: false,
+  previewId: "",
 };
+
+const nodeGraphPresetExplorerPreview = {
+  serial: 0,
+  starting: false,
+  context: null,
+  node: null,
+  outputGain: null,
+  onStatus: null,
+};
+
 function nodeGraphPresetExplorerNaturalKey(name) {
   const parts = String(name || "").split(/(\d+)/);
   return parts.map((part) => (/^\d+$/.test(part) ? [0, Number(part)] : [1, part.toLowerCase()]));
@@ -543,6 +556,9 @@ function nodeGraphPresetExplorerRenderRow(item, depth, list) {
   if (nodeGraphPresetExplorerItemMatchesLive(item)) {
     row.classList.add("is-live");
   }
+  if (nodeGraphPresetExplorerState.previewId === item.id) {
+    row.classList.add("is-preview");
+  }
   const hasKids = (item.type === "folder" && (item.children || []).length)
     || (item.type === "preset" && (item.variationItems || []).length);
   if (hasKids) {
@@ -600,8 +616,10 @@ function nodeGraphPresetExplorerRenderRow(item, depth, list) {
     const play = document.createElement("button");
     play.type = "button";
     play.className = "node-preset-explorer-play";
-    play.setAttribute("aria-label", "Play");
-    play.textContent = "\u25b6";
+    const previewing = nodeGraphPresetExplorerState.previewId === item.id;
+    play.setAttribute("aria-label", previewing ? "Stop preview" : "Preview");
+    play.setAttribute("aria-pressed", previewing ? "true" : "false");
+    play.textContent = previewing ? "\u25A0" : "\u25b6";
     play.addEventListener("click", (event) => {
       event.stopPropagation();
       void nodeGraphPresetExplorerAudition(item);
@@ -845,6 +863,7 @@ async function nodeGraphPresetExplorerFetchItem(selected) {
 }
 
 async function nodeGraphPresetExplorerLoad(selected) {
+  await nodeGraphPresetExplorerStopPreview({ silent: true });
   if (typeof nodeGraphScriptReadyForGraphAction === "function"
     && !nodeGraphScriptReadyForGraphAction("load preset")) {
     nodeGraphPresetExplorerSetStatus("The circuit is not ready to load a patch.", false);
@@ -889,35 +908,198 @@ async function nodeGraphPresetExplorerLoad(selected) {
   return true;
 }
 
-async function nodeGraphPresetExplorerStartLivePlayback() {
-  if (typeof setNodeGraphLiveOutputEnabled === "function") {
-    await setNodeGraphLiveOutputEnabled(true);
-    return true;
+function nodeGraphPresetExplorerPreviewIsHoldingLiveOutput() {
+  return Boolean(nodeGraphMvp?.live?.previewDuck);
+}
+
+function nodeGraphPresetExplorerMuteLiveOutput() {
+  if (typeof nodeGraphMvp !== "object" || !nodeGraphMvp?.live) return;
+  nodeGraphMvp.live.previewDuck = true;
+  if (typeof applyNodeGraphLiveOutputGain === "function") applyNodeGraphLiveOutputGain();
+}
+
+function nodeGraphPresetExplorerRestoreLiveOutput() {
+  if (typeof nodeGraphMvp !== "object" || !nodeGraphMvp?.live) return;
+  nodeGraphMvp.live.previewDuck = false;
+  if (typeof applyNodeGraphLiveOutputGain === "function") applyNodeGraphLiveOutputGain();
+}
+
+function nodeGraphPresetExplorerPreviewOnMessage(event, serial) {
+  const msg = event?.data;
+  if (!msg || typeof msg !== "object") return;
+  if (serial !== nodeGraphPresetExplorerPreview.serial) return;
+  if (msg.type === "nativeGraphStatus" && typeof nodeGraphPresetExplorerPreview.onStatus === "function") {
+    nodeGraphPresetExplorerPreview.onStatus(msg);
   }
-  if (typeof toggleNodeGraphLiveOutput === "function" && !nodeGraphMvp?.live?.outputEnabled) {
-    await toggleNodeGraphLiveOutput();
-    return true;
+}
+
+function nodeGraphPresetExplorerPreviewPatchFromPayload(payload) {
+  let patch = payload?.patch;
+  if (!patch) {
+    patch = typeof loadNodeGraphPatchFromScript === "function"
+      ? loadNodeGraphPatchFromScript(payload.text)
+      : JSON.parse(payload.text);
   }
-  throw new Error("live playback is not available");
+  if (typeof cloneNodeGraphPatch === "function") return cloneNodeGraphPatch(patch);
+  return JSON.parse(JSON.stringify(patch));
+}
+
+async function nodeGraphPresetExplorerStopPreview(options = {}) {
+  const preview = nodeGraphPresetExplorerPreview;
+  const node = preview.node;
+  const context = preview.context;
+  const gain = preview.outputGain;
+  preview.node = null;
+  preview.context = null;
+  preview.outputGain = null;
+  preview.onStatus = null;
+  preview.starting = false;
+  if (!options.keepId) nodeGraphPresetExplorerState.previewId = "";
+  try { node?.port?.postMessage({ type: "setSpeed", speed: 0 }); } catch { /* already gone */ }
+  try { node?.disconnect(); } catch { /* already disconnected */ }
+  try { gain?.disconnect(); } catch { /* already disconnected */ }
+  if (context && context.state !== "closed") {
+    try { await context.close(); } catch { /* already closing */ }
+  }
+  if (options.restoreLive !== false) nodeGraphPresetExplorerRestoreLiveOutput();
+  if (!options.silent) {
+    if (options.message != null) nodeGraphPresetExplorerSetStatus(options.message, options.ok !== false);
+    renderNodeGraphPresetExplorer();
+  }
+}
+
+async function nodeGraphPresetExplorerStartPreviewEngine(item, patch, serial) {
+  const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextConstructor || typeof createNodeGraphLiveWorkletNode !== "function") {
+    throw new Error("Preview needs a second live engine, which is not available here.");
+  }
+  const plan = nodeGraphBuildLivePlanForPatch(patch);
+  if (typeof nodeGraphGradientLanesForLive === "function") {
+    const lanes = nodeGraphGradientLanesForLive(patch);
+    if (lanes) plan.gradientLanes = lanes;
+  }
+  if (typeof nodeGraphEnsureLiveSamplesForPlan === "function") {
+    await nodeGraphEnsureLiveSamplesForPlan(plan, patch);
+  }
+  if (serial !== nodeGraphPresetExplorerPreview.serial) return false;
+  const wantRate = typeof nodeGraphBaseSampleRate === "function" ? nodeGraphBaseSampleRate() : 48000;
+  let context;
+  try {
+    context = new AudioContextConstructor({ sampleRate: wantRate });
+  } catch {
+    context = new AudioContextConstructor();
+  }
+  if (context.state === "suspended") await context.resume();
+  if (serial !== nodeGraphPresetExplorerPreview.serial) {
+    try { await context.close(); } catch { /* superseded */ }
+    return false;
+  }
+  const workletNode = await createNodeGraphLiveWorkletNode(context, plan, {
+    onMessage: (event) => nodeGraphPresetExplorerPreviewOnMessage(event, serial),
+    onProcessorError: () => {
+      if (serial === nodeGraphPresetExplorerPreview.serial) {
+        nodeGraphPresetExplorerSetStatus("Preview engine crashed.", false);
+        renderNodeGraphPresetExplorer();
+      }
+    },
+  });
+  if (serial !== nodeGraphPresetExplorerPreview.serial) {
+    try { workletNode.disconnect(); } catch { /* superseded */ }
+    try { await context.close(); } catch { /* superseded */ }
+    return false;
+  }
+  const outputGain = context.createGain();
+  outputGain.gain.value = 1;
+  workletNode.connect(outputGain);
+  outputGain.connect(context.destination);
+  const audio = typeof nodeGraphAudioDerivation === "function"
+    ? nodeGraphAudioDerivation(patch, context.sampleRate)
+    : { clampedEngineSampleRate: context.sampleRate, oversamplingRatio: 1, oversamplingFactor: 1 };
+  const pitchReference = typeof normalizeNodeGraphPatchAudio === "function"
+    ? normalizeNodeGraphPatchAudio(patch.audio)
+    : { pitchReferenceHz: 440, pitchReferenceMidiNote: 69 };
+  const compile = new Promise((resolve, reject) => {
+    nodeGraphPresetExplorerPreview.onStatus = (msg) => {
+      if (msg.status === "compiled") resolve();
+      if (msg.status === "error") reject(new Error(String(msg.detail || msg.message || "preview compile failed")));
+    };
+  });
+  workletNode.port.postMessage({
+    type: "setPlan",
+    plan,
+    planSerial: 1,
+    patchFingerprint: plan.patchFingerprint,
+    sampleRate: context.sampleRate,
+    engineSampleRate: audio.clampedEngineSampleRate,
+    oversamplingRatio: audio.oversamplingRatio,
+    oversamplingFactor: audio.oversamplingFactor ?? audio.oversamplingRatio,
+    pitchReferenceHz: pitchReference.pitchReferenceHz,
+    pitchReferenceMidiNote: pitchReference.pitchReferenceMidiNote,
+    delayCompensation: pitchReference.delayCompensation,
+    sessionId: 1,
+    timing: patch.timing || null,
+    displayFps: typeof nodeGraphSimulationDisplayFps === "function" ? nodeGraphSimulationDisplayFps() : 60,
+    efficientProduct: typeof nodeGraphEfficientProductEnabled === "function"
+      ? nodeGraphEfficientProductEnabled()
+      : true,
+  });
+  workletNode.port.postMessage({ type: "setSpeed", speed: 1 });
+  if (typeof nodeGraphLiveAwaitStartup === "function") {
+    try {
+      await nodeGraphLiveAwaitStartup(compile, "preview engine startup timed out");
+    } catch (error) {
+      const message = String(error?.message || error);
+      if (message.includes("timed out")) {
+        /* keep going: the graph may still come up, same as Render Sample */
+      } else {
+        throw error;
+      }
+    }
+  }
+  if (serial !== nodeGraphPresetExplorerPreview.serial) {
+    try { workletNode.disconnect(); } catch { /* superseded */ }
+    try { await context.close(); } catch { /* superseded */ }
+    return false;
+  }
+  nodeGraphPresetExplorerMuteLiveOutput();
+  await context.resume();
+  nodeGraphPresetExplorerPreview.context = context;
+  nodeGraphPresetExplorerPreview.node = workletNode;
+  nodeGraphPresetExplorerPreview.outputGain = outputGain;
+  nodeGraphPresetExplorerPreview.starting = false;
+  nodeGraphPresetExplorerState.previewId = item.id;
+  nodeGraphPresetExplorerSetStatus(`Previewing ${item.name}.`, true);
+  renderNodeGraphPresetExplorer();
+  return true;
 }
 
 async function nodeGraphPresetExplorerAudition(item) {
   if (!nodeGraphPresetExplorerItemIsLoadable(item)) return false;
-  nodeGraphPresetExplorerState.selectedId = item.id;
   nodeGraphPresetExplorerClearConfirm();
-  const needsLoad = nodeGraphPresetExplorerNeedsLoad(item);
-  try {
-    if (needsLoad) {
-      const loaded = await nodeGraphPresetExplorerLoad(item);
-      if (loaded === false) return false;
-    }
-    await nodeGraphPresetExplorerStartLivePlayback();
-    nodeGraphPresetExplorerSetStatus(`Playing ${item.name}.`, true);
-    renderNodeGraphPresetExplorer();
+  if (nodeGraphPresetExplorerState.previewId === item.id
+    && (nodeGraphPresetExplorerPreview.node || nodeGraphPresetExplorerPreview.starting)) {
+    await nodeGraphPresetExplorerStopPreview({ message: "Preview stopped." });
     return true;
+  }
+  const serial = nodeGraphPresetExplorerPreview.serial + 1;
+  nodeGraphPresetExplorerPreview.serial = serial;
+  await nodeGraphPresetExplorerStopPreview({ silent: true, keepId: true, restoreLive: false });
+  nodeGraphPresetExplorerPreview.starting = true;
+  nodeGraphPresetExplorerState.previewId = item.id;
+  nodeGraphPresetExplorerSetStatus(`Starting preview of ${item.name}…`, true);
+  renderNodeGraphPresetExplorer();
+  try {
+    const payload = await nodeGraphPresetExplorerFetchItem(item);
+    if (serial !== nodeGraphPresetExplorerPreview.serial) return false;
+    const patch = nodeGraphPresetExplorerPreviewPatchFromPayload(payload);
+    const started = await nodeGraphPresetExplorerStartPreviewEngine(item, patch, serial);
+    return started;
   } catch (error) {
-    nodeGraphPresetExplorerSetStatus(String(error?.message || error || "could not start playback"), false);
-    renderNodeGraphPresetExplorer();
+    if (serial !== nodeGraphPresetExplorerPreview.serial) return false;
+    await nodeGraphPresetExplorerStopPreview({
+      message: String(error?.message || error || "could not start preview"),
+      ok: false,
+    });
     return false;
   }
 }
@@ -1139,6 +1321,7 @@ function setNodeGraphPresetsPageOpen(open) {
     void nodeGraphPresetExplorerRefresh();
   } else {
     nodeGraphPresetExplorerClearConfirm();
+    void nodeGraphPresetExplorerStopPreview({ silent: true });
     renderNodeGraphPresetExplorer();
   }
 }
