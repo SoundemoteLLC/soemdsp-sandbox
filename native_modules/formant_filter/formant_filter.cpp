@@ -159,7 +159,7 @@ void initOscillators(FormantFilterState& s) {
 int waveIndex(double v, int n) {
   if (is_bad(v)) return 0; // also an argument a caller left out (NaN)
   int i = static_cast<int>(dsp_floor(v + 0.5));
-  if (i < 0) i = 0;
+  if (i < 0) i = 0;  // SAFETY: a choice index must stay inside its list
   if (i > n - 1) i = n - 1;
   return i;
 }
@@ -256,7 +256,7 @@ void evalSweep(
   double* outNasal, double* outZeroHz
 ) {
   int si = static_cast<int>(dsp_floor(safe(sweep) + 0.5));
-  if (si < 0) si = 0;
+  if (si < 0) si = 0;  // SAFETY: a choice index must stay inside its list
   if (si > kSweepCount - 1) si = kSweepCount - 1;
   pos = safe(pos); // no 0..1 clamp: the Vowel parameter range decides
   const SweepSpec& sp = kSweeps[si];
@@ -277,10 +277,10 @@ void evalSweep(
     double x = pos * static_cast<double>(n - 1);
     if (is_bad(x)) x = 0.0; // overflow guard only
     int i0 = static_cast<int>(dsp_floor(x));
-    if (i0 < 0) i0 = 0;
+    if (i0 < 0) i0 = 0;  // SAFETY: waypoint index bounds
     if (i0 > n - 2) i0 = n - 2;
     const double frac = x - static_cast<double>(i0);
-    const double l0 = dsp_ln(f[i0] > 1.0 ? f[i0] : 1.0);
+    const double l0 = dsp_ln(f[i0] > 1.0 ? f[i0] : 1.0);  // SAFETY: domain: ln needs a positive argument
     const double l1 = dsp_ln(f[i0 + 1] > 1.0 ? f[i0 + 1] : 1.0);
     outF[b] = dsp_exp(l0 + (l1 - l0) * frac);
     outW[b] = w[i0] + (w[i0 + 1] - w[i0]) * frac;
@@ -290,7 +290,7 @@ void evalSweep(
     double x = pos * static_cast<double>(n - 1);
     if (is_bad(x)) x = 0.0;
     int i0 = static_cast<int>(dsp_floor(x));
-    if (i0 < 0) i0 = 0;
+    if (i0 < 0) i0 = 0;  // SAFETY: waypoint index bounds
     if (i0 > n - 2) i0 = n - 2;
     double frac = x - static_cast<double>(i0);
     if (frac < 0.0) frac = 0.0; // the nasal amount does not extrapolate past the path  // SAFETY: interpolation fraction along the vowel path (index math)
@@ -324,7 +324,7 @@ void bandTargets(
     double zh = zeroHz * dsp_exp(shift * kLn2);
     const double zMax = sampleRate * 0.45;
     if (!(zh >= kHzFloor)) zh = kHzFloor;
-    if (zh > zMax) zh = zMax;
+    if (zh > zMax) zh = zMax;  // SAFETY: Nyquist: the zero frequency must stay below the sample rate
     t.nasal = safe(nasal);
     t.lnZero = dsp_ln(zh);
   }
@@ -337,8 +337,8 @@ void bandTargets(
     // never limit what is heard, they only keep the smoother finite.
     double hz = tf[b] * dsp_exp(shift * kLn2);
     if (!(hz >= kHzFloor)) hz = kHzFloor; // also catches NaN
-    if (hz > hzMax) hz = hzMax;
-    const double w = tw[b] >= 1.0 ? tw[b] : 1.0; // also catches NaN
+    if (hz > hzMax) hz = hzMax;  // SAFETY: Nyquist: bounds the smoothed band Hz just past Nyquist (outside the fade window)
+    const double w = tw[b] >= 1.0 ? tw[b] : 1.0; // also catches NaN  // SAFETY: div-by-zero (band width floor; also catches NaN)
     double q = (tf[b] / w) * res;
     if (!(q >= kQFloor)) q = kQFloor;
     if (is_bad(q)) q = 1.0e300;
@@ -355,22 +355,22 @@ double bandEdgeFade(double hz, double sampleRate) {
   const double nyq = 0.5 * sampleRate;
   double hi = (nyq - hz) / ((1.0 - kFadeHiStart) * nyq);
   double lo = (hz - kFadeLoEndHz) / (kFadeLoStartHz - kFadeLoEndHz);
-  hi = clamp(hi, 0.0, 1.0);
-  lo = clamp(lo, 0.0, 1.0);
+  hi = clamp(hi, 0.0, 1.0);  // SAFETY: smoothstep domain is 0..1
+  lo = clamp(lo, 0.0, 1.0);  // SAFETY: smoothstep domain is 0..1
   const double u = hi < lo ? hi : lo;
   return u * u * (3.0 - 2.0 * u);
 }
 
 double bandTuneHz(double hz, double sampleRate) {
   const double cap = 0.5 * sampleRate * kTuneMaxNyq;
-  return hz > cap ? cap : hz;
+  return hz > cap ? cap : hz;  // SAFETY: Nyquist: a band tune frequency stays below the sample rate
 }
 
 double bodyCutoffHz(double lnF1, double sampleRate) {
   double hz = dsp_exp(lnF1) * kBodyCutoffRatio;
   if (hz < 60.0) hz = 60.0;
   const double hzMax = sampleRate * 0.45;
-  if (hz > hzMax) hz = hzMax;
+  if (hz > hzMax) hz = hzMax;  // SAFETY: Nyquist
   return hz;
 }
 
@@ -430,7 +430,7 @@ double blitWave(soemdsp_blit::BlitSaw& a, soemdsp_blit::BlitSaw& b, double perio
   const double comp = soemdsp_blit::sinApprox(halfW) / halfW;
   const double ya = a.update(period) * comp;
   const double yb = b.update(period) * comp;
-  return square ? clamp((ya - yb) * kSquareGain, -1.0, 1.0) : clamp(ya * kSawGain, -1.0, 1.0);
+  return square ? (ya - yb) * kSquareGain : ya * kSawGain;
 }
 
 // Band-limited impulse (Stilson & Smith kernel, continuous harmonic count
@@ -450,7 +450,7 @@ double blitImpulse(double x, double p, double lo, double frac) {
 // sweeping PW never wanders in DC. Scaled by 0.5 / max(PW, 1 - PW) so narrow
 // pulses stay inside the clamp; PW 0.5 has the BLIT square's level.
 double blitPulseCore(double& phase, double& state, double period, double w) {
-  const double p = period > 1.0e-6 ? period : 1.0e-6;
+  const double p = period > 1.0e-6 ? period : 1.0e-6;  // SAFETY: div-by-zero (period floor)
   double harmonics = 0.5 * p - 1.0;
   if (harmonics < 1.0) harmonics = 1.0;  // SAFETY: the BLIT needs at least one harmonic
   const double lo = dsp_floor(harmonics);
@@ -459,7 +459,7 @@ double blitPulseCore(double& phase, double& state, double period, double w) {
   state += blitImpulse(kPi * c, p, lo, frac) - blitImpulse(kPi * (c - w), p, lo, frac);
   const double y = state - w;
   const double leak = 1.0 - (kTwoPi / soemdsp_blit::kBlitLeakDivisor) / p;
-  state = w + y * (leak > 0.0 ? leak : 0.0);
+  state = w + y * (leak > 0.0 ? leak : 0.0);  // SAFETY: the one-pole leak coefficient stays 0..1 (stability)
   if (is_bad(state)) state = w;
   phase += 1.0 / p;
   if (phase >= 1.0) phase -= dsp_floor(phase);
@@ -467,7 +467,7 @@ double blitPulseCore(double& phase, double& state, double period, double w) {
   if (!(wide > 0.0)) wide = 1.0;
   const double halfW = kPi / p;
   const double comp = soemdsp_blit::sinApprox(halfW) / halfW;
-  return clamp(y * comp * kPulseGain * (0.5 / wide), -1.0, 1.0);
+  return y * comp * kPulseGain * (0.5 / wide);
 }
 
 double blitPulse(FormantFilterState& s, double period, double w) {
@@ -479,13 +479,13 @@ double blitPulse(FormantFilterState& s, double period, double w) {
 // negative spike of the same area (zero mean, no integrator to drift); then a
 // one-pole lowpass for the return phase. PW sweeps freely (no state to fix).
 double glottalWave(FormantFilterState& s, double period, double oq, double sr) {
-  const double p = period > 1.0e-6 ? period : 1.0e-6;
+  const double p = period > 1.0e-6 ? period : 1.0e-6;  // SAFETY: div-by-zero (period floor)
   double harmonics = 0.5 * p - 1.0;
   if (harmonics < 1.0) harmonics = 1.0;  // SAFETY: the BLIT needs at least one harmonic
   const double lo = dsp_floor(harmonics);
   const double frac = harmonics - lo;
   if (!(oq > 1.0e-3)) oq = 1.0e-3; // stability: hump height divides by OQ
-  if (oq > 0.999) oq = 0.999;
+  if (oq > 0.999) oq = 0.999;  // SAFETY: the glottal closure needs OQ below 1 (the PW max is 0.98)
   const double c = s.glotPhase;
   const double hump = c < oq ? (kPi / (2.0 * oq * p)) * soemdsp_blit::sinApprox(kPi * c / oq) : 0.0;
   const double y = hump - blitImpulse(kPi * (c - oq), p, lo, frac);
@@ -528,9 +528,8 @@ Voiced voicedSource(
       const double rs = 0.5 * (rand11(s) + rand11(s));
       const double j = safe(jitter), sh = safe(shimmer);
       s.jFactor = j != 0.0 ? 1.0 + j * kJitterMax * rj : 1.0;
-      if (s.jFactor < 0.01) s.jFactor = 0.01;
+      if (s.jFactor < 0.01) s.jFactor = 0.01;  // SAFETY: a pitch factor must stay positive (Jitter max 1 gives at least 0.94, never reached)
       s.shTarget = sh != 0.0 ? 1.0 + sh * kShimmerMax * rs : 1.0;
-      if (s.shTarget < 0.0) s.shTarget = 0.0;
     }
     hz *= s.jFactor;
     if (s.shGain != s.shTarget) {
@@ -835,7 +834,7 @@ extern "C" double soemdsp_formant_filter_sample(
     double cut = tone * bTone * dsp_exp(safe(shiftOct) * kLn2);
     const double cutMax = 0.5 * sr * kNoiseCutMaxNyq;
     if (!(cut >= kNoiseCutMinHz)) cut = kNoiseCutMinHz;
-    if (cut > cutMax) cut = cutMax;
+    if (cut > cutMax) cut = cutMax;  // SAFETY: Nyquist
     const double w = cut * 2.0 * kPi / sr;
     TptSvfCoeffs c1, c2;
     tpt_svf_setup(c1, w, 1.0 / kNoiseQ1, 1.0, 0.0, 0.0, 1.0);
@@ -936,7 +935,7 @@ extern "C" double soemdsp_formant_filter_sample(
     tpt_svf_reset(s.burstBp);
     tpt_svf_reset(s.fricBp);
   }
-  return clamp(y, -8.0, 8.0);
+  return y;
 }
 
 // Display eval: the linear response (Drive excluded) at the targets.
@@ -996,8 +995,8 @@ extern "C" int soemdsp_formant_filter_eval_response(
   double* E = gEval;
   for (int i = 0; i < kEvalHeader; ++i) E[i] = 0.0;
   const double sr = sampleRate > 1.0 ? sampleRate : 48000.0;
-  if (points < 0) points = 0;
-  if (points > kEvalMaxPoints) points = kEvalMaxPoints;
+  if (points < 0) points = 0;  // SAFETY: point count indexes the eval buffer
+  if (points > kEvalMaxPoints) points = kEvalMaxPoints;  // SAFETY: point count indexes the eval buffer
   if (!(minHz > 0.0)) minHz = 20.0;
   if (!(maxHz > minHz)) maxHz = minHz * 2.0;
   const double knobG[kBands] = {g1, g2, g3, g4, g5};
