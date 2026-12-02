@@ -110,7 +110,7 @@ double meanCycleSamples(double inc) {
   if (!(a > 1.0e-15)) return 1.0e9;
   double mean = 1.0 / a;
   if (!(mean == mean) || mean > 1.0e9) return 1.0e9;
-  if (mean < 2.0) return 2.0;
+  if (mean < 2.0) return 2.0;  // SAFETY: Nyquist: a cycle is at least 2 samples long
   return mean;
 }
 
@@ -173,7 +173,7 @@ void placePhaseInCycle(RobinOscState& voice, double phaseInto) {
 // the current cycle (math/robin_dither.h reset rule), so the next wrap stays on
 // the sample grid. Wraps keep their own overshoot path (beginCycle).
 void resetPhaseOnGrid(RobinOscState& voice, double target) {
-  const double steps = voice.lenNow >= 1.0 ? voice.lenNow : 1.0;
+  const double steps = voice.lenNow >= 1.0 ? voice.lenNow : 1.0;  // SAFETY: a cycle is at least 1 sample (div-by-zero)
   const double slope = voice.phaseSlope;
   if (slope < -1.0e-15) {
     const double count = robin_grid_count(1.0 - target, steps);
@@ -246,7 +246,7 @@ void snapRemainingCycle(RobinOscState& voice, double newInc) {
   const double a = dsp_fabs(newInc);
   double mean = (a > 1.0e-15) ? (cyclesLeft / a) : 1.0e9;
   if (!(mean == mean) || mean > 1.0e9) mean = 1.0e9;
-  if (mean < 2.0) mean = 2.0;
+  if (mean < 2.0) mean = 2.0;  // SAFETY: Nyquist: a cycle is at least 2 samples long
 
   double lenMid = 2.0;
   double probShort = 0.0;
@@ -262,7 +262,7 @@ void snapRemainingCycle(RobinOscState& voice, double newInc) {
   } else {
     picked = lenMid + 1.0;
   }
-  if (picked < 1.0) picked = 1.0;
+  if (picked < 1.0) picked = 1.0;  // SAFETY: a cycle is at least 1 sample
 
   voice.lenNow = voice.sampleCount + picked;
   if (!(voice.lenNow > voice.sampleCount)) {
@@ -321,8 +321,6 @@ void applyIncrementForStyle(
 double sineToSquircle(double phase01, double morph) {
   double m = morph;
   if (!(m == m)) m = 0.5;
-  if (m < 0.0) m = 0.0;
-  if (m > 1.0) m = 1.0;
   const double s = dsp_sin_turns_lut(phase01);
   const double co = dsp_sin_turns_lut(phase01 + 0.25);
   const double c = 1.0 - m;
@@ -346,8 +344,6 @@ double waveFromPhasor(double p, int waveform, double morph) {
 
   double m = morph;
   if (!(m == m)) m = 0.5;
-  if (m < 0.0) m = 0.0;
-  if (m > 1.0) m = 1.0;
 
   switch (waveform) {
     case kWaveRamp:
@@ -374,7 +370,7 @@ double waveFromPhasor(double p, int waveform, double morph) {
       // Same geometry as Robin Supersaw Center Pulse. Morph is width.
       // 0 = constant -1, 1 = constant +1. High region is centered on mid-cycle.
       if (m <= 0.0) return -1.0;
-      if (m >= 1.0) return 1.0;
+      if (m >= 1.0) return 1.0;  // SAFETY: Morph 1 is the constant +1 edge of the width range (avoids a zero-length low part)
       const double half = m * 0.5;
       return (ph >= (0.5 - half) && ph < (0.5 + half)) ? 1.0 : -1.0;
     }
@@ -397,12 +393,12 @@ double robinOscSample(
   double inc = (incrementCycles == incrementCycles) ? incrementCycles : 0.0;
   const double amp = finiteValue(amplitude) ? amplitude : 0.0;
   int wave = waveform;
-  if (wave < 0) wave = 0;
-  if (wave >= kWaveCount) wave = kWaveCount - 1;
+  if (wave < 0) wave = 0;  // SAFETY: waveform index
+  if (wave >= kWaveCount) wave = kWaveCount - 1;  // SAFETY: waveform index
 
   int style = freqUpdate;
-  if (style < kFreqUpdateOnCycle) style = kFreqUpdateOnCycle;
-  if (style > kFreqUpdateSnapRemaining) style = kFreqUpdateSnapRemaining;
+  if (style < kFreqUpdateOnCycle) style = kFreqUpdateOnCycle;  // SAFETY: Freq Update choice index
+  if (style > kFreqUpdateSnapRemaining) style = kFreqUpdateSnapRemaining;  // SAFETY: Freq Update choice index
 
   if (reset || !state.primed) {
     state.currentInc = inc;
@@ -557,7 +553,7 @@ extern "C" void soemdsp_robin_oscillator_process_block(
 ) {
   RobinOscState* state = stateForHandle(handle);
   if (!state) return;
-  const int safeFrameCount = frameCount < 1 ? 1 : (frameCount > kMaxBlockFrames ? kMaxBlockFrames : frameCount);
+  const int safeFrameCount = frameCount < 1 ? 1 : (frameCount > kMaxBlockFrames ? kMaxBlockFrames : frameCount);  // SAFETY: buffer bounds: frameCount indexes the block buffers
   int wave = (int)(waveform + (waveform >= 0.0 ? 0.5 : -0.5));
   int style = (int)(freqUpdate + (freqUpdate >= 0.0 ? 0.5 : -0.5));
   for (int frame = 0; frame < safeFrameCount; frame += 1) {
