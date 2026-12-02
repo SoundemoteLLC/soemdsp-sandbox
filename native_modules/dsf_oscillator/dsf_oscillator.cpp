@@ -976,7 +976,7 @@ extern "C" void soemdsp_dsf_oscillator_sample(
 
   const bool finite = sample * 0.0 == 0.0;
   if (!finite) sample = 0.0;
-  s.out = clamp(sample, -1.5, 1.5) * level;  // SAFETY: output peak guard before Level (kernel overshoot), not a parameter limit
+  s.out = sample * level;
 }
 
 extern "C" void soemdsp_dsf_oscillator_sample_morph(
@@ -1106,7 +1106,7 @@ extern "C" void soemdsp_dsf_oscillator_sample_morph(
 
   const bool finite = sample * 0.0 == 0.0;
   if (!finite) sample = 0.0;
-  s.out = clamp(sample, -1.5, 1.5) * level;  // SAFETY: output peak guard before Level (kernel overshoot), not a parameter limit
+  s.out = sample * level;
 }
 
 extern "C" double soemdsp_dsf_oscillator_out(int handle) {
