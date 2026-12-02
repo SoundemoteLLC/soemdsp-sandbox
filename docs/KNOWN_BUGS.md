@@ -127,14 +127,14 @@ These reports probably share a root cause: text in the GL text and label renderi
 - **Reported:** 2026-11-25, by Argi
 - **Fixed:** 2026-12-01, `eebce549`. Cause: the end of a WASD pan repainted GL through a full rebuild, which re-recorded every text stack with fallback atlases (10 of 22 stacks changed and 2-3 stayed soft on the bass2 fixture). Fitted labels also lost their fitted size after the atlas sweep, and the paused sharpen job was never resumed. Now a camera-only gesture end keeps the module records, fitted bake sizes are remembered, and a paused sharpen job restarts the settle loop. Verification: `scripts/test_text_pan_zoom_settle.mjs` (pan and long pan: 0 stack changes, 0 text records, 0 fallbacks, 0 soft stacks at dpr 1 and 1.5).
 - **Symptoms:** Panning with WASD seems to make text rebuild. After panning stops, the text stays blurry for about a second.
-- **Notes:** Grouped with the other text-redraw reports above. A focused probe reports no GL text calls or atlas bakes during WASD pan, but this is not visual confirmation. Argi has not confirmed the symptom; leave open.
+- **Notes:** Grouped with the other text-redraw reports above. A focused probe reports no GL text calls or atlas bakes during WASD pan, but this is not visual confirmation. The owner later confirmed the symptom and asked for a fix.
 
 #### Zoom then middle-mouse triggers a leftover text redraw - FIXED
 
 - **Reported:** 2026-11-25, by Argi
 - **Fixed:** 2026-12-01, `eebce549`. Cause: the middle-button release (and a WASD pan) ended a camera gesture with a full GL rebuild that re-recorded every stack mid-sharpen, so every stack changed twice after the wheel stopped. Now the gesture end keeps the current records and the zoom sharpen finishes with one swap per stack. Verification: `scripts/test_text_pan_zoom_settle.mjs` (zoom then middle press, middle drag, or WASD: each stack changes once, none goes soft again, all end 1:1).
 - **Symptoms:** After zooming, simply pressing the middle mouse button down triggers another text redraw it doesn't need. The redraw after the zoom may not have finished, and the mouse-down completes it — or something else is going on.
-- **Notes:** Grouped with the other text-redraw reports above. A focused probe reports no GL text calls or atlas bakes after zoom then middle press, but this is not visual confirmation. Argi has not confirmed the symptom; leave open.
+- **Notes:** Grouped with the other text-redraw reports above. A focused probe reports no GL text calls or atlas bakes after zoom then middle press, but this is not visual confirmation. The owner later confirmed the symptom and asked for a fix.
 
 #### Wire drag from Flower Child re-renders text - FIXED
 
