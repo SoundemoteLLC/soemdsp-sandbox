@@ -3448,6 +3448,11 @@ struct Circuit {
   CompLine compLines[kMaxCompLines];
 };
 
+static inline double engine_sr(float sampleRate) {
+  // SAFETY: host sample rate not yet set
+  return sampleRate < 1.0f ? 44100.0 : (double)sampleRate;
+}
+
 // Morph ZOH: one sample per quantum. additiveCv = knob + Morph[0] (softwave-style);
 // otherwise Morph[0] replaces the Control (additiveOsc proving-ground style).
 // Callers that use ParamModEdge morph MUST stamp_live_param_mods first.
@@ -5942,7 +5947,7 @@ static void dirty_all_control_coeffs(Circuit& g) {
 }
 
 static double resolve_control_time_samples(const Control& c, const Circuit& g) {
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const double defSamples = kDefaultSmoothSeconds * sr;
   if (c.mode == kSmoothModeOff) return 0.0;
   // Global: header time only. 0 = instant (do not substitute defSamples).
@@ -5979,7 +5984,7 @@ static void control_ensure_coeff(Control& c, Circuit& g) {
   if (c.type == kSmoothTypeBessel) {
     // 3rd-order Bessel, -3 dB at frequencyHz = sr/t (same knob as 1P).
     // Real pole at 1.322675·fc, then quadratic ω0 = 1.447617·fc, Q = 0.691046.
-    const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+    const double sr = engine_sr(g.sampleRate);
     const double fc = sr / t;
     const double fPole = fc * 1.322675 > sr * 0.45 ? sr * 0.45 : fc * 1.322675;
     const double fQuad = fc * 1.447617 > sr * 0.45 ? sr * 0.45 : fc * 1.447617;
@@ -6001,7 +6006,7 @@ static void control_ensure_coeff(Control& c, Circuit& g) {
     c.besselA2 = (1.0 - alpha) * inv;
     return;
   }
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   // Match JS onePole / twoPole / threePole: frequencyHz = 1/seconds = sr/tSamples
   const double frequencyValue = sr / t;
   double wUnit = kTwoPi / sr;
@@ -6133,7 +6138,7 @@ static void control_step(Control& c, Circuit& g) {
   if (c.type == kSmoothTypePapoulis) {
     control_ensure_papoulis(c);
     const double t = resolve_control_time_samples(c, g);
-    const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+    const double sr = engine_sr(g.sampleRate);
     if (c.papHandle <= 0 || !(t > 0.0)) {
       c.out = c.target;
       c.stage1 = c.target;
@@ -6379,7 +6384,7 @@ static int create_native_for_type(int typeId, float sampleRate) {
   if (typeId == kTypeLadderFilter) return soemdsp_ladder_filter_create();
   if (typeId == kTypeSoftClipper) return soemdsp_soft_clipper_create();
   if (is_sabrina_type(typeId)) {
-    const double sr = sampleRate < 1.0f ? 44100.0 : (double)sampleRate;
+    const double sr = engine_sr(sampleRate);
     const int h = soemdsp_sabrina_reverb_create(sr);
     if (h > 0 && typeId == kTypeSabrinaReverbOriginal) soemdsp_sabrina_reverb_set_variant(h, 1);
     return h;
@@ -6546,19 +6551,19 @@ static int create_native_for_type(int typeId, float sampleRate) {
   }
   if (typeId == kTypeDelayEffect) return soemdsp_delay_effect_create();
   if (typeId == kTypeSoemReverb) {
-    const double sr = sampleRate < 1.0f ? 44100.0 : (double)sampleRate;
+    const double sr = engine_sr(sampleRate);
     return soemdsp_soem_reverb_create(sr);
   }
   if (typeId == kTypePll) {
-    const double sr = sampleRate < 1.0f ? 44100.0 : (double)sampleRate;
+    const double sr = engine_sr(sampleRate);
     return soemdsp_pll_create(sr);
   }
   if (typeId == kTypeHelmholtzPitch) {
-    const double sr = sampleRate < 1.0f ? 44100.0 : (double)sampleRate;
+    const double sr = engine_sr(sampleRate);
     return soemdsp_helmholtz_create(sr);
   }
   if (typeId == kTypeEdgeDetector) {
-    const double sr = sampleRate < 1.0f ? 44100.0 : (double)sampleRate;
+    const double sr = engine_sr(sampleRate);
     return soemdsp_edge_detector_create(sr);
   }
   if (typeId == kTypeLorenzAttractor) return soemdsp_lorenz_attractor_create();
@@ -7579,7 +7584,7 @@ static void process_ping_pong(Circuit& g, Node& node, int frames) {
   // Pole counts are discrete. Shelves are continuous controls and are applied
   // below after control_frame(), once per sample, so their native state does
   // not turn the common parameter smoother into a block-rate zipper.
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   // Control slots match Delay (Amp→lfoAmplitude, Rate→lfoRate); depth is ms
   // (Delay modAmount is a fraction of delay time). Formula:
   // delay = tempoBase + Offset_ms + LFO_Amp_ms * lfoBipolar.
@@ -8442,7 +8447,7 @@ static void process_blit_trigger(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
   const bool hasAdvance = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double spacing = control_audio(g, node.frequency, f);
@@ -8470,7 +8475,7 @@ static void process_clock(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double rateKnob = control_audio(g, node.frequency, f);
@@ -8496,7 +8501,7 @@ static void process_trigger_divider(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasTrig = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const double division = control_effective(node.stages);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
@@ -8524,7 +8529,7 @@ static void process_clock_divider(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasClock = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const double division = control_effective(node.stages);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
@@ -8551,7 +8556,7 @@ static void process_clock_divider(Circuit& g, Node& node, int frames) {
 // Alias Sine: normFreq (frequency Control) × level (amplitude) → Mono/L/R.
 static void process_alias_sine(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double normFreq = control_audio(g, node.frequency, f);
@@ -8567,7 +8572,7 @@ static void process_alias_sine(Circuit& g, Node& node, int frames) {
 // ƒ1/ƒ2→Saw/Ramp; Analog/Digital Thru→Square/Tri (module-local taps).
 static void process_phone_tone(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveAnalog = mix_live_port(g, node, kPortMono, frames, g.mixMono);
   const bool liveDigital = mix_live_port(g, node, kPortLeft, frames, g.mixLeft);
   const bool liveGate = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
@@ -8792,7 +8797,7 @@ static inline double purr_bipolar(unsigned int& r) {
 }
 
 static void process_purr(Circuit& g, Node& node, int frames) {
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   PurrState& s = node.purr;
   if (s.designedSr != sr) {
     purr_design_band_twice(s.band, 28.0, 220.0, sr);
@@ -9036,7 +9041,7 @@ static void sin_cos_pair_advance(
   Circuit& g, Node& node, int frames, bool applyMode4
 ) {
   if (node.nativeHandle <= 0) return;
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const bool liveReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
@@ -9120,7 +9125,7 @@ static void process_sin_cos(Circuit& g, Node& node, int frames) {
 // shape=tilt, amplitude=level.
 static void process_antisaw(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const double reflections = control_effective(node.stages);
   for (int f = 0; f < frames; f++) {
@@ -9151,7 +9156,7 @@ static void process_archimedes(Circuit& g, Node& node, int frames) {
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const bool liveReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
   const double referenceVoltage = circuit_pitch_ref_v(g);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
 
   double profileV = control_effective(node.stages);
   int profile = (int)(profileV + (profileV >= 0.0 ? 0.5 : -0.5));
@@ -10173,7 +10178,7 @@ static void process_additive_out(Circuit& g, Node& node, int frames) {
 // Synced→Ramp, Internal Sync→Right.
 static void process_surge_oscillator(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const bool hasSync = mix_live_port(g, node, kPortMono, frames, g.mixMono);
@@ -10218,7 +10223,7 @@ static void process_surge_oscillator(Circuit& g, Node& node, int frames) {
 // Reset / Increment SIGNAL IN (Increment = cycles/sample add; same as Theremin).
 static void process_softwave_osc(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const bool liveReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
@@ -10271,7 +10276,7 @@ static void process_filter_morph_oscillator(Circuit& g, Node& node, int frames) 
       soemdsp_filter_morph_oscillator_set_seed(node.nativeHandle, (double)seedU);
     }
   }
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const bool liveReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
@@ -10325,7 +10330,7 @@ static void process_fluv_noise(Circuit& g, Node& node, int frames) {
       soemdsp_fluv_noise_set_seed(node.nativeHandle, (double)seedU);
     }
   }
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const double referenceVoltage = circuit_pitch_ref_v(g);
@@ -10392,7 +10397,7 @@ static double softpop_reset_edge(Circuit& g, Node& node, bool liveReset, int f) 
 // Softpop Oscillator: source = waveform, Morph = shape.
 static void process_softpop_oscillator(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool liveReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
   const double referenceVoltage = circuit_pitch_ref_v(g);
@@ -10425,7 +10430,7 @@ static void process_softpop_oscillator(Circuit& g, Node& node, int frames) {
 
 static void process_softpop2(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool liveReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
   const double referenceVoltage = circuit_pitch_ref_v(g);
@@ -10471,7 +10476,7 @@ static void process_softpop2(Circuit& g, Node& node, int frames) {
 // Reset / Increment signal jacks; Warp/Phase/Amp are params (+ MOD) only.
 static void process_sine_warp(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const bool liveReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
@@ -10504,7 +10509,7 @@ static void process_sine_warp(Circuit& g, Node& node, int frames) {
 // Morph / Phase / Amplitude are parameters (+ MOD) only — no twin CV jacks.
 static void process_dsf_oscillator(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const bool liveReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
@@ -10580,7 +10585,7 @@ static void process_dsf_oscillator(Circuit& g, Node& node, int frames) {
 // pan=centerSide, feedback=morph/PWM, phaseParam=phase, seed=seed, amplitude=level.
 static void process_hypersaw2(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const bool liveReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
@@ -10729,7 +10734,7 @@ static void process_hypersaw2(Circuit& g, Node& node, int frames) {
 // before the first hit and after the cycle).
 static void process_sinc(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const bool liveReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
@@ -10781,7 +10786,7 @@ static void process_bradley2a(Circuit& g, Node& node, int frames) {
       soemdsp_bradley_2a_set_seed(node.nativeHandle, (double)seedU);
     }
   }
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const double referenceVoltage = circuit_pitch_ref_v(g);
@@ -10839,7 +10844,7 @@ static void process_bradley2a(Circuit& g, Node& node, int frames) {
 // Ports: Left=Bi X, Right=Bi Y, Saw=Uni X, Ramp=Uni Y, Mono=Bi X.
 // Morph is the parameter (+ MOD) only — no Morph CV jack twin.
 static void process_ellipsoid(Circuit& g, Node& node, int frames) {
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const bool liveReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
@@ -10946,7 +10951,7 @@ static void process_ellipsoid(Circuit& g, Node& node, int frames) {
 // Ellipsoid osc: soemdsp Ellipsoid::getEllipsoid (A=offset, B=shape, C=scale).
 // center=AA (0 Off, nonzero Limit scale floor by Ãâ€°). Ports: Left=X, Right=Y.
 static void process_ellipsoid_osc(Circuit& g, Node& node, int frames) {
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const bool liveReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
@@ -11122,7 +11127,7 @@ static inline double step_reg_wrap01(double value) {
 }
 
 static void process_step_register(Circuit& g, Node& node, int frames) {
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool liveReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
   const bool liveClock = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
@@ -11363,7 +11368,7 @@ static void process_step_register(Circuit& g, Node& node, int frames) {
 // width=angleÂ°, shape=direction, center=spin, phaseParam=phase.
 static void process_snowflake(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const bool liveReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
@@ -11445,7 +11450,7 @@ static void process_speaker_protection(Circuit& g, Node& node, int frames) {
 static void process_speaker_protector2(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node);
   // drop/hold/rise reused on timeNumerator / timeDenominator / offsetMs.
   for (int f = 0; f < frames; f++) {
@@ -11476,7 +11481,7 @@ static void process_speaker_protector2(Circuit& g, Node& node, int frames) {
 static void process_papoulis_filter(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const double referenceVoltage = circuit_pitch_ref_v(g);
@@ -11510,7 +11515,7 @@ static void process_scientific_iir(
 ) {
   if (node.nativeHandle <= 0 || !sampleFn) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const double referenceVoltage = circuit_pitch_ref_v(g);
@@ -11575,7 +11580,7 @@ static double eq_filter_isolate_sample(
 static void process_tilt_filter(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const double referenceVoltage = circuit_pitch_ref_v(g);
@@ -11631,7 +11636,7 @@ static void process_tilt_filter(Circuit& g, Node& node, int frames) {
 static void process_formant_filter(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const bool liveReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
@@ -11738,7 +11743,7 @@ static void process_formant_filter(Circuit& g, Node& node, int frames) {
 static void process_eq_filter(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const double referenceVoltage = circuit_pitch_ref_v(g);
@@ -11810,7 +11815,7 @@ static void process_eq_filter_fixed_mode(
 ) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const bool takeSamplePath = node_has_active_chase(node);
@@ -11880,7 +11885,7 @@ static void process_highpass(Circuit& g, Node& node, int frames) {
 static void process_phaser(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const double referenceVoltage = circuit_pitch_ref_v(g);
@@ -11957,7 +11962,7 @@ static void process_phaser(Circuit& g, Node& node, int frames) {
 static void process_flanger(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   bool hasLeftIn = false, hasRightIn = false, hasMonoIn = false, monoOutWired = false;
   probe_mlr_cables(g, node, &hasMonoIn, &hasLeftIn, &hasRightIn, &monoOutWired);
   bool leftOutWired = false, rightOutWired = false;
@@ -12024,7 +12029,7 @@ static void process_flanger(Circuit& g, Node& node, int frames) {
 static void process_chorus(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   bool hasLeftIn = false, hasRightIn = false, hasMonoIn = false, monoOutWired = false;
   probe_mlr_cables(g, node, &hasMonoIn, &hasLeftIn, &hasRightIn, &monoOutWired);
   const bool liveReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
@@ -12077,7 +12082,7 @@ static void process_chorus(Circuit& g, Node& node, int frames) {
 static void process_ensemble(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   bool hasLeftIn = false, hasRightIn = false, hasMonoIn = false, monoOutWired = false;
   probe_mlr_cables(g, node, &hasMonoIn, &hasLeftIn, &hasRightIn, &monoOutWired);
   const bool liveReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
@@ -12130,7 +12135,7 @@ static void process_ensemble(Circuit& g, Node& node, int frames) {
 static void process_graphic_eq(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   bool hasLeftIn = false, hasRightIn = false, hasMonoIn = false, monoOutWired = false;
   probe_mlr_cables(g, node, &hasMonoIn, &hasLeftIn, &hasRightIn, &monoOutWired);
   const bool needMono = hasMonoIn || monoOutWired || (!hasLeftIn && !hasRightIn);
@@ -12167,7 +12172,7 @@ static void process_graphic_eq(Circuit& g, Node& node, int frames) {
 static void process_cookbook_filter(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const double referenceVoltage = circuit_pitch_ref_v(g);
@@ -12224,7 +12229,7 @@ static double phase_disperse_pinch_to_q(double pinch) {
 static void process_phase_disperse(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const double referenceVoltage = circuit_pitch_ref_v(g);
@@ -12292,7 +12297,7 @@ static void process_binary_clock(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasClock = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
@@ -12321,7 +12326,7 @@ static void process_binary_clock(Circuit& g, Node& node, int frames) {
 static void process_active_filter(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool takeSamplePath = node_has_active_chase(node)
     || node.hpfFrequency.active || node.lpfFrequency.active;
@@ -12385,7 +12390,7 @@ static void process_active_filter(Circuit& g, Node& node, int frames) {
 static void process_passive_filter(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool takeSamplePath = node_needs_sample_accurate_controls(
     g, node, liveF
@@ -12448,7 +12453,7 @@ static void process_passive_filter(Circuit& g, Node& node, int frames) {
 static void process_tb303_filter(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const double referenceVoltage = circuit_pitch_ref_v(g);
@@ -12573,7 +12578,7 @@ static void process_norm_chaos_filter(
 ) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node) || node.amplitude.active;
   int mode = 0;
   if (hasMode) {
@@ -12640,7 +12645,7 @@ static void process_norm_chaos_filter(
 static void process_softpop_filter(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   using namespace soemdsp::routing;
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const StereoRouteWiring wiring = probe_stereo_route_wiring(g, node);
   const StereoRoute route = stereo_route(wiring);
   const bool useInput = wiring.inMono || wiring.inLeft || wiring.inRight;
@@ -12685,7 +12690,7 @@ static void process_flower_child_filter(Circuit& g, Node& node, int frames) {
     }
   }
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const double modeV = control_effective(node.mode);
   const int mode = (int)(modeV + (modeV >= 0.0 ? 0.5 : -0.5));
   double freq = 0.0, reso = 0.0, chaos = 0.0, amp = 1.0;
@@ -12713,7 +12718,7 @@ static void process_flower_child_filter_rev3(Circuit& g, Node& node, int frames)
     }
   }
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const double referenceVoltage = circuit_pitch_ref_v(g);
@@ -12759,7 +12764,7 @@ static void process_superlove_filter(Circuit& g, Node& node, int frames) {
     if (node.nativeHandleR > 0) soemdsp_superlove_filter_set_seed(node.nativeHandleR, (double)seedU, 2);
   }
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const double modeV = control_effective(node.mode);
   const int mode = (int)(modeV + (modeV >= 0.0 ? 0.5 : -0.5));
   double freq = 0.0, reso = 0.0, chaos = 0.0, amp = 1.0;
@@ -12788,7 +12793,7 @@ static void process_vcvrack_superlove_filter(Circuit& g, Node& node, int frames)
     }
   }
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const double modeV = control_effective(node.mode);
   int mode = (int)(modeV + (modeV >= 0.0 ? 0.5 : -0.5));
   if (mode < 0) mode = 0;
@@ -12825,7 +12830,7 @@ static void process_superlove_rev2(Circuit& g, Node& node, int frames) {
     }
   }
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const double modeV = control_effective(node.mode);
   int mode = (int)(modeV + (modeV >= 0.0 ? 0.5 : -0.5));
   if (mode < 0) mode = 0;
@@ -12865,7 +12870,7 @@ static void process_chaotic_phase_locking_filter(Circuit& g, Node& node, int fra
   const int hR = node.nativeHandleR > 0 ? node.nativeHandleR : node.nativeHandle;
   if (hL <= 0 || hR <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   bool hasLeftIn = false, hasRightIn = false, hasMonoIn = false, monoOutWired = false;
   probe_mlr_cables(g, node, &hasMonoIn, &hasLeftIn, &hasRightIn, &monoOutWired);
   const bool needMono = hasMonoIn || monoOutWired || (!hasLeftIn && !hasRightIn);
@@ -12918,7 +12923,7 @@ static void process_mode_resonator(Circuit& g, Node& node, int frames) {
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const double referenceVoltage = circuit_pitch_ref_v(g);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const int hold = (int)(control_effective(node.timingMode) + (control_effective(node.timingMode) >= 0.0 ? 0.5 : -0.5));
   const int h = node.nativeHandle;
   for (int f = 0; f < frames; f++) {
@@ -12961,7 +12966,7 @@ static void process_comb_pluck(Circuit& g, Node& node, int frames) {
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const double referenceVoltage = circuit_pitch_ref_v(g);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   int invert = (int)(control_effective(node.stages) + (control_effective(node.stages) >= 0.0 ? 0.5 : -0.5));
   if (invert < 0) invert = 0;
   if (invert > 1) invert = 1;
@@ -13005,7 +13010,7 @@ static void process_comb_resonator(Circuit& g, Node& node, int frames) {
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const double referenceVoltage = circuit_pitch_ref_v(g);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node)
     || node.timeNumerator.active || node.amplitude.active;
   const int hold = (int)(control_effective(node.timingMode) + (control_effective(node.timingMode) >= 0.0 ? 0.5 : -0.5));
@@ -13039,7 +13044,7 @@ static void process_comb_resonator(Circuit& g, Node& node, int frames) {
 static void process_inertial_filter(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node) || node.lpfFrequency.active;
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
@@ -13063,7 +13068,7 @@ static void process_inertial_filter(Circuit& g, Node& node, int frames) {
 static void process_exp_adsr(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
@@ -13096,7 +13101,7 @@ static void process_exp_adsr(Circuit& g, Node& node, int frames) {
 static void process_attack_decay(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
@@ -13123,7 +13128,7 @@ static void process_attack_decay(Circuit& g, Node& node, int frames) {
 static void process_linear_attack_release(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
@@ -13149,7 +13154,7 @@ static void process_linear_attack_release(Circuit& g, Node& node, int frames) {
 static void process_curve_attack_release(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
@@ -13181,7 +13186,7 @@ static void process_pluck_envelope_fb(Circuit& g, Node& node, int frames) {
   mix_node_inputs(g, node, frames);
   const bool hasTrig = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
   const bool hasKt = mix_live_port(g, node, kPortLeft, frames, g.mixLeft);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double trig = hasTrig ? g.mixTrigger[f] : 0.0;
@@ -13215,7 +13220,7 @@ static void process_ping_envelope(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
   const bool hasTrig = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double trig = hasTrig ? g.mixTrigger[f] : 0.0;
@@ -13251,7 +13256,7 @@ static void process_resonant_envelope(Circuit& g, Node& node, int frames) {
   mix_node_inputs(g, node, frames);
   const bool hasTrig = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
   const bool hasF = mix_live_port(g, node, kPortF, frames, g.mixF);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double trig = hasTrig ? g.mixTrigger[f] : 0.0;
@@ -13292,7 +13297,7 @@ static void process_resonant_follower(Circuit& g, Node& node, int frames) {
   mix_node_inputs(g, node, frames);
   const bool hasF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool hasIn = mix_live_port(g, node, kPortMorph, frames, g.mixMorph);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double input = hasIn ? g.mixMorph[f] : 0.0;
@@ -13333,7 +13338,7 @@ static void process_resonant_compressor(Circuit& g, Node& node, int frames) {
   const bool hasF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool hasSc = mix_live_port(g, node, kPortMorph, frames, g.mixMorph);
   const bool stereo = hasRightIn;
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double inL = stereo ? g.mixMono[f] + g.mixLeft[f]
@@ -13373,7 +13378,7 @@ static void process_rms_meter(Circuit& g, Node& node, int frames) {
   probe_mlr_cables(g, node, &hasMonoIn, &hasLeftIn, &hasRightIn, &monoOutWired);
   mix_node_inputs(g, node, frames);
   const double stereo = hasRightIn ? 1.0 : 0.0;
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double att = control_audio(g, node.timeDenominator, f);
@@ -13400,7 +13405,7 @@ static void process_power_decay(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
   const bool hasTrig = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double trig = hasTrig ? g.mixTrigger[f] : 0.0;
@@ -13424,7 +13429,7 @@ static void process_exponential_skew(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
   const bool hasTrig = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double trig = hasTrig ? g.mixTrigger[f] : 0.0;
@@ -13448,7 +13453,7 @@ static void process_hyperbolic_decay(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
   const bool hasTrig = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double trig = hasTrig ? g.mixTrigger[f] : 0.0;
@@ -13478,7 +13483,7 @@ static void process_robin_leaky_envelope(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
   const bool hasTrig = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double trig = hasTrig ? g.mixTrigger[f] : 0.0;
@@ -13503,7 +13508,7 @@ static void process_exponential_mix(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
   const bool hasTrig = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double trig = hasTrig ? g.mixTrigger[f] : 0.0;
@@ -13528,7 +13533,7 @@ static void process_ellipsoid_decay(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
   const bool hasTrig = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double trig = hasTrig ? g.mixTrigger[f] : 0.0;
@@ -13565,7 +13570,7 @@ static void process_ellipsoid_decay(Circuit& g, Node& node, int frames) {
 static void process_robin_sinepulse(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasTrig = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double out = soemdsp_robin_sinepulse_sample(
@@ -13604,7 +13609,7 @@ static void process_electro_snare(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasTrig = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double out = soemdsp_electro_snare_sample(
@@ -13640,7 +13645,7 @@ static void process_modal_snare(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasTrig = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double out = soemdsp_modal_snare_sample(
@@ -13683,7 +13688,7 @@ static void process_electro_hat(Circuit& g, Node& node, int frames) {
   const bool hasTrig = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
   const bool hasOpen = mix_live_port(g, node, kPortMono, frames, g.mixMono);
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double out = soemdsp_electro_hat_sample(
@@ -13720,7 +13725,7 @@ static void process_electro_tom(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasTrig = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double out = soemdsp_electro_tom_sample(
@@ -13753,7 +13758,7 @@ static void process_electro_kick(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasTrig = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double out = soemdsp_electro_kick_sample(
@@ -13786,7 +13791,7 @@ static void process_electro_clap(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasTrig = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double out = soemdsp_electro_clap_sample(
@@ -13824,7 +13829,7 @@ static void process_robin_sinepulse_allpass(Circuit& g, Node& node, int frames) 
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
   const bool hasTrig = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const int h = node.nativeHandle;
   double dry[kMaxBlockFrames];
   double wet[kMaxBlockFrames];
@@ -13875,7 +13880,7 @@ static void process_robin_sinepulse_allpass(Circuit& g, Node& node, int frames) 
 // Taps: Sine/Tri/Saw/Ramp/Square + Trisaw(8) + Center Square(9).
 static void process_basic_shape(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const bool liveReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
@@ -13942,7 +13947,7 @@ static void process_wavetable_adsr(Circuit& g, Node& node, int frames) {
     if (find_node(g, c.srcHash) < 0) continue;
     hasGate = true;
   }
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double gate = g.mixMono[f] + g.mixLeft[f] + g.mixRight[f];
@@ -13971,7 +13976,7 @@ static void process_wavetable_adsr(Circuit& g, Node& node, int frames) {
 static void process_linear_envelope(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
@@ -14000,7 +14005,7 @@ static void process_linear_envelope(Circuit& g, Node& node, int frames) {
 static void process_flower_child_envelope_follower(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
@@ -14031,7 +14036,7 @@ static void process_vactrol(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
   const bool hasRetrig = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double light = g.mixMono[f] + g.mixLeft[f] + g.mixRight[f];
@@ -14080,7 +14085,7 @@ static void process_vactrol(Circuit& g, Node& node, int frames) {
 static void process_delay_effect(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const unsigned int seed =
     seed_mix(seed_param_u32(control_effective(node.seed)), kSeedDelayVariation);
   const bool takeSamplePath = node_has_active_chase(node);
@@ -14195,7 +14200,7 @@ static double helmholtz_detune(double frequencyHz) {
 static void process_helmholtz_pitch(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   int windowSize = (int)(control_effective(node.stages) + 0.5);
   if (windowSize < 128) windowSize = 128;
   if (windowSize > 4096) windowSize = 4096;
@@ -14247,7 +14252,7 @@ static void process_pll(Circuit& g, Node& node, int frames) {
       break;
     }
   }
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSampleParams = node_needs_sample_accurate_controls(g, node, false);
   auto setParams = [&](int f, bool audio) {
     soemdsp_pll_set_params(
@@ -14283,7 +14288,7 @@ static void process_pll(Circuit& g, Node& node, int frames) {
 static void process_lorenz_attractor(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
@@ -14313,7 +14318,7 @@ static void process_logistic_map(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
   const bool hasClock = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
@@ -14340,7 +14345,7 @@ static void process_logistic_map(Circuit& g, Node& node, int frames) {
 static void process_henon_map(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
@@ -14369,7 +14374,7 @@ static void process_henon_map(Circuit& g, Node& node, int frames) {
 static void process_strange_attractor(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;  // SAFETY: sample-rate guard (div-by-zero)
+  const double sr = engine_sr(g.sampleRate);  // SAFETY: sample-rate guard (div-by-zero)
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     soemdsp_strange_attractor_sample(
@@ -14404,7 +14409,7 @@ static void process_strange_attractor(Circuit& g, Node& node, int frames) {
 // (always a stereo image — Pre vs post per Output mode), Square = Z.
 static void process_chaosfly(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const bool liveReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
   const bool takeSamplePath = node_has_active_chase(node);
@@ -14463,7 +14468,7 @@ static void process_chaosfly(Circuit& g, Node& node, int frames) {
 static void process_ray_bouncer(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
@@ -14581,7 +14586,7 @@ static void process_fret_quantizer(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasPitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const bool hasScale = mix_live_port(g, node, kPortMono, frames, g.mixMono);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double pitch = hasPitch ? g.mixPitch[f] : control_effective(node.frequency);
@@ -14633,7 +14638,7 @@ static void process_turing_machine(Circuit& g, Node& node, int frames) {
 // offset=x, mix=y, oversample=pauseOnLift. Ports: Reset/Inc in; Wave→Mono/L/R.
 static void process_theremin(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
   if (!liveReset) node.lastReset = 0.0;
 
@@ -14788,7 +14793,7 @@ static double xy_pad_process_axis(
 // Face/phosphor reads Out X/Y (post-DSP buffers), not raw pad coords.
 static void process_xy_pad(Circuit& g, Node& node, int frames) {
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   if (node.nativeHandle <= 0) {
     node.nativeHandle = soemdsp_papoulis_filter_create();
     if (node.nativeHandle > 0) node.nativeKind = kTypeXyPad;
@@ -14887,7 +14892,7 @@ static void process_chord_pad(Circuit& g, Node& node, int frames) {
 static void process_note_glide(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasPitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
@@ -15008,7 +15013,7 @@ static void process_arp(Circuit& g, Node& node, int frames) {
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
   const bool hasF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool takeSamplePath = node_has_active_chase(node);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     // f cable present → external rate; do not use Internal Clock knob.
@@ -15120,7 +15125,7 @@ static double graph_curve_sample_x(
   bool hasIn,
   double inSample
 ) {
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const double modeV = control_effective(node.mode);
   int mode = (int)(modeV + (modeV >= 0.0 ? 0.5 : -0.5));
   if (mode < 0) mode = 0;
@@ -15217,7 +15222,7 @@ static void process_step_graph(Circuit& g, Node& node, int frames) {
 static void process_fractal_brownian_noise(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node);
   double prevReset = node.lastReset;
   for (int f = 0; f < frames; f++) {
@@ -15252,7 +15257,7 @@ static void process_fractal_brownian_noise(Circuit& g, Node& node, int frames) {
 static void process_fbm_field(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double reset = (hasReset && g.mixReset[f] > 0.0) ? 1.0 : 0.0;
@@ -15293,7 +15298,7 @@ static void process_fbm_field(Circuit& g, Node& node, int frames) {
 static void process_formula_noise(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   soemdsp_formula_noise_set_source(
     node.nativeHandle, 0.0 /* Pi */, control_effective(node.seed)
   );
@@ -15317,7 +15322,7 @@ static void process_formula_noise(Circuit& g, Node& node, int frames) {
 // Cheap walk: independent L/R reflecting walks (one Seed control).
 static void process_cheap_walk(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node) || node.amplitude.active;
   // rate → frequency Control; seed → seed Control
   for (int f = 0; f < frames; f++) {
@@ -15345,7 +15350,7 @@ static void process_cheap_walk(Circuit& g, Node& node, int frames) {
 // Output isIdle is the envelope flag.
 static void process_vibrato_generator(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
   const bool hasGate = mix_live_port(g, node, kPortMono, frames, g.mixMono);
   const bool takeSamplePath = node_has_active_chase(node) || node.amplitude.active
@@ -15399,7 +15404,7 @@ static void process_vibrato_generator(Circuit& g, Node& node, int frames) {
 // seed=seed, amplitude=level.
 static void process_wow_and_flutter(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
   const bool takeSamplePath = node_has_active_chase(node) || node.amplitude.active;
   if (!liveReset) node.lastReset = 0.0;
@@ -15434,7 +15439,7 @@ static void process_wow_and_flutter(Circuit& g, Node& node, int frames) {
 
 static void process_random_walk(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node);
   unsigned int seedU = 0u;
   if (node_take_seed(node, &seedU)) {
@@ -15479,7 +15484,7 @@ static void process_random_walk(Circuit& g, Node& node, int frames) {
 static void process_pulse_explosion(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasTrig = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double mono = soemdsp_pulse_explosion_sample(
@@ -15516,7 +15521,7 @@ static void process_pulse_train(Circuit& g, Node& node, int frames) {
   // ƒ jack (kPortF, absolute Hz): wired and > 0, the Count→End Delay sequence
   // is one oscillator cycle scaled into 1/ƒ (pitch, live). ƒ <= 0 / NaN / unwired: wrap = Time+Delay.
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     // Frequency (timeDenominator, Hz; wired ƒ > 0 replaces it) is the cycle
@@ -15626,7 +15631,7 @@ static bool rising_reset(Circuit& g, Node& node, int frames, bool hasReset, int 
 
 static void process_jerobeam_spiral(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
@@ -15646,7 +15651,7 @@ static void process_jerobeam_spiral(Circuit& g, Node& node, int frames) {
 
 static void process_fractal_spiral(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
@@ -15664,7 +15669,7 @@ static void process_fractal_spiral(Circuit& g, Node& node, int frames) {
 
 static void process_log_spiral(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
@@ -15683,7 +15688,7 @@ static void process_log_spiral(Circuit& g, Node& node, int frames) {
 static void process_blubb(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node);
   double prevReset = node.lastReset;
   for (int f = 0; f < frames; f++) {
@@ -15704,7 +15709,7 @@ static void process_blubb(Circuit& g, Node& node, int frames) {
 static void process_boing(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node);
   double prevReset = node.lastReset;
   for (int f = 0; f < frames; f++) {
@@ -15728,7 +15733,7 @@ static void process_boing(Circuit& g, Node& node, int frames) {
 static void process_kepler_bouwkamp(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node);
   double prevReset = node.lastReset;
   for (int f = 0; f < frames; f++) {
@@ -15749,7 +15754,7 @@ static void process_kepler_bouwkamp(Circuit& g, Node& node, int frames) {
 static void process_mushroom(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node);
   double prevReset = node.lastReset;
   for (int f = 0; f < frames; f++) {
@@ -15774,7 +15779,7 @@ static void process_mushroom(Circuit& g, Node& node, int frames) {
 static void process_nyquist_shannon(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node);
   double prevReset = node.lastReset;
   for (int f = 0; f < frames; f++) {
@@ -15797,7 +15802,7 @@ static void process_nyquist_shannon(Circuit& g, Node& node, int frames) {
 static void process_radar(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node);
   double prevReset = node.lastReset;
   for (int f = 0; f < frames; f++) {
@@ -15822,7 +15827,7 @@ static void process_radar(Circuit& g, Node& node, int frames) {
 static void process_torus(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node);
   double prevReset = node.lastReset;
   for (int f = 0; f < frames; f++) {
@@ -15846,7 +15851,7 @@ static void process_torus(Circuit& g, Node& node, int frames) {
 static void process_wirdo_spiral(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node);
   double prevReset = node.lastReset;
   for (int f = 0; f < frames; f++) {
@@ -15889,7 +15894,7 @@ static void process_phosphillator(Circuit& g, Node& node, int frames) {
   }
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
   const bool hasPitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
@@ -15932,7 +15937,7 @@ static inline double circuit_tempo_bpm(const Circuit& g) {
 // Division: Numer / Denom of a whole note x Normal / Dotted (1.5) / Triplet
 // (2/3), as Transport (transport.cpp). cycleBeats = 4 x Numer / Denom x mode.
 static void process_host_bpm(Circuit& g, Node& node, int frames) {
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const double bpm = circuit_tempo_bpm(g);
   const double beatsPerSample = bpm / (60.0 * sr);
   for (int f = 0; f < frames; f++) {
@@ -15983,7 +15988,7 @@ static void process_host_bpm(Circuit& g, Node& node, int frames) {
 // ƒ In → kPortF: beat rate in Hz, BPM = ƒ × 60 (graph 302; was raw BPM). Cancels the BPM knob while wired.
 static void process_transport(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
   const bool hasBpmIn = mix_live_port(g, node, kPortF, frames, g.mixF);
   if (!liveReset) node.lastReset = 0.0;
@@ -16039,7 +16044,7 @@ static void process_pump_limiter(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
   const bool hasSc = mix_live_port(g, node, kPortMorph, frames, g.mixMorph);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const double lookaheadEnabled = control_effective(node.mode);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
@@ -16077,7 +16082,7 @@ static void process_pump_curve(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
   const bool hasTrig = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double l = g.mixMono[f] + g.mixLeft[f];
@@ -16114,7 +16119,7 @@ static void process_noise_gate(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
   const bool hasSc = mix_live_port(g, node, kPortMorph, frames, g.mixMorph);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double l = g.mixMono[f] + g.mixLeft[f];
@@ -16162,7 +16167,7 @@ static void process_sidechain(Circuit& g, Node& node, int frames) {
   if (mix_live_port(g, node, kPortRight, frames, bufWetR)) mask |= 8;
   if (mix_live_port(g, node, kPortMorph, frames, bufSc)) mask |= 16;
   if (mix_live_port(g, node, kPortSquare, frames, bufEnv)) mask |= 32;
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double left = soemdsp_sidechain_sample(
@@ -16196,7 +16201,7 @@ static void process_sidechain(Circuit& g, Node& node, int frames) {
 // 1 Single trigger (one cycle per hit, silent before the first and after it).
 static void process_spectral_osc(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const bool liveReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
@@ -16255,7 +16260,7 @@ static void process_spectral_osc(Circuit& g, Node& node, int frames) {
 static void process_sample_player(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasGate = mix_live_port(g, node, kPortMono, frames, g.mixMono);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node.frequency.active
     || node.timeNumerator.active || node.timeDenominator.active
     || node.offsetMs.active || node.amplitude.active;
@@ -16299,7 +16304,7 @@ static void process_audio_player(Circuit& g, Node& node, int frames) {
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
   const bool hasSpeed = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const bool hasPhase = mix_live_port(g, node, kPortIncrement, frames, g.mixIncrement);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   // Sample-accurate Internal glides for â—€â—€â–¶â–¶ / Scratch / playlist scrub.
   const bool takeSamplePath = node.phaseParam.active || node.shape.active
     || node.seed.active || node.frequency.active || node.amplitude.active
@@ -16354,7 +16359,7 @@ static void process_audio_player(Circuit& g, Node& node, int frames) {
 static void process_lookahead_limiter(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const double lookaheadEnabled = control_effective(node.mode);
   const double gainCompensation = control_effective(node.timingMode);
   for (int f = 0; f < frames; f++) {
@@ -16450,7 +16455,7 @@ static void process_lut_cell(Circuit& g, Node& node, int frames) {
 static void process_random_clock(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const int seedKey = (int)(control_effective(node.seed) + (control_effective(node.seed) >= 0.0 ? 0.5 : -0.5));
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
@@ -16482,7 +16487,7 @@ static void process_trigger_counter(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasTrig = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const double countMax = control_effective(node.stages);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
@@ -16510,7 +16515,7 @@ static void process_delayed_trigger(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasTrig = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double delay = control_audio(g, node.timeNumerator, f);
@@ -16607,7 +16612,7 @@ static void process_crossover(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node)
     || node.lpfFrequency.active || node.hpfFrequency.active;
   const int bands = crossover_band_count_for_type(node.typeId);
@@ -16725,7 +16730,7 @@ static void process_sample_hold(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
   const bool hasTrig = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   // Lane noise from the Seed param only; S&H re-seeds a lane when its value changes.
   const unsigned int seedU = seed_param_u32(control_effective(node.seed));
   const int seedExt = (int)seed_to_rng_state(seed_mix(seedU, kSeedSampleHoldExt));
@@ -16831,7 +16836,7 @@ static void process_sample_hold(Circuit& g, Node& node, int frames) {
 static void process_time_quantizer(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double threshold = control_audio(g, node.center, f);
@@ -16849,7 +16854,7 @@ static void process_time_quantizer(Circuit& g, Node& node, int frames) {
 static void process_sample_delay(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath =
     node_has_active_chase(node)
     || (node.timeNumerator.active && !node.timeNumerator.snap)
@@ -16878,7 +16883,7 @@ static void process_exponential_delay(Circuit& g, Node& node, int frames) {
   using namespace soemdsp::routing;
   const StereoRoute route = stereo_route(probe_stereo_route_wiring(g, node));
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     const double timeSec = control_audio(g, node.timeNumerator, f);
@@ -16923,7 +16928,7 @@ static void process_velvet_noise(Circuit& g, Node& node, int frames) {
       soemdsp_velvet_noise_set_seed(node.nativeHandle, (double)seedU);
     }
   }
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const double referenceVoltage = circuit_pitch_ref_v(g);
@@ -17811,7 +17816,7 @@ static void process_noise_conv_reverb(Circuit& g, Node& node, int frames) {
   using namespace soemdsp::routing;
   const StereoRoute route = stereo_route(probe_stereo_route_wiring(g, node));
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   double inL[kMaxBlockFrames];
   double inR[kMaxBlockFrames];
   double mixA[kMaxBlockFrames];
@@ -17855,7 +17860,7 @@ static void process_velvet_reverb(Circuit& g, Node& node, int frames) {
   using namespace soemdsp::routing;
   const StereoRoute route = stereo_route(probe_stereo_route_wiring(g, node));
   mix_node_inputs(g, node, frames);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
   const double referenceVoltage = circuit_pitch_ref_v(g);
@@ -19053,7 +19058,7 @@ static double acid_step_midi(const Node& n, int index) {
 }
 
 static void process_acid_sequencer(Circuit& g, Node& node, int frames) {
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   int prev = node.acidLastStep;
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
@@ -19242,7 +19247,7 @@ extern "C" void soemdsp_graph_set_host_transport(int handle, double tempoBpm, do
   // Locate: beat position from the sample position at this tempo (a plugin
   // that knows the host's real beat position sends it after this).
   if (lockPosition) {
-    const double sr = g->sampleRate < 1.0f ? 44100.0 : (double)g->sampleRate;
+    const double sr = engine_sr(g->sampleRate);
     const double pos = positionSamples > 0.0 ? positionSamples : 0.0;
     g->projectBeats = pos * circuit_tempo_bpm(*g) / (60.0 * sr);
   }
@@ -21024,7 +21029,7 @@ static void process_sturmian_grid(Circuit& g, Node& node, int frames) {
   const bool hasRestart = mix_live_port(g, node, kPortReset, frames, g.mixReset);
   const bool hasAdvance = mix_live_port(g, node, kPortTrigger, frames, g.mixTrigger);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
+  const double sr = engine_sr(g.sampleRate);
   static const int scale[5] = {0, 2, 4, 7, 9};
   const unsigned int pattern = node.acidPack[0];
   for (int f = 0; f < frames; f++) {
@@ -22400,7 +22405,7 @@ extern "C" int soemdsp_graph_process_block(int handle, int n) {
 
   // Framework ear protect on the speaker bus (same math as Speaker Protector 2).
   if (g->busEarProtectHandle > 0) {
-    const double sr = g->sampleRate < 1.0f ? 44100.0 : (double)g->sampleRate;
+    const double sr = engine_sr(g->sampleRate);
     for (int f = 0; f < frames; f++) {
       double l = 0.0, r = 0.0, m = 0.0;
       soemdsp_speaker_protector2_sample(
@@ -22433,7 +22438,7 @@ extern "C" int soemdsp_graph_process_block(int handle, int n) {
 
   g->masterSamples += (double)frames;
   {
-    const double sr = g->sampleRate < 1.0f ? 44100.0 : (double)g->sampleRate;
+    const double sr = engine_sr(g->sampleRate);
     g->projectBeats += (double)frames * circuit_tempo_bpm(*g) / (60.0 * sr);
   }
   g->hostResetImpulse = 0;
