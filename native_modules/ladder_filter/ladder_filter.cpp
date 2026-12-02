@@ -110,11 +110,11 @@ static void sync_ladder_coeffs(
   const double safeRate = sampleRate < 1.0 ? 44100.0 : sampleRate;
   // Floor 0 / cap ~Nyquist only — no product 20 kHz clamp (APP_POLICY).
   const double maxFreq = safeRate * 0.49;
-  const double safeFreq = frequency < 0.0 ? 0.0 : (frequency > maxFreq ? maxFreq : frequency);
-  const double coeffFreq = safeFreq < 1e-9 ? 1e-9 : safeFreq;
-  const double feedback  = resonance < 0.0 ? 0.0 : (resonance > 1.0 ? 1.0 : resonance);
-  const int safeMode    = mode < 0 ? 0 : (mode > 3 ? 3 : mode);
-  const int safeStages  = stages < 1 ? 1 : (stages > 4 ? 4 : stages);
+  const double safeFreq = frequency < 0.0 ? 0.0 : (frequency > maxFreq ? maxFreq : frequency);  // SAFETY: Nyquist cap (0.49 x the sample rate); the floor 0 equals the Frequency min
+  const double coeffFreq = safeFreq < 1e-9 ? 1e-9 : safeFreq;  // SAFETY: div-by-zero (tan of zero cutoff)
+  const double feedback  = resonance;
+  const int safeMode    = mode < 0 ? 0 : (mode > 3 ? 3 : mode);  // SAFETY: Mode is a choice index (equals the Mode range)
+  const int safeStages  = stages < 1 ? 1 : (stages > 4 ? 4 : stages);  // SAFETY: the stage count indexes the stages (equals the Stages range)
 
   if (s.coeffsValid
       && safeFreq == s.lastFrequency
@@ -126,13 +126,13 @@ static void sync_ladder_coeffs(
   }
 
   const double rawWc    = 2.0 * kPi * coeffFreq / safeRate;
-  const double wc       = rawWc < 1e-9 ? 1e-9 : (rawWc > kPi * 0.98 ? kPi * 0.98 : rawWc);
+  const double wc       = rawWc < 1e-9 ? 1e-9 : (rawWc > kPi * 0.98 ? kPi * 0.98 : rawWc);  // SAFETY: the coefficient angle stays inside 0..pi (stability)
   const double sine    = dsp_sin_0_pi(wc);
   const double cosine  = dsp_cos_0_pi(wc);
   const double tangent = dsp_tan_neg_halfquarter(0.25 * (wc - kPi));
 
   double a = (sine - cosine * tangent);
-  a = (a < 1e-12 && a > -1e-12) ? (a >= 0 ? 1e-12 : -1e-12) : a;
+  a = (a < 1e-12 && a > -1e-12) ? (a >= 0 ? 1e-12 : -1e-12) : a;  // SAFETY: div-by-zero
   a = tangent / a;
   if (a * 0.0 != 0.0) a = -1.0;
 
@@ -142,9 +142,9 @@ static void sync_ladder_coeffs(
 
   const double b     = 1.0 + a;
   const double denom = 1.0 + a * a + 2.0 * a * cosine;
-  const double safeDenom = denom < 1e-12 ? 1e-12 : denom;
+  const double safeDenom = denom < 1e-12 ? 1e-12 : denom;  // SAFETY: div-by-zero
   const double g2    = (b * b) / safeDenom;
-  const double g2sq  = g2 * g2 < 1e-12 ? 1e-12 : g2 * g2;
+  const double g2sq  = g2 * g2 < 1e-12 ? 1e-12 : g2 * g2;  // SAFETY: div-by-zero
   const double k     = feedback / g2sq;
   const double g     = 1.0 + mixS * k;
 
@@ -270,7 +270,7 @@ extern "C" double soemdsp_ladder_filter_sample(
 extern "C" void soemdsp_ladder_filter_process_block(int handle, int frameCount) {
   if (handle < 1 || handle > kMaxInstances) return;
   LadderState& s = gPool[handle - 1];
-  const int n = frameCount < 1 ? 1 : (frameCount > kMaxBlockFrames ? kMaxBlockFrames : frameCount);
+  const int n = frameCount < 1 ? 1 : (frameCount > kMaxBlockFrames ? kMaxBlockFrames : frameCount);  // SAFETY: block length is bounded by the block buffers
   sync_ladder_coeffs(s, s.liveFrequency, s.liveResonance, s.liveMode, s.liveStages, s.liveSampleRate);
   for (int i = 0; i < n; i += 1) {
     process_one(s, s.blockIn[i]);
