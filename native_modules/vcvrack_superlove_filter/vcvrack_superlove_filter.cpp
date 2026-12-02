@@ -62,7 +62,7 @@ static double evalGraph(const GraphNode* nodes, int count, double x) {
 // Not peak-normalized: LP24 morph 0.834 stays near ±0.38, so a wide-open
 // cutoff plus full resonance does not slam a full-scale edge through the ladder.
 static double morph_factor(double morph) {
-  const double m = clamp(morph, 0.0, 1.0);
+  const double m = clamp(morph, 0.0, 1.0);  // SAFETY: internal softwave constant domain 0..1 (not a knob)
   const double m2 = m * m;
   const double m4 = m2 * m2;
   return m4 * 0.999 + 0.001;
@@ -76,18 +76,18 @@ static double soft_tanh(double v) {
 }
 
 static double freq_to_pitch(double frequencyHz) {
-  const double f = frequencyHz > 1.0e-12 ? frequencyHz : 1.0e-12;
+  const double f = frequencyHz > 1.0e-12 ? frequencyHz : 1.0e-12;  // SAFETY: ln domain
   return 69.0 + 12.0 * (dsp_ln(f / 440.0) / 0.6931471805599453);
 }
 
 static double softwaveTri(double phaseCycles, double morph) {
   const double p = wrap01(phaseCycles);
   const double mf = morph_factor(morph);
-  const double t = clamp(mf, 0.0, 1.0);
+  const double t = clamp(mf, 0.0, 1.0);  // SAFETY: internal softwave domain 0..1 (not a knob)
   const double adjusted = 0.15 + (1.0 - 0.15) * t;
   // processSample passes 0 Hz, so the tanh rail saturates and scaling is 1.
   const double scaling = soft_tanh((1.0 - (freq_to_pitch(0.0) / 127.0)) * 9.0);
-  return soft_acos(clamp(dsp_sin(p * kTwoPi) * adjusted * scaling, -1.0, 1.0))
+  return soft_acos(clamp(dsp_sin(p * kTwoPi) * adjusted * scaling, -1.0, 1.0))  // SAFETY: acos domain
     / kPi * 2.0 - 1.0;
 }
 
@@ -140,7 +140,7 @@ static double ladderTapStep(double y[5], double input, double a, int mode, int s
 
 static inline double ladderCoefficient(double cutoffHz, double sampleRate) {
   double rawWc = kTwoPi * cutoffHz / sampleRate;
-  double wc = clamp(rawWc, 1e-9, kPi * 0.98);
+  double wc = clamp(rawWc, 1e-9, kPi * 0.98);  // SAFETY: filter coefficient stays stable (0 < wc < pi)
   double s = dsp_sin_0_pi(wc);
   double c = dsp_cos_0_pi(wc);
   double t = dsp_tan_neg_halfquarter(0.25 * (wc - kPi));
@@ -180,7 +180,7 @@ static void onset_arm(State& s) {
 // 0…1 resonance scale while the onset ramp runs, 1 after. Advances one sample.
 static double onset_apply(State& s, double sampleRate) {
   int rampN = (int)(kOnsetRampSeconds * sampleRate + 0.5);
-  if (rampN < 1) rampN = 1;
+  if (rampN < 1) rampN = 1;  // SAFETY: onset ramp length is at least 1 sample
   if (s.onsetIndex >= rampN) return 1.0;
   return (double)(s.onsetIndex++) / (double)rampN;
 }
@@ -189,7 +189,7 @@ enum : unsigned int { kSeedNoise = 1u };
 
 // Panel index: 0 LP18, 1 LP24, 2 BP, 3 HP. Rev2 order is LP18, LP24, HP, BP.
 static int rev2ModeFromPanel(int panel) {
-  if (panel <= 0) return 0;
+  if (panel <= 0) return 0;  // SAFETY: Mode is a choice index
   if (panel == 1) return 1;
   if (panel == 2) return 3;
   return 2;
@@ -226,7 +226,7 @@ extern "C" void soemdsp_vcvrack_superlove_filter_destroy(int handle) {
 extern "C" void soemdsp_vcvrack_superlove_filter_set_seed(int handle, double seed, int lane) {
   if (handle < 1 || handle > kMaxInstances) return;
   gPool[handle - 1].rngState = seed_to_rng_state(
-    seed_mix(seed_param_u32(seed), kSeedNoise, (unsigned int)(lane < 0 ? 0 : lane))
+    seed_mix(seed_param_u32(seed), kSeedNoise, (unsigned int)(lane < 0 ? 0 : lane))  // SAFETY: lane is an index
   );
 }
 
@@ -243,18 +243,18 @@ extern "C" double soemdsp_vcvrack_superlove_filter_sample(
   if (handle < 1 || handle > kMaxInstances) return 0.0;
   State& s = gPool[handle - 1];
 
-  const double safeRate = sampleRate < 1.0 ? 44100.0 : sampleRate;
-  const double freqNorm = clamp(frequency, 0.0, 1.0);
-  double reso = clamp(resonance, 0.0, 1.0);
-  const double driveGain = clamp(drive, 0.0, 4.0);
-  const double n01 = clamp((noise01 == noise01) ? noise01 : 0.0, 0.0, 1.0);
+  const double safeRate = sampleRate < 1.0 ? 44100.0 : sampleRate;  // SAFETY: sample rate guard (div-by-zero)
+  const double freqNorm = frequency;
+  double reso = resonance;
+  const double driveGain = drive;
+  const double n01 = (noise01 == noise01) ? noise01 : 0.0;  // SAFETY: non-finite noise level
   const int safeMode = rev2ModeFromPanel(mode);
   if (safeMode != s.lastMode) {
     if (s.lastMode >= 0) onset_arm(s);
     s.lastMode = safeMode;
   }
   reso *= onset_apply(s, safeRate);
-  const double cutoffHz = clamp(
+  const double cutoffHz = clamp(  // SAFETY: Nyquist (cutoff stays inside 0..0.5 sr)
     midi_to_hz(map01(freqNorm, -12.0, 135.0)), 0.0, 0.5 * safeRate
   );
   const double noiseAmp = n01 * kNoiseMax;
