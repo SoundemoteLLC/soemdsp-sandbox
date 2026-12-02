@@ -22,9 +22,10 @@ Decided (2026-12-01), details in the sections they affect and in section 13:
 - **D3.** Polarity "−" uses a **half-length delay** so it sounds at the same
   pitch as "+". Flipping polarity must not jump an octave. Applies in Free and
   Locked (it already bothered him in the current module).
-- **D5.** A **Glide knob** is in the plan (section 5). A Glide CV input, so a
-  fretting or Fret Quantizer module could drive the time from a cable, is an
-  **open item for discussion** and is **not part of any stage**.
+- **D5.** **No Glide on the Comb Resonator.** The comb just follows its ƒ
+  (and Pitch / Frequency) input. If a note should glide, put **Note Glide**
+  upstream. Keep click-free interpolation so a moving ƒ does not click
+  (section 5).
 - **D6.** No special case at 0, and no hold-last-pitch rule. Low ƒ is
   continuous: 0 behaves the same as 0.0001, floored only by the Frequency
   parameter definition's min.
@@ -144,10 +145,8 @@ then the Frequency knob.**
 Jacks: `inputs: ["In", "Left", "Right", "Pitch", "f"]`, labels
 `{ In: "Mono", Pitch: "♯/♭", f: "ƒ" }`, label aliases
 `{ Mono: "In", "ƒ": "f", "♯/♭": "Pitch" }` exactly as the Notcher (those map the
-jack stamp to the key; they are not legacy). **No other aliases, and no Glide
-CV jack** (that jack is the open discussion item in section 13, not a port in
-this plan). APP_POLICY Pitch convention: ♯/♭ then ƒ, adjacent (the pitch-family
-order rule).
+jack stamp to the key; they are not legacy). **No other aliases.** APP_POLICY
+Pitch convention: ♯/♭ then ƒ, adjacent (the pitch-family order rule).
 
 Engine: `process_comb_resonator` already reads `kPortPitchCv` into `g.mixPitch`
 and passes it to `resolve_osc_hz`, which ignores it (pitch tracking was retired
@@ -167,9 +166,8 @@ to the Frequency parameter definition's min (today 10 Hz; that definition is
 the only source of the floor, including the native `kMinHz`). Non-finite
 values (NaN, Inf) floor to the same min, so they are not a back-door "hold
 last" either. Above the min, Hz is used as-is, then clamped at Nyquist in the
-DSP. After the floor, the value goes through the Glide slew (section 5) and
-then the solve. A Keyboard ƒ that drops to 0 on note-off therefore retunes the
-ring to the floor, not to the last note.
+DSP, then goes to the solve. A Keyboard ƒ that drops to 0 on note-off
+therefore retunes the ring to the floor, not to the last note.
 
 ### 3.2 The solve (one function, library)
 
@@ -229,9 +227,10 @@ Lab choice, and Argi likes the sound. Properties measured at 48 kHz:
 | 4-pt Lagrange | 0 samples (exact at mid), <= 0.018 samples at 0.25 fs for mu = 0.25 | 0.00 dB at 0.05 fs, -0.15 dB at 0.15 fs, -1.07 dB at 0.25 fs, -2.2 dB at 0.3 fs, **per pass** |
 | 1st-order Thiran (today) | +0.003 samples at 0.05 fs, +0.09 samples at 0.25 fs | 0 dB (allpass) |
 
-- Lagrange is FIR: no state, so a gliding `D` is click-free; Thiran's
+- Lagrange is FIR: no state, so a changing `D` is click-free; Thiran's
   recursive state clicks when its coefficient moves (section 5). That matters
-  once the Glide knob is in, in both modes.
+  whenever ƒ itself is moving (a Note Glide, an envelope, a cable sweep), in
+  both modes.
 - Its droop is a little extra damping on high partials that depends on `mu`
   (note-dependent). It is small below 0.15 fs (0.15 dB per pass at worst), so
   for the musical range it is inaudible; at the top of the spectrum it adds to
@@ -246,11 +245,10 @@ Lab choice, and Argi likes the sound. Properties measured at 48 kHz:
   so we can look at them instead of arguing (D7).
 
 Recommendation, still open as D7: use 4-point Lagrange in **Locked**, and also
-in **Free** when we want one click-free read path for the Glide knob. Free's
+in **Free** so there is one click-free read path when ƒ changes. Free's
 "old sound" is the uncompensated LP delay and the fixed-Hz damping pole, not
 Thiran's own 8-cent error at 7 kHz. If he would rather Free stay bit-identical
-in the interpolator, Free can keep Thiran and accept clicks while Glide is
-moving.
+in the interpolator, Free can keep Thiran and accept clicks while ƒ is moving.
 
 ### 3.4 What stays un-locked (honest list)
 
@@ -323,30 +321,24 @@ in v1. A cleaner future form than a second unit is one **Decay Track** amount
 
 ## 5. Behaviour when the pitch changes
 
-- ƒ / Pitch / knob change -> after the D6 floor, the value is the Glide
-  target. `comb_lock_solve` runs on the **slewed** Hz (event-driven: only when
-  the slewed Hz, Damping, Decay, Hold, Polarity, Topology, Tuning or fs differ
-  from the cached solve; no timer, no per-sample branch on "is it modulated").
+- The comb **just follows its ƒ** (else Pitch, else the Frequency knob) after
+  the D6 floor. There is no Glide parameter and no Glide jack on this module
+  (D5). If a note should glide, put **Note Glide** (or any other slew) *upstream*
+  of the ƒ or Pitch cable; the comb tracks whatever Hz arrives.
+- `comb_lock_solve` runs on that Hz (event-driven: only when the resolved Hz,
+  Damping, Decay, Hold, Polarity, Topology, Tuning or fs differ from the cached
+  solve; no timer, no per-sample branch on "is it modulated").
 - `D_read` moving = the read tap moves through the stored ring. With the FIR
   Lagrange read that is a smooth pitch bend of the ring (like changing a
-  string's length), no click from the interpolator. A **step** (Glide = 0 and
-  a new MIDI note on ƒ) is a jump of the tap: the ring that is already in the
-  loop (period T1) is read back at T2, which gives a short burst of the old
-  pitch fading as the loop rebuilds. That is the same as any comb retune and is
-  also what today's module does; it is not a regression.
-- **Glide knob** (D5, in v1): key `glide`, kind `time`, unit s, min 0, default
-  0 (instant step), range in the parameter definition (proposal: max 2 s, mid
-  0.05 s). It slews `log2(f0)` toward the target so an octave takes the same
-  time at every pitch, then the solve sees the slewed Hz. It runs in Free and
-  in Locked. Face: one cell. Mark `constraint: "cpu"` (while Glide > 0 and the
-  pitch is moving, the delay is changing every sample). No fret UI on the comb.
-- A **Glide CV input** (a jack so a fretting or Fret Quantizer module could
-  drive that time from a cable) is **not in this plan**. It is an open
-  discussion item (section 13) and must not appear in any stage, definition, or
-  engine signature until Argi says so.
-- LP pole and gain follow the slewed f0 (they are functions of it), so a
-  gliding note keeps the mode's timbre law; the ring's level changes only
-  through `G`.
+  string's length), no click from the interpolator, which is why a smoothly
+  changing ƒ (Note Glide upstream, an envelope, a sweep) stays click-free.
+  A **step** on ƒ (a new MIDI note, or Note Glide set to 0) is a jump of the
+  tap: the ring that is already in the loop (period T1) is read back at T2,
+  which gives a short burst of the old pitch fading as the loop rebuilds. That
+  is the same as any comb retune and is also what today's module does; it is
+  not a regression.
+- LP pole and gain follow f0 (they are functions of it), so a moving ƒ keeps
+  the mode's timbre law; the ring's level changes only through `G`.
 - Free <-> Locked toggle: same buffer, law changes, no reset. Available at any
   time (permanent switch).
 
@@ -425,12 +417,12 @@ compares the display's numbers with the native solve.
 - Locked adds a 4-tap read (4 loads, 3 mul-adds, wrap handling) per lane per
   sample, replacing the Thiran. The solve (`exp`, `sincos`, `atan2`, `exp10`) runs
   **once per node** (not per lane) and **only when its inputs changed**, so with
-  static knobs, Glide = 0, and unwired ƒ it costs nothing per sample, and a
+  static knobs and unwired ƒ it costs nothing per sample, and a
   stage-0 cache also removes today's two `exp` per lane per sample
   (bit-identical results from identical inputs).
-- Worst case: ƒ or Pitch moving every sample, or Glide > 0 catching up to a
-  new target, = one solve per sample per node. Budget (measured in stage 0 and
-  stage 3 with the wasm harness, goal): static <= today; ƒ moving or gliding <=
+- Worst case: ƒ or Pitch moving every sample (including a Note Glide upstream)
+  = one solve per sample per node. Budget (measured in stage 0 and
+  stage 3 with the wasm harness, goal): static <= today; ƒ moving <=
   2x today. If it misses, the first cut is solving every N samples with linear
   interpolation of `D_read`; the second, a cheaper `atan2` (the LP phase delay
   has a closed form). Both are mechanical, but do not do either unless the
@@ -439,7 +431,7 @@ compares the display's numbers with the native solve.
   delay). The memory-reservation work discussed separately is not part of this.
 - **Debugger cost badges** (`constraint: "cpu" | "ram" | "gpu"` on a parameter
   definition): mark **Tuning** `constraint: "cpu"` (the per-sample solve when ƒ
-  moves) and **Glide** `constraint: "cpu"` (the slew plus a changing delay).
+  moves).
   Do **not** mark Frequency or Decay (delay length and time are not CPU cost,
   APP_POLICY). No `ram` marks. New display modes: `gpu`, matching what other
   line faces get today.
@@ -455,14 +447,13 @@ Permanent shape (this is also the end state; the switch is not removed):
 | Frequency | `frequency` | unchanged range from the definition (10..20000, mid 110). That min is also the floor for a wired ƒ (D6). |
 | Decay | `decay` | T60 in seconds, both modes (D2); range stays from the definition; default 1 now means 1 s T60 |
 | Tuning | `tuning` | permanent choice, Free (default) / Locked, persisted by stable key not index |
-| Glide | `glide` | seconds, default 0 = instant; log2 slew. Knob only; no Glide jack in this plan |
 | Hold, Damping, Low Cut, Topology, Polarity, Depth, Amplitude | unchanged keys | Damping law changes only in Locked (section 3.2). Polarity "−" is half-length in both modes (D3). |
 
-Face: one `choices` row "Free / Locked", and a Glide cell. Engine: spare
-generic Controls for `tuning` and `glide` (the module already reuses
+Face: one `choices` row "Free / Locked". Engine: a spare
+generic Control for `tuning` (the module already reuses
 `timingMode`, `mode`, `stages`, `shape`, `width`, `hpfFrequency` for its own
 keys; `native-graph.js` has the push list; `process_comb_resonator` and
-`comb_resonator.cpp` signatures gain a `tuning` int and a `glide` time;
+`comb_resonator.cpp` signatures gain a `tuning` int;
 version 3 -> 4; metadata JSON mirrors the definition's limits).
 
 **Why the switch stays, and the single-law alternative.** Free and Locked
@@ -520,7 +511,7 @@ repo convention, COMB_PLUCK_PLAN says to fill them); no hover pop-ups and no
 
 Unchanged routing (`soemdsp/routing/stereo_route.h`): one independent comb per
 running lane (Mono / Left / Right), each with its own buffer, LP state and DC
-trap. The **solve and the Glide slew are shared** by the three lanes (same ƒ /
+trap. The **solve is shared** by the three lanes (same ƒ /
 Pitch / knobs for the whole node), computed once per sample (or once per
 change) and passed to the lane calls, so stereo costs three reads, not three
 solves. Left+Right with the same input must give identical outputs in each
@@ -537,7 +528,6 @@ headless number (the wasm harness in `scripts/test_graph_engine.mjs`, section
 tree has others' leftover wasm). Bump the `?v=` cache-busts of every JS file
 touched. No push without Argi. Do not touch `patches/acoustic/` or the `diag_*`
 scripts, `patches/init.json`, or other agents' uncommitted hunks.
-**Do not add a Glide input jack in any stage.**
 
 **Stage 0 — baseline and a free speed-up (no sound change).**
 Capture goldens from the current wasm: impulse and a 1 kHz noise burst through
@@ -587,11 +577,13 @@ in both modes; Left/Right identical for identical input; no NaN/inf for ƒ
 stepping 100 Hz -> 10 kHz and back, or 440 → 0 → 220; Comb Pluck and Mode Ping
 goldens unchanged.
 
-**Stage 4 — Glide knob and pitch-change behaviour.**
-Add the Glide parameter (knob only). Tests: Glide = 0 is bit-identical to the
-stage-3 step; Glide > 0, an octave takes the same time at 110 Hz and 1760 Hz
-(log2 slew); no NaN/inf; a click metric (max sample jump relative to the ring
-level) is recorded for a step vs a 50 ms glide. No Glide jack.
+**Stage 4 — pitch-change behaviour (no Glide on the comb).**
+The comb follows ƒ; do not add a Glide parameter or jack. Tests: a step on ƒ
+(e.g. 110 Hz → 220 Hz) is a delay jump with no NaN/inf, and a click metric
+(max sample jump relative to the ring level) is recorded; a smooth 50 ms ƒ
+ramp (the kind Note Glide would feed) stays click-free with the Lagrange
+read (the click metric is well below the step case) and has no NaN/inf, in
+both Free and Locked.
 
 **Stage 5 — displays.**
 Response, Taps, Phase (Poles later) as `displayModes` on the existing face; the
@@ -605,7 +597,8 @@ beyond the existing readout style.
 **Stage 6 — listening pass (both laws stay).**
 Argi (or a short A/B he asks for) plays the lab's sweep E2, B2, E3, B3, E4, B4,
 E5 through the demo patch (section 10) in Free vs Locked, flips polarity, and
-tries the Glide knob. The switch is not removed. Update definition text and
+hears a moving ƒ (Note Glide upstream, if he wants). The switch is not
+removed. Update definition text and
 `module_faces_inventory.json` if any labels moved; bump the engine version if
 it was not bumped in stage 3; hand the 7 patches to the Architect for the T60
 and "−" changes. D4 and D7 can be closed from this listening if they are still
@@ -627,8 +620,9 @@ open.
 - **D3. Polarity "−" sounds at the same pitch as "+".** Half-length delay, odd
   harmonics of ƒ, in Free and in Locked. Flipping the switch must not jump an
   octave. That jump already bothered him in the current module.
-- **D5. Glide knob is in.** Seconds, default 0 = instant, log2 slew, both
-  modes, `constraint: "cpu"`. No fret UI on the comb.
+- **D5. No Glide on the Comb Resonator.** The comb just follows ƒ (else
+  Pitch, else Frequency). Glide comes from **Note Glide** placed upstream.
+  Click-free interpolation is kept so a changing ƒ does not click.
 - **D6. Low ƒ is continuous.** 0 is the same as 0.0001: both floor to the
   Frequency parameter definition's min. Non-finite values use that same min.
   No hold-last-pitch rule.
@@ -641,21 +635,11 @@ open.
   110 Hz). If automation from 0 shows a step, switch to a law that tends to
   infinity at 0 (e.g. `m = 1.35 / Damping`), and the plan changes only the
   mapping. Free keeps today's `damping^2` either way.
-- **D5b. Glide CV input — discussion only, not in any stage.** He wants to
-  control glide from fretting, but not by putting a fret interface on the comb.
-  A Glide time jack would let a Fret Quantizer (or a later fretting module, or
-  any CV) drive the same time the knob sets, from a cable. Already possible
-  without a new jack: put Fret Quantizer (or Note Glide) *upstream* of the
-  comb's Pitch / ƒ, and use the comb's Glide knob to smear the steps. The
-  question for him is whether a jack on the comb (so the *time* can be
-  modulated per fret, or from another module) is worth adding. No port, no
-  engine argument, no face hole, and no stage work until that discussion
-  happens.
 - **D7. Interpolator.** Recommended: 4-pt Lagrange in Locked, and in Free too
-  so the Glide knob is click-free (section 3.3). The tuned allpass is the
-  fallback if the high-partial droop is ever heard. The stage-2 numbers settle
-  it; no decision needed unless he hears a difference, or wants Free to keep
-  Thiran.
+  so a changing ƒ (including Note Glide upstream) is click-free (section 3.3).
+  The tuned allpass is the fallback if the high-partial droop is ever heard.
+  The stage-2 numbers settle it; no decision needed unless he hears a
+  difference, or wants Free to keep Thiran.
 
 Questions about other bots' work (the Notcher's shared helper, Comb Pluck's
 future, patches/acoustic, the GL canvas from Moth's ef82243f) are for Argi to
