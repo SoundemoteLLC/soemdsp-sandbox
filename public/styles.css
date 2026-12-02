@@ -7406,6 +7406,15 @@ body.keyboard-debug-hidden .node-keyboard-signal-bar {
     );
 }
 
+.node-parameter-row.node-face-param-inactive {
+  background:
+    repeating-linear-gradient(
+      135deg,
+      rgba(150, 160, 180, 0.22) 0 7px,
+      transparent 7px 14px
+    );
+}
+
 .node-parameter-row[data-node-constraint],
 .node-module-scope-window[data-node-constraint],
 .node-module-face[data-node-constraint] {

@@ -1727,9 +1727,9 @@ function nodeGraphModuleFaceDrawOwnedStripes(batch, x, y, w, h, z, css = "rgba(2
 }
 
 /**
- * Face cells that do nothing for the module's current settings: { type: { param: { anyOf: [{ when: controlling param, values: [its values that make this
- * one inactive] }, ...] } } }. A cell is striped when ANY of its conditions holds. The face is redrawn whenever a controlling value changes, so
- * this follows the settings with no timer and no polling.
+ * Parameters that do nothing for the module's current settings: { type: { param: { anyOf: [{ when: controlling param, values: [its values that make this
+ * one inactive] }, ...] } } }. A face cell or generic parameter row is striped when ANY of its conditions holds. The look follows the settings whenever
+ * a controlling value changes or a patch is applied, with no timer and no polling.
  */
 const NODE_GRAPH_FACE_INACTIVE_PARAMS = Object.freeze({
   spectralSmear: Object.freeze({
@@ -1753,7 +1753,44 @@ const NODE_GRAPH_FACE_INACTIVE_PARAMS = Object.freeze({
     // button on Live (Live + high gate = Frozen), so they are not marked inactive for Live.
     decaySeconds: { anyOf: [{ when: "freeze", values: [0, 1] }] },
   }),
+  hyperpluck: Object.freeze({
+    darknessStages: { anyOf: [{ when: "darknessShape", values: [1] }] },
+  }),
 });
+
+const NODE_GRAPH_FACE_INACTIVE_ROW_CLASS = "node-face-param-inactive";
+const NODE_GRAPH_FACE_INACTIVE_STRIPE_CSS = "rgba(150, 160, 180, 0.22)";
+
+function nodeGraphFaceInactiveRuleHolds(el, rule) {
+  return !!(rule?.anyOf && rule.anyOf.some((cond) => {
+    const input = nodeGraphModuleFaceInput(el, cond.when);
+    const value = nodeGraphModuleFaceValue(input);
+    return input && cond.values.some((v) => Math.abs(value - v) < 1e-9);
+  }));
+}
+
+function nodeGraphSyncInactiveParamRows(el) {
+  if (!el?.querySelectorAll) return;
+  for (const row of el.querySelectorAll(`.node-parameter-row.${NODE_GRAPH_FACE_INACTIVE_ROW_CLASS}`)) {
+    row.classList.remove(NODE_GRAPH_FACE_INACTIVE_ROW_CLASS);
+  }
+  const rules = NODE_GRAPH_FACE_INACTIVE_PARAMS[el.dataset?.nodeType];
+  if (!rules) return;
+  for (const [param, rule] of Object.entries(rules)) {
+    if (!nodeGraphFaceInactiveRuleHolds(el, rule)) continue;
+    for (const row of el.querySelectorAll(`.node-parameter-row[data-param="${CSS.escape(param)}"]`)) {
+      row.classList.add(NODE_GRAPH_FACE_INACTIVE_ROW_CLASS);
+    }
+  }
+}
+
+if (typeof globalThis !== "undefined") {
+  globalThis.NODE_GRAPH_FACE_INACTIVE_PARAMS = NODE_GRAPH_FACE_INACTIVE_PARAMS;
+  globalThis.NODE_GRAPH_FACE_INACTIVE_ROW_CLASS = NODE_GRAPH_FACE_INACTIVE_ROW_CLASS;
+  globalThis.NODE_GRAPH_FACE_INACTIVE_STRIPE_CSS = NODE_GRAPH_FACE_INACTIVE_STRIPE_CSS;
+  globalThis.nodeGraphFaceInactiveRuleHolds = nodeGraphFaceInactiveRuleHolds;
+  globalThis.nodeGraphSyncInactiveParamRows = nodeGraphSyncInactiveParamRows;
+}
 
 function nodeGraphModuleFaceDrawGl(batch, el, w, ox, oy, z) {
   const spec = nodeGraphModuleFaceSpecForElement(el);
@@ -2118,15 +2155,10 @@ function nodeGraphModuleFaceDrawGl(batch, el, w, ox, oy, z) {
     for (const wd of widgets) {
       const rule = wd.type === "cell" && wd.param ? inactiveRules[wd.param] : null;
       if (!rule) continue;
-      const inactive = rule.anyOf.some((cond) => {
-        const input = nodeGraphModuleFaceInput(el, cond.when);
-        const value = nodeGraphModuleFaceValue(input);
-        return input && cond.values.some((v) => Math.abs(value - v) < 1e-9);
-      });
-      if (!inactive) continue;
+      if (!nodeGraphFaceInactiveRuleHolds(el, rule)) continue;
       const gap = wd.row.kind === "cells" && wd.x > 0 ? Math.max(hairFace, NODE_GRAPH_FACE_CELL_GAP_PX) : 0;
       const top = wd.y + Math.max(hairFace, NODE_GRAPH_FACE_CELL_GAP_PX);
-      nodeGraphModuleFaceDrawOwnedStripes(batch, ox + (wd.x + gap) * z, oy + top * z, (wd.w - gap) * z, (wd.h - (top - wd.y)) * z, z, "rgba(150, 160, 180, 0.22)");
+      nodeGraphModuleFaceDrawOwnedStripes(batch, ox + (wd.x + gap) * z, oy + top * z, (wd.w - gap) * z, (wd.h - (top - wd.y)) * z, z, NODE_GRAPH_FACE_INACTIVE_STRIPE_CSS);
     }
   }
   // HP-24: every slider an edited gradient stop writes carries a solid outline, drawn over the widget (static, no animation).

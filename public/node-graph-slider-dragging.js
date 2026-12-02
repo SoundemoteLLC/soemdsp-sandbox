@@ -479,6 +479,9 @@ function syncNodeGraphParameterVisualsForNodeElement(nodeElement) {
   if (!nodeElement) {
     return;
   }
+  if (typeof nodeGraphSyncInactiveParamRows === "function") {
+    nodeGraphSyncInactiveParamRows(nodeElement);
+  }
   for (const visual of nodeElement.querySelectorAll("[data-parameter-visual]")) {
     visual.syncFromParameters?.();
   }
