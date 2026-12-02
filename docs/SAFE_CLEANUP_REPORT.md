@@ -1,0 +1,120 @@
+# Safe Cleanup Report
+
+Date: 2026-12-02. Local commits only; nothing pushed.
+
+## Item Outcomes
+
+1. `3b551fce`: untracked all 13 bug patches. All 13 files remain on disk;
+   the ignore rule remains. Portal lanes referenced the path only in a comment.
+2. `f4c29d22`: removed 26 tracked scratch/backup files. The root stylesheet
+   was empty; the live stylesheet is `public/styles.css` and was not removed.
+   Deleted artifacts were copied to `%TEMP%/sandbox-cleanup-backup-20261202`.
+3. `b59a89ed`: removed all ten unloaded JS candidates and the unreachable
+   additive-sidecar branches. Native processing and scratch clearing remain.
+4. `750aaa2f`: removed uncalled deprecated helpers, including the retired
+   normalized filter sampler and its helper. Nothing retained solely for legacy
+   compatibility. Current Hz-based filter APIs remain.
+5. `087dce85`: replaced 156 repeated sample-rate expressions with one
+   `engine_sr(float sampleRate)` helper. Scalar input accommodates both circuit
+   member access and the five raw-rate creation paths without an extra overload.
+   Graph and combined WASM rebuilt from a clean committed temporary worktree.
+6. `8402a9c3`: added 57 safety comments to explicit NaN-to-zero guards and
+   the circuit-pool handle check. Verified executable source unchanged after
+   stripping only the inserted comments. This is a bounded annotation pass,
+   not a claim that every legitimate port/slot/LUT guard has now been annotated.
+7. `f1245490`: checker excludes archived original sources in both full and
+   changed-file selection, except the compiled FlowerChildFilterCore.h.
+8. Removed clean, merged `strange-attractor-wt` using ordinary worktree removal.
+   Skipped six dirty temporary worktrees: hs-f0-build (6 paths), hs-f0-build2
+   (6), hs-f0-build3 (6), sa-merge-build (203), sync-la-wt (226), sync-la-wt2
+   (219). No changes discarded; euclidean-sequencer and stft worktrees untouched.
+9. Deleted merged branches `sandy-nconv` and `sandy-vfltdef` with lowercase
+   `git branch -d`. Skipped six checked-out branches: bugfix/text-keyboard,
+   codex/consolidate-release-links, codex/convolution-resonator,
+   codex/hypersaw-grouped-controls, preset-explorer, spectral-exciter.
+   No backup branches touched.
+10. Run ordinary `git gc` once after this report is committed; record its
+    actual result in the final response. No aggressive or immediate prune flags.
+
+## Verification
+
+- Targeted JS syntax checks passed for modified worklet, additive math, and
+  SoemMath. No full smoke/module/patch sweeps were run.
+- Step 5 null test passed: deterministic PolyBLEP sine -> Soft Clipper,
+  48 kHz, 16 blocks of 128 samples. All 2,048 output samples were finite and
+  non-silent; all 16,384 bytes matched, including signed zero.
+- Baseline binary was preserved from `750aaa2f`; rebuilt binary landed in
+  `087dce85`. Harness: `%TEMP%/cleanup-sr-null.mjs`.
+- Guard annotation comments-only check passed.
+- Checker source-list test passed: exactly one originalcode header selected,
+  the compiled Flower Child core. Enumeration only, not an all-module scan.
+- Graph-engine checker warnings: 697 before this pass; 542 after sample-rate
+  consolidation; 486 after guard comments. Warnings remain, not a green scan.
+  Artifact-only amend checks scanned zero C++ files and do not count as proof
+  of source cleanliness.
+- Applicable HTML, worklet-loader, and combined-WASM cache strings were
+  extended with clean tags while preserving reachfix1 and sa1 components.
+
+## Nonzero NaN Fallbacks Observed
+
+These remain unchanged and were not tagged as legitimate safety. Paths below
+are line numbers in native_modules/graph_engine/graph_engine.cpp at 8402a9c3.
+This inventory covers the explicit self-comparison guards inspected during
+this bounded pass, not a complete numerical-substitution audit.
+
+```cpp
+3461:  if (!(m == m)) m = 0.5;
+3505:  if (!(m == m)) m = 0.5;
+7299:  if (!(amp == amp)) amp = 1.0;
+7358:    if (!(amp == amp)) amp = 1.0;
+10288:    if (!(morph == morph)) morph = 0.5;
+10293:    if (!(level == level)) level = 1.0;
+10330:    if (!(morph == morph)) morph = 1.0;
+10334:    if (!(poles == poles)) poles = 1.0;
+10448:    if (!(morph == morph)) morph = 0.5;
+10491:    if (!(bw == bw)) bw = 1.0;
+10536:    if (!(level == level)) level = 1.0;
+10901:  if (!(aaRaw == aaRaw)) aaRaw = 1.0;
+11001:  if (!(aaRaw == aaRaw)) aaRaw = 1.0;
+12395:    if (!(lo == lo)) lo = 200.0;
+12396:    if (!(hi == hi)) hi = control_audio(g, node.frequency, f);
+12397:    if (!(hi == hi)) hi = 1000.0;
+12459:    if (!(lo == lo)) lo = 200.0;
+12460:    if (!(hi == hi)) hi = 1000.0;
+12525:    if (!(amp == amp)) amp = 1.0;
+12642:    if (!(amp == amp)) amp = 1.0;
+12748:      if (!(amp == amp)) amp = 1.0;
+12785:      if (!(amp == amp)) amp = 1.0;
+12822:      if (!(amp == amp)) amp = 1.0;
+12857:      if (!(amp == amp)) amp = 1.0;
+12892:      if (!(amp == amp)) amp = 1.0;
+12929:    if (!(amp == amp)) amp = 1.0;
+14253:  if (!(threshold == threshold)) threshold = 0.93;
+14620:    if (!(midi == midi)) midi = q;
+14705:    if (!(unitX == unitX)) unitX = 0.5;
+14706:    if (!(unitY == unitY)) unitY = 0.8;
+14724:    if (!(centerHz == centerHz)) centerHz = 440.0;
+14736:    if (!(volume == volume)) volume = 0.8;
+14744:    if (!(morph == morph)) morph = 0.35;
+14777:  if (!(unit == unit)) unit = 0.5;
+14857:    if (!(unitX == unitX)) unitX = 0.5;
+14858:    if (!(unitY == unitY)) unitY = 0.5;
+14867:    if (!(ampX == ampX)) ampX = 1.0;
+14868:    if (!(ampY == ampY)) ampY = 1.0;
+16942:    if (!(amp == amp)) amp = 1.0;
+19061:  if (!(midiNote == midiNote)) midiNote = 69.0;
+8240: mul NaN -> 1.0 (inline ternary)
+8282: mul NaN -> 1.0 (inline ternary)
+8362: mul NaN -> 1.0 (inline ternary)
+8379: mul NaN -> 1.0 (inline ternary)
+```
+
+## Remaining Work
+
+- Review remaining legitimate port, slot, and LUT guards individually before
+  adding any more safety annotations; do not bulk-tag parameter restrictions.
+- Dirty worktrees and checked-out branches require an ownership decision before
+  further cleanup. They were deliberately left intact.
+- Remaining hidden substitutions require their own scoped audio-behavior fixes;
+  this cleanup intentionally does not alter them.
+
