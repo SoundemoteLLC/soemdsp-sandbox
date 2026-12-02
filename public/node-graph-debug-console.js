@@ -119,9 +119,7 @@
     if (!btn) return;
     btn.textContent = paused ? "Resume" : "Pause";
     btn.setAttribute("aria-pressed", paused ? "true" : "false");
-    btn.title = paused
-      ? "Paused — INFO/LIVE not recorded. ERROR/FAIL still land. Click to resume."
-      : "Recording live entries — click to pause INFO/LIVE posts";
+    ;
   }
 
   function setPaused(next) {
@@ -587,7 +585,7 @@
     btn.type = "button";
     const mode = seBuildMode();
     btn.classList.toggle("se-release-build", mode === "release");
-    btn.title = mode === "release" ? "Debug log (release build)" : "Debug log (soemdsp::debug)";
+    ;
     btn.setAttribute("aria-label", "Open debug log");
     btn.setAttribute("aria-pressed", "false");
     btn.innerHTML = `🐞<span class="se-badge" data-se-badge>0</span>`;
@@ -605,11 +603,11 @@
     p.id = "seDebugPanel";
     p.innerHTML = `
       <div class="se-head" data-se-drag>
-        <button class="se-bug" data-se-fake-err type="button" title="Click: generate a fake ERR entry (tests the log pipeline end to end)" aria-label="Generate a fake error">🐞</button>
+        <button class="se-bug" data-se-fake-err type="button"  aria-label="Generate a fake error">🐞</button>
         <span class="se-title">Debug Log</span>
         <button class="se-tool" data-se-watch aria-pressed="false">○ smoothing</button>
-        <button class="se-tool" data-se-live title="Dump Output/pause/Music Player live-display snapshot">LIVE</button>
-        <button class="se-tool" data-se-cats title="Copy module category list (emoji + name, one per line)" aria-label="Copy module category list">📋🎛️</button>
+        <button class="se-tool" data-se-live >LIVE</button>
+        <button class="se-tool" data-se-cats  aria-label="Copy module category list">📋🎛️</button>
         <button class="se-tool" data-se-pause aria-pressed="true">Resume</button>
         <button class="se-tool" data-se-copy>Copy</button>
         <button class="se-tool" data-se-clear>Clear</button>
@@ -620,7 +618,7 @@
         <input class="se-search" data-se-search placeholder="filter text…">
       </div>
       <div class="se-log node-text-selectable" data-se-list tabindex="0"><div class="se-empty">No log entries yet.</div></div>
-      <div class="se-resize-grip" data-se-resize title="Resize" aria-hidden="true"></div>`;
+      <div class="se-resize-grip" data-se-resize  aria-hidden="true"></div>`;
     document.body.appendChild(p);
     els.panel = p;
     els.list = p.querySelector("[data-se-list]");

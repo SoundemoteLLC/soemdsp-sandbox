@@ -48,7 +48,6 @@ registerNodeGraphChromelessModule("bloomGlow", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "How bright a part of the picture has to be before it blooms. Lower lets more of the picture glow.",
       },
       {
         defaultValue: "0.6",
@@ -61,7 +60,6 @@ registerNodeGraphChromelessModule("bloomGlow", {
         nonlinearSlider: true,
         sliderCurve: "skew",
         step: "any",
-        tooltip: "How strongly the bright parts bleed light into their surroundings. 0 is off, 1 is full, above 1 is over-driven.",
       },
       {
         defaultValue: "0.4",
@@ -73,7 +71,6 @@ registerNodeGraphChromelessModule("bloomGlow", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "How far the bloom reaches.",
       },
       {
         defaultValue: "0.3",
@@ -86,7 +83,6 @@ registerNodeGraphChromelessModule("bloomGlow", {
         nonlinearSlider: true,
         sliderCurve: "skew",
         step: "any",
-        tooltip: "A broad, soft haze over the whole picture, built from the bloom. 0 is off.",
       },
       {
         defaultValue: "0.6",
@@ -98,7 +94,6 @@ registerNodeGraphChromelessModule("bloomGlow", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "How wide the haze is.",
       },
       {
         defaultValue: "0",
@@ -110,7 +105,6 @@ registerNodeGraphChromelessModule("bloomGlow", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Darkens the picture itself, so the bloom and glow stand out against it. 0 is off, 1 is black.",
       },
     ],
     visualSink: true,

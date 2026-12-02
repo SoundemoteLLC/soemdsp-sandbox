@@ -637,7 +637,7 @@ function renderNodeGraphCodeScreenNamespaceRail() {
     button.type = "button";
     button.dataset.codeScreenInsertPrefix = `${namespace}.`;
     button.textContent = `${namespace}.`;
-    button.title = `Insert ${namespace}. and show available helpers.`;
+    ;
     rail.append(button);
   }
   return rail;

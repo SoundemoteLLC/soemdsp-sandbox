@@ -57,7 +57,6 @@ registerNodeGraphChromelessModule("kaleidoscope", {
         nonlinearSlider: true,
         sliderCurve: "skew",
         step: "1",
-        tooltip: "How many wedges the picture is folded into around the centre. A whole number: modulated, it steps from one count to the next.",
       },
       {
         bipolar: true,
@@ -71,7 +70,6 @@ registerNodeGraphChromelessModule("kaleidoscope", {
         nonlinearSlider: false,
         step: "any",
         unit: "°",
-        tooltip: "Turns the wedge, in degrees: which part of the picture is folded. -180 to 180 is half a turn either way.",
       },
       {
         choices: ["Mirror", "Rotate"],
@@ -86,7 +84,6 @@ registerNodeGraphChromelessModule("kaleidoscope", {
         min: "0",
         nonlinearSlider: false,
         step: "1",
-        tooltip: "Mirror reflects every other wedge, the classic kaleidoscope. Rotate repeats the same wedge around the centre. No glide; modulated, it switches at the halfway point.",
       },
       {
         bipolar: true,
@@ -99,7 +96,6 @@ registerNodeGraphChromelessModule("kaleidoscope", {
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Horizontal position of the centre the picture is folded around. -1 left edge, 1 right edge.",
       },
       {
         bipolar: true,
@@ -112,7 +108,6 @@ registerNodeGraphChromelessModule("kaleidoscope", {
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Vertical position of the centre. -1 bottom, 1 top.",
       },
       {
         defaultValue: "1",
@@ -124,7 +119,6 @@ registerNodeGraphChromelessModule("kaleidoscope", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "How much of the incoming picture is added each frame. 0 lets the feedback run on its own.",
       },
       {
         defaultValue: "0.85",
@@ -136,7 +130,6 @@ registerNodeGraphChromelessModule("kaleidoscope", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "How much of the previous frame is kept each frame. 1 never fades, 0 keeps nothing (no feedback).",
       },
       {
         bipolar: true,
@@ -153,7 +146,6 @@ registerNodeGraphChromelessModule("kaleidoscope", {
         sliderCurve: "bipolarRational",
         step: "any",
         unit: "%",
-        tooltip: "How much the previous frame is scaled each frame, in percent: positive pulls it outward, negative sucks it in. It happens once per frame, so the pattern it makes does not depend on frame timing.",
       },
       {
         bipolar: true,
@@ -170,7 +162,6 @@ registerNodeGraphChromelessModule("kaleidoscope", {
         sliderCurve: "bipolarRational",
         step: "any",
         unit: "°",
-        tooltip: "How far the previous frame is turned each frame, in degrees, and which way. Once per frame, so a turn that is a simple fraction of the wedge angle makes patterns that hold still and walk. Fine around 0.",
       },
       {
         bipolar: true,
@@ -187,7 +178,6 @@ registerNodeGraphChromelessModule("kaleidoscope", {
         sliderCurve: "bipolarRational",
         step: "any",
         unit: "%",
-        tooltip: "How far the previous frame slides sideways each frame, in percent of the picture.",
       },
       {
         bipolar: true,
@@ -204,7 +194,6 @@ registerNodeGraphChromelessModule("kaleidoscope", {
         sliderCurve: "bipolarRational",
         step: "any",
         unit: "%",
-        tooltip: "How far the previous frame slides up or down each frame, in percent of the picture.",
       },
       {
         choices: ["Screen", "Add", "Max", "Over"],
@@ -219,7 +208,6 @@ registerNodeGraphChromelessModule("kaleidoscope", {
         min: "0",
         nonlinearSlider: false,
         step: "1",
-        tooltip: "How the new picture meets the faded previous one. Screen never clips hard (the default). Add stacks light and clips. Max keeps the brighter of the two, so trails never build up. Over lays the new picture on top, more where it is bright. No glide; modulated, it steps through the four.",
       },
       {
         bipolar: true,
@@ -236,7 +224,6 @@ registerNodeGraphChromelessModule("kaleidoscope", {
         sliderCurve: "bipolarRational",
         step: "any",
         unit: "°",
-        tooltip: "How far the colours of the previous frame turn around the colour wheel each frame, in degrees, and which way. The colour shift builds as the picture feeds back, so trails cycle through the spectrum. Once per frame. Fine around 0.",
       },
       {
         defaultValue: "0",
@@ -248,7 +235,6 @@ registerNodeGraphChromelessModule("kaleidoscope", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "How much the previous frame is softened each frame, so detail diffuses into glow as it feeds back. 0 is off.",
       },
       {
         bipolar: true,
@@ -261,7 +247,6 @@ registerNodeGraphChromelessModule("kaleidoscope", {
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Slides which part of the incoming picture the wedge looks at, sideways.",
       },
       {
         bipolar: true,
@@ -274,7 +259,6 @@ registerNodeGraphChromelessModule("kaleidoscope", {
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Slides which part of the incoming picture the wedge looks at, up or down.",
       },
       {
         constraint: "gpu",
@@ -288,7 +272,6 @@ registerNodeGraphChromelessModule("kaleidoscope", {
         nonlinearSlider: true,
         sliderCurve: "skew",
         step: "any",
-        tooltip: "How much of the incoming picture the wedge sees: above 1 zooms in on a smaller part, below 1 shows more of it.",
       },
       {
         bipolar: true,
@@ -304,7 +287,6 @@ registerNodeGraphChromelessModule("kaleidoscope", {
         mid: "0",
         min: "-1",
         step: "any",
-        tooltip: "How much the colours are pushed toward intense each frame, and it compounds as the picture feeds back: turned up, even muted colours build into vivid ones. Negative drains the colour away. Fine around 0.",
       },
       {
         defaultValue: "0",
@@ -316,7 +298,6 @@ registerNodeGraphChromelessModule("kaleidoscope", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "A contrast curve on the fed-back picture: dim, muddy mixes fade faster while bright cores stay, so the colour stays vivid instead of washing toward white. 0 is off.",
       },
     ],
     visualSink: true,

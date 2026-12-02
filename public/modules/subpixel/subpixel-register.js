@@ -51,7 +51,6 @@ registerNodeGraphChromelessModule("subpixel", {
         min: "0",
         nonlinearSlider: false,
         step: "1",
-        tooltip: "Display works on the stored values, the same space as Brightness Contrast and Chroma Color. Linear treats those values as sRGB, converts to linear light, applies the grid, glow and compensation, then converts back. Modulated, it switches at the halfway point.",
       },
       {
         choices: ["Stripe RGB", "Stripe BGR", "Stripe RGB H", "PenTile", "Aperture Grille", "Shadow Mask"],
@@ -66,7 +65,6 @@ registerNodeGraphChromelessModule("subpixel", {
         min: "0",
         nonlinearSlider: false,
         step: "1",
-        tooltip: "How each source pixel is split. Stripe RGB is vertical R, G, B. Stripe BGR swaps red and blue. Stripe RGB H is horizontal. PenTile is a diamond with two greens. Aperture Grille is soft CRT phosphor stripes. Shadow Mask is a staggered CRT triad of dots. Modulated, it switches at the halfway point between neighbouring choices.",
       },
       {
         defaultValue: "8",
@@ -79,7 +77,6 @@ registerNodeGraphChromelessModule("subpixel", {
         nonlinearSlider: false,
         step: "1",
         unit: "px",
-        tooltip: "Size of one emulated screen pixel, in pixels of the incoming picture (for Display In, each display's own pixels, from its top-left). The picture is pixelated in place, never zoomed or moved. 8 shows a clear RGB triad. 1 is 1:1 and the grid fades out. Whole numbers. Independent of circuit-builder zoom and pan.",
       },
       {
         defaultValue: "0.2",
@@ -91,7 +88,6 @@ registerNodeGraphChromelessModule("subpixel", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Black-matrix amount between subpixels. 0 means the subpixels tile the cell (still one channel each). 1 is thin slits or dots with a wide black matrix.",
       },
       {
         defaultValue: "0.25",
@@ -103,7 +99,6 @@ registerNodeGraphChromelessModule("subpixel", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Soft falloff around each subpixel, like a phosphor or filter bleed. 0 is a hard mask. This is an in-pass profile, not a second bloom engine.",
       },
       {
         defaultValue: "0",
@@ -115,7 +110,6 @@ registerNodeGraphChromelessModule("subpixel", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Darkens the gap between pixel rows. 0 is off. For beam widening, stack CRT Raster after this module.",
       },
       {
         defaultValue: "1",
@@ -127,7 +121,6 @@ registerNodeGraphChromelessModule("subpixel", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Brightness make-up for the black matrix and the 1-of-3 duty cycle. 1 scales so the average of the mask over a cell is 1 per channel, matching the source colour. 0 leaves the raw mask, which is much darker.",
       },
     ],
     visualSink: true,

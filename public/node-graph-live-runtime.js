@@ -14,7 +14,7 @@ function setNodeGraphLiveProcessorError(message = "AudioWorklet processor error"
   setNodeGraphLiveMeter();
   setNodeGraphGpuAdditiveStatus();
   setNodeGraphLiveScheduleStatus(`processor error: ${message}`, "warn");
-  document.getElementById("nodeLiveStatus").title = message;
+  ;
   renderNodeGraphLiveControls(Boolean(nodeGraphMvp.live.node));
 }
 
@@ -534,7 +534,7 @@ async function sendNodeGraphLiveNativeModule(liveNode, entry) {
 // Chrome caps wasm memories per process (~100); many standalone instances
 // hit that cap. Slim is for small used-sets when per-module files exist;
 // huge patches / site deploys should use combined.
-const nodeGraphLiveCombinedNativeModuleUrl = "native_modules/combined/soemdsp_combined.wasm?v=paste13-fretting1-mutator-gate2-fret-quantizer-3-fret-quantizer-7-fret-contact-4-quantizer-bias1-ncr12-ncrtail1-latency1-pdc1-sres1-gsnap1-spec3-spec3b1-spec3b2-spec3b3-spec3b4-spec3c1-spec3c2-inghost1-specjoin1-specverb1-specverb2-unitrig2-specverb3-frzrate1-ncrlen1-frzdecay1-hpdark1-hpdark2-hpstg1-hpwin1-hpwinfx1-specverb5-hpphrst1-syncsub1-specverb6-specverb7-specverb8-specverb9-trigrise2-specverb10-triglaw2-specverb11-specverb12-hsf03-specverb13-delayshim1-halfsync1-sa1-hsub1-hsub2-hsub3-hsub4-clean1-sr1-nan2";
+const nodeGraphLiveCombinedNativeModuleUrl = "native_modules/combined/soemdsp_combined.wasm?v=paste13-fretting1-mutator-gate2-fret-quantizer-3-fret-quantizer-7-fret-contact-4-quantizer-bias1-ncr12-ncrtail1-latency1-pdc1-sres1-gsnap1-spec3-spec3b1-spec3b2-spec3b3-spec3b4-spec3c1-spec3c2-inghost1-specjoin1-specverb1-specverb2-unitrig2-specverb3-frzrate1-ncrlen1-frzdecay1-hpdark1-hpdark2-hpstg1-hpwin1-hpwinfx1-specverb5-hpphrst1-syncsub1-specverb6-specverb7-specverb8-specverb9-trigrise2-specverb10-triglaw2-specverb11-specverb12-hsf03-specverb13-delayshim1-halfsync1-sa1-hsub1-hsub2-hsub3-hsub4-clean1-sr1-nan2-r3";
 
 /** @type {null|"slim"|"combined"} */
 let nodeGraphLiveNativeWasmLoadModeResolved = null;
@@ -825,7 +825,7 @@ async function refreshNodeGraphLiveInputDevices() {
   select.value = "";
   select.disabled = !navigator.mediaDevices?.enumerateDevices;
   if (select.disabled) {
-    select.title = nodeGraphTooltipText("audio.inputDeviceUnavailable");
+    ;
     return;
   }
   try {
@@ -841,12 +841,10 @@ async function refreshNodeGraphLiveInputDevices() {
     if (!hasSelectedDevice) {
       nodeGraphMvp.live.inputDeviceId = "";
     }
-    select.title = inputDevices.length
-      ? nodeGraphTooltipText("audio.inputDevice")
-      : nodeGraphTooltipText("audio.inputDeviceMissing");
+    ;
   } catch (error) {
     select.disabled = true;
-    select.title = error.message || nodeGraphTooltipText("audio.inputDeviceUnavailable");
+    ;
   }
 }
 
@@ -3751,55 +3749,55 @@ async function stopNodeGraphLiveAudio() {
 const nodeGraphLiveWorkletSourceFilesEfficient = [
   // Pure stdlib first so per-module worklet chunks can call nodeGraphWrap01 /
   // nodeGraphTrisaw / nodeGraphPitchedFrequency / nodeGraphAdvancePhase01.
-  "./public/node-graph-semath.js?v=gate-up-1",
-  "./public/node-graph-stdlib/node-graph-phasor-helpers.js?v=phasor-helpers-1",
-  "./public/node-graph-stdlib/node-graph-control-bus-helpers.js?v=make-controller-5",
-  "./public/modules/portal/portal-lanes.js?v=portal-rename-4x2-1",
-  "./public/modules/portal/portal-named.js?v=portal-rewrite-1",
-  "./public/node-graph-stdlib/node-graph-param-surface-helpers.js?v=slope-range-1",
-  "./public/node-graph-stdlib/node-graph-seeded-rng-helpers.js?v=stdlib-batch3-20260715",
-  "./public/node-graph-parameter-smoother-filters.js?v=smooth-gpu-3p-1",
+  "./public/node-graph-semath.js?v=gate-up-1-r3",
+  "./public/node-graph-stdlib/node-graph-phasor-helpers.js?v=phasor-helpers-1-r3",
+  "./public/node-graph-stdlib/node-graph-control-bus-helpers.js?v=make-controller-5-r3",
+  "./public/modules/portal/portal-lanes.js?v=portal-rename-4x2-1-r3",
+  "./public/modules/portal/portal-named.js?v=portal-rewrite-1-r3",
+  "./public/node-graph-stdlib/node-graph-param-surface-helpers.js?v=slope-range-1-r3",
+  "./public/node-graph-stdlib/node-graph-seeded-rng-helpers.js?v=stdlib-batch3-20260715-r3",
+  "./public/node-graph-parameter-smoother-filters.js?v=smooth-gpu-3p-1-r3",
   // Bypass passthrough maps + frame eval (shared with main thread).
-  "./public/node-graph-module-bypass.js?v=purr-1-cpluck1-nconv1-crmg1-voc1-cres47-cm1-specosc1-specren1-specnotch1-sres1-specverb1-specexc1-sa1",
-  "./public/node-graph-efficient-product.js?v=purr-1-cpluck1-nconv1-crmg1-voc1-cres47-cm1-specosc1-specren1-specnotch1-sres1-specverb1-specexc1-sa1",
-  "./public/node-live-audio-worklet-core.js?v=softpop-ship-1-sa1",
+  "./public/node-graph-module-bypass.js?v=purr-1-cpluck1-nconv1-crmg1-voc1-cres47-cm1-specosc1-specren1-specnotch1-sres1-specverb1-specexc1-sa1-r3",
+  "./public/node-graph-efficient-product.js?v=purr-1-cpluck1-nconv1-crmg1-voc1-cres47-cm1-specosc1-specren1-specnotch1-sres1-specverb1-specexc1-sa1-r3",
+  "./public/node-live-audio-worklet-core.js?v=softpop-ship-1-sa1-r3",
   // Phase D: class methods extracted from core (must follow class definition).
-  "./public/node-graph-segment-curves.js?v=segment-curves-1-sg-overhaul-1",
-  "./public/node-live-audio-worklet-graph.js?v=segment-curves-1-sg-overhaul-1",
-  "./public/node-live-audio-worklet-smoother.js?v=smooth-bessel-1",
-  "./public/node-live-audio-worklet-param-map.js?v=domain-mod-1",
-  "./public/node-live-audio-worklet-destroy.js?v=block-scope-1-sa1",
-  "./public/node-live-audio-worklet-analog.js?v=plan-d-split-7",
-  "./public/lib/spectral-tilt.js?v=spectral-tilt-6",
-  "./public/lib/sample-interpolate.js?v=mp-interp-12",
-  "./public/node-live-audio-worklet-dsp-state.js?v=mp-interp-1",
-  "./public/lib/polyphony-voices.js?v=gold-oct-1",
-  "./public/lib/note-mask-128.js?v=pq-oct-st-1",
-  "./public/node-graph-keyboard-chord-memory.js?v=kbd-gl-1",
-  "./public/modules/sequencer/sequencer-math.js?v=seq-23",
-  "./public/node-live-audio-worklet-events.js?v=step-register-1-sg-drag-2-limits-1-modmean1-pm1-hp09e2c-sw4-stack1-mod-taps1-mutator-gate1-pdc1-reachonly1-triglaw2",
-  "./public/node-live-audio-worklet-visual.js?v=perf-20261015",
-  "./public/node-live-audio-worklet-scope-io.js?v=clap-1-modmean1-fret-input-1",
-  "./public/node-live-audio-worklet-native-load.js?v=emo-shader-1",
-  "./public/node-live-audio-worklet-native-exports.js?v=logic-ng-1-limits-print-2-budget-specosc1-hp23-clkdiv1-sa1",
-  "./public/node-live-audio-worklet-native-graph.js?v=paste13-fretting1-music-rewire1-music2-inplace1-fret-quantizer-1-fret-output-1-mutator-gate2-fret-quantizer-3-sample-player-1-fret-quantizer-6-fret-contact-4-quantizer-bias2-specnotch1-ncrtail1-latency1-pdc1-sres1-gsnap3-spec3-spec3b1-spec3b2-spec3b3-spec3b4-spec3c1-spec3c2-notch-f1-clkdiv1-specjoin1-specverb1-specverb2-unitrig2-specverb3-frzrate1-mprestore2-frzfollow1-specverb4-frzsnap1-frzcap1-hpdark1-hpstg1-hpwin1-specverb5-reachonly1-hpphrst1-specverb6-specverb7-specverb8-specverb9-specverb10-triglaw2-specverb11-specverb12-reachfix1-specverb13-delayshim1-halfsync1-specexc5-sa1-clean1-clean1",
-  "./public/node-live-audio-worklet-meta-view.js?v=voice-preview-1",
-  "./public/node-live-audio-worklet-set-plan.js?v=step-register-1-limits-1-specosc1-mod-taps1-reachonly1-sa1",
-  "./public/node-live-audio-worklet-clear-plan.js?v=kbd-trig-1samp-20261013-sa1",
-  "./public/node-live-audio-worklet-handle-message.js?v=2026.11.16.3-levels-hp23-mutator-gate2-pdc1-triglaw2",
-  "./public/node-live-audio-worklet-scope-snapshot.js?v=multi-f-20261015-lvl-beats-1-vtaps1-hp09e2c-sw4-stack1-hp23",
-  "./public/lib/spectral-analysis.js?v=spectral-core-1-fcurve1",
-  "./public/modules/spectrogram/spectrogram-worklet-evaluator.js?v=spectro-db-1-spectral-core1-specvis2",
-  "./public/modules/spectralDisplay/spectral-display-worklet.js?v=merge-prism-spectral-20261126-1-specren1-specnotch1-spec3-inghost1-specverb1-specexc1",
-  "./public/modules/_shared/output-amplitude.js?v=output-amp-1",
+  "./public/node-graph-segment-curves.js?v=segment-curves-1-sg-overhaul-1-r3",
+  "./public/node-live-audio-worklet-graph.js?v=segment-curves-1-sg-overhaul-1-r3",
+  "./public/node-live-audio-worklet-smoother.js?v=smooth-bessel-1-r3",
+  "./public/node-live-audio-worklet-param-map.js?v=domain-mod-1-r3",
+  "./public/node-live-audio-worklet-destroy.js?v=block-scope-1-sa1-r3",
+  "./public/node-live-audio-worklet-analog.js?v=plan-d-split-7-r3",
+  "./public/lib/spectral-tilt.js?v=spectral-tilt-6-r3",
+  "./public/lib/sample-interpolate.js?v=mp-interp-12-r3",
+  "./public/node-live-audio-worklet-dsp-state.js?v=mp-interp-1-r3",
+  "./public/lib/polyphony-voices.js?v=gold-oct-1-r3",
+  "./public/lib/note-mask-128.js?v=pq-oct-st-1-r3",
+  "./public/node-graph-keyboard-chord-memory.js?v=kbd-gl-1-r3",
+  "./public/modules/sequencer/sequencer-math.js?v=seq-23-r3",
+  "./public/node-live-audio-worklet-events.js?v=step-register-1-sg-drag-2-limits-1-modmean1-pm1-hp09e2c-sw4-stack1-mod-taps1-mutator-gate1-pdc1-reachonly1-triglaw2-r3",
+  "./public/node-live-audio-worklet-visual.js?v=perf-20261015-r3",
+  "./public/node-live-audio-worklet-scope-io.js?v=clap-1-modmean1-fret-input-1-r3",
+  "./public/node-live-audio-worklet-native-load.js?v=emo-shader-1-r3",
+  "./public/node-live-audio-worklet-native-exports.js?v=logic-ng-1-limits-print-2-budget-specosc1-hp23-clkdiv1-sa1-r3",
+  "./public/node-live-audio-worklet-native-graph.js?v=paste13-fretting1-music-rewire1-music2-inplace1-fret-quantizer-1-fret-output-1-mutator-gate2-fret-quantizer-3-sample-player-1-fret-quantizer-6-fret-contact-4-quantizer-bias2-specnotch1-ncrtail1-latency1-pdc1-sres1-gsnap3-spec3-spec3b1-spec3b2-spec3b3-spec3b4-spec3c1-spec3c2-notch-f1-clkdiv1-specjoin1-specverb1-specverb2-unitrig2-specverb3-frzrate1-mprestore2-frzfollow1-specverb4-frzsnap1-frzcap1-hpdark1-hpstg1-hpwin1-specverb5-reachonly1-hpphrst1-specverb6-specverb7-specverb8-specverb9-specverb10-triglaw2-specverb11-specverb12-reachfix1-specverb13-delayshim1-halfsync1-specexc5-sa1-clean1-clean1-r3",
+  "./public/node-live-audio-worklet-meta-view.js?v=voice-preview-1-r3",
+  "./public/node-live-audio-worklet-set-plan.js?v=step-register-1-limits-1-specosc1-mod-taps1-reachonly1-sa1-r3",
+  "./public/node-live-audio-worklet-clear-plan.js?v=kbd-trig-1samp-20261013-sa1-r3",
+  "./public/node-live-audio-worklet-handle-message.js?v=2026.11.16.3-levels-hp23-mutator-gate2-pdc1-triglaw2-r3",
+  "./public/node-live-audio-worklet-scope-snapshot.js?v=multi-f-20261015-lvl-beats-1-vtaps1-hp09e2c-sw4-stack1-hp23-r3",
+  "./public/lib/spectral-analysis.js?v=spectral-core-1-fcurve1-r3",
+  "./public/modules/spectrogram/spectrogram-worklet-evaluator.js?v=spectro-db-1-spectral-core1-specvis2-r3",
+  "./public/modules/spectralDisplay/spectral-display-worklet.js?v=merge-prism-spectral-20261126-1-specren1-specnotch1-spec3-inghost1-specverb1-specexc1-r3",
+  "./public/modules/_shared/output-amplitude.js?v=output-amp-1-r3",
   // Yellow Graph: DOMAIN param chase for MOD (DSP is native opcodes 111–124).
-  "./public/modules/additiveGraph/additive-param-smooth.js?v=main-guard-1",
+  "./public/modules/additiveGraph/additive-param-smooth.js?v=main-guard-1-r3",
 
   // Envelope *Mod strips: native opcodes 70/72 (no JS ADSR / BakeStrip).
   // Keypad slot math (host CV controller — used by sidecar publish + setKeypadInteraction).
-  "./public/modules/keypad/keypad-math.js?v=keypad-hostcv-1",
-  "./public/modules/_shared/controller-efficient-sidecar.js?v=kbd-trig-1samp-20261013",
-  "./public/node-live-audio-worklet-process.js?v=io8-1",
+  "./public/modules/keypad/keypad-math.js?v=keypad-hostcv-1-r3",
+  "./public/modules/_shared/controller-efficient-sidecar.js?v=kbd-trig-1samp-20261013-r3",
+  "./public/node-live-audio-worklet-process.js?v=io8-1-r3",
 ];
 
 // Legacy JS DSP evaluators + evaluateFrame — RETIRED. Never load on any product.
@@ -3809,7 +3807,7 @@ const nodeGraphLiveWorkletSourceFilesLegacy = [
 ];
 
 const nodeGraphLiveWorkletSourceFilesRegister = [
-  "./public/node-live-audio-worklet-register.js?v=blob-loader-20260711",
+  "./public/node-live-audio-worklet-register.js?v=blob-loader-20260711-r3",
 ];
 
 // Product worklet blob = native graph host only (no JS DSP evaluators).
@@ -4248,7 +4246,7 @@ async function startNodeGraphLiveAudio(outputSerial = nodeGraphMvp.live.outputTo
         setNodeGraphLiveStatus("error", "warn");
       }
       if (errTitle && document.getElementById("nodeLiveStatus")) {
-        document.getElementById("nodeLiveStatus").title = errTitle;
+        ;
       }
       if (errPlan && typeof setNodeGraphLivePlanStatus === "function") {
         setNodeGraphLivePlanStatus(errPlan, "warn");

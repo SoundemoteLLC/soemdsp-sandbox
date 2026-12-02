@@ -51,7 +51,6 @@ registerNodeGraphChromelessModule("analogSignal", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "How far the picture's scanlines land left or right of where they should. Neighbouring lines move together, so it reads as one unsteady signal. 0 is off.",
       },
       {
         defaultValue: "0.15",
@@ -63,7 +62,6 @@ registerNodeGraphChromelessModule("analogSignal", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "How much each line goes its own way. 0 is a smooth drift across the lines, 1 is every line independent, a torn picture.",
       },
       {
         defaultValue: "0.5",
@@ -76,7 +74,6 @@ registerNodeGraphChromelessModule("analogSignal", {
         nonlinearSlider: true,
         sliderCurve: "skew",
         step: "any",
-        tooltip: "How fast the jitter moves. 0 to 1 runs from slow (0.1x) to 6x; past 1 it keeps climbing, +6x for every unit, up to 6000x. At very high rates the motion is faster than the frame rate can show, so it aliases into slow, structured patterns.",
       },
       {
         defaultValue: "0.15",
@@ -88,7 +85,6 @@ registerNodeGraphChromelessModule("analogSignal", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "A slow sideways sway down the picture, like a weak horizontal hold. 0 is off.",
       },
       {
         defaultValue: "0.5",
@@ -101,7 +97,6 @@ registerNodeGraphChromelessModule("analogSignal", {
         nonlinearSlider: true,
         sliderCurve: "skew",
         step: "any",
-        tooltip: "How fast the sway moves. 0 to 1 runs from slow (0.1x) to 6x; past 1 it keeps climbing, +6x for every unit, up to 6000x. At very high rates it aliases into slow, structured stripes.",
       },
       {
         defaultValue: "0.15",
@@ -113,7 +108,6 @@ registerNodeGraphChromelessModule("analogSignal", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Faint echoes trailing to the right of sharp edges, as an overworked cable rings. 0 is off.",
       },
       {
         bipolar: true,
@@ -126,7 +120,6 @@ registerNodeGraphChromelessModule("analogSignal", {
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Horizontal direction and spacing of the ringing echoes. 1 trails them to the right of an edge, -1 to the left.",
       },
       {
         bipolar: true,
@@ -139,7 +132,6 @@ registerNodeGraphChromelessModule("analogSignal", {
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Vertical direction and spacing of the ringing echoes. 1 trails them above an edge, -1 below. With X and Y at 0 there is no ringing.",
       },
       {
         defaultValue: "0.2",
@@ -151,7 +143,6 @@ registerNodeGraphChromelessModule("analogSignal", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Smears the picture sideways, as a limited bandwidth does: sharp vertical edges soften. 0 is off.",
       },
       {
         defaultValue: "0.08",
@@ -163,7 +154,6 @@ registerNodeGraphChromelessModule("analogSignal", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "A light static grain over the picture. 0 is off. (Streaky static, dropouts and glitches are in the Analog Glitch module.)",
       },
       {
         defaultValue: "0.3",
@@ -175,7 +165,6 @@ registerNodeGraphChromelessModule("analogSignal", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "How much the speeds and amounts wander on their own, slowly and without repeating, so the signal is never a steady loop. 0 is perfectly steady.",
       },
     ],
     visualSink: true,

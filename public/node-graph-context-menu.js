@@ -1134,13 +1134,13 @@ function configureNodeGraphModuleSettingsSizeRow({
   if (decreaseButton) {
     decreaseButton.disabled = Boolean(hidden || decreaseDisabled);
     if (decreaseTitle) {
-      decreaseButton.title = decreaseTitle;
+      ;
     }
   }
   if (increaseButton) {
     increaseButton.disabled = Boolean(hidden || increaseDisabled);
     if (increaseTitle) {
-      increaseButton.title = increaseTitle;
+      ;
     }
   }
 }
@@ -1384,15 +1384,11 @@ function configureNodeSceneContextMenu(mode) {
   const hasActionSelection = !actionMode || (moduleMode ? hasModuleActionTarget : Boolean(selectedWire));
   if (moduleActionsWindowButton) {
     moduleActionsWindowButton.disabled = false;
-    moduleActionsWindowButton.title = targetNode
-      ? "Open module actions for the current target module."
-      : "Open module actions with no module selected.";
+    ;
   }
   if (metaparametersWindowButton) {
     metaparametersWindowButton.disabled = false;
-    metaparametersWindowButton.title = nodeGraphContextTargetSliderReadout(targetNode?.id)
-      ? "Open the metaparameter editor for the first parameter on this module."
-      : "Open blank parameter settings.";
+    ;
   }
   if (actionMode && !hasActionSelection) {
     setNodeGraphModuleActionControlsHidden(true);
@@ -1565,7 +1561,7 @@ function configureNodeSceneContextMenu(mode) {
       if (!moduleMode) {
         toggleModuleEnabledButton.disabled = true;
         toggleModuleEnabledButton.setAttribute("aria-pressed", "false");
-        toggleModuleEnabledButton.title = "Select one or more modules to disable or enable.";
+        ;
       }
     }
   }
@@ -1717,11 +1713,11 @@ function configureNodeSceneContextMenu(mode) {
       : "module title";
     if (portalTitleSelected) {
       aliasInput.pattern = "[A-Za-z_][A-Za-z0-9_]*";
-      aliasInput.title = "Portal bus name (same as Title). C++ identifier: letters, digits, underscore; must start with a letter or _.";
+      ;
       aliasInput.setAttribute("spellcheck", "false");
     } else {
       aliasInput.removeAttribute("pattern");
-      aliasInput.title = nodeGraphTooltipText("actions.moduleAlias");
+      ;
     }
     const knobSelected = Boolean(
       targetNode
@@ -1767,9 +1763,7 @@ function configureNodeSceneContextMenu(mode) {
             : "Display"))
         : "Display";
       knobTextInput.placeholder = titlePlaceholder || "Display";
-      knobTextInput.title = knobSelected
-        ? "Name on the module face. Empty uses the module title."
-        : "Visible label (portal jack / IO). Empty follows Title.";
+      ;
     }
     if (knobPluginIdentity) {
       knobPluginIdentity.hidden = !knobSelected;
@@ -1797,7 +1791,7 @@ function configureNodeSceneContextMenu(mode) {
         knobPluginName.value = pluginNameVal;
       }
       knobPluginName.placeholder = displayFallback || portalFallback || "Control";
-      knobPluginName.title = "Plugin control name. Empty uses Display, then the module title.";
+      ;
     }
     if (knobPluginId) {
       knobPluginId.disabled = !knobSelected;
@@ -1809,49 +1803,31 @@ function configureNodeSceneContextMenu(mode) {
       setNodeGraphSceneContextButtonLines(copyButton, "Copy", "Module");
       copyButton.hidden = multiModuleMode;
       copyButton.disabled = !canCopy || multiModuleMode;
-      copyButton.title = canCopy
-        ? nodeGraphTooltipText("actions.copyModule")
-        : targetNode
-          ? nodeGraphTooltipText("actions.copyUnavailableOutput")
-          : nodeGraphTooltipText("actions.copyUnavailableOneModule");
+      ;
     }
     if (copySettingsButton) {
       setNodeGraphSceneContextButtonLines(copySettingsButton, "Copy", "Settings");
       copySettingsButton.disabled = !targetNode;
-      copySettingsButton.title = targetNode
-        ? "Copy this module's settings to paste onto another module of the same type."
-        : "Select a module to copy its settings.";
+      ;
     }
     if (pasteSettingsButton) {
       setNodeGraphSceneContextButtonLines(pasteSettingsButton, "Paste", "Settings");
       pasteSettingsButton.disabled = !targetNode;
       pasteSettingsButton.classList.remove("settings-paste-mismatch");
-      pasteSettingsButton.title = targetNode
-        ? "Read tagged settings from the system clipboard and paste them onto this module."
-        : "Select a module to paste settings onto.";
+      ;
     }
     if (setDefaultButton) {
       setNodeGraphSceneContextButtonLines(setDefaultButton, "Save to", "Default");
       setDefaultButton.disabled = !targetNode;
-      setDefaultButton.title = targetNode
-        ? `Save these settings as the default for new ${targetNode.type} modules.`
-        : "Select a module to save its default settings.";
+      ;
     }
     if (restoreFactoryButton) {
       setNodeGraphSceneContextButtonLines(restoreFactoryButton, "Restore", "Factory");
       restoreFactoryButton.disabled = !targetNode;
-      restoreFactoryButton.title = targetNode
-        ? `Reset this module to factory ${targetNode.type} defaults (ignores Save to Default). Keeps position and cables. Undoable.`
-        : "Select a module to restore its factory settings.";
+      ;
     }
     deleteButton.disabled = !canDelete;
-    deleteButton.title = canDelete
-      ? (multiModuleMode
-        ? `Delete ${selectedNodeIds.size} selected modules.`
-        : nodeGraphTooltipText("actions.deleteModule"))
-      : targetNode
-        ? nodeGraphTooltipText("actions.deleteUnavailableProtected")
-        : nodeGraphTooltipText("actions.deleteUnavailableOneModule");
+    ;
     const multiWidthValues = multiModuleMode
       ? selectedNodes
         .filter((node) => nodeGraphModuleSizingCapabilities(node.type).width)
@@ -1892,10 +1868,10 @@ function configureNodeSceneContextMenu(mode) {
         : !targetNode || !targetSupportsWidth || widthGu >= widthLimits.maxGu,
       decreaseTitle: multiModuleMode
         ? "Decrease width of selected modules."
-        : nodeGraphTooltipText("actions.widthDecrease"),
+        : "",
       increaseTitle: multiModuleMode
         ? "Increase width of selected modules."
-        : nodeGraphTooltipText("actions.widthIncrease"),
+        : "",
     });
     // Display Height = face gu (0 = Off). Outer height is computed from content + face.
     const multiDisplayHeights = multiModuleMode
@@ -1958,8 +1934,8 @@ function configureNodeSceneContextMenu(mode) {
       value: `${textBoxLayout.textSizePercent}%`,
       decreaseDisabled: !targetNode || !targetSupportsTextBoxHeight || textBoxLayout.textSizePercent <= nodeGraphTextBoxTextSizeLimits.minPercent,
       increaseDisabled: !targetNode || !targetSupportsTextBoxHeight || textBoxLayout.textSizePercent >= nodeGraphTextBoxTextSizeLimits.maxPercent,
-      decreaseTitle: nodeGraphTooltipText("actions.textBoxTextSizeDecrease"),
-      increaseTitle: nodeGraphTooltipText("actions.textBoxTextSizeIncrease"),
+      decreaseTitle: "",
+      increaseTitle: "",
     });
     const moduleHeightGu = targetSupportsModuleHeight ? nodeGraphPatchNodeGridHeightUnits(targetNode) : 0;
     const moduleHeightLimits = targetSupportsTextBoxHeight
@@ -2056,7 +2032,7 @@ function configureNodeSceneContextMenu(mode) {
       } else {
         toggleModuleEnabledButton.disabled = multiModuleMode ? !selectedNodes.length : !targetNode;
         toggleModuleEnabledButton.setAttribute("aria-pressed", bypassed ? "true" : "false");
-        toggleModuleEnabledButton.title = title;
+        ;
         toggleModuleEnabledButton.setAttribute("aria-label", ariaLabel);
       }
     }
@@ -2066,18 +2042,12 @@ function configureNodeSceneContextMenu(mode) {
       const localHref = nativeCodeEntry && typeof nodeGraphLocalSourceHrefForEntry === "function"
         ? nodeGraphLocalSourceHrefForEntry(nativeCodeEntry)
         : "";
-      nativeCodeButton.title = nativeCodeEntry
-        ? (localHref
-          ? `Open local ${nativeCodeEntry.source || localHref} (same-origin; works before GitHub push).`
-          : `Open ${nativeCodeEntry.source || nativeCodeEntry.sourceUrl || "source"}.`)
-        : "Source unavailable.";
+      ;
     }
     if (nativeLibButton) {
       nativeLibButton.disabled = !nativeLibEntry;
       nativeLibButton.querySelector("span").textContent = "LIB";
-      nativeLibButton.title = nativeLibEntry
-        ? `Open the reference library this module is based on (${nativeLibEntry.libUrl}).`
-        : "No third-party reference library for this module.";
+      ;
     }
     // Visibility marks: ⬜ = visible/on, ⬛ = hidden/off (no Show/Hide words).
     // Multi-select: button reflects “all hidden” vs “any visible”; click hides all if any
@@ -2140,51 +2110,25 @@ function configureNodeSceneContextMenu(mode) {
       : titleHidden;
     toggleButtonsButton.disabled = multiModuleMode ? !selectedNodes.length : !targetNode;
     setVisLines(toggleButtonsButton, multiButtonsHidden, "Buttons");
-    toggleButtonsButton.title = multiModuleMode
-      ? (multiButtonsHidden ? "Show buttons on selected modules." : "Hide buttons on selected modules.")
-      : nodeGraphTooltipText(buttonsHidden ? "actions.showModuleButtons" : "actions.hideModuleButtons");
+    ;
     toggleOscilloscopeButton.disabled = multiModuleMode
       ? !multiCanDisplay
       : !targetNode || !targetSupportsDisplayHeight;
     setVisLines(toggleOscilloscopeButton, multiOscilloscopeHidden, visualFaceLabel || "Display");
-    toggleOscilloscopeButton.title = multiModuleMode
-      ? (multiOscilloscopeHidden
-        ? "Show displays on selected modules."
-        : "Hide displays on selected modules.")
-      : (oscilloscopeHidden
-        ? `Show this module's built-in ${visualFaceLabel}.`
-        : `Hide this module's built-in ${visualFaceLabel}.`);
+    ;
     toggleInterfaceControlsButton.disabled = multiModuleMode
       ? !multiCanInterface
       : !targetNode || !nodeGraphModuleTypeHasInterfaceControls(targetNode.type);
     setVisLines(toggleInterfaceControlsButton, multiInterfaceHidden, "Control surface");
-    toggleInterfaceControlsButton.title = multiModuleMode
-      ? (multiInterfaceHidden
-        ? "Show control surfaces on selected modules."
-        : "Hide control surfaces on selected modules.")
-      : (interfaceControlsHidden
-        ? "Show this module's control surface."
-        : "Hide this module's control surface.");
+    ;
     toggleSlidersButton.disabled = multiModuleMode
       ? !multiCanSliders
       : !targetNode || !nodeGraphModuleTypeHasHideableSliders(targetNode.type);
     setVisLines(toggleSlidersButton, multiSlidersHidden, "Sliders");
-    toggleSlidersButton.title = multiModuleMode
-      ? (multiSlidersHidden
-        ? "Show sliders on selected modules."
-        : "Hide sliders on selected modules.")
-      : (slidersHidden
-        ? "Show this module's parameter sliders."
-        : "Hide this module's parameter sliders.");
+    ;
     toggleIoButton.disabled = multiModuleMode ? !selectedNodes.length : !targetNode;
     setVisLines(toggleIoButton, multiIoHidden, "In/Out");
-    toggleIoButton.title = multiModuleMode
-      ? (multiIoHidden
-        ? "Show In/Out on selected modules."
-        : "Hide In/Out on selected modules.")
-      : (ioHidden
-        ? "Show this module's input and output ports."
-        : "Hide this module's input and output ports.");
+    ;
     if (toggleModRailButton) {
       const railNodes = multiModuleMode ? selectedNodes : (targetNode ? [targetNode] : []);
       setVisLines(
@@ -2201,9 +2145,7 @@ function configureNodeSceneContextMenu(mode) {
       setVisLines(toggleHideUnusedButton, !multiHideUnused, "Hide unused");
       toggleHideUnusedButton.setAttribute("aria-pressed", multiHideUnused ? "true" : "false");
       toggleHideUnusedButton.setAttribute("aria-label", `Hide unused, ${multiHideUnused ? "on" : "off"}`);
-      toggleHideUnusedButton.title = multiHideUnused
-        ? "Show unused inlets and outlets."
-        : "Hide unused inlets and outlets.";
+      ;
     }
     if (toggleCollapsedButton) {
       const collapsedNow = multiModuleMode
@@ -2215,27 +2157,21 @@ function configureNodeSceneContextMenu(mode) {
       toggleCollapsedButton.disabled = multiModuleMode ? !selectedNodes.length : !targetNode;
       toggleCollapsedButton.removeAttribute("aria-disabled");
       setVisLines(toggleCollapsedButton, collapsedNow, "Collapsed");
-      toggleCollapsedButton.title = collapsedNow
-        ? "Expand this module."
-        : "Collapse this module (hide the body; other hide settings stay as they are).";
+      ;
     }
     toggleTitleButton.disabled = multiModuleMode ? !selectedNodes.length : !targetNode;
     setVisLines(toggleTitleButton, multiTitleHidden, "Title");
-    toggleTitleButton.title = multiModuleMode
-      ? (multiTitleHidden
-        ? "Show titles on selected modules."
-        : "Hide titles on selected modules.")
-      : nodeGraphTooltipText(titleHidden ? "actions.showModuleTitle" : "actions.hideModuleTitle");
+    ;
     if (targetNode?.type === "image") {
       const imageLayout = normalizeNodeGraphImageLayout(targetNode.layout);
       imageSave.disabled = !imageLayout.dataUrl;
       imageRefresh.disabled = false;
-      imageSave.title = imageLayout.dataUrl ? "Save this image node's current image." : "Load an image before saving.";
-      imageRefresh.title = "Refresh image preview and trace texture.";
+      ;
+      ;
     }
     if (targetNode?.type === "canvas") {
       canvasScript.disabled = false;
-      canvasScript.title = "Open this canvas module's layer and compositor script.";
+      ;
     }
     if (targetNode?.type === "bugButton") {
       bugButtonGlyph.disabled = false;
@@ -2248,13 +2184,13 @@ function configureNodeSceneContextMenu(mode) {
     }
     textBoxSingleLine?.setAttribute("aria-pressed", textBoxMode === "singleLine" ? "true" : "false");
     textBoxMultiline?.setAttribute("aria-pressed", textBoxMode === "multiline" ? "true" : "false");
-    if (textBoxSingleLine) textBoxSingleLine.title = nodeGraphTooltipText("actions.textBoxSingleLine") || "Single line";
-    if (textBoxMultiline) textBoxMultiline.title = nodeGraphTooltipText("actions.textBoxMultiline") || "Multiline (wraps in the face)";
+    if (textBoxSingleLine) ;
+    if (textBoxMultiline) ;
     textBoxTextInput.disabled = !targetNode || !targetSupportsTextBoxHeight;
     if (document.activeElement !== textBoxTextInput) {
       textBoxTextInput.value = targetSupportsTextBoxHeight ? textBoxLayout.text : "";
     }
-    textBoxTextInput.title = nodeGraphTooltipText("actions.textBoxContent");
+    ;
     if (targetNode?.type === "animatedTextBox") {
       const titleScript = targetNode.portScripts?.Title || "";
       const textScript = targetNode.portScripts?.Text || "";
@@ -2307,10 +2243,10 @@ function configureNodeSceneContextMenu(mode) {
     textBoxVerticalAlign.disabled = !targetNode || !targetSupportsTextBoxHeight;
     textBoxVerticalAlign.value = String(textBoxLayout.verticalAlignPercent);
     textBoxVerticalAlignValue.textContent = `${textBoxLayout.verticalAlignPercent}%`;
-    textBoxVerticalAlign.title = nodeGraphTooltipText("actions.textBoxVerticalPosition");
-    textBoxAlignLeft.title = nodeGraphTooltipText("actions.textBoxAlignLeft");
-    textBoxAlignCenter.title = nodeGraphTooltipText("actions.textBoxAlignCenter");
-    textBoxAlignRight.title = nodeGraphTooltipText("actions.textBoxAlignRight");
+    ;
+    ;
+    ;
+    ;
   } else if (wireMode) {
     const wireLabel = selectedModule.querySelector("span");
     if (wireLabel) {
@@ -2326,7 +2262,7 @@ function configureNodeSceneContextMenu(mode) {
     for (const button of wireTypeButtons) {
       button.disabled = !selectedWire;
       button.setAttribute("aria-pressed", button.dataset.wireType === selectedWireType ? "true" : "false");
-      button.title = nodeGraphTooltipText(`actions.wireType.${button.dataset.wireType}`);
+      ;
     }
     if (wirePixelToggle) {
       const pixelOn = typeof normalizeNodeGraphWirePixel === "function"
@@ -2334,8 +2270,7 @@ function configureNodeSceneContextMenu(mode) {
         : Boolean(selectedWire?.wire?.pixelWire);
       wirePixelToggle.disabled = !selectedWire;
       wirePixelToggle.setAttribute("aria-pressed", pixelOn ? "true" : "false");
-      wirePixelToggle.title = nodeGraphTooltipText("actions.wirePixel")
-        || "Pixel wire (manual). Raster beam renderer later; flag is saved on the wire.";
+      ;
     }
     if (typeof syncNodeGraphWireCurveControl === "function") {
       syncNodeGraphWireCurveControl();
@@ -2343,62 +2278,57 @@ function configureNodeSceneContextMenu(mode) {
     const attenuateButton = document.getElementById("nodeSceneWireAttenuate");
     if (attenuateButton) {
       attenuateButton.disabled = !canAttenuateWires;
-      attenuateButton.title = nodeGraphTooltipText("actions.wireAttenuate")
-        || "Insert a slim attenuverter on each selected signal or modulation wire.";
+      ;
     }
     const attenuvertButton = document.getElementById("nodeSceneWireAttenuvert");
     if (attenuvertButton) {
       attenuvertButton.disabled = !canAttenuateWires;
-      attenuvertButton.title = nodeGraphTooltipText("actions.wireAttenuvert")
-        || "Insert a bipolar attenuverter (−1…+1 amplitude and offset) on each selected wire.";
+      ;
     }
     const ampCurveButton = document.getElementById("nodeSceneWireAmpCurve");
     if (ampCurveButton) {
       ampCurveButton.disabled = !canAttenuateWires;
-      ampCurveButton.title = nodeGraphTooltipText("actions.wireAmpCurve")
-        || "Insert Amp Curve (Lin/Exp VCA-style response for Amplitude params) on each selected wire.";
+      ;
     }
     const rangeUnipolarButton = document.getElementById("nodeSceneWireRangeUnipolar");
     if (rangeUnipolarButton) {
       rangeUnipolarButton.disabled = !canAttenuateWires;
-      rangeUnipolarButton.title = "Range Unipolar: map 0…1 → −10…+10 on each selected wire.";
+      ;
     }
     const rangeBipolarButton = document.getElementById("nodeSceneWireRangeBipolar");
     if (rangeBipolarButton) {
       rangeBipolarButton.disabled = !canAttenuateWires;
-      rangeBipolarButton.title = "Range Bipolar: map −1…+1 → −10…+10 on each selected wire.";
+      ;
     }
     const u2bButton = document.getElementById("nodeSceneWireU2b");
     if (u2bButton) {
       u2bButton.disabled = !canAttenuateWires;
-      u2bButton.title = "to Bipolar: insert U2B (0…1 → −1…1) on each selected wire.";
+      ;
     }
     const b2uButton = document.getElementById("nodeSceneWireB2u");
     if (b2uButton) {
       b2uButton.disabled = !canAttenuateWires;
-      b2uButton.title = "to Unipolar: insert B2U (−1…1 → 0…1) on each selected wire.";
+      ;
     }
     const invButton = document.getElementById("nodeSceneWireInv");
     if (invButton) {
       invButton.disabled = !canAttenuateWires;
-      invButton.title = "Invert: insert Inv (out = −in) on each selected wire.";
+      ;
     }
     const slewButton = document.getElementById("nodeSceneWireSlew");
     if (slewButton) {
       slewButton.disabled = !canAttenuateWires;
-      slewButton.title = "Up/Down Slew: insert mono gold In→Out rate limiter on each selected wire.";
+      ;
     }
     const portalButton = document.getElementById("nodeSceneWirePortal");
     if (portalButton) {
       portalButton.disabled = !canAttenuateWires;
-      portalButton.title = "Portal: one Portal In per source outlet, one Portal Out per destination inlet. Shared jacks share one alias.";
+      ;
     }
     deleteButton.disabled = !canDelete;
-    deleteButton.title = canDelete
-      ? nodeGraphTooltipText("actions.deleteWire")
-      : nodeGraphTooltipText("actions.deleteWireMissing");
+    ;
     copyButton.disabled = true;
-    copyButton.title = nodeGraphTooltipText("actions.copyUnavailableWire");
+    ;
     resetNodeGraphModuleSettingsSizeRow(widthControls, widthDecrease, widthIncrease, widthValue);
     resetNodeGraphModuleSettingsSizeRow(textBoxTextSizeControls, textBoxTextSizeDecrease, textBoxTextSizeIncrease, textBoxTextSizeValue);
     resetNodeGraphModuleSettingsSizeRow(textBoxHeightControls, textBoxHeightDecrease, textBoxHeightIncrease, textBoxHeightValue);
@@ -2465,9 +2395,9 @@ function configureNodeSceneContextMenu(mode) {
       idlePortal.disabled = true;
     }
     copyButton.disabled = true;
-    copyButton.title = nodeGraphTooltipText("actions.copyUnavailableModule");
+    ;
     deleteButton.disabled = true;
-    deleteButton.title = nodeGraphTooltipText("actions.deleteTitle");
+    ;
     resetNodeGraphModuleSettingsSizeRow(widthControls, widthDecrease, widthIncrease, widthValue);
     resetNodeGraphModuleSettingsSizeRow(textBoxTextSizeControls, textBoxTextSizeDecrease, textBoxTextSizeIncrease, textBoxTextSizeValue);
     resetNodeGraphModuleSettingsSizeRow(textBoxHeightControls, textBoxHeightDecrease, textBoxHeightIncrease, textBoxHeightValue);

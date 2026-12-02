@@ -1501,7 +1501,7 @@ function buildNodeGraphUnifiedWindowNav(activePage = "") {
     button.className = "node-unified-window-nav-button";
     button.dataset.unifiedPage = key;
     button.setAttribute("aria-label", config.label);
-    button.title = config.label;
+    ;
     if (key === activePage) {
       button.classList.add("active");
       button.setAttribute("aria-current", "page");

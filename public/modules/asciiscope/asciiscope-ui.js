@@ -22,7 +22,7 @@ function matrixCreateFaceShell(node, options = {}) {
   face.dataset.nodeType = type;
   face.dataset.matrixKind = kind;
   face.setAttribute("aria-label", label);
-  face.title = "Right-click for Display Settings";
+  ;
 
   const stage = document.createElement("div");
   stage.className = `${stageClass} node-asciiscope-stage node-light-source`;

@@ -581,7 +581,7 @@ async function nodeGraphAudioPlayerLibraryBindPickedFolder(nodeId, { dive = null
   );
   if (pathBox && document.activeElement !== pathBox) {
     pathBox.value = picked.folderName ? `${picked.folderName} (browser)` : "";
-    pathBox.title = "Loaded from Browse — use Browse again to change folders online";
+    ;
   }
   if (typeof setNodeGraphSampleStatus === "function") {
     setNodeGraphSampleStatus(
@@ -932,9 +932,7 @@ async function nodeGraphAudioPlayerLibraryLoadFile(nodeId) {
       pathBox.value = matched.length === 1
         ? `${first} (browser)`
         : `${matched.length} files (browser)`;
-      pathBox.title = matched.length === 1
-        ? "Loaded from Load File — pick again to replace"
-        : `Loaded ${matched.length} files in picker order — pick again to replace`;
+      ;
     }
   }
   const loaded = nodeGraphAudioPlayerPlaylistForNode(nodeId);

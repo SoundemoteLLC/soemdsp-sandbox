@@ -337,7 +337,7 @@ function metadataScriptStatus(message, error = false, detail = "") {
     return;
   }
   status.textContent = message;
-  status.title = detail || message;
+  ;
   status.classList.toggle("error", Boolean(error));
   status.classList.toggle("dirty", Boolean(nodeGraphMvp.metadataScriptDirty));
 }
@@ -862,7 +862,6 @@ function nodeMetadataScriptTemplateForKind(slider, kind) {
     sliderCurve: normalizeNodeSliderCurve(template.sliderCurve, template.nonlinearSlider),
     showSign: Boolean(template.showPlusMinus),
     step: Number.isFinite(Number(template.step)) ? Number(template.step) : 0,
-    tooltip: String(template.tooltip || ""),
     unit: template.unit || "",
     wraparound: Boolean(template.wraparound),
   };
@@ -1046,7 +1045,7 @@ function nodeMetadataScriptPreviewItemHtml(assignment, details = "supported") {
     : detail.after || assignment.rawValue;
   const titleText = `line ${assignment.line}: ${assignment.path || assignment.key} = ${valueText}`;
   return `
-    <li class="${state === "unsupported" ? "ignored" : state}" data-line="${escapeNodeMetadataScriptHtml(assignment.line)}" title="${escapeNodeMetadataScriptHtml(titleText)}">
+    <li class="${state === "unsupported" ? "ignored" : state}" data-line="${escapeNodeMetadataScriptHtml(assignment.line)}" >
       <span>${escapeNodeMetadataScriptHtml(stateText)}</span>
       <em>L${escapeNodeMetadataScriptHtml(assignment.line)}</em>
       <strong>${escapeNodeMetadataScriptHtml(assignment.key)}</strong>
@@ -1129,7 +1128,7 @@ function updateNodeMetadataScriptEffective(source = metadataScriptSourceText()) 
     .map(([key, value]) => `
       <div>
         <dt>${escapeNodeMetadataScriptHtml(key)}</dt>
-        <dd title="${escapeNodeMetadataScriptHtml(`${key}: ${value}`)}">${escapeNodeMetadataScriptHtml(value)}</dd>
+        <dd >${escapeNodeMetadataScriptHtml(value)}</dd>
       </div>`)
     .join("");
 }
@@ -1280,9 +1279,9 @@ this line is intentionally invalid
     nodeMetadataScriptUnsupportedPreviewDetails({ path: "param.frequency.unknown" }).after === "unsupported: param.frequency.unknown",
     nodeMetadataScriptDiagnosticMessage("param.frequency.def = 441;").message.includes("changes"),
     nodeMetadataScriptDiagnosticMessage("param.frequency.unknown = 1;").message.includes("ignored lines"),
-    nodeMetadataScriptEffectiveRows({ kind: "decimal", min: 0, mid: 0.5, max: 1, def: 0.25, step: 0, tooltip: "tip", unit: "", maxDigits: 2, choices: [], displayChoices: false, divideChoicesVisibly: false, linearSmoothing: true, nonlinearSlider: false, showSign: false, wraparound: false })
+    nodeMetadataScriptEffectiveRows({ kind: "decimal", min: 0, mid: 0.5, max: 1, def: 0.25, step: 0, unit: "", maxDigits: 2, choices: [], displayChoices: false, divideChoicesVisibly: false, linearSmoothing: true, nonlinearSlider: false, showSign: false, wraparound: false })
       .some(([key, value]) => key === "step" && value === "0"),
-    parseNodeMetadataScriptValue('"hello tip"', "tooltip", { tooltip: "" }) === "hello tip",
+    parseNodeMetadataScriptValue('"hello tip"', "tooltip", {  }) === "hello tip",
     nodeMetadataScriptTemplateForKind(fakeSlider, "waveform").includes("param.waveform.choices = [Saw, Ramp, Square, Triangle, Sine, Noise];"),
     nodeMetadataScriptTemplateForKind(fakeSlider, "waveform").includes("param.waveform.displayChoices = true;"),
     nodeMetadataScriptAssignmentInsertion("param.a.min = 0;", "param.a.max = 1;", 16) === "\nparam.a.max = 1;",
@@ -1456,9 +1455,7 @@ function syncNodeMetadataChoiceToggleAvailability() {
   divideInput.disabled = false;
   if (divideLabel) {
     divideLabel.classList.toggle("is-choice-divide-idle", !displayOn);
-    divideLabel.title = displayOn
-      ? ""
-      : "Separators only show while Display choices is on (this flag is still saved).";
+    ;
   }
 }
 
@@ -2550,7 +2547,7 @@ function bindNodeGraphMetadataPopoverEvents() {
   if (scriptRefresh && scriptRefresh.dataset.metadataScriptRefreshBound !== "true") {
     scriptRefresh.dataset.metadataScriptRefreshBound = "true";
     scriptRefresh.textContent = "Reload script";
-    scriptRefresh.title = "Reload script text from the selected parameter's current metadata.";
+    ;
     scriptRefresh.addEventListener("click", () => syncNodeMetadataScriptFromFields({ force: true }));
   }
   const scriptKindTemplate = document.getElementById("metadataScriptKindTemplate");
@@ -2742,9 +2739,6 @@ function readNodeMetadataEditorValues(slider) {
   );
   return {
     alias: normalizeNodeGraphPatchMetadataAlias(document.getElementById("metadataAliasValue").value),
-    tooltip: nodeGraphMetadataClampTooltipText(
-      document.getElementById("metadataTooltipValue").value || "",
-    ),
     curveAmount: normalizeNodeSliderCurveAmount(
       // Already −1…+1 in normalizeNodeSliderCurveAmount (standard bipolar curve range).
       sanitizeMetadataNumberInput("metadataCurveSensitivityValue"),

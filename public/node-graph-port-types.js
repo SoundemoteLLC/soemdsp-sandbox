@@ -221,7 +221,7 @@ function nodeGraphSpectralChainFftParams(opts) {
     divideChoicesVisibly: false,
   };
   if (o.fftSmoothingType) fftSize.smoothingType = o.fftSmoothingType;
-  if (o.fftTooltip) fftSize.tooltip = o.fftTooltip;
+  if (o.fftTooltip) ;
   const hopMode = {
     constraint: "cpu",
     key: "hopMode",
@@ -240,7 +240,7 @@ function nodeGraphSpectralChainFftParams(opts) {
     displayChoices: true,
     divideChoicesVisibly: true,
   };
-  if (o.hopTooltip) hopMode.tooltip = o.hopTooltip;
+  if (o.hopTooltip) ;
   const pair = [fftSize, hopMode];
   pair.fftSize = fftSize;
   pair.hopMode = hopMode;

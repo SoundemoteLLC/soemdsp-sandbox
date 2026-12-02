@@ -77,7 +77,7 @@
     b.dataset.seedAction = kind;
     // Hit target only: the die / + / - are drawn in WebGL (nodeGraphGlGraphDrawSeedWidget).
     b.setAttribute("aria-label", kind === "dice" ? "Random seed" : kind === "plus" ? "Increase seed" : "Decrease seed");
-    b.title = title;
+    ;
     b.tabIndex = -1;
     return b;
   }

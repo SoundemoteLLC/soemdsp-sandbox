@@ -178,14 +178,14 @@ function createNodeGraphSequencerBody(node) {
   addSelect("Keys", "keysVisible", [12, 24, 36, 48, 88, 128].map((n) => ({ value: n, label: String(n) })), clip0.keysVisible);
   const barChoices = typeof SEQUENCER_BAR_CHOICES !== "undefined" ? SEQUENCER_BAR_CHOICES : [1, 2, 4, 8, 16, 32, 64];
   const barsSel = addSelect("Bars", "barsVisible", barChoices.map((n) => ({ value: n, label: String(n) })), clip0.barsVisible);
-  barsSel.title = "How many bars are on screen (zoom). Does not change when the clip loops.";
+  ;
   const lengthSel = addSelect(
     "Length",
     "loopBars",
     barChoices.map((n) => ({ value: n, label: `${n}` })),
     Math.round(clip0.loopTicks / 32) || 1,
   );
-  lengthSel.title = "When the clip loops. Notes stay put if you change this — past the loop they are silent until you lengthen again.";
+  ;
   addSelect("Labels", "labelMode", [
     { value: "name", label: "Names" },
     { value: "number", label: "Numbers" },
@@ -199,9 +199,7 @@ function createNodeGraphSequencerBody(node) {
     const on = nodeGraphSequencerEnsureClip(nodeId).audition !== false;
     auditionBtn.textContent = on ? "🔊" : "🔇";
     auditionBtn.setAttribute("aria-pressed", on ? "true" : "false");
-    auditionBtn.title = on
-      ? "Audition on — hear notes as you place and drag. Click to mute."
-      : "Audition off. Click to hear notes as you place and drag.";
+    ;
   }
   paintAuditionBtn();
   auditionBtn.addEventListener("pointerdown", (e) => e.stopPropagation());
@@ -243,9 +241,7 @@ function createNodeGraphSequencerBody(node) {
     const b = document.createElement("button");
     b.type = "button";
     b.textContent = label;
-    b.title = octaves > 0
-      ? "Transpose selected notes (or whole clip) up one octave"
-      : "Transpose selected notes (or whole clip) down one octave";
+    ;
     b.addEventListener("pointerdown", (e) => e.stopPropagation());
     b.addEventListener("click", (e) => {
       e.preventDefault();

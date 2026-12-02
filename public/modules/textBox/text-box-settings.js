@@ -148,7 +148,7 @@ function buildNodeGraphTextBoxDisplaySettingsBodyHtml() {
             readonly
             autocomplete="off"
             aria-label="Background alpha"
-            title="Drag to adjust · double-click to type"
+            
           >
         </div>
       </label>
@@ -182,7 +182,7 @@ function syncNodeGraphTextBoxDisplaySettingsControls(root, settings) {
     }
     if (el) {
       // Live current value as help -- not a useless 0..1 range hint.
-      el.title = value + " (drag to adjust, double-click to type)";
+      ;
       el.setAttribute("aria-valuetext", value);
     }
   }

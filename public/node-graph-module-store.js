@@ -5220,9 +5220,7 @@ function createNodeGraphModuleStoreButton(entry) {
   card.dataset.moduleImplemented = String(entry.implemented);
   const useCase = String(entry.description || "").trim() || "Module reference entry.";
   const constructionPlan = nodeGraphModuleStoreConstructionPlan(entry.type);
-  card.title = entry.visible && entry.implemented
-    ? `${useCase} — drag into the scene to spawn.`
-    : `${entry.label}: ${constructionPlan}`;
+  ;
   card.setAttribute(
     "aria-label",
     entry.visible && entry.implemented
@@ -5255,10 +5253,10 @@ function createNodeGraphModuleStoreButton(entry) {
   nativeStatus.className = "node-module-store-native-status";
   if (entry.nativeAvailable) {
     nativeStatus.textContent = "C++";
-    nativeStatus.title = "C++";
+    ;
   } else if (!entry.implemented) {
     nativeStatus.textContent = "🚧";
-    nativeStatus.title = "Under construction";
+    ;
   }
   main.append(mark, label, nativeStatus);
   card.append(main);

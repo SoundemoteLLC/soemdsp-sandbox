@@ -257,7 +257,7 @@ function attachNodeGraphKnobFaceLabelEdit(label, nodeId) {
     return;
   }
   label.dataset.labelEditBound = "true";
-  label.title = "Click to edit knob text (separate from module title)";
+  ;
   const stopDrag = (event) => {
     event.stopPropagation();
   };

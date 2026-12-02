@@ -74,7 +74,6 @@ registerNodeGraphChromelessModule("xyPad", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Audio-path Papoulis glide on X/Y (with CV). 0 = near-instant, 1 = heavy (low cutoff).",
       },
       // 0: input -> smoothing -> lattice | 1: input -> lattice -> smoothing
       {
@@ -90,7 +89,6 @@ registerNodeGraphChromelessModule("xyPad", {
         min: "0",
         nonlinearSlider: false,
         step: "1",
-        tooltip: "Where smoothing sits relative to the quantize lattice on the audio path.",
       },
       {
         defaultValue: "0",
@@ -102,7 +100,6 @@ registerNodeGraphChromelessModule("xyPad", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Center-based lattice: off at 0; first step snaps to center only; higher values grow steps outward so 0.5 is always available.",
       },
       {
         defaultValue: "0",
@@ -114,7 +111,6 @@ registerNodeGraphChromelessModule("xyPad", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Center-based lattice: off at 0; first step snaps to center only; higher values grow steps outward so 0.5 is always available.",
       },
       {
         curveAmount: "0.55",
@@ -128,7 +124,6 @@ registerNodeGraphChromelessModule("xyPad", {
         showSign: true,
         sliderCurve: "bipolarRational",
         step: "any",
-        tooltip: "X output throw. 0 = mute, +1 = full, -1 = invert. Finer around 0.",
       },
       {
         curveAmount: "0.55",
@@ -142,7 +137,6 @@ registerNodeGraphChromelessModule("xyPad", {
         showSign: true,
         sliderCurve: "bipolarRational",
         step: "any",
-        tooltip: "Y output throw. 0 = mute, +1 = full, -1 = invert. Finer around 0.",
       },
       {
         defaultValue: "0.5",
@@ -179,7 +173,6 @@ registerNodeGraphChromelessModule("xyPad", {
         min: "0",
         nonlinearSlider: false,
         step: "1",
-        tooltip: "On: mouse lift freezes Out at the current smoothed value. Off: Out keeps moving toward the target.",
       },
       {
         choices: ["Off", "On"],
@@ -194,7 +187,6 @@ registerNodeGraphChromelessModule("xyPad", {
         min: "0",
         nonlinearSlider: false,
         step: "1",
-        tooltip: "On: mouse lift aims at center (0,0). Off: keeps aiming at the last pointer position.",
       },
     ],
   },

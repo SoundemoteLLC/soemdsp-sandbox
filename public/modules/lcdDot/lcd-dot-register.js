@@ -29,7 +29,6 @@ registerNodeGraphChromelessModule("lcdDot", {
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Horizontal offset from the plate center. 0 = center, −1 / +1 = left / right edge.",
       },
       {
         bipolar: true,
@@ -41,7 +40,6 @@ registerNodeGraphChromelessModule("lcdDot", {
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Vertical offset from the plate center. 0 = center, −1 / +1 = bottom / top edge.",
       },
       {
         defaultValue: "0.72",
@@ -52,7 +50,6 @@ registerNodeGraphChromelessModule("lcdDot", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Dot diameter as a fraction of the plate’s short side.",
       },
     ],
     visualInputs: [

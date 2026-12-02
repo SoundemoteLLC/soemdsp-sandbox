@@ -55,7 +55,6 @@ registerNodeGraphChromelessModule("bugButton", {
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Moves the character horizontally around center. -1 is left, 0 is center, and +1 is right.",
       },
       {
         defaultValue: "0",
@@ -66,7 +65,6 @@ registerNodeGraphChromelessModule("bugButton", {
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Moves the character vertically around center. -1 is down, 0 is center, and +1 is up.",
       },
       {
         defaultValue: "1",
@@ -77,7 +75,6 @@ registerNodeGraphChromelessModule("bugButton", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Scales the displayed character or emoji. 0 is invisible; 1 is normal size; 2 is double size.",
       },
       {
         defaultValue: "1",
@@ -88,7 +85,6 @@ registerNodeGraphChromelessModule("bugButton", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Controls character opacity from fully transparent at 0 to fully visible at 1.",
       },
     ],
   },

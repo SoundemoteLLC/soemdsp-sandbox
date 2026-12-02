@@ -43,7 +43,7 @@
     const className = options.optionClass || "metadata-script-reference-kind";
     const ariaLabel = options.ariaLabel ||
       `Use ${context.label || context.key || "value"} ${label}`;
-    return `<code class="${escapeHtml(className)}" data-token-option="${escapeHtml(value)}" role="button" tabindex="0" aria-label="${escapeHtml(ariaLabel)}" title="Use ${escapeHtml(value)}">${escapeHtml(label)}</code>`;
+    return `<code class="${escapeHtml(className)}" data-token-option="${escapeHtml(value)}" role="button" tabindex="0" aria-label="${escapeHtml(ariaLabel)}" >${escapeHtml(label)}</code>`;
   }
 
   function referenceContextHtml(context = null, options = {}) {
@@ -73,7 +73,7 @@
         const key = typeof suggestion === "string" ? suggestion : String(suggestion?.value ?? "");
         const label = typeof suggestion === "string" ? suggestion : String(suggestion?.label ?? key);
         const title = suggestion?.title || `Insert ${key}`;
-        return `<code class="${escapeHtml(keyClass)}" data-key="${escapeHtml(key)}" role="button" tabindex="0" aria-label="Insert ${escapeHtml(label)}" title="${escapeHtml(title)}">${escapeHtml(label)}</code>`;
+        return `<code class="${escapeHtml(keyClass)}" data-key="${escapeHtml(key)}" role="button" tabindex="0" aria-label="Insert ${escapeHtml(label)}" >${escapeHtml(label)}</code>`;
       })
       .join("");
     return `

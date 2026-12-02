@@ -47,7 +47,7 @@ function buildNodeGraphMatrixWaterfallDisplaySettingsBodyHtml() {
       data-matrix-kind="waterfall">
       <label class="node-led-settings-row">
         <span>Edge Spacing</span>
-        <input type="range" min="0" max="1" step="0.01" data-matrix-face-range="edgeSpacing" aria-label="Edge spacing 0–1 of max inset" title="0..1 of max inset (half face min-edge)">
+        <input type="range" min="0" max="1" step="0.01" data-matrix-face-range="edgeSpacing" aria-label="Edge spacing 0–1 of max inset" >
       </label>
       <div class="node-led-settings-row" role="group" aria-label="Corner shape">
         <span>Corners</span>
@@ -56,7 +56,7 @@ function buildNodeGraphMatrixWaterfallDisplaySettingsBodyHtml() {
       </div>
       <label class="node-led-settings-row">
         <span>Rounding</span>
-        <input type="range" min="0" max="1" step="0.01" data-matrix-face-range="cornerRadius" aria-label="Corner radius 0–1" title="0..1 of max corner radius (half panel min-edge)">
+        <input type="range" min="0" max="1" step="0.01" data-matrix-face-range="cornerRadius" aria-label="Corner radius 0–1" >
       </label>
       <div class="node-led-settings-row" role="group" aria-label="Render style">
         <span>Render</span>

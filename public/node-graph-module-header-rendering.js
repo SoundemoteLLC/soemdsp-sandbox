@@ -296,7 +296,7 @@ function createNodeGraphHeaderAudioInput(key, label, options = {}) {
   field.dataset.headerNumberDrag = "true";
   field.setAttribute("aria-label", options.ariaLabel || label);
   if (options.tooltipKey) {
-    field.dataset.tooltipKey = options.tooltipKey;
+    ;
   }
 
   const caption = document.createElement("span");
@@ -330,7 +330,7 @@ function createNodeGraphHeaderAudioInput(key, label, options = {}) {
   input.readOnly = true;
   input.value = String(nodeGraphPatchAudioValue(key));
   if (options.tooltipKey) {
-    input.dataset.tooltipKey = options.tooltipKey;
+    ;
   }
   field.append(input);
 
@@ -341,7 +341,7 @@ function bindNodeGraphBpmTapCaption(caption) {
   caption.classList.add("node-header-bpm-tap");
   caption.tabIndex = 0;
   caption.setAttribute("role", "button");
-  caption.title = "Tap tempo";
+  ;
   caption.setAttribute("aria-label", "Tap tempo for patch BPM");
   caption.addEventListener("click", (event) => {
     event.preventDefault();
@@ -367,7 +367,7 @@ function createNodeGraphHeaderSpeedPlaceholder() {
   const field = document.createElement("label");
   field.className = "node-header-timing-field node-header-scope-field node-header-speed-placeholder node-under-construction-control";
   field.setAttribute("aria-label", "Speed control under construction");
-  field.dataset.tooltipKey = "timing.speedUnderConstruction";
+  ;
 
   const caption = document.createElement("span");
   caption.className = "node-header-timing-caption";
@@ -388,7 +388,7 @@ function createNodeGraphHeaderSpeedPlaceholder() {
   // construction as an *input* -- it only reports, it does not set speed.
   input.dataset.speedReadout = "true";
   input.setAttribute("aria-label", "Speed placeholder, under construction");
-  input.dataset.tooltipKey = "timing.speedUnderConstruction";
+  ;
   input.addEventListener("keydown", (event) => event.stopPropagation());
   input.addEventListener("pointerdown", (event) => event.stopPropagation());
 
@@ -404,8 +404,7 @@ function createNodeGraphHeaderSpeedLimitField(options = {}) {
   field.className = "node-header-timing-field node-header-scope-field";
   field.setAttribute("aria-label", "Project speed limit in Hertz");
   field.dataset.headerNumberDrag = "true";
-  field.title =
-    "Project Speed Limit (Hz): runtime max for pitch / f jacks / DSP frequency resolve. Does not rewrite frequency knob ranges. No minimum frequency. Default 22050. Drag to tune; double-click to type.";
+  ;
 
   const caption = document.createElement("span");
   caption.className = "node-header-timing-caption";
@@ -445,7 +444,7 @@ function createNodeGraphHeaderSpeedLimitField(options = {}) {
         : (nodeGraphMvp?.live?.speedLimit ?? 22050)),
   );
   input.setAttribute("aria-label", "Project speed limit Hertz");
-  input.title = field.title;
+  ;
   field.append(input);
   return field;
 }
@@ -458,8 +457,8 @@ function createNodeGraphHeaderSmoothingTimeField() {
   const field = document.createElement("label");
   field.className = "node-header-timing-field node-header-scope-field node-header-smoothing-field";
   field.setAttribute("aria-label", "Global smoothing time in seconds");
-  field.dataset.tooltipKey = "timing.globalSmoothing";
-  field.title = "Global smoothing time in seconds. Drag to tune; double-click to type. Ctrl-click resets to one audio block.";
+  ;
+  ;
 
   const caption = document.createElement("span");
   caption.className = "node-header-timing-caption";
@@ -479,8 +478,8 @@ function createNodeGraphHeaderSmoothingTimeField() {
   input.readOnly = true;
   input.autocomplete = "off";
   input.setAttribute("aria-label", "Global smoothing time in seconds");
-  input.dataset.tooltipKey = "timing.globalSmoothing";
-  input.title = field.title;
+  ;
+  ;
   input.value = typeof formatNodeGraphGlobalSmoothingSeconds === "function"
     && typeof nodeGraphGlobalSmoothingSeconds === "function"
     ? formatNodeGraphGlobalSmoothingSeconds(nodeGraphGlobalSmoothingSeconds())
@@ -511,8 +510,8 @@ function createNodeGraphHeaderScopeInput(id, label, value, options = {}) {
   field.className = "node-header-timing-field node-header-scope-field";
   if (options.underConstruction) {
     field.classList.add("node-under-construction-control");
-    field.dataset.tooltipKey = options.tooltipKey || "timing.underConstruction";
-    field.title = options.title || `${label} is under construction.`;
+    ;
+    ;
   }
   if (options.row) {
     field.dataset.timingRow = options.row;
@@ -552,7 +551,7 @@ function createNodeGraphHeaderScopeInput(id, label, value, options = {}) {
   if (options.underConstruction) {
     input.tabIndex = -1;
     input.setAttribute("aria-label", `${label} placeholder, under construction`);
-    input.dataset.tooltipKey = options.tooltipKey || "timing.underConstruction";
+    ;
   }
   input.addEventListener("keydown", (event) => event.stopPropagation());
   input.addEventListener("pointerdown", (event) => event.stopPropagation());
@@ -597,7 +596,7 @@ function createNodeGraphHeaderRenderRangeInput(className, label, defaultValue, o
   const field = document.createElement("label");
   field.className = "node-header-timing-field node-header-render-range-field";
   field.setAttribute("aria-label", options.ariaLabel || label);
-  if (options.tooltip) field.title = options.tooltip;
+  if (options.tooltip) ;
 
   const caption = document.createElement("span");
   caption.className = "node-header-timing-caption";
@@ -663,7 +662,7 @@ function syncNodeGraphHeaderPatchTitle() {
   if (el.textContent !== text) {
     el.textContent = text;
   }
-  el.title = source.text;
+  ;
   el.classList.toggle("is-fallback", !source.hasFile);
   el.classList.toggle("is-edited", dirty);
 }
@@ -677,7 +676,7 @@ function createNodeGraphHeaderPatchTitle() {
   el.id = "nodeHeaderPatchTitle";
   el.className = "node-header-patch-title";
   el.setAttribute("aria-label", "Patch file");
-  el.title = nodeGraphHeaderPatchTitleText();
+  ;
   el.addEventListener("pointerdown", (event) => {
     if (el.dataset.editing === "true") event.stopPropagation();
   });
@@ -699,8 +698,8 @@ function createNodeGraphHeaderTimingWidgets() {
     createNodeGraphHeaderPatchTitle(),
     createNodeGraphHeaderSpeedPlaceholder(),
     createNodeGraphHeaderSmoothingTimeField(),
-    createNodeGraphHeaderRenderRangeInput("node-header-render-start-input", "Start", nodeGraphMvp.renderStartSeconds ?? 0, { ariaLabel: "Render start time in seconds", min: 0, max: 3599, tooltip: "Sets the Render Sample start point (seconds)" }),
-    createNodeGraphHeaderRenderRangeInput("node-header-render-end-input", "End", nodeGraphMvp.renderEndSeconds ?? (nodeGraphMvp.seconds ?? 2), { ariaLabel: "Render end time in seconds", min: 0.05, max: 3600, tooltip: "Sets the Render Sample end point (seconds)" }),
+    createNodeGraphHeaderRenderRangeInput("node-header-render-start-input", "Start", nodeGraphMvp.renderStartSeconds ?? 0, { ariaLabel: "Render start time in seconds", min: 0, max: 3599 }),
+    createNodeGraphHeaderRenderRangeInput("node-header-render-end-input", "End", nodeGraphMvp.renderEndSeconds ?? (nodeGraphMvp.seconds ?? 2), { ariaLabel: "Render end time in seconds", min: 0.05, max: 3600 }),
   );
   return group;
 }
@@ -749,7 +748,7 @@ function createNodeGraphOversamplingFactorField() {
   const field = document.createElement("label");
   field.className = "node-header-timing-field node-header-oversampling-field is-name-value";
   field.setAttribute("aria-label", "Oversampling");
-  field.dataset.tooltipKey = "timing.oversamplingFactor";
+  ;
   const caption = document.createElement("span");
   caption.className = "node-header-timing-caption";
   caption.textContent = "Oversample";
@@ -1000,7 +999,7 @@ function createNodeGraphModuleHeader(type, node, definition) {
   }
   const titleRow = document.createElement("div");
   titleRow.className = "node-header-title-row";
-  nodeGraphApplyTooltip(titleRow, "module.titleMove", {}, { title: false });
+  ;
   const titleText = document.createElement("span");
   titleText.className = "node-header-title";
   titleText.dataset.node = node;
@@ -1013,7 +1012,7 @@ function createNodeGraphModuleHeader(type, node, definition) {
   if (typeof nodeGraphModuleTitleSyncChars === "function") {
     nodeGraphModuleTitleSyncChars(titleText);
   }
-  nodeGraphApplyTooltip(titleText, "module.titleMove", {}, { title: false });
+  ;
   titleText.addEventListener("pointerdown", (event) => {
     if (titleText.dataset.titleEditing === "1") {
       event.stopPropagation();
@@ -1117,12 +1116,12 @@ function createNodeGraphModuleHeader(type, node, definition) {
   // the whole header reads as one consistent zone; the buttons inside
   // still show their own specific tooltips since closest() matches them
   // first.
-  nodeGraphApplyTooltip(actionRow, "module.titleMove", {}, { title: false });
+  ;
   const handle = document.createElement("button");
   handle.className = "node-drag-handle";
   handle.type = "button";
   handle.setAttribute("aria-label", `Move ${nodeGraphNodeLabels[type]} module`);
-  nodeGraphApplyTooltip(handle, "module.move", {}, { title: false });
+  ;
   handle.innerHTML = "&#x2725;";
   actionRow.append(handle);
   const displayButton = document.createElement("button");
@@ -1131,7 +1130,7 @@ function createNodeGraphModuleHeader(type, node, definition) {
   displayButton.dataset.node = node;
   displayButton.setAttribute("aria-label", `${nodeGraphNodeLabels[type]} display settings`);
   displayButton.setAttribute("aria-pressed", "true");
-  nodeGraphApplyTooltip(displayButton, "module.displaySettings", {}, { title: false });
+  ;
   displayButton.textContent = "\u{1F4FA}";
   actionRow.append(displayButton);
   const metaparameterButton = document.createElement("button");
@@ -1140,7 +1139,7 @@ function createNodeGraphModuleHeader(type, node, definition) {
   metaparameterButton.dataset.node = node;
   metaparameterButton.setAttribute("aria-label", `${nodeGraphNodeLabels[type]} metaparameters`);
   metaparameterButton.setAttribute("aria-pressed", "true");
-  nodeGraphApplyTooltip(metaparameterButton, "module.metaparameters", {}, { title: false });
+  ;
   metaparameterButton.textContent = "\u{1F39B}\uFE0F";
   actionRow.append(metaparameterButton);
   const actionButton = document.createElement("button");
@@ -1148,7 +1147,7 @@ function createNodeGraphModuleHeader(type, node, definition) {
   actionButton.type = "button";
   actionButton.dataset.node = node;
   actionButton.setAttribute("aria-label", `${nodeGraphNodeLabels[type]} module settings`);
-  nodeGraphApplyTooltip(actionButton, "module.actionsTitle", {}, { title: false });
+  ;
   actionButton.textContent = "\u2699\uFE0F";
   actionRow.append(actionButton);
   const orderBadge = document.createElement("span");
@@ -1156,7 +1155,7 @@ function createNodeGraphModuleHeader(type, node, definition) {
   orderBadge.dataset.executionState = "inactive";
   orderBadge.textContent = "--";
   orderBadge.setAttribute("aria-label", `${nodeGraphNodeLabels[type]} execution order inactive`);
-  nodeGraphApplyTooltip(orderBadge, "module.executionTitleInactive", {}, { title: false });
+  ;
   actionRow.append(orderBadge);
   if (definition.output) {
     const bypassButton = document.createElement("button");
@@ -1166,7 +1165,7 @@ function createNodeGraphModuleHeader(type, node, definition) {
     bypassButton.textContent = nodeGraphBypassGlyph(false);
     bypassButton.setAttribute("aria-label", "Toggle live OUTPUT from Output module");
     bypassButton.setAttribute("aria-pressed", "true");
-    nodeGraphApplyTooltip(bypassButton, "module.outputToggle", {}, { title: false });
+    ;
     actionRow.append(bypassButton);
   }
   if (!definition.output && !definition.layoutOnly) {
@@ -1177,7 +1176,7 @@ function createNodeGraphModuleHeader(type, node, definition) {
     bypassButton.textContent = nodeGraphBypassGlyph(false);
     bypassButton.setAttribute("aria-label", `Bypass ${nodeGraphNodeLabels[type]} module`);
     bypassButton.setAttribute("aria-pressed", "false");
-    nodeGraphApplyTooltip(bypassButton, "module.bypass", {}, { title: false });
+    ;
     actionRow.append(bypassButton);
   }
   header.append(actionRow);

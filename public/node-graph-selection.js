@@ -705,26 +705,26 @@ function nodeGraphSelectionCanDelete(selection = nodeGraphMvp.selected) {
 
 function nodeGraphDeleteTitle(selection = nodeGraphMvp.selected) {
   if (!selection) {
-    return nodeGraphTooltipText("actions.deleteNothing");
+    return "";
   }
   if (selection.type === "wire" || selection.type === "wires") {
     const count = nodeGraphSelectedWireEntries(selection).filter((e) =>
       nodeGraphWireEntryExists(e.kind, e.index),
     ).length;
     if (count <= 0) {
-      return nodeGraphTooltipText("actions.deleteWireMissing");
+      return "";
     }
     if (count === 1) {
-      return nodeGraphTooltipText("actions.deleteWireShort");
+      return "";
     }
     return `Delete ${count} wires`;
   }
   const selectedNodeIds = nodeGraphSelectedNodeIds(selection);
   if (!selectedNodeIds.size) {
-    return nodeGraphTooltipText("actions.deleteNothing");
+    return "";
   }
   if ([...selectedNodeIds].every((id) => !nodeGraphNodeCanBeDeleted(nodeGraphPatchNode(id)))) {
-    return nodeGraphTooltipText("actions.deleteUnavailableProtected");
+    return "";
   }
   // Delete container shell → delete shell + owned children.
   if (
@@ -744,8 +744,8 @@ function nodeGraphDeleteTitle(selection = nodeGraphMvp.selected) {
     return selectedNodeIds.size === 1 ? "Delete Metamodule" : "Delete containers";
   }
   return selectedNodeIds.size === 1
-    ? nodeGraphTooltipText("actions.deleteModuleShort")
-    : nodeGraphTooltipText("actions.deleteModulesShort");
+    ? ""
+    : "";
 }
 
 function pruneNodeGraphSelectionAfterPatch() {
@@ -812,7 +812,7 @@ function renderNodeGraphSelection() {
       continue;
     }
     button.disabled = !canDelete;
-    button.title = deleteTitle;
+    ;
   }
 
   const disableButton = document.getElementById("nodeSceneHistoryDisableButton");
@@ -822,7 +822,7 @@ function renderNodeGraphSelection() {
     disableButton.disabled = !canDisable;
     const labelEl = disableButton.querySelector(".scene-context-window-button-label");
     if (!canDisable) {
-      disableButton.title = "Select one or more modules to disable or enable.";
+      ;
       if (labelEl) {
         labelEl.textContent = "Disable";
       }
@@ -840,13 +840,7 @@ function renderNodeGraphSelection() {
         labelEl.textContent = anyEnabled ? "Disable" : "Enable";
       }
       disableButton.setAttribute("aria-pressed", anyEnabled ? "false" : "true");
-      disableButton.title = anyEnabled
-        ? (selectedIds.length > 1
-          ? `Disable ${selectedIds.length} selected modules.`
-          : "Disable selected module.")
-        : (selectedIds.length > 1
-          ? `Enable ${selectedIds.length} selected modules.`
-          : "Enable selected module.");
+      ;
     }
   }
 

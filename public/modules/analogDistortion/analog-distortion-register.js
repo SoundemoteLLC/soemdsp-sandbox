@@ -58,7 +58,6 @@ registerNodeGraphChromelessModule("analogDistortion", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "How dark the hum bars are. 0 is clear, 1 is black.",
       },
       {
         defaultValue: "1",
@@ -71,7 +70,6 @@ registerNodeGraphChromelessModule("analogDistortion", {
         nonlinearSlider: true,
         sliderCurve: "skew",
         step: "any",
-        tooltip: "How many bars cross the picture at once.",
       },
       {
         defaultValue: "0.4",
@@ -83,7 +81,6 @@ registerNodeGraphChromelessModule("analogDistortion", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "How wide each bar is, from a thin line to a broad band.",
       },
       {
         bipolar: true,
@@ -99,7 +96,6 @@ registerNodeGraphChromelessModule("analogDistortion", {
         showSign: true,
         sliderCurve: "bipolarRational",
         step: "any",
-        tooltip: "How fast the bars travel, in half-screens per second, and which way: positive rolls up, negative down. Fine around 0, where it creeps as a real hum does against the frame rate. Far from 0 it aliases against the frame rate into slow, structured bars.",
       },
       {
         defaultValue: "0.25",
@@ -111,7 +107,6 @@ registerNodeGraphChromelessModule("analogDistortion", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "A sideways ripple in the picture where a bar passes, whether or not the bars are dark. 0 is off.",
       },
       {
         defaultValue: "0.5",
@@ -124,7 +119,6 @@ registerNodeGraphChromelessModule("analogDistortion", {
         nonlinearSlider: true,
         sliderCurve: "skew",
         step: "any",
-        tooltip: "How fast the ripple moves. 0 to 1 runs from slow (0.1x) to 6x; past 1 it keeps climbing, +6x for every unit, up to 6000x.",
       },
       {
         defaultValue: "0",
@@ -136,7 +130,6 @@ registerNodeGraphChromelessModule("analogDistortion", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "The strength of a magnet held to the screen at the XY pad's position: it bulges or pinches the picture there, swirls it and stains its colours. 0 is off.",
       },
       {
         bipolar: true,
@@ -149,7 +142,6 @@ registerNodeGraphChromelessModule("analogDistortion", {
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Horizontal position of the magnet. -1 left edge, 1 right edge.",
       },
       {
         bipolar: true,
@@ -162,7 +154,6 @@ registerNodeGraphChromelessModule("analogDistortion", {
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Vertical position of the magnet. -1 bottom, 1 top.",
       },
       {
         bipolar: true,
@@ -175,7 +166,6 @@ registerNodeGraphChromelessModule("analogDistortion", {
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Whether the magnet bulges the picture out (positive) or pinches it in (negative).",
       },
       {
         bipolar: true,
@@ -188,7 +178,6 @@ registerNodeGraphChromelessModule("analogDistortion", {
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "How much the picture twists around the magnet, and which way.",
       },
       {
         defaultValue: "0.35",
@@ -200,7 +189,6 @@ registerNodeGraphChromelessModule("analogDistortion", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "How far the magnet's field reaches.",
       },
       {
         defaultValue: "0.3",
@@ -212,7 +200,6 @@ registerNodeGraphChromelessModule("analogDistortion", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "How much the magnet pulls the red, green and blue apart, staining the colours around it the way a real magnet does to a tube.",
       },
       {
         defaultValue: "0.25",
@@ -224,7 +211,6 @@ registerNodeGraphChromelessModule("analogDistortion", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "How much the hum speed, the wiggle and the magnet's strength and position wander on their own, slowly and without repeating, so the distortion is never a steady loop. 0 is perfectly steady.",
       },
     ],
     visualSink: true,

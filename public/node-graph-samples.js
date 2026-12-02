@@ -1173,7 +1173,7 @@ function beginNodeGraphSampleLoadLock({ total = 1, title = "Loading audio" } = {
   }
   if (detail) {
     detail.textContent = "Decoding files into RAM…";
-    detail.title = "";
+    ;
   }
   if (ram) {
     ram.textContent = `Decoded ${nodeGraphSampleFormatBytes(nodeGraphSampleDecodedRamBytes())} / budget ${nodeGraphSampleFormatBytes(nodeGraphSampleRamBudgetBytes())}`;
@@ -1204,7 +1204,7 @@ function updateNodeGraphSampleLoadLock({ index, total, name = "", error = "" } =
   if (detail) {
     const line = error || name || "Decoding files into RAM…";
     detail.textContent = line;
-    detail.title = line;
+    ;
   }
   if (ram) {
     ram.textContent = `Decoded ${nodeGraphSampleFormatBytes(nodeGraphSampleDecodedRamBytes())} / budget ${nodeGraphSampleFormatBytes(nodeGraphSampleRamBudgetBytes())}`;
@@ -1590,7 +1590,7 @@ function createNodeGraphSamplePhaseReadout(nodeId) {
   copyPhaseButton.type = "button";
   copyPhaseButton.textContent = "📋";
   copyPhaseButton.setAttribute("aria-label", "Copy the current phase as a full precision number");
-  copyPhaseButton.title = "Copy the current phase as a full precision number";
+  ;
   protectNodeGraphSampleControl(copyPhaseButton);
   copyPhaseButton.addEventListener("click", () => {
     copyNodeGraphSamplePhaseForNode(nodeId).catch((error) => {
@@ -1621,7 +1621,7 @@ function createNodeGraphSamplePathLoader(nodeId, { instance = "" } = {}) {
     input.dataset.nodeSampleFileFor = nodeId;
     input.type = "file";
     input.accept = "audio/*,.wav,.wave,.mp3,.ogg,.oga,.opus,.flac,.m4a,.aac";
-    input.title = "Load sample file";
+    ;
     protectNodeGraphSampleControl(input);
     input.addEventListener("change", () => {
     const files = [...(input.files || [])];
@@ -1688,7 +1688,7 @@ function createNodeGraphSamplePathLoader(nodeId, { instance = "" } = {}) {
   if (isMusicPlayer) {
     pathInput.dataset.samplePathForNode = nodeId;
     pathInput.placeholder = "Browse or paste C:\\folder or file (local server)";
-    pathInput.title = "Online: use the folder button. Local python server.py: paste a full folder or audio file path, then Load Folder / Load File";
+    ;
     const stored = typeof nodeGraphAudioPlayerLibraryStoredFolderPath === "function"
       ? nodeGraphAudioPlayerLibraryStoredFolderPath(
         typeof nodeGraphAudioPlayerPlaylistForNode === "function"
@@ -1702,7 +1702,7 @@ function createNodeGraphSamplePathLoader(nodeId, { instance = "" } = {}) {
     pathButton.type = "button";
     pathButton.textContent = "📂";
     pathButton.setAttribute("aria-label", "Browse folder");
-    pathButton.title = "Browse a folder (works on soundemote.io/sandbox)";
+    ;
     protectNodeGraphSampleControl(pathButton);
     pathButton.addEventListener("click", () => {
       if (typeof nodeGraphAudioPlayerLibraryBrowseFolder === "function") {
@@ -1762,7 +1762,7 @@ function createNodeGraphSamplePathLoader(nodeId, { instance = "" } = {}) {
   }
   pathInput.placeholder = "C:\\path\\music.mp3";
   pathInput.readOnly = true;
-  pathInput.title = "Double-click to type a path";
+  ;
   pathInput.addEventListener("dblclick", () => {
     pathInput.readOnly = false;
     pathInput.classList.add("editing");
@@ -1778,7 +1778,7 @@ function createNodeGraphSamplePathLoader(nodeId, { instance = "" } = {}) {
   pathButton.type = "button";
   pathButton.textContent = "📂";
   pathButton.setAttribute("aria-label", "Load sample from path");
-  pathButton.title = "Load a path, or choose a sample file when the path box is empty";
+  ;
   protectNodeGraphSampleControl(pathButton);
   pathButton.addEventListener("click", () => {
     if (!pathInput.value.trim()) {

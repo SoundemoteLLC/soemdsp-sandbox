@@ -65,7 +65,7 @@ async function initNodeGraphMvp() {
   }
   setNodeSandboxStartupProgress(10, "loading tooltips");
   const tooltipLoad = typeof loadNodeGraphTooltips === "function"
-    ? loadNodeGraphTooltips()
+    ? ""
     : null;
   if (typeof installNodeGraphDebugApi === "function") {
     installNodeGraphDebugApi();

@@ -797,7 +797,7 @@ function renderNodeGraphCodeScreenVariableWatch() {
           <strong>${nodeGraphCodeScreenEscapeHtml(watch.name)}</strong>
           <span>${nodeGraphCodeScreenEscapeHtml(watch.type)}</span>
         </dt>
-        <dd title="${nodeGraphCodeScreenEscapeHtml(watch.source || watch.preview)}">${nodeGraphCodeScreenEscapeHtml(watch.preview)}</dd>
+        <dd >${nodeGraphCodeScreenEscapeHtml(watch.preview)}</dd>
         <div class="node-code-screen-watch-actions" aria-label="${nodeGraphCodeScreenEscapeHtml(`${watch.name} watch actions`)}">
           <button type="button" data-code-screen-copy-watch="${index}">Copy Value</button>
           <button type="button" data-code-screen-copy-watch-inspect="${index}">Copy Inspect</button>

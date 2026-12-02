@@ -32,7 +32,7 @@ function createNodeGraphMatrixDisplayFace(node) {
   ramp.autocomplete = "off";
   ramp.rows = 3;
   ramp.value = store.glyphRamp || MATRIX_DISPLAY_DEFAULT_GLYPH_RAMP;
-  ramp.title = "Character series used as phosphor tail. Left = cold/dim, right = hot tip.";
+  ;
   ramp.setAttribute("aria-label", "Glyph ramp characters");
 
   let rampTimer = 0;
@@ -61,7 +61,7 @@ function createNodeGraphMatrixDisplayFace(node) {
   clearBtn.type = "button";
   clearBtn.className = "node-matrix-display-tool";
   clearBtn.textContent = "Clear trails";
-  clearBtn.title = "Zero the phosphor (stored trails)";
+  ;
   clearBtn.addEventListener("click", (event) => {
     event.preventDefault();
     event.stopPropagation();

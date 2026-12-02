@@ -10,16 +10,13 @@ function renderKeyValue(container, rows) {
       typeof expected === "boolean" ? boolText(expected) : String(expected);
     const stateName = expected !== undefined && value !== expectedText ? "check" : "ok";
     dt.dataset.kvKey = key;
-    dt.title = key;
+    ;
     dd.dataset.kvKey = key;
     dd.dataset.kvValue = valueText;
     dd.dataset.kvExpected = expected === undefined ? "none" : expectedText;
     dd.dataset.kvState = stateName;
     dd.setAttribute("aria-label", `${key}: ${valueText}`);
-    dd.title =
-      expected === undefined
-        ? `${key}: ${valueText}`
-        : `${key}: ${valueText} / expected ${expectedText}`;
+    ;
     if (expected !== undefined && value !== expectedText) {
       dd.className = "warn";
     }

@@ -96,7 +96,7 @@ function applyNodeGraphTraceDisplaySettingsTooltips(popover) {
   };
   for (const [field, key] of Object.entries(fieldKeys)) {
     for (const element of popover.querySelectorAll(`[data-trace-display-field="${field}"], [data-trace-display-step-target="${field}"]`)) {
-      element.dataset.tooltipKey = key;
+      ;
     }
   }
   const colorKeys = {
@@ -106,8 +106,8 @@ function applyNodeGraphTraceDisplaySettingsTooltips(popover) {
     ghostColor: "traceDisplaySettings.ghostColor",
   };
   for (const [field, key] of Object.entries(colorKeys)) {
-    popover.querySelector(`[data-trace-display-color="${field}"]`)?.setAttribute("data-tooltip-key", key);
-    popover.querySelector(`[data-trace-display-color-widget="${field}"]`)?.setAttribute("data-tooltip-key", key);
+    "";
+    "";
   }
   const toggleKeys = {
     bipolarBrightness: "traceDisplaySettings.bipolarBrightness",
@@ -119,18 +119,17 @@ function applyNodeGraphTraceDisplaySettingsTooltips(popover) {
     dotsOnly: "traceDisplaySettings.dotsOnly",
   };
   for (const [field, key] of Object.entries(toggleKeys)) {
-    popover.querySelector(`[data-trace-display-toggle="${field}"]`)?.setAttribute("data-tooltip-key", key);
+    "";
   }
-  popover.querySelector('[data-trace-display-choice="stereoBlend"]')
-    ?.setAttribute("data-tooltip-key", "traceDisplaySettings.stereoBlend");
+  "";
   const keyedControls = {
     nodeTraceDisplaySettingsDefaults: "traceDisplaySettings.defaults",
   };
   for (const [id, key] of Object.entries(keyedControls)) {
-    popover.querySelector(`#${id}`)?.setAttribute("data-tooltip-key", key);
+    "";
   }
   if (typeof applyNodeGraphStaticTooltips === "function") {
-    applyNodeGraphStaticTooltips(popover);
+    ;
   }
 }
 

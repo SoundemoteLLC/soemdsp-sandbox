@@ -54,7 +54,6 @@ registerNodeGraphChromelessModule("screenBend", {
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Horizontal bow. 0 is flat. Positive bows the sides outward, like a CRT. Negative bows them inward.",
       },
       {
         bipolar: true,
@@ -67,7 +66,6 @@ registerNodeGraphChromelessModule("screenBend", {
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Vertical bow. 0 is flat. Positive bows the top and bottom outward. Negative bows them inward.",
       },
       {
         bipolar: false,
@@ -79,7 +77,6 @@ registerNodeGraphChromelessModule("screenBend", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Squircle screen edge. 0 is a sharp rectangle, around 0.7 a squircle, 1 an ellipse.",
       },
       {
         bipolar: false,
@@ -91,7 +88,6 @@ registerNodeGraphChromelessModule("screenBend", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Darkens the picture toward the edges of the glass. 0 is off, 1 goes all the way to black at the glass edge.",
       },
       {
         bipolar: false,
@@ -103,7 +99,6 @@ registerNodeGraphChromelessModule("screenBend", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "How far in from the edge the darkening starts. 0 hugs the corners, 1 darkens from the center.",
       },
       {
         bipolar: false,
@@ -115,7 +110,6 @@ registerNodeGraphChromelessModule("screenBend", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "How sudden the vignette falls. 0 is a long soft gradient, 1 is a hard shadow edge. With Vignette at 1 the outside goes fully black.",
       },
       {
         bipolar: false,
@@ -127,7 +121,6 @@ registerNodeGraphChromelessModule("screenBend", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "The outline the vignette follows. 0 is an oval. 1 is the shape of the glass edge (see Roundness), so the dark follows the screen outline and, with Vignette at 1, reaches pure black exactly at the glass edge: no screen edge, just a soft shadow.",
       },
       {
         bipolar: true,
@@ -140,7 +133,6 @@ registerNodeGraphChromelessModule("screenBend", {
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Horizontal position of the glare. -1 left edge, 1 right edge.",
       },
       {
         bipolar: true,
@@ -153,7 +145,6 @@ registerNodeGraphChromelessModule("screenBend", {
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Vertical position of the glare. -1 bottom, 1 top.",
       },
       {
         bipolar: false,
@@ -165,7 +156,6 @@ registerNodeGraphChromelessModule("screenBend", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "A soft reflection on the glass and a faint sheen along its rim. 0 is off.",
       },
       {
         bipolar: false,
@@ -177,7 +167,6 @@ registerNodeGraphChromelessModule("screenBend", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "How big the glare spot is. 0 a small hot spot, 1 a broad wash.",
       },
       {
         bipolar: false,
@@ -189,7 +178,6 @@ registerNodeGraphChromelessModule("screenBend", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "A shadow hugging the glass edge, like the enclosure casting onto the screen. How dark it gets at the edge. 0 is off, 1 is black. It follows the glass outline (Roundness).",
       },
       {
         bipolar: false,
@@ -201,7 +189,6 @@ registerNodeGraphChromelessModule("screenBend", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "How far in from the glass edge the rim shadow reaches. It falls off softly into the picture.",
       },
     ],
     visualSink: true,

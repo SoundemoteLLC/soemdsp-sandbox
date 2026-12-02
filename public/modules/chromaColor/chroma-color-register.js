@@ -50,7 +50,6 @@ registerNodeGraphChromelessModule("chromaColor", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "The red channel's gain. 1 leaves it alone, 0 removes it, 2 doubles it.",
       },
       {
         defaultValue: "1",
@@ -62,7 +61,6 @@ registerNodeGraphChromelessModule("chromaColor", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "The green channel's gain. 1 leaves it alone, 0 removes it, 2 doubles it.",
       },
       {
         defaultValue: "1",
@@ -74,7 +72,6 @@ registerNodeGraphChromelessModule("chromaColor", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "The blue channel's gain. 1 leaves it alone, 0 removes it, 2 doubles it.",
       },
       {
         bipolar: true,
@@ -91,7 +88,6 @@ registerNodeGraphChromelessModule("chromaColor", {
         sliderCurve: "bipolarRational",
         step: "any",
         unit: "°",
-        tooltip: "Turns every colour around the colour wheel, in degrees. ±180° is half a turn either way.",
       },
       {
         bipolar: true,
@@ -107,7 +103,6 @@ registerNodeGraphChromelessModule("chromaColor", {
         showSign: true,
         sliderCurve: "bipolarRational",
         step: "any",
-        tooltip: "How intense the colours are. 0 leaves them, -1 drains them to grey, 1 triples the colour.",
       },
       {
         bipolar: true,
@@ -123,7 +118,6 @@ registerNodeGraphChromelessModule("chromaColor", {
         showSign: true,
         sliderCurve: "bipolarRational",
         step: "any",
-        tooltip: "Brightness. Positive lifts the picture toward white, negative darkens it toward black.",
       },
       {
         bipolar: true,
@@ -139,7 +133,6 @@ registerNodeGraphChromelessModule("chromaColor", {
         showSign: true,
         sliderCurve: "bipolarRational",
         step: "any",
-        tooltip: "Positive pushes lights and darks apart around the middle grey, negative squeezes them together.",
       },
       {
         defaultValue: "1",
@@ -152,7 +145,6 @@ registerNodeGraphChromelessModule("chromaColor", {
         nonlinearSlider: true,
         sliderCurve: "skew",
         step: "any",
-        tooltip: "The brightness of the midtones, with black and white held where they are. Below 1 darkens them, above 1 lifts them.",
       },
       {
         defaultValue: "208.8",
@@ -165,7 +157,6 @@ registerNodeGraphChromelessModule("chromaColor", {
         nonlinearSlider: false,
         step: "any",
         unit: "°",
-        tooltip: "The colour of the tint: a position on the colour wheel, in degrees (0° red, 120° green, 240° blue).",
       },
       {
         defaultValue: "0",
@@ -177,7 +168,6 @@ registerNodeGraphChromelessModule("chromaColor", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "How much the picture is washed with the tint colour. 0 is off.",
       },
       {
         defaultValue: "0",
@@ -189,7 +179,6 @@ registerNodeGraphChromelessModule("chromaColor", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Turns the picture into its negative. 0 is off, 1 is fully inverted, 0.5 is flat grey.",
       },
       {
         bipolar: true,
@@ -205,7 +194,6 @@ registerNodeGraphChromelessModule("chromaColor", {
         showSign: true,
         sliderCurve: "bipolarRational",
         step: "any",
-        tooltip: "The hue wanders around the wheel on its own, at this speed and in this direction. 0 is still. It keeps going, so it never repeats the same colours twice in step with anything else.",
       },
       {
         bipolar: true,
@@ -218,7 +206,6 @@ registerNodeGraphChromelessModule("chromaColor", {
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "The hue changes across the picture instead of being the same everywhere: a rainbow gradient from one corner to the other. 0 is off.",
       },
     ],
     visualSink: true,

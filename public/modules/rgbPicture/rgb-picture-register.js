@@ -37,7 +37,6 @@ registerNodeGraphChromelessModule("rgbPicture", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Center-based width in face units (1 ≈ half face, 2 ≈ full).",
       },
       {
         defaultValue: "1",
@@ -48,7 +47,6 @@ registerNodeGraphChromelessModule("rgbPicture", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Center-based height in face units (1 ≈ half face, 2 ≈ full).",
       },
       {
         bipolar: true,
@@ -60,7 +58,6 @@ registerNodeGraphChromelessModule("rgbPicture", {
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Center-based X (−1…+1, 0 = face center).",
       },
       {
         bipolar: true,
@@ -72,7 +69,6 @@ registerNodeGraphChromelessModule("rgbPicture", {
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Center-based Y (−1…+1, 0 = face center, +up).",
       },
     ],
     visualInputs: [

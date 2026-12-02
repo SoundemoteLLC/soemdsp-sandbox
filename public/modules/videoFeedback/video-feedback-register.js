@@ -48,7 +48,6 @@ registerNodeGraphChromelessModule("videoFeedback", {
         min: "1",
         step: "any",
         unit: "Hz",
-        tooltip: "Lowest frequency on the circle (the first ray).",
       },
       {
         defaultValue: "16000",
@@ -61,7 +60,6 @@ registerNodeGraphChromelessModule("videoFeedback", {
         min: "1",
         step: "any",
         unit: "Hz",
-        tooltip: "Highest frequency on the circle (the last ray). Must stay above Min Freq.",
       },
       {
         defaultValue: "1",
@@ -72,7 +70,6 @@ registerNodeGraphChromelessModule("videoFeedback", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Frequency spacing: 0 = linear Hz, 1 = logarithmic. Higher gives bass more room, lower gives treble more room. Changes redraw the whole display at once.",
       },
       {
         defaultValue: "0.33",
@@ -83,7 +80,6 @@ registerNodeGraphChromelessModule("videoFeedback", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Trail of the circle. 0 is a hard wipe each frame; 0.98 is a long phosphor.",
       },
       {
         defaultValue: "0.9",
@@ -105,7 +101,6 @@ registerNodeGraphChromelessModule("videoFeedback", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Starting radius of the spectrum rays, as a fraction of Size. Rays extend outward from Inner through the remaining radius; 0 starts at the center.",
       },
       {
         defaultValue: "0",
@@ -119,7 +114,6 @@ registerNodeGraphChromelessModule("videoFeedback", {
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Full circle rotation: -1 to +1 covers 360 degrees and wraps at the ends. Spin input uses the same scale and adds to Rotate.",
       },
       {
         defaultValue: "0.75",
@@ -130,7 +124,6 @@ registerNodeGraphChromelessModule("videoFeedback", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "How bright the ring draws.",
       },
       {
         defaultValue: "0.64",
@@ -141,7 +134,6 @@ registerNodeGraphChromelessModule("videoFeedback", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Spectrum bin smoothing (and a little neighbor blend on the circle). 0 is raw hops; 1 is slow.",
       },
     ],
     visualSink: true,

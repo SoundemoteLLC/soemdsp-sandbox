@@ -827,7 +827,7 @@ export class SoundColorWidget {
       titleStrip.style.color = ink;
       const ariaName = titled ? this.label : "Color";
       titleStrip.setAttribute("aria-label", `${ariaName} ${hex}`);
-      titleStrip.title = `${ariaName}: ${hex} (click swatch to copy)`;
+      ;
     }
     const hexInput = this.root.querySelector(".scw-hex");
     if (hexInput && document.activeElement !== hexInput) {

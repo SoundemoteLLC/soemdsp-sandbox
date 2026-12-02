@@ -37,7 +37,7 @@ function nodeGraphTransportSettingsForNode(node) {
 function buildNodeGraphTransportDisplaySettingsBodyHtml() {
   return `
     <div class="node-led-display-settings-panel" data-transport-display-settings-panel>
-      <label class="metadata-checkbox-label" data-trace-display-control-row title="Blink an LED on the Metronome face once per this node's beat. Off by default.">
+      <label class="metadata-checkbox-label" data-trace-display-control-row >
         <input type="checkbox" data-transport-field="gateBlink" id="nodeTransportGateBlinkToggle">
         Gate blink
       </label>

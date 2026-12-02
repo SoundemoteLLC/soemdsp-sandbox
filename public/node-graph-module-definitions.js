@@ -427,8 +427,7 @@ const nodeGraphZdfSlopeParam = Object.freeze({
   min: "0",
   nonlinearSlider: false,
   setup: true,
-  step: "1",
-  tooltip: "Stacked identical ZDF SVFs. 12 dB each. Default 12." });
+  step: "1" });
 
 const nodeGraphOutputAmplitudeParam = Object.freeze({
   defaultValue: "1",
@@ -438,9 +437,7 @@ const nodeGraphOutputAmplitudeParam = Object.freeze({
   mid: "1",
   min: "0",
   nonlinearSlider: false,
-  step: "any",
-  // Post-MOD stays in 0…1 (Amp=1 + Knob cannot boost past full scale).
-  tooltip: "Output scale." });
+  step: "any" });
 
 const nodeGraphActiveFilterDefinition = {
   // Hand-written face (node-graph-module-face.js): HP, LP, HPF | LPF, Res | Amp, FB, Comp Off / Comp On.
@@ -476,8 +473,7 @@ const nodeGraphActiveFilterDefinition = {
       mid: "2",
       min: "0",
       nonlinearSlider: false,
-      step: "1",
-      tooltip: "Highpass ladder. Bypass / 6 / 12 / 18 / 24 dB/oct. With LP also on → bandpass (HP then LP)." },
+      step: "1" },
     {
       choices: ["Bypass", "6", "12", "18", "24"],
       defaultValue: "4",
@@ -490,8 +486,7 @@ const nodeGraphActiveFilterDefinition = {
       mid: "2",
       min: "0",
       nonlinearSlider: false,
-      step: "1",
-      tooltip: "Lowpass ladder. Bypass / 6 / 12 / 18 / 24 dB/oct. Both Bypass = thru." },
+      step: "1" },
     {
       defaultValue: "200",
       key: "lowFrequency",
@@ -502,8 +497,7 @@ const nodeGraphActiveFilterDefinition = {
       mid: "200",
       min: "0",
       step: "any",
-      unit: "Hz",
-      tooltip: "Highpass cutoff (when HP Slope ≠ Bypass). ƒ moves both cuts together." },
+      unit: "Hz" },
     {
       defaultValue: "1000",
       key: "highFrequency",
@@ -514,8 +508,7 @@ const nodeGraphActiveFilterDefinition = {
       mid: "1000",
       min: "0",
       step: "any",
-      unit: "Hz",
-      tooltip: "Lowpass cutoff (when LP Slope ≠ Bypass). ƒ moves both cuts together." },
+      unit: "Hz" },
     {
       defaultValue: "0.2",
       key: "resonance",
@@ -524,8 +517,7 @@ const nodeGraphActiveFilterDefinition = {
       mid: "0.2",
       min: "0",
       nonlinearSlider: false,
-      step: "any",
-      tooltip: "Feedback 0…1 when Feedback Circuit includes resonance. Applies to each active ladder." },
+      step: "any" },
     {
       choices: ["Off", "Resonance only", "Clipping only", "Res + Clip"],
       defaultValue: "3",
@@ -538,8 +530,7 @@ const nodeGraphActiveFilterDefinition = {
       mid: "1.5",
       min: "0",
       nonlinearSlider: false,
-      step: "1",
-      tooltip: "Off = clean multipole. Resonance only = feedback. Clipping only = input tanh. Res + Clip = both." },
+      step: "1" },
     {
       choices: ["Off", "On"],
       defaultValue: "1",
@@ -551,8 +542,7 @@ const nodeGraphActiveFilterDefinition = {
       mid: "1",
       min: "0",
       nonlinearSlider: false,
-      step: "1",
-      tooltip: "On = classic gain-compensated ladder (g scales with res). Off = g = 1." },
+      step: "1" },
       nodeGraphOutputAmplitudeParam,
   ]
 };
@@ -723,8 +713,7 @@ function nodeGraphControllerBiasParameter() {
     linearSmoothing: true,
     smoothingMode: "internal",
     smoothingSeconds: 0.0333,
-    smoothingType: "linear",
-    tooltip: "Bias. The face edits this. Min, max, reverse, curve, and smooth time are Parameter Settings." };
+    smoothingType: "linear" };
 }
 
 function nodeGraphControllerDisplayParameter() {
@@ -741,7 +730,6 @@ function nodeGraphControllerDisplayParameter() {
       mid: "0",
       min: "0",
       step: "1",
-      tooltip: "Mouse = pointer target. Smoothed = Bias after Parameter Settings smooth.",
       hidden: true },
   ];
 }
@@ -759,8 +747,7 @@ function nodeGraphControllerButtonBiasParameter() {
     step: "1",
     displayChoices: true,
     divideChoicesVisibly: true,
-    choices: ["Off", "On"],
-    tooltip: "Bias. Off/On choices by default. Min, max, reverse, curve, and smooth time are Parameter Settings." };
+    choices: ["Off", "On"] };
 }
 
 // Toggle / Momentary spawn with Bias smoothing Off (a press is a step; a
@@ -1081,9 +1068,7 @@ const nodeGraphModuleDefinitions = (
         smoothingSeconds: 0.0333,
         smoothingType: "onePole",
         step: "any",
-        unit: "Hz",
-        tooltip:
-          "Default slider 0…20 kHz. Pitch MOD can run down through 0. Thru-zero: enable Bipolar on Frequency (domain-add MOD). Domain min/max are slider guides."
+        unit: "Hz"
       },
       {
         defaultValue: "0",
@@ -1108,8 +1093,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: true,
         sliderCurve: "bipolarRational",
-        step: "0",
-        tooltip: "0…1 width/duty. 0.5 = center / 50%. Affects Trisaw, Analog Square (same-direction peaks), Trisaw Center (opposing peaks toward saw), Pulse, and Center Square (pulse grows from mid-cycle — not a stepped square). Morph MOD jack on the param row."
+        step: "0"
       },
       {
         defaultValue: "1",
@@ -1120,9 +1104,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip:
-          "Output level. Slider 0…1 = full-scale bipolar wave. Post-MOD stays in min…max (Gate+Toggle cannot boost past Amp max)."
+        step: "any"
       },
       {
         choices: ["Free run", "Single trigger"],
@@ -1220,9 +1202,7 @@ const nodeGraphModuleDefinitions = (
         mid: "440",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip:
-          "Default slider 0…20 kHz. Pitch MOD can run down through 0. Thru-zero: enable Bipolar on Frequency (domain-add MOD). Domain min/max are slider guides."
+        unit: "Hz"
       },
       {
         defaultValue: "0",
@@ -1313,9 +1293,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip:
-          "Bipolar: outs swing -Amp..+Amp. Unipolar: 0.5*Amp*(v+1), so 0..Amp (0..1 at Amp 1; Amp 0 = 0). Applies to every active A..D tap; unused taps stay 0." },
+        step: "1" },
       {
         choices: ["sine", "cosine", "sincos", "antiphase", "3-phase", "4-phase"],
         defaultValue: "2",
@@ -1327,9 +1305,7 @@ const nodeGraphModuleDefinitions = (
         max: "5",
         mid: "2",
         min: "0",
-        step: "1",
-        tooltip:
-          "How many phase taps. sine / cosine: A only. sincos: A=sin B=cos. antiphase: A and −A. 3-phase: 0°/120°/240°. 4-phase: 0°/90°/180°/270°. Unused A–D sit at 0." },
+        step: "1" },
       {
         // Indices keep old 0=Polynomial / 1=Wavetable for saved patches; default Wavetable (SSOT).
         choices: ["Polynomial", "Wavetable", "std::sin", "Taylor"],
@@ -1343,9 +1319,7 @@ const nodeGraphModuleDefinitions = (
         max: "3",
         mid: "1",
         min: "0",
-        step: "1",
-        tooltip:
-          "Sine SSOT default = Wavetable (additive half-sine LUT 2¹⁵). Polynomial = joint quadrant poly. std::sin = full-range sandbox poly (freestanding; no libm). Taylor = short quadrant-folded Taylor (continuous at wrap)." },
+        step: "1" },
       {
         defaultValue: "0",
         key: "phase",
@@ -1356,9 +1330,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "0.01",
         unit: "\u03C6",
-        wraparound: true,
-        tooltip:
-          "Phase offset (cycles). Knob + Phase MOD from audio-rate sources add sample-accurately." },
+        wraparound: true },
       {
         bipolar: false,
         defaultValue: "100",
@@ -1369,8 +1341,6 @@ const nodeGraphModuleDefinitions = (
         mid: "440",
         min: "0",
         step: "any",
-        tooltip:
-          "Hz. Parameter MOD is domain-add (base + CV). Set base 0 and wire Pitch Detector / Knob Bias for absolute Hz. Enable Bipolar in param settings for thru-zero FM (negative Hz = reverse phase).",
         unit: "Hz" },
       {
         defaultValue: "1",
@@ -1428,9 +1398,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip:
-          "Bipolar: outs swing -Amp..+Amp. Unipolar: 0.5*Amp*(v+1), so 0..Amp (0..1 at Amp 1; Amp 0 = 0). Applies to sin and cos." },
+        step: "1" },
       {
         choices: ["Polynomial", "Wavetable", "std::sin", "Taylor"],
         defaultValue: "1",
@@ -1445,9 +1413,7 @@ const nodeGraphModuleDefinitions = (
         max: "3",
         mid: "1",
         min: "0",
-        step: "1",
-        tooltip:
-          "Sine SSOT default = Wavetable (additive half-sine LUT 2¹⁵). Polynomial = joint quadrant poly. std::sin = full-range sandbox poly (freestanding; no libm). Taylor = short quadrant-folded Taylor (continuous at wrap)." },
+        step: "1" },
       {
         defaultValue: "0",
         key: "phase",
@@ -1458,9 +1424,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "0.01",
         unit: "\u03C6",
-        wraparound: true,
-        tooltip:
-          "Phase offset (cycles). Knob + Phase MOD from audio-rate sources add sample-accurately." },
+        wraparound: true },
       {
         bipolar: false,
         defaultValue: "100",
@@ -1471,8 +1435,6 @@ const nodeGraphModuleDefinitions = (
         mid: "440",
         min: "0",
         step: "any",
-        tooltip:
-          "Hz. Parameter MOD is domain-add (base + CV). Set base 0 and wire Pitch Detector / Knob Bias for absolute Hz. Enable Bipolar in param settings for thru-zero FM (negative Hz = reverse phase).",
         unit: "Hz" },
       {
         defaultValue: "1",
@@ -1482,8 +1444,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Output level. Negative values invert the signal at that size (the display shows the same)."
+        step: "any"
       },
     ]
   },
@@ -1513,9 +1474,7 @@ const nodeGraphModuleDefinitions = (
         mid: "440",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip:
-          "Default slider 0…20 kHz. Pitch MOD can run down through 0. Thru-zero: enable Bipolar on Frequency (domain-add MOD). Domain min/max are slider guides."
+        unit: "Hz"
       },
       {
         defaultValue: "3",
@@ -1536,7 +1495,7 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: false,
         step: "any",
       },
-      { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1", tooltip: "Dither / noise seed. Same Seed = same noise outputs." },
+      { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1" },
     ]
   },
   // Purr: Misty's purr (PhyLabs/audio/misty-purr-synth.py) as a free-running
@@ -1617,8 +1576,7 @@ const nodeGraphModuleDefinitions = (
         max: "3",
         mid: "1",
         min: "0",
-        step: "1",
-        tooltip: "When ƒ changes mid-cycle: On cycle waits for wrap; Warp remaining keeps dither offset; Snap remaining re-dithers the remaining length."
+        step: "1"
       },
       {
         choices: ["Saw", "Ramp", "Square", "Trisaw Center", "Sine", "Pulse", "Analog Square", "Full Asym Sine", "Squircle", "Center Pulse"],
@@ -1634,8 +1592,7 @@ const nodeGraphModuleDefinitions = (
         max: "9",
         mid: "2",
         min: "0",
-        step: "1",
-        tooltip: "Cycle-dither AA oscillator (RS-MET). Saw = edge then down; Ramp = up then edge. Morph: Pulse = duty; Trisaw Center = opposing peaks toward saw; Analog Square = same-direction peaks (zeros at 0 / 0.5). Full Asym Sine = half-sine wavetable once per cycle (same fundamental as Sine), filled −1…+1 (Morph ignored). Squircle = sine to square (Morph 0 sine, Morph 1 square; not Analog Square). Center Pulse: high in the middle, width = Morph (0 constant -1, 1 constant +1)."
+        step: "1"
       },
       {
         defaultValue: "100",
@@ -1649,8 +1606,7 @@ const nodeGraphModuleDefinitions = (
         smoothingSeconds: 0.0333,
         smoothingType: "onePole",
         step: "any",
-        unit: "Hz",
-        tooltip: "Absolute Hz. Converted to cycles/sample for cycle-dither. Update chooses how a mid-cycle ƒ change warps the remaining period (phase-continuous)."
+        unit: "Hz"
       },
       {
         defaultValue: "0",
@@ -1663,8 +1619,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "0.01",
         unit: "\u03C6",
-        wraparound: true,
-        tooltip: "Phase used when Reset is triggered (or on first sample)."
+        wraparound: true
       },
       {
         defaultValue: "0.5",
@@ -1673,8 +1628,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0.5",
         min: "0",
-        step: "0.01",
-        tooltip: "Universal morph 0...1 (always Morph). Pulse = duty/width; Trisaw Center = opposing peaks lean triangle into a saw (zeros at 0 / 0.5; Morph 0/1 bright mirrors, 0.5 dullest); Analog Square = same-direction peaks (dual-edge / square-ish at extremes); Full Asym Sine ignores Morph (half-sine LUT once per cycle, −1…+1). Squircle = sine to square (0 sine, 1 square). Center Pulse = width centered on mid-cycle (0 constant -1, 1 constant +1)."
+        step: "0.01"
       },
       {
         defaultValue: "1",
@@ -1684,10 +1638,9 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Linear output level 0…1 (guides only; MOD may exceed)."
+        step: "any"
       },
-      { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1", tooltip: "Dither noise seed. Same Seed = same output; new modules get their own." },
+      { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1" },
 
     ]
   },
@@ -1718,8 +1671,7 @@ const nodeGraphModuleDefinitions = (
         mid: "440",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "Oscillator frequency in Hz. Domain-add MOD on Frequency (set base 0 for absolute Hz sources). Recursive free-running sine (RS-MET)."
+        unit: "Hz"
       },
       {
         defaultValue: "1",
@@ -1746,8 +1698,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "0.01",
         unit: "\u03C6",
-        wraparound: true,
-        tooltip: "Phase used when Reset is triggered (or on first sample)."
+        wraparound: true
       },
     ]
   },
@@ -1814,8 +1765,7 @@ const nodeGraphModuleDefinitions = (
         smoothingMode: "internal",
         smoothingSeconds: 0.1,
         smoothingType: "linear",
-        step: "any",
-        tooltip: "Peak of the summed DTMF sines (Tone). Two keys stay inside ±Amplitude." },
+        step: "any" },
       {
         bipolar: true,
         defaultValue: "0",
@@ -1831,8 +1781,7 @@ const nodeGraphModuleDefinitions = (
         smoothingSeconds: 0.1,
         smoothingType: "linear",
         step: "any",
-        unit: "Hz",
-        tooltip: "Added to both DTMF frequencies (low X / high Z) before the Robin sinusoids." },
+        unit: "Hz" },
       {
         bipolar: true,
         defaultValue: "0",
@@ -1847,9 +1796,7 @@ const nodeGraphModuleDefinitions = (
         smoothingSeconds: 0.1,
         smoothingType: "linear",
         step: "any",
-        unit: "oct",
-        tooltip:
-          "Transpose both DTMF tones in octaves (1 = +1 octave). ♯/♭ pitch tracks the same pair from the project pitch reference." },
+        unit: "oct" },
     ] },
   // Yellow Graph chain: Generator → Effect(s) → Out. Harmonics count lives on Generator only.
   // (additiveOsc / gpuAdditiveOsc retired — dropped on patch load.)
@@ -1886,8 +1833,7 @@ const nodeGraphModuleDefinitions = (
         min: "1",
         step: "any",
         linearSmoothing: false,
-        smoothingType: "none",
-        tooltip: "Maximum partials (1…1024). The final slope lives on Additive Out." },
+        smoothingType: "none" },
       {
         choices: [
           "Trisaw",
@@ -1912,8 +1858,7 @@ const nodeGraphModuleDefinitions = (
         max: "10",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "Trisaw / Saw / Square / PulseCenter / PulseLeft / PulseRight / Triangle / RectSine / Even / Odd. Morph is Trisaw peak (0.5 = triangle, 0/1 → saw) and Pulse* duty. Even / Odd keep every partial at equal amplitude; Even keeps the fundamental." },
+        step: "1" },
       {
         defaultValue: "0.5",
         key: "morph",
@@ -1922,8 +1867,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         step: "any",
-        outputDomain: true,
-        tooltip: "Trisaw: 0.5 = triangle, 0 or 1 → saw. Pulse*: duty (0.5 = 50%). Ignored by Saw / Square / Triangle / RectSine / Even / Odd." },
+        outputDomain: true },
       {
         defaultValue: "0",
         key: "phaseRotation",
@@ -1935,8 +1879,7 @@ const nodeGraphModuleDefinitions = (
         step: "0.01",
         unit: "\u03C6",
         wraparound: true,
-        outputDomain: true,
-        tooltip: "Adds the same phase offset (cycles) to every harmonic in the Graph." },
+        outputDomain: true },
       {
         choices: ["Instant", "Smoothed", "Decimal"],
         defaultValue: "1",
@@ -1949,8 +1892,7 @@ const nodeGraphModuleDefinitions = (
         max: "2",
         mid: "1",
         min: "0",
-        step: "1",
-        tooltip: "Instant = hard H snap (no amp crossfade). Smoothed = 1-quantum amp lerp on slot-count change (default). Decimal = live trailing partial amp from fractional Harmonics (no quantum lerp)." },
+        step: "1" },
     ] },
   // Rational-curve spectral filter (brickwall↔gradual Slope + Skew).
   additiveLinearFilter: {
@@ -1994,8 +1936,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "any",
         unit: "Hz",
-        outputDomain: true,
-        tooltip: "Corner frequency in Hz. LP at 0 Hz = silence. Partial Hz = ratio × Out Frequency." },
+        outputDomain: true },
       {
         defaultValue: "0.25",
         key: "slope",
@@ -2004,8 +1945,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         showSign: true,
-        step: "any",
-        tooltip: "−1…+1. |Slope| = skirt width (0 = brickwall). Sign reverses the pass/stop (reverse slope). Skew 0 is a linear ramp." },
+        step: "any" },
       {
         defaultValue: "0",
         key: "skew",
@@ -2014,8 +1954,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         step: "any",
-        outputDomain: true,
-        tooltip: "Curve amount (−1…+1). 0 = linear ramp in the Slope transition. Ignored as a separate 'Linear' mode — that is just Skew 0." },
+        outputDomain: true },
       {
         choices: ["Rational", "Bipolar Rational"],
         defaultValue: "0",
@@ -2028,8 +1967,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "Rational = one-sided skirt bend. Bipolar Rational = S-curve around the cutoff (odd at the midpoint). Skew 0 is linear for both." },
+        step: "1" },
     ] },
   // Butterworth spectral filter (Slope in dB/oct). Type id kept for patches.
   additiveAnalogFilter: {
@@ -2073,8 +2011,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "any",
         unit: "Hz",
-        outputDomain: true,
-        tooltip: "Corner frequency in Hz. LP at 0 Hz = silence. ƒ jack reserved for nonrealtime Cutoff mod." },
+        outputDomain: true },
       {
         defaultValue: "12",
         key: "slope",
@@ -2085,8 +2022,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "any",
         unit: "dB/oct",
-        outputDomain: true,
-        tooltip: "Asymptotic skirt in dB/octave (6 ≈ 1-pole, 12 ≈ 2-pole, 24 ≈ 4-pole). 0 = flat. Large ≈ brickwall." },
+        outputDomain: true },
       {
         defaultValue: "0",
         key: "skew",
@@ -2095,8 +2031,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         step: "any",
-        outputDomain: true,
-        tooltip: "Asymmetric skirt via log(f/fc) warp (−1…+1). 0 = plain Butterworth." },
+        outputDomain: true },
     ] },
   additiveLadderFilter: {
     planRole: "processor",
@@ -2139,8 +2074,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "any",
         unit: "Hz",
-        outputDomain: true,
-        tooltip: "Corner frequency in Hz. ƒ jack reserved for nonrealtime Cutoff mod." },
+        outputDomain: true },
       {
         defaultValue: "12",
         key: "slope",
@@ -2151,8 +2085,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "any",
         unit: "dB/oct",
-        outputDomain: true,
-        tooltip: "Skirt steepness in dB/octave (and how tight the warm resonance sits)." },
+        outputDomain: true },
       {
         defaultValue: "0",
         key: "resonance",
@@ -2161,8 +2094,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         step: "any",
-        outputDomain: true,
-        tooltip: "Warm ladder-style peak near Cutoff (0 = off, 10 = hot). Peak stays ≈1 (passband drops as Resonance rises). Spectral mimic — not IIR feedback." },
+        outputDomain: true },
     ] },
   additiveBubble: {
     planRole: "processor",
@@ -2189,8 +2121,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "any",
         unit: "\u03C6",
-        outputDomain: true,
-        tooltip: "Phase cascade depth in cycles (0…10000). Bubbly progressive harmonic phase offset." },
+        outputDomain: true },
       {
         defaultValue: "481.53",
         key: "unskew",
@@ -2201,8 +2132,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "any",
         unit: "\u03C6",
-        outputDomain: true,
-        tooltip: "0 = off (Phase Skew ignores Cutoff). >0 = as Cutoff→1, effective Phase Skew lerps toward this value." },
+        outputDomain: true },
       {
         defaultValue: "0",
         key: "bubble",
@@ -2211,8 +2141,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         step: "any",
-        outputDomain: true,
-        tooltip: "0 = sharp (linear cascade). 1 = fully dispersed bubbly log bend. Use Invert Bubble for the opposite bend direction." },
+        outputDomain: true },
       {
         choices: ["Off", "On"],
         defaultValue: "0",
@@ -2225,8 +2154,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "Off: Bubble 0→1 maps curve 0→+1 (edges bubbly). On: Bubble 0→1 maps curve 0→−1 (middle sharp, edges bubbly the other way)." },
+        step: "1" },
       {
         defaultValue: "1",
         key: "cutoff",
@@ -2235,8 +2163,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         step: "any",
-        outputDomain: true,
-        tooltip: "0 = silence, 1 = full set. Fractional harmonic count + remaps Phase Skew over the audible edge." },
+        outputDomain: true },
     ] },
   additiveFrequencySkew: {
     planRole: "processor",
@@ -2265,8 +2192,7 @@ const nodeGraphModuleDefinitions = (
         max: "2",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "Shapes middle-harmonic Skew. Exp (tight) / Rational / Log. Endpoints stay fixed. |Skew|=1 hard-converges middles." },
+        step: "1" },
       {
         defaultValue: "1",
         key: "lowStretch",
@@ -2276,8 +2202,7 @@ const nodeGraphModuleDefinitions = (
         min: "1",
         step: "any",
         unit: "multiply",
-        outputDomain: true,
-        tooltip: "1 = unchanged. >1 lowers the fundamental (÷) and remaps all ratios across the new span up to the last harmonic." },
+        outputDomain: true },
       {
         defaultValue: "1",
         key: "highStretch",
@@ -2287,8 +2212,7 @@ const nodeGraphModuleDefinitions = (
         min: "1",
         step: "any",
         unit: "multiply",
-        outputDomain: true,
-        tooltip: "1 = unchanged. >1 raises the last harmonic (×) and remaps all ratios across the new span from the fundamental." },
+        outputDomain: true },
       {
         defaultValue: "0",
         key: "skew",
@@ -2297,8 +2221,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         step: "any",
-        outputDomain: true,
-        tooltip: "Compress middles toward fund or last. + → last, − → fund (Rational). Exponential uses the same knob sense. |±1| = full converge. Endpoints fixed." },
+        outputDomain: true },
     ] },
   additiveSync: {
     planRole: "processor",
@@ -2328,7 +2251,6 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         step: "1",
-        tooltip: "Sync uses Ratio. Cramp parks the cycle on the left or the right. Pinch parks it in the middle with a flat line on both sides. Formant and Shift run after every mode.",
       },
       {
         defaultValue: "1",
@@ -2343,7 +2265,6 @@ const nodeGraphModuleDefinitions = (
         smoothingMode: "internal",
         smoothingSeconds: 0.04,
         smoothingType: "onePole",
-        tooltip: "Sync mode. Follower/leader. 1 = no sync. Above 1 packs extra follower cycles into each fundamental period. Partials land on integer harmonics.",
       },
       {
         defaultValue: "0",
@@ -2357,7 +2278,6 @@ const nodeGraphModuleDefinitions = (
         smoothingMode: "internal",
         smoothingSeconds: 0.04,
         smoothingType: "onePole",
-        tooltip: "Cramp mode. 0 = full cycle. +0.5 parks the waveform on the left half and holds a flat line on the right. −0.5 parks it on the right half and holds a flat line on the left.",
       },
       {
         defaultValue: "0",
@@ -2371,7 +2291,6 @@ const nodeGraphModuleDefinitions = (
         smoothingMode: "internal",
         smoothingSeconds: 0.04,
         smoothingType: "onePole",
-        tooltip: "Pinch mode. 0 = full cycle. 0.5 holds a flat line on both sides and keeps the whole waveform in the middle half.",
       },
       {
         defaultValue: "1",
@@ -2386,7 +2305,6 @@ const nodeGraphModuleDefinitions = (
         smoothingMode: "internal",
         smoothingSeconds: 0.04,
         smoothingType: "onePole",
-        tooltip: "Stretch the harmonic amplitude envelope. 1 = unchanged. Above 1 moves energy toward higher partials.",
       },
       {
         defaultValue: "0",
@@ -2401,7 +2319,6 @@ const nodeGraphModuleDefinitions = (
         smoothingMode: "internal",
         smoothingSeconds: 0.04,
         smoothingType: "onePole",
-        tooltip: "Slide the amplitude envelope in partial slots. + moves the formant up (each bin reads a lower source partial). 0 = no slide.",
       },
     ] },
   additiveQuantizeFreq: {
@@ -2431,8 +2348,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "On: hard harmonic grid. Random is applied first, then each overtone snaps to the nearest fund multiple (1×,2×,3×,…) or dyadic (½×,¼×,…). No glide between slots. Fund slot is never snapped." },
+        step: "1" },
       {
         defaultValue: "0",
         key: "randomFreqAmount",
@@ -2441,8 +2357,7 @@ const nodeGraphModuleDefinitions = (
         mid: "4",
         min: "0",
         step: "any",
-        outputDomain: true,
-        tooltip: "Bipolar per-partial random × amount (±) before snap. With Quantize On, moving this jumps between harmonic slots (not a continuous slide). Off: free detune." },
+        outputDomain: true },
       {
         choices: ["Off", "On"],
         defaultValue: "0",
@@ -2455,8 +2370,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "Off: fundamental ratio stays put. On: random may move the fund partial, but quantize still uses the original fund as the snap reference." },
+        step: "1" },
       {
         defaultValue: "1",
         key: "seed",
@@ -2468,8 +2382,7 @@ const nodeGraphModuleDefinitions = (
         step: "1",
         kind: "seed",
         linearSmoothing: false,
-        smoothingType: "none",
-        tooltip: "Seed for per-harmonic random frequency offsets." },
+        smoothingType: "none" },
     ] },
   additiveQuantizePhase: {
     planRole: "processor",
@@ -2498,8 +2411,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "On: set every partial’s Graph phase to the fundamental’s phase (locks relative phases). Audible on Saw/Square." },
+        step: "1" },
       {
         defaultValue: "0",
         key: "randomPhaseAmount",
@@ -2508,8 +2420,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         step: "any",
-        outputDomain: true,
-        tooltip: "After quantize: 0 = keep phase; 0…1 morphs toward independent random; 1 = replace with random [0,1) cycles; 2 = random×2. Use ~1 for a diffuse bank." },
+        outputDomain: true },
       {
         defaultValue: "1",
         key: "seed",
@@ -2521,8 +2432,7 @@ const nodeGraphModuleDefinitions = (
         step: "1",
         kind: "seed",
         linearSmoothing: false,
-        smoothingType: "none",
-        tooltip: "Seed for per-harmonic random phases (well-mixed per index)." },
+        smoothingType: "none" },
     ] },
   additiveNoisyFreq: {
     planRole: "processor",
@@ -2551,8 +2461,7 @@ const nodeGraphModuleDefinitions = (
         max: "2",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "CheapWalk / CheapFilteredNoise = quantum targets, linear-ramped across the block at Out. WhiteNoise = audio-rate jitter at Out (diffuse; Speed ignored)." },
+        step: "1" },
       {
         defaultValue: "0.5",
         key: "add",
@@ -2562,8 +2471,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         step: "any",
-        outputDomain: true,
-        tooltip: "Additive ratio jitter: ratio' = max(0, ratio + noise×Add). ΔHz = Add×f0×noise. Not 0…1 normalized." },
+        outputDomain: true },
       {
         defaultValue: "35",
         key: "speed",
@@ -2574,8 +2482,7 @@ const nodeGraphModuleDefinitions = (
         mid: "100",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "Quantum rate for CheapWalk / CheapFilteredNoise. Ignored for WhiteNoise." },
+        unit: "Hz" },
       {
         defaultValue: "1",
         key: "seed",
@@ -2587,8 +2494,7 @@ const nodeGraphModuleDefinitions = (
         maxDigits: 0,
         mid: "1",
         min: "0",
-        step: "1",
-        tooltip: "Deterministic noise streams (Seed + harmonic index). Same Seed → same pattern." },
+        step: "1" },
     ] },
   additiveNoisyPhase: {
     planRole: "processor",
@@ -2617,8 +2523,7 @@ const nodeGraphModuleDefinitions = (
         max: "2",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "CheapWalk / CheapFilteredNoise = quantum targets, linear-ramped at Out. WhiteNoise = audio-rate (Speed ignored)." },
+        step: "1" },
       {
         defaultValue: "0.25",
         key: "add",
@@ -2627,8 +2532,7 @@ const nodeGraphModuleDefinitions = (
         maxDigits: 5,
         mid: "1",
         min: "0",
-        step: "any",
-        tooltip: "Additive phase jitter: phase' = wrap(phase + noise×Add) cycles. Param owns the range; no hidden scale." },
+        step: "any" },
       {
         defaultValue: "35",
         key: "speed",
@@ -2639,8 +2543,7 @@ const nodeGraphModuleDefinitions = (
         mid: "100",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "Quantum rate for CheapWalk / CheapFilteredNoise. Ignored for WhiteNoise." },
+        unit: "Hz" },
       {
         defaultValue: "1",
         key: "seed",
@@ -2652,8 +2555,7 @@ const nodeGraphModuleDefinitions = (
         maxDigits: 0,
         mid: "1",
         min: "0",
-        step: "1",
-        tooltip: "Deterministic noise streams (Seed + harmonic index). Same Seed → same pattern." },
+        step: "1" },
     ] },
   additivePan: {
     planRole: "processor",
@@ -2678,8 +2580,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-2",
         step: "any",
-        outputDomain: true,
-        tooltip: "Odd/even hard L↔R fan (first in the chain). + = even→L / odd→R; − flips. Past ±1 wraps onto the other speaker." },
+        outputDomain: true },
       {
         defaultValue: "0.25",
         key: "rate",
@@ -2691,8 +2592,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "any",
         unit: "Hz",
-        outputDomain: true,
-        tooltip: "How fast the harmonic pans rotate around the stereo field. 0 = freeze the swirl in place." },
+        outputDomain: true },
       {
         defaultValue: "0.85",
         key: "depth",
@@ -2701,8 +2601,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         step: "any",
-        outputDomain: true,
-        tooltip: "Rotator swing around the Width fan. Past 1 wraps through the opposite speaker." },
+        outputDomain: true },
       {
         defaultValue: "1",
         key: "spread",
@@ -2711,8 +2610,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         step: "any",
-        outputDomain: true,
-        tooltip: "Phase offset across harmonics (turns of the rotator). 0 = all move together; 1 = one full spiral across the bank." },
+        outputDomain: true },
       {
         defaultValue: "0",
         key: "bias",
@@ -2721,8 +2619,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-2",
         step: "any",
-        outputDomain: true,
-        tooltip: "Static stereo center offset (−2…+2, wraps past hard L/R)." },
+        outputDomain: true },
       {
         defaultValue: "0.35",
         key: "shimmer",
@@ -2731,8 +2628,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.35",
         min: "0",
         step: "any",
-        outputDomain: true,
-        tooltip: "High-partial L↔R jump amount. Strongest on upper harmonics; hard square flips." },
+        outputDomain: true },
       {
         defaultValue: "18",
         key: "shimmerRate",
@@ -2744,8 +2640,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "any",
         unit: "Hz",
-        outputDomain: true,
-        tooltip: "How fast the high-harmonic shimmer jumps between speakers." },
+        outputDomain: true },
       {
         defaultValue: "1",
         key: "orbit",
@@ -2754,8 +2649,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         step: "any",
-        outputDomain: true,
-        tooltip: "Higher harmonics orbit faster than the fundamental (rate × (1 + Orbit × index))." },
+        outputDomain: true },
     ] },
   additiveNoisyPan: {
     planRole: "processor",
@@ -2784,8 +2678,7 @@ const nodeGraphModuleDefinitions = (
         max: "2",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "CheapWalk / CheapFilteredNoise = quantum targets, linear-ramped at Out. WhiteNoise = audio-rate (Speed ignored)." },
+        step: "1" },
       {
         defaultValue: "0.25",
         key: "add",
@@ -2794,8 +2687,7 @@ const nodeGraphModuleDefinitions = (
         maxDigits: 5,
         mid: "1",
         min: "0",
-        step: "any",
-        tooltip: "Additive pan jitter: pan' = pan + noise×Add. Simple add — no stagger/slope. Additive Out clamps to full L…R (−1…+1)." },
+        step: "any" },
       {
         defaultValue: "35",
         key: "speed",
@@ -2806,8 +2698,7 @@ const nodeGraphModuleDefinitions = (
         mid: "100",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "Quantum rate for CheapWalk / CheapFilteredNoise. Ignored for WhiteNoise." },
+        unit: "Hz" },
       {
         defaultValue: "1",
         key: "seed",
@@ -2819,8 +2710,7 @@ const nodeGraphModuleDefinitions = (
         maxDigits: 0,
         mid: "1",
         min: "0",
-        step: "1",
-        tooltip: "Deterministic noise streams (Seed + harmonic index). Same Seed → same pattern." },
+        step: "1" },
     ] },
   additiveNoisyAmp: {
     planRole: "processor",
@@ -2849,8 +2739,7 @@ const nodeGraphModuleDefinitions = (
         max: "2",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "CheapWalk / CheapFilteredNoise = quantum targets, linear-ramped at Out. WhiteNoise = audio-rate (Speed ignored)." },
+        step: "1" },
       {
         defaultValue: "0.25",
         key: "add",
@@ -2859,8 +2748,7 @@ const nodeGraphModuleDefinitions = (
         maxDigits: 5,
         mid: "1",
         min: "0",
-        step: "any",
-        tooltip: "Additive amp jitter: amp' = amp + noise×Add. Param owns the range; Additive Out clamps to 0…1." },
+        step: "any" },
       {
         defaultValue: "35",
         key: "speed",
@@ -2871,8 +2759,7 @@ const nodeGraphModuleDefinitions = (
         mid: "100",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "Quantum rate for CheapWalk / CheapFilteredNoise. Ignored for WhiteNoise." },
+        unit: "Hz" },
       {
         defaultValue: "1",
         key: "seed",
@@ -2884,8 +2771,7 @@ const nodeGraphModuleDefinitions = (
         maxDigits: 0,
         mid: "1",
         min: "0",
-        step: "1",
-        tooltip: "Deterministic noise streams (Seed + harmonic index). Same Seed → same pattern." },
+        step: "1" },
     ] },
   additiveDiffusor: {
     planRole: "processor",
@@ -2914,8 +2800,7 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: true,
         sliderCurve: "custom",
         step: "any",
-        outputDomain: true,
-        tooltip: "0 = all phases match harmonic 0. Higher = harder scramble + stronger CheapWalk." },
+        outputDomain: true },
       {
         defaultValue: "35",
         key: "speed",
@@ -2927,8 +2812,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "any",
         unit: "Hz",
-        outputDomain: true,
-        tooltip: "CheapWalk rate. 0 freezes the walk offset in place (same as a tiny Speed — no special zeroing)." },
+        outputDomain: true },
       {
         defaultValue: "1",
         key: "seed",
@@ -2940,8 +2824,7 @@ const nodeGraphModuleDefinitions = (
         maxDigits: 0,
         mid: "1",
         min: "0",
-        step: "1",
-        tooltip: "Deterministic scramble + CheapWalk streams." },
+        step: "1" },
     ] },
   additiveBlaster: {
     planRole: "processor",
@@ -2970,8 +2853,7 @@ const nodeGraphModuleDefinitions = (
         step: "1",
         linearSmoothing: false,
         smoothingType: "none",
-        outputDomain: true,
-        tooltip: "How many index bins. 0 = off. 2 = halves, 4 = quarters. Audio bins by index (stable under fund sweep)." },
+        outputDomain: true },
       {
         choices: ["Stagger", "Random"],
         defaultValue: "0",
@@ -2984,8 +2866,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "Stagger = Bubble-like curve staircase (series of phase jumps). Random = old seeded random per bin." },
+        step: "1" },
       {
         defaultValue: "145.84",
         key: "depth",
@@ -2996,8 +2877,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "any",
         unit: "\u03C6",
-        outputDomain: true,
-        tooltip: "Stagger: cascade depth in cycles (like Bubble Phase Skew). Scales the curve staircase." },
+        outputDomain: true },
       {
         defaultValue: "-0.2",
         key: "curve",
@@ -3006,8 +2886,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-0.9999",
         step: "any",
-        outputDomain: true,
-        tooltip: "Bend the stagger map (−1…+1). With Curve Kind = Log, this is the log-freq-style cascade bend (Bubble Skew Amount)." },
+        outputDomain: true },
       {
         choices: ["Rational", "Exponential", "Logarithmic", "Linear"],
         defaultValue: "1",
@@ -3020,8 +2899,7 @@ const nodeGraphModuleDefinitions = (
         max: "3",
         mid: "2",
         min: "0",
-        step: "1",
-        tooltip: "Shape of the stagger staircase. Logarithmic matches Bubble’s log cascade." },
+        step: "1" },
       {
         defaultValue: "0.58",
         key: "offset",
@@ -3031,8 +2909,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "any",
         unit: "\u03C6",
-        outputDomain: true,
-        tooltip: "Add a constant phase to every bin after the staircase." },
+        outputDomain: true },
       {
         defaultValue: "1.0757",
         key: "jump",
@@ -3043,8 +2920,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "any",
         unit: "\u03C6",
-        outputDomain: true,
-        tooltip: "Extra phase step added per bin index (bin × Jump). Pure staircase on top of the curve." },
+        outputDomain: true },
       {
         defaultValue: "0.44",
         key: "bias",
@@ -3053,8 +2929,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         step: "any",
-        outputDomain: true,
-        tooltip: "Shift the curve input t before mapping (−1…+1). Slides which bins sit on the steep part of the log curve." },
+        outputDomain: true },
       {
         choices: ["Off", "On"],
         defaultValue: "0",
@@ -3067,8 +2942,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "Flip the cascade (high bins get the low end of the curve)." },
+        step: "1" },
     ] },
   // How Additive Out seeds newly added harmonics' free-running phase.
   // Default without this module: Lock (stay in phase with the fund).
@@ -3099,8 +2973,7 @@ const nodeGraphModuleDefinitions = (
         max: "2",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "Lock = new and newly-unmuted partials sync to the fund (default without this module). Free = start at phase 0. Random = random phase. Free/Random do not re-lock slots that wake up." },
+        step: "1" },
     ] },
   // Under construction — image→harmonic Yellow Graph source/processor (parked).
   additiveImage: {
@@ -3144,8 +3017,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "Latch: envelope knobs freeze on Gate rise (same as Curve Envelope). Free: knobs apply live." },
+        step: "1" },
       {
         choices: ["Delay Start", "Delay All"],
         defaultValue: "0",
@@ -3158,8 +3030,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Delay Start: wait Delay only when not already releasing (a gate during release goes straight to Attack). Delay All: wait Delay on every gate rise, including during release." },
+        step: "1" },
       {
         defaultValue: "0",
         key: "delay",
@@ -3222,8 +3093,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Bipolar segment shape. 0 = linear, + = exp, − = log." },
+        step: "any" },
       {
         defaultValue: "0",
         key: "releaseShape",
@@ -3233,8 +3103,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Bipolar shape for decay/release. 0 = linear, + = exp, − = log." },
+        step: "any" },
       {
         choices: ["Off", "On"],
         defaultValue: "0",
@@ -3257,8 +3126,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        outputDomain: true,
-        tooltip: "Peak level of cyan Out (0…1). Wire Out → Additive param mod inlets (Bubble Cutoff, Butterworth Cutoff, …)." },
+        outputDomain: true },
     ] },
   additiveOut: {
     planRole: "source",
@@ -3292,7 +3160,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "any",
         unit: "Hz",
-        tooltip: "Fundamental in Hz. A cable on ƒ replaces this, one value per sample.",
       },
       { defaultValue: "0.35", key: "amplitude", label: "Amplitude", max: "1", mid: "1", min: "0", step: "any" },
       {
@@ -3311,7 +3178,6 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         step: "1",
-        tooltip: "Final mask after Sync and every other Yellow Graph processor. Rational = one-sided bend. Bipolar Rational = S-curve between Slope Start and Slope End.",
       },
       {
         defaultValue: "1",
@@ -3321,7 +3187,6 @@ const nodeGraphModuleDefinitions = (
         mid: "32",
         min: "1",
         step: "any",
-        tooltip: "Harmonic number (decimal) where the slope begins. Partials below it stay at full level. Tracks pitch because it is in ratio units.",
       },
       {
         defaultValue: "32",
@@ -3331,7 +3196,6 @@ const nodeGraphModuleDefinitions = (
         mid: "32",
         min: "1",
         step: "any",
-        tooltip: "Harmonic number (decimal) where the slope reaches 1 − Slope Height. Always stays above Slope Start.",
       },
       {
         defaultValue: "1",
@@ -3342,7 +3206,6 @@ const nodeGraphModuleDefinitions = (
         min: "-1",
         step: "any",
         outputDomain: true,
-        tooltip: "Bend of the Slope Curve (−1…+1). 0 = straight line from Slope Start to Slope End.",
       },
       {
         defaultValue: "1",
@@ -3352,9 +3215,8 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         step: "any",
-        tooltip: "0…1. Linear amplitude drop from Slope Start to Slope End on the finished spectrum. Partials past Slope End sit at 1 − Slope Height.",
       },
-      { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1", tooltip: "Random phase seed for newly added partials (Phase Entry = Random)." },
+      { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1" },
       {
         // Same as PolyBLEP Cycle: Single trigger plays one fundamental cycle per Reset hit.
         choices: ["Free run", "Single trigger"],
@@ -3425,8 +3287,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "1",
         min: "0",
-        step: "1",
-        tooltip: "Off = full morph (may alias). Limit = floor edge steepness by ω=2πf/sr so harmonics stay under Nyquist." },
+        step: "1" },
       {
         choices: ["Off", "On"],
         choiceKeys: ["off", "on"],
@@ -3441,8 +3302,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "Off leaves the sine-to-square phase unchanged. On adds Robin's +/-1-sample short/mid/long cycle dither to that phase. Not oversampling. Does not change the shape. AA Limit is separate."
+        step: "1"
       },
       {
         choices: ["Clock(Ph)", "CounterClock(Ph)", "Clock(T)", "CounterClock(T)"],
@@ -3455,8 +3315,7 @@ const nodeGraphModuleDefinitions = (
         max: "3",
         mid: "1",
         min: "0",
-        step: "1",
-        tooltip: "Ph = running phasor (CounterClock(Ph) is the original orbit). T = simulation time (sample count / sample rate), no stored phasor. Clock vs CounterClock flips direction." },
+        step: "1" },
       {
         defaultValue: "1",
         key: "frequency",
@@ -3466,8 +3325,7 @@ const nodeGraphModuleDefinitions = (
         mid: "20",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "Orbit rate in Hz. Slider 0…5000 Hz. Negative values reverse the orbit." },
+        unit: "Hz" },
       { defaultValue: "0", key: "phase", kind: "phase", label: "Phase", max: "1", mid: "0.5", min: "0", step: "0.01", unit: "\u03C6", wraparound: true },
       {
         defaultValue: "0",
@@ -3476,8 +3334,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0.5",
         min: "0",
-        step: "0.01",
-        tooltip: "Morph (soemdsp Ellipsoid::getSineToSquare). 0 = sine, 1 = square. When AA is Limit, edge steepness is floored by ω=2πf/sr."
+        step: "0.01"
       },
       {
         defaultValue: "1",
@@ -3487,8 +3344,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: true,
-        step: "any",
-        tooltip: "Output scale. Domain min/max are slider guides only (type large values for absolute-Hz CV)."
+        step: "any"
       },
     ]
   },
@@ -3541,8 +3397,7 @@ const nodeGraphModuleDefinitions = (
         max: "2",
         mid: "1",
         min: "0",
-        step: "1",
-        tooltip: "Off = full scale (may alias). Limit = floor C by \u03c9=2\u03c0f/sr so edge steepness stays under Nyquist. Dither = Robin cycle-length dither (each cycle a whole number of samples, randomly \u00b11 around sr/f) so aliasing turns into noise; C is not floored." },
+        step: "1" },
       { defaultValue: "100", key: "frequency", kind: "frequency", label: "Frequency", max: "20000", mid: "220", min: "0", step: "any", unit: "Hz" },
       { defaultValue: "0", key: "phase", kind: "phase", label: "Phase", max: "1", mid: "0.5", min: "0", step: "0.01", unit: "\u03C6", wraparound: true },
       {
@@ -3552,8 +3407,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0",
         min: "-1",
-        step: "0.01",
-        tooltip: "A (\u22121\u2026+1). Shifts the ellipse along cosine; \u00b11 pinches to a point." },
+        step: "0.01" },
       {
         defaultValue: "0",
         key: "shape",
@@ -3562,8 +3416,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         step: "0.01",
-        wraparound: true,
-        tooltip: "B (\u22121\u2026+1). Rotates the unit vector via sincos(B\u00b7\u03c0). 0 = unrotated ellipse. Wraparound: \u00b11 are the same angle." },
+        wraparound: true },
       {
         defaultValue: "1",
         key: "scale",
@@ -3571,8 +3424,7 @@ const nodeGraphModuleDefinitions = (
         max: "10",
         mid: "1",
         min: "0",
-        step: "0.01",
-        tooltip: "C (0\u202610+). Sine-axis scale. 1 = circle when Offset is 0. When AA is Limit, C is floored by \u03c9=2\u03c0f/sr." },
+        step: "0.01" },
       {
         defaultValue: "1",
         key: "amplitude",
@@ -3647,8 +3499,7 @@ const nodeGraphModuleDefinitions = (
         max: "3",
         mid: "1",
         min: "0",
-        step: "1",
-        tooltip: "Ph = running phasor. T = simulation time. Clock vs CounterClock flips direction." },
+        step: "1" },
       {
         defaultValue: "1",
         key: "frequency",
@@ -3658,8 +3509,7 @@ const nodeGraphModuleDefinitions = (
         mid: "20",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "Rate in Hz. Slider 0…5000 Hz. Negative values reverse." },
+        unit: "Hz" },
       {
         defaultValue: "0",
         key: "phase",
@@ -3682,8 +3532,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: true,
         sliderCurve: "bipolarRational",
-        step: "0",
-        tooltip: "0…1 width/duty. Square = leading-edge PWM. Trisaw = triangle warp. Center Square = pulse width growing left/right from mid-cycle." },
+        step: "0" },
       {
         choices: ["Bipolar", "Unipolar"],
         defaultValue: "0",
@@ -3695,8 +3544,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "Bipolar = −1…+1. Unipolar = 0…1 ((x+1)/2)." },
+        step: "1" },
       {
         defaultValue: "1",
         key: "amplitude",
@@ -3705,8 +3553,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: true,
-        step: "any",
-        tooltip: "Output scale." },
+        step: "any" },
     ] },
   // Step Register: oscillator / step-sequencer hybrid. Pitch only lands on a
   // coarse register grid (2^Bits steps); dither between neighbouring registers
@@ -3765,8 +3612,7 @@ const nodeGraphModuleDefinitions = (
         max: "2",
         mid: "1",
         min: "0",
-        step: "1",
-        tooltip: "Auto = dither tracks the input pitch. Offset = the drawn lane adds register steps on top. Drawn = the lane is the absolute register per tick (step sequencer)." },
+        step: "1" },
       {
         choices: ["Square", "Pulse", "Saw", "Tri", "Noise", "Poly4"],
         defaultValue: "5",
@@ -3779,8 +3625,7 @@ const nodeGraphModuleDefinitions = (
         max: "5",
         mid: "2",
         min: "0",
-        step: "1",
-        tooltip: "Noise uses the selected LFSR Bits for a longer noise sequence. Poly4 uses a fixed 4-bit, 15-step polynomial loop for a more pitched chip tone. Bits sets the playable register range." },
+        step: "1" },
       {
         choices: ["Off", "On"],
         defaultValue: "1",
@@ -3793,8 +3638,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0.5",
         min: "0",
-        step: "1",
-        tooltip: "Smooth waveform and LFSR edges, then fade pitches near Nyquist. Off restores raw edges. Amp Bits below 16 still adds intentional bit-crush steps." },
+        step: "1" },
       {
         defaultValue: "220",
         key: "frequency",
@@ -3804,8 +3648,7 @@ const nodeGraphModuleDefinitions = (
         mid: "440",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "Requested pitch in Hz. A connected ƒ input replaces this value. The grid and dithering determine the pitches played." },
+        unit: "Hz" },
       {
         defaultValue: "4000",
         key: "clock",
@@ -3815,8 +3658,7 @@ const nodeGraphModuleDefinitions = (
         mid: "4000",
         min: "1",
         step: "any",
-        unit: "Hz",
-        tooltip: "Master clock used to calculate the available register pitches. In Divide mode with 5 Bits, the lowest pitch is Grid Clock / 32." },
+        unit: "Hz" },
       {
         defaultValue: "5",
         key: "bits",
@@ -3825,8 +3667,7 @@ const nodeGraphModuleDefinitions = (
         max: "16",
         mid: "5",
         min: "1",
-        step: "1",
-        tooltip: "Divide mode has 2^Bits registers, from Grid Clock down to Grid Clock / 2^Bits. Below that floor, Target and f cannot lower the played pitch. Raise Bits to extend downward; LFSR Bits changes the noise pattern separately." },
+        step: "1" },
       {
         choices: ["Divide", "Multiply", "Log"],
         defaultValue: "0",
@@ -3838,8 +3679,7 @@ const nodeGraphModuleDefinitions = (
         max: "2",
         mid: "1",
         min: "0",
-        step: "1",
-        tooltip: "Divide = clock/(r+1), uneven like a hardware divider. Multiply = clock*(r+1)/2^Bits, even in Hz. Log = even in pitch, 20 Hz to Clock." },
+        step: "1" },
       {
         defaultValue: "0",
         key: "gridOffset",
@@ -3847,8 +3687,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0",
         min: "-1",
-        step: "any",
-        tooltip: "Slides the whole grid by a fraction of a register." },
+        step: "any" },
       {
         defaultValue: "1",
         key: "dither",
@@ -3856,8 +3695,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0.5",
         min: "0",
-        step: "any",
-        tooltip: "0 = snap to the nearest register (out of tune). 1 = alternate registers so the average lands on the target pitch." },
+        step: "any" },
       {
         choices: ["Accumulator", "Pattern", "Random"],
         defaultValue: "0",
@@ -3869,8 +3707,7 @@ const nodeGraphModuleDefinitions = (
         max: "2",
         mid: "1",
         min: "0",
-        step: "1",
-        tooltip: "Accumulator = error diffusion (smoothest). Pattern = fixed 8-step duty (rhythmic). Random = seeded coin flips (shimmer)." },
+        step: "1" },
       {
         defaultValue: "1",
         key: "span",
@@ -3879,8 +3716,7 @@ const nodeGraphModuleDefinitions = (
         max: "4",
         mid: "2",
         min: "1",
-        step: "1",
-        tooltip: "Dither across this many registers instead of the two nearest. Wider = wobblier." },
+        step: "1" },
       {
         defaultValue: "60",
         key: "updateRate",
@@ -3890,8 +3726,7 @@ const nodeGraphModuleDefinitions = (
         mid: "60",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "How often a new register is chosen. 60 Hz gives video-frame warble; 0 updates once per waveform cycle. A wired Tick input overrides this rate." },
+        unit: "Hz" },
       {
         defaultValue: "8",
         key: "patternLength",
@@ -3900,8 +3735,7 @@ const nodeGraphModuleDefinitions = (
         max: "64",
         mid: "16",
         min: "1",
-        step: "1",
-        tooltip: "Lane length in ticks." },
+        step: "1" },
       {
         defaultValue: "0.25",
         key: "pulseWidth",
@@ -3909,8 +3743,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0.5",
         min: "0",
-        step: "any",
-        tooltip: "Pulse duty, quantized to 2^Bits widths." },
+        step: "any" },
       {
         defaultValue: "5",
         key: "lfsrLength",
@@ -3919,8 +3752,7 @@ const nodeGraphModuleDefinitions = (
         max: "24",
         mid: "9",
         min: "2",
-        step: "1",
-        tooltip: "Shift-register length for Noise. Short = pitched buzz, long = noise. Poly4 has its own fixed 4-bit pattern." },
+        step: "1" },
       {
         defaultValue: "4",
         key: "ampBits",
@@ -3929,8 +3761,7 @@ const nodeGraphModuleDefinitions = (
         max: "16",
         mid: "4",
         min: "1",
-        step: "1",
-        tooltip: "Output level quantization. 16 = off." },
+        step: "1" },
       {
         defaultValue: "1",
         key: "amplitude",
@@ -3939,9 +3770,8 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: true,
-        step: "any",
-        tooltip: "Output level (before Amp Bits)." },
-      { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1", tooltip: "Random method + Noise seed." },
+        step: "any" },
+      { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1" },
     ] },
   spiral: {
     planRole: "source",
@@ -4074,7 +3904,7 @@ const nodeGraphModuleDefinitions = (
       Trigger: "1-sample pulse (0/1) on each sample where the map iterates (a new value). Several iterations in one sample give one pulse." },
     digitalOutputs: ["Trigger"],
     parameters: [
-      { key: "rate", label: "Frequency", kind: "frequency", defaultValue: "8", min: "0", mid: "20", max: "2000", maxDigits: 5, step: "any", unit: "Hz", tooltip: "Iterations per second of the internal clock. Ignored while Clock is wired." },
+      { key: "rate", label: "Frequency", kind: "frequency", defaultValue: "8", min: "0", mid: "20", max: "2000", maxDigits: 5, step: "any", unit: "Hz" },
       {
         choices: ["Off", "PolyBLEP"],
         choiceKeys: ["off", "polyblep"],
@@ -4091,7 +3921,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "1",
-        tooltip: "Off = raw iterates (aliases as audio). PolyBLEP = bandlimited step at each iterate.",
       },
       { key: "r", label: "R", defaultValue: "3.9", min: "0", mid: "2", max: "4", step: "0.0001" },
       {
@@ -4107,7 +3936,6 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: false,
         smoothingType: "none",
         step: "1",
-        tooltip: "Start-x seed. Same Seed = same orbit. Reset jack restarts from this Seed. 0 is a real seed.",
       },
       { key: "amplitude", label: "Amplitude", defaultValue: "1", min: "0", mid: "1", max: "1", step: "0.01" },
     ]
@@ -4148,7 +3976,7 @@ const nodeGraphModuleDefinitions = (
       { key: "hitPhase", label: "Phase Hit", defaultValue: "0", min: "-3.141592653589793", mid: "0", max: "3.141592653589793", step: "any" },
       { key: "impulseLevel", label: "Impulse", defaultValue: "0", min: "0", mid: "0.25", max: "1", step: "any" },
       { key: "amplitude", label: "Amplitude", defaultValue: "1", min: "0", mid: "1", max: "1", step: "any" },
-      { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1", tooltip: "Impulse noise seed. Same Seed = same hits." },
+      { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1" },
     ]
   },
   henonMap: {
@@ -4533,10 +4361,10 @@ const nodeGraphModuleDefinitions = (
     parameters: [
       { key: "length", label: "Length", defaultValue: "8", min: "1", mid: "8", max: "16", nonlinearSlider: false, step: "1" },
       { key: "probability", unit: "%", label: "Probability", defaultValue: "0.25", min: "0", mid: "0.25", max: "1", step: "any" },
-      { key: "octaves", label: "Octaves", defaultValue: "3", min: "1", mid: "3", max: "8", nonlinearSlider: false, step: "1", tooltip: "How many octaves Scale out sends, from C3 + Octave Offset." },
-      { key: "octaveOffset", label: "Octave Offset", defaultValue: "0", min: "-4", mid: "0", max: "4", nonlinearSlider: false, step: "1", unit: "oct", tooltip: "0 = C3 (MIDI 60) for Scale out." },
+      { key: "octaves", label: "Octaves", defaultValue: "3", min: "1", mid: "3", max: "8", nonlinearSlider: false, step: "1" },
+      { key: "octaveOffset", label: "Octave Offset", defaultValue: "0", min: "-4", mid: "0", max: "4", nonlinearSlider: false, step: "1", unit: "oct" },
       { key: "amplitude", label: "Amplitude", defaultValue: "1", min: "0", mid: "1", max: "1", step: "0.01" },
-      { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1", tooltip: "Flip RNG seed. Reset restarts the sequence from this Seed." },
+      { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1" },
     ]
   },
   pitchQuantizer: {
@@ -4589,7 +4417,7 @@ const nodeGraphModuleDefinitions = (
       Freq: "f" },
     outputLabels: { "pitch": "♯/♭", f: "\u0192" },
     parameters: [
-      { key: "bias", label: "Bias", kind: "pitch", defaultValue: "60", min: "0", max: "127", step: "any", nonlinearSlider: false, tooltip: "Pitch to play when the pitch input is unwired, in MIDI note numbers (60 = C3). A pitch cable replaces Bias, including zero. The saved Bias returns when disconnected." },
+      { key: "bias", label: "Bias", kind: "pitch", defaultValue: "60", min: "0", max: "127", step: "any", nonlinearSlider: false },
       {
         defaultValue: "2741",
         hidden: true,
@@ -4611,8 +4439,7 @@ const nodeGraphModuleDefinitions = (
         max: "4",
         nonlinearSlider: false,
         step: "1",
-        unit: "oct",
-        tooltip: "Transpose quantized pitch and ƒ by whole octaves." },
+        unit: "oct" },
       {
         key: "semitones",
         label: "Semitone Offset",
@@ -4623,8 +4450,7 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: false,
         showSign: true,
         step: "1",
-        unit: "st",
-        tooltip: "Transpose quantized pitch and ƒ by integer semitones." },
+        unit: "st" },
       {
         key: "fretting",
         label: "Fretting",
@@ -4633,8 +4459,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         max: "1",
         nonlinearSlider: false,
-        step: "0.01",
-        tooltip: "0 = strict scale steps; higher values smooth each step edge; 1 = pass pitch through." },
+        step: "0.01" },
     ]
   },
   fretQuantizer: {
@@ -4663,17 +4488,17 @@ const nodeGraphModuleDefinitions = (
     outputAliases: { Out: "Pitch", "0.1V/Oct": "Pitch", "0.1v/Oct": "Pitch", "ƒ": "f", Frequency: "f" },
     outputLabels: { Pitch: "♯/♭", f: "ƒ" },
     parameters: [
-      { key: "bias", label: "Bias", kind: "pitch", defaultValue: "60", min: "0", max: "127", step: "any", nonlinearSlider: false, tooltip: "Pitch to play when the pitch input is unwired, in MIDI note numbers (60 = C3). A pitch cable replaces Bias, including zero. The saved Bias returns when disconnected." },
+      { key: "bias", label: "Bias", kind: "pitch", defaultValue: "60", min: "0", max: "127", step: "any", nonlinearSlider: false },
       { key: "scaleMask", label: "Scale Mask", defaultValue: "2741", min: "0", mid: "2048", max: "4095", hidden: true, linearSmoothing: false, step: "1" },
-      { key: "stick", label: "Stick", defaultValue: "0", min: "0", mid: "0.5", max: "1", step: "0.01", tooltip: "Pitch attraction: 0 = linear pitch motion; 1 = hard fret snapping. Also affects fret modulation when Fret Mod Source is Fretted or Final." },
-      { key: "modulationSource", label: "Fret Mod Source", defaultValue: "1", min: "0", max: "2", step: "1", choices: ["Input", "Fretted", "Final"], displayChoices: true, divideChoicesVisibly: true, linearSmoothing: false, removeTrailingZeros: true, tooltip: "Source for both Fret modulation outputs and their fret-crossing direction latch. Input = raw incoming pitch; Fretted = after Stick, before Overshoot/Settle; Final = actual pitch output including Overshoot/Settle. Does not alter the pitch output." },
-      { key: "fretReach", label: "Fret Reach", defaultValue: "1", min: "0", mid: "1", max: "50", step: "any", unit: "¢", tooltip: "Contact distance on either side of a fret, in cents, measured from Fret Mod Source. Inside this region Fret 0-1 is 1 and Fret -1+1 is +1. Entry/Departure Softness shape the falloff outside it. At 0/0 softness this becomes a hard contact gate. Reach is limited to half the local fret spacing so contact regions do not overlap. Does not alter pitch." },
-      { key: "up01Shape", label: "0-1 Entry Softness", defaultValue: "1", min: "0", max: "1", step: "0.01", tooltip: "Fret 0-1 arrival: 0 = hard edge onto the fret; 1 = full-width S-curve entry. Travel orientation changes only on a fret, so reversals between frets retrace the same curve." },
-      { key: "down01Shape", label: "0-1 Departure Softness", defaultValue: "1", min: "0", max: "1", step: "0.01", tooltip: "Fret 0-1 departure: 0 = hard edge off the fret; 1 = full-width S-curve departure. Travel orientation changes only on a fret." },
-      { key: "upBipolarShape", label: "-1+1 Entry Softness", defaultValue: "1", min: "0", max: "1", step: "0.01", tooltip: "Fret -1+1 arrival: 0 = hard edge onto the fret; 1 = full-width S-curve entry. Reversals between frets retrace the same curve." },
-      { key: "downBipolarShape", label: "-1+1 Departure Softness", defaultValue: "1", min: "0", max: "1", step: "0.01", tooltip: "Fret -1+1 departure: 0 = hard edge off the fret; 1 = full-width S-curve departure. Travel orientation changes only on a fret." },
-      { key: "overshoot", label: "Overshoot", defaultValue: "0", min: "0", mid: "0.1", max: "1", step: "0.01", tooltip: "How far the pitch springs past a new fret before settling back." },
-      { key: "settle", label: "Settle", defaultValue: "80", min: "1", mid: "80", max: "1000", unit: "ms", step: "1", tooltip: "Time for the pitch overshoot to settle." },
+      { key: "stick", label: "Stick", defaultValue: "0", min: "0", mid: "0.5", max: "1", step: "0.01" },
+      { key: "modulationSource", label: "Fret Mod Source", defaultValue: "1", min: "0", max: "2", step: "1", choices: ["Input", "Fretted", "Final"], displayChoices: true, divideChoicesVisibly: true, linearSmoothing: false, removeTrailingZeros: true },
+      { key: "fretReach", label: "Fret Reach", defaultValue: "1", min: "0", mid: "1", max: "50", step: "any", unit: "¢" },
+      { key: "up01Shape", label: "0-1 Entry Softness", defaultValue: "1", min: "0", max: "1", step: "0.01" },
+      { key: "down01Shape", label: "0-1 Departure Softness", defaultValue: "1", min: "0", max: "1", step: "0.01" },
+      { key: "upBipolarShape", label: "-1+1 Entry Softness", defaultValue: "1", min: "0", max: "1", step: "0.01" },
+      { key: "downBipolarShape", label: "-1+1 Departure Softness", defaultValue: "1", min: "0", max: "1", step: "0.01" },
+      { key: "overshoot", label: "Overshoot", defaultValue: "0", min: "0", mid: "0.1", max: "1", step: "0.01" },
+      { key: "settle", label: "Settle", defaultValue: "80", min: "1", mid: "80", max: "1000", unit: "ms", step: "1" },
     ],
   },
   // Degree Turing / Gravity Walker / Degree Phrase: musical shelf (pitch CV generators).
@@ -4711,10 +4536,9 @@ const nodeGraphModuleDefinitions = (
         mid: "2",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Used when Scale jack is empty."
+        step: "1"
       },
-      { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1", tooltip: "Flip RNG seed. Reset restarts the sequence from this Seed." },
+      { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1" },
     ]
   },
   gravityWalker: {
@@ -4745,11 +4569,11 @@ const nodeGraphModuleDefinitions = (
     outputLabels: { "pitch": "♯/♭", Trigger: "Trig" },
     outputAliases: { Pitch: "pitch", "0.1V/Oct": "pitch", "0.1v/Oct": "pitch", Trig: "Trigger" },
     parameters: [
-      { key: "gravity", label: "Gravity", defaultValue: "0.65", min: "0", mid: "0.5", max: "1", step: "0.01", tooltip: "Stickiness of step direction (higher = more inertia)." },
-      { key: "leap", label: "Leap", defaultValue: "0.15", min: "0", mid: "0.25", max: "1", step: "0.01", tooltip: "Chance of a larger jump over the bounce pool (held notes forward then reverse, e.g. C3 G3 C4 G3)." },
-      { key: "octaves", label: "Octaves", defaultValue: "0", min: "0", mid: "1", max: "4", nonlinearSlider: false, step: "1", tooltip: "Expand held Keys across +N octaves. Walk pool is then a palindrome (C D E F G F E D) so the high edge neighbors G, not C. 0 = held notes only." },
-      { key: "patternOffset", label: "Pattern Offset", defaultValue: "0", min: "0", mid: "0", max: "127", nonlinearSlider: false, step: "1", tooltip: "Heard pool index = (walkIndex + Pattern Offset) % pool. Walk cursor and RNG stay put." },
-      { key: "steps", label: "Steps", defaultValue: "0", min: "0", mid: "8", max: "128", nonlinearSlider: false, step: "1", tooltip: "Clocks before pattern restart from Seed. 0 = never auto-restart (Reset only)." },
+      { key: "gravity", label: "Gravity", defaultValue: "0.65", min: "0", mid: "0.5", max: "1", step: "0.01" },
+      { key: "leap", label: "Leap", defaultValue: "0.15", min: "0", mid: "0.25", max: "1", step: "0.01" },
+      { key: "octaves", label: "Octaves", defaultValue: "0", min: "0", mid: "1", max: "4", nonlinearSlider: false, step: "1" },
+      { key: "patternOffset", label: "Pattern Offset", defaultValue: "0", min: "0", mid: "0", max: "127", nonlinearSlider: false, step: "1" },
+      { key: "steps", label: "Steps", defaultValue: "0", min: "0", mid: "8", max: "128", nonlinearSlider: false, step: "1" },
       {
         defaultValue: "1",
         key: "seed",
@@ -4760,8 +4584,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "RNG/walk seed. Reset and Steps-wrap both restart from this Seed."
+        step: "1"
       },
     ]
   },
@@ -4784,7 +4607,7 @@ const nodeGraphModuleDefinitions = (
     outputLabels: { "pitch": "♯/♭" },
     parameters: [
       { key: "steps", label: "Steps", defaultValue: "8", min: "1", mid: "4", max: "8", nonlinearSlider: false, step: "1" },
-      { key: "mutate", label: "Mutate", defaultValue: "0.08", min: "0", mid: "0.15", max: "1", step: "0.01", tooltip: "Chance each clock to corrode one step (degree flip or rest)." },
+      { key: "mutate", label: "Mutate", defaultValue: "0.08", min: "0", mid: "0.15", max: "1", step: "0.01" },
       { key: "octaves", label: "Octaves", defaultValue: "1", min: "0", mid: "1", max: "4", nonlinearSlider: false, step: "1" },
       { key: "level", label: "Level", defaultValue: "1", min: "0", mid: "0.5", max: "1", step: "0.01" },
       {
@@ -4817,7 +4640,7 @@ const nodeGraphModuleDefinitions = (
       { key: "rest6", label: "Rest 6", defaultValue: "0", min: "0", mid: "0.5", max: "1", nonlinearSlider: false, step: "1" },
       { key: "rest7", label: "Rest 7", defaultValue: "1", min: "0", mid: "0.5", max: "1", nonlinearSlider: false, step: "1" },
       { key: "rest8", label: "Rest 8", defaultValue: "0", min: "0", mid: "0.5", max: "1", nonlinearSlider: false, step: "1" },
-      { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1", tooltip: "Mutate RNG seed. Reset restarts the phrase from this Seed." },
+      { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1" },
     ]
   },
   // Manual diatonic chord picker. Scale → Pitch Quantizer; Root → bass/voice.
@@ -4890,8 +4713,7 @@ const nodeGraphModuleDefinitions = (
         mid: "3",
         max: "8",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "How many octaves of the chord Scale sends, starting at Root. 1 = one triad; 2 = Root and +12." },
+        step: "1" },
       {
         key: "octaveOffset",
         label: "Octave Offset",
@@ -4901,8 +4723,7 @@ const nodeGraphModuleDefinitions = (
         max: "4",
         nonlinearSlider: false,
         step: "1",
-        unit: "oct",
-        tooltip: "0 = C3 (MIDI 60). Chord Pad C major root is C3 at offset 0." },
+        unit: "oct" },
       { key: "level", label: "Level", defaultValue: "1", min: "0", mid: "0.5", max: "1", step: "0.01" },
     ]
   },
@@ -4938,7 +4759,7 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: false,
         step: "1"
       },
-      { key: "frequency", label: "Frequency", kind: "frequency", defaultValue: "100", min: "0", mid: "220", max: "20000", step: "any", unit: "Hz", tooltip: "Default slider 0…20 kHz. Pitch MOD can run down through 0. Thru-zero: enable Bipolar on Frequency (domain-add MOD). Domain min/max are slider guides." },
+      { key: "frequency", label: "Frequency", kind: "frequency", defaultValue: "100", min: "0", mid: "220", max: "20000", step: "any", unit: "Hz" },
       { key: "syncFrequency", label: "Sync Freq", kind: "frequency", defaultValue: "50", min: "0", mid: "50", max: "20000", step: "any", unit: "Hz" },
       { key: "amplitude", label: "Amplitude", defaultValue: "1", min: "0", mid: "1", max: "1", step: "0.01" },
     ]
@@ -4997,7 +4818,7 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: false,
         step: "1"
       },
-      { key: "frequency", label: "Frequency", kind: "frequency", defaultValue: "100", min: "0", mid: "220", max: "20000", step: "any", unit: "Hz", tooltip: "Default slider 0…20 kHz. Pitch MOD can run down through 0. Thru-zero: enable Bipolar on Frequency (domain-add MOD). Domain min/max are slider guides." },
+      { key: "frequency", label: "Frequency", kind: "frequency", defaultValue: "100", min: "0", mid: "220", max: "20000", step: "any", unit: "Hz" },
       {
         key: "morph",
         label: "Morph",
@@ -5006,8 +4827,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         max: "4",
         step: "0.001",
-        smoothingType: "papoulis",
-        tooltip: "Triangle: 0 = sine, 1 = triangle. Same shape at every pitch. Other waveforms still use Softwave drive (Morph⁴ × sine_amp)."
+        smoothingType: "papoulis"
       },
       {
         defaultValue: "0",
@@ -5030,9 +4850,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip:
-          "Output level. Slider 0…1 = full-scale bipolar wave. Min/max are guides only." },
+        step: "any" },
     ]
   },
   // PolyBLEP shapes + pitch-tracking one-pole Morph (Poles 1…4, fundamental makeup).
@@ -5092,8 +4910,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Naive source into Morph. Dither mixes a noise band from ƒ to 4ƒ (no period grain). Asym Sine is 2× per wrap; phasor runs at ƒ/2. Sine is sin(2πφ) at ƒ."
+        step: "1"
       },
       {
         defaultValue: "1",
@@ -5102,8 +4919,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0.5",
         min: "0",
-        step: "any",
-        tooltip: "0 = dark (~0.5×ƒ one-pole cascade). 1 = open (~100×ƒ, clamped to Nyquist). Makeup holds the fundamental." },
+        step: "any" },
       {
         choices: ["1", "2", "3", "4"],
         defaultValue: "1",
@@ -5114,8 +4930,7 @@ const nodeGraphModuleDefinitions = (
         max: "4",
         mid: "2",
         min: "1",
-        step: "1",
-        tooltip: "One-pole cascade depth for Morph. 1 = 6 dB/oct, 4 = 24 dB/oct toward sine-ish." },
+        step: "1" },
       {
         choices: ["Off", "On"],
         defaultValue: "1",
@@ -5128,8 +4943,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Off = clean PolyBLEP. On = mix in a noise band highpassed at ƒ and lowpassed at 4ƒ. Pitch stays locked (no ±1-sample grain). Start / Full / Amount set the mix." },
+        step: "1" },
       {
         defaultValue: "2000",
         key: "start",
@@ -5139,8 +4953,7 @@ const nodeGraphModuleDefinitions = (
         mid: "2000",
         min: "20",
         step: "any",
-        unit: "Hz",
-        tooltip: "ƒ where the noise-band mix begins. Below this the oscillator stays a clean PolyBLEP." },
+        unit: "Hz" },
       {
         defaultValue: "7000",
         key: "full",
@@ -5150,8 +4963,7 @@ const nodeGraphModuleDefinitions = (
         mid: "7000",
         min: "20",
         step: "any",
-        unit: "Hz",
-        tooltip: "ƒ where the noise-band mix reaches Amount. Log ramp between Start and Full." },
+        unit: "Hz" },
       {
         defaultValue: "1",
         key: "amount", unit: "%",
@@ -5160,8 +4972,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Noise-band mix at Full. 0 = still the PolyBLEP. 1 = replace with the ƒ…4ƒ band." },
+        step: "any" },
       {
         defaultValue: "100",
         key: "frequency",
@@ -5174,9 +4985,7 @@ const nodeGraphModuleDefinitions = (
         smoothingSeconds: 0.0333,
         smoothingType: "onePole",
         step: "any",
-        unit: "Hz",
-        tooltip:
-          "Default slider 0…20 kHz. Pitch MOD can run down through 0. Thru-zero: enable Bipolar on Frequency (domain-add MOD)." },
+        unit: "Hz" },
       {
         defaultValue: "0",
         key: "phase",
@@ -5187,8 +4996,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "0.01",
         unit: "\u03C6",
-        wraparound: true,
-        tooltip: "Phase offset in cycles. Reset snaps Wave to this offset." },
+        wraparound: true },
       {
         defaultValue: "1",
         key: "amplitude",
@@ -5196,9 +5004,8 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0.5",
         min: "0",
-        step: "any",
-        tooltip: "Output level. Slider 0…1 = full-scale bipolar wave." },
-        { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1", tooltip: "Dither noise seed. Same Seed = same output; new modules get their own." },
+        step: "any" },
+        { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1" },
     ] },
   // Live antialiased cousin of Wavetable2D rectified-sine + rational phasewarp.
   sineWarp: {
@@ -5241,8 +5048,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "Sine = clean LUT sine. Rect = Hypersaw2 rectified/clipping sine arch with warp-aware PolyBLAMP." },
+        step: "1" },
       {
         defaultValue: "100",
         key: "frequency",
@@ -5252,9 +5058,7 @@ const nodeGraphModuleDefinitions = (
         mid: "220",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip:
-          "Default slider 0…20 kHz. Pitch MOD can run down through 0. Thru-zero: enable Bipolar on Frequency (domain-add MOD)." },
+        unit: "Hz" },
       {
         defaultValue: "0",
         key: "phase",
@@ -5274,8 +5078,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         showSign: true,
-        step: "any",
-        tooltip: "Bipolar rational phasewarp (−1…+1), same curve as Wavetable2D. 0 = linear. Asymmetry bunches one side of the cycle." },
+        step: "any" },
       {
         defaultValue: "1",
         key: "amplitude",
@@ -5284,8 +5087,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Output level. Slider 0…1 = full-scale bipolar wave. Min/max are guides only." },
+        step: "any" },
     ] },
   // Parametric 2D math curves → mono Out via Project; X/Y always available for scopes.
   curveOsc: {
@@ -5328,9 +5130,7 @@ const nodeGraphModuleDefinitions = (
         mid: "3",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip:
-          "Parametric family: phase θ walks a 2D path (X,Y). Out is not the curve itself — Project collapses that point to one number each sample."
+        step: "1"
       },
       { key: "frequency", label: "Frequency", kind: "frequency", defaultValue: "110", min: "0", mid: "220", max: "20000", step: "any", unit: "Hz" },
       {
@@ -5352,8 +5152,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         mid: "0.5",
         max: "1",
-        step: "0.001",
-        tooltip: "Shape parameter A (meaning depends on Curve: ratio, petal count, roll radius, etc.)."
+        step: "0.001"
       },
       {
         key: "b",
@@ -5362,8 +5161,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         mid: "0.5",
         max: "1",
-        step: "0.001",
-        tooltip: "Shape parameter B (second ratio, draw radius, superformula exponent, etc.)."
+        step: "0.001"
       },
       {
         key: "morph",
@@ -5372,8 +5170,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         mid: "0.5",
         max: "1",
-        step: "0.001",
-        tooltip: "Extra curve morph (phase offset, blend, petal fill, second system mix — per family)."
+        step: "0.001"
       },
       {
         choices: ["Y", "X", "Radius", "Angle", "Dot"],
@@ -5387,9 +5184,7 @@ const nodeGraphModuleDefinitions = (
         mid: "2",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip:
-          "2D→1D: each sample the curve is a point (X,Y). Project picks the mono Out from that point — Y or X (axis), Radius (distance from origin), Angle (atan2/π), or Dot (shadow along a direction). X and Y outs still carry the full plane for scopes."
+        step: "1"
       },
       {
         defaultValue: "0",
@@ -5401,9 +5196,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "0.01",
         unit: "\u03C6",
-        wraparound: true,
-        tooltip:
-          "Only for Project = Dot: direction of the projection line (0…1 cycles). Out = X·cosθ + Y·sinθ — the shadow of the 2D path onto that axis."
+        wraparound: true
       },
       { key: "amplitude", label: "Amplitude", defaultValue: "1", min: "0", mid: "1", max: "1", step: "0.01" },
     ]
@@ -5447,9 +5240,7 @@ const nodeGraphModuleDefinitions = (
         mid: "3",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip:
-          "L-system axiom + rewrite rules. Path is rebuilt when Pattern, Iterations, or Angle change; Frequency walks arc length along the polyline."
+        step: "1"
       },
       { key: "frequency", label: "Frequency", kind: "frequency", defaultValue: "55", min: "0", mid: "220", max: "20000", step: "any", unit: "Hz" },
       {
@@ -5460,8 +5251,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         mid: "3",
         max: "10",
-        step: "1",
-        tooltip: "L-system rewrite depth (0–10 on the slider; engine hard-caps at 100). Higher = denser self-similar path; cost grows fast."
+        step: "1"
       },
       {
         key: "angle",
@@ -5471,8 +5261,7 @@ const nodeGraphModuleDefinitions = (
         mid: "60",
         max: "180",
         step: "0.1",
-        unit: "°",
-        tooltip: "Turtle turn angle in degrees for +/− commands (overrides pattern catalog default at sample time)."
+        unit: "°"
       },
       {
         key: "direction",
@@ -5481,9 +5270,7 @@ const nodeGraphModuleDefinitions = (
         min: "-1",
         mid: "0",
         max: "1",
-        step: "0.01",
-        tooltip:
-          "Path walk morph (−1…1) via basic trisaw: −1 reverse at 1×, 0 bidirectional (triangle ping-pong), +1 forward loop. Continuous between those shapes."
+        step: "0.01"
       },
       {
         defaultValue: "0",
@@ -5495,9 +5282,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "0.01",
         unit: "\u03C6",
-        wraparound: true,
-        tooltip:
-          "Path-walk phase offset in cycles (0…1). Added to the free-running Frequency phasor each sample before Direction morph." },
+        wraparound: true },
       {
         key: "spin",
         label: "Spin",
@@ -5506,8 +5291,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         max: "8",
         step: "0.01",
-        unit: "Hz",
-        tooltip: "Rotate the whole figure continuously (cycles per second)."
+        unit: "Hz"
       },
       { key: "amplitude", label: "Amplitude", defaultValue: "1", min: "0", mid: "1", max: "1", step: "0.01" },
     ]
@@ -5576,13 +5360,12 @@ const nodeGraphModuleDefinitions = (
         max: "1048576",
         step: "any",
         maxDigits: 2,
-        tooltip: "Partial count cap. Fractional values fade the top partial in (e.g. 3.5 = three partials plus the fourth at half level), so sweeps are smooth.",
         nonlinearSlider: true,
         linearSmoothing: false,
         smoothingType: "none"
       },
 
-      { key: "frequency", label: "Frequency", kind: "frequency", defaultValue: "100", min: "0", mid: "220", max: "20000", step: "any", unit: "Hz", tooltip: "Default slider 0…20 kHz. Pitch MOD can run down through 0. Thru-zero: enable Bipolar on Frequency (domain-add MOD). Domain min/max are slider guides." },
+      { key: "frequency", label: "Frequency", kind: "frequency", defaultValue: "100", min: "0", mid: "220", max: "20000", step: "any", unit: "Hz" },
 
       {
         defaultValue: "0",
@@ -5596,10 +5379,8 @@ const nodeGraphModuleDefinitions = (
         unit: "\u03C6",
         wraparound: true
       },
-      { key: "morph", label: "Morph", defaultValue: "0.5", min: "0.01", mid: "0.5", max: "0.99", step: "0.01",
-        tooltip: "Side to side. Trimorph: trisaw peak position (0.5 = triangle, toward 0.01 / 0.99 = saw / ramp). Square (PWM): pulse width. Band-limited at every setting (moves the offset DSF kernel)." },
-      { key: "blend", label: "Blend", defaultValue: "0.5", min: "0", mid: "0.5", max: "1", step: "0.01",
-        tooltip: "SquSaw only: saw (0) to square (1), a crossfade of two band-limited waves from the same kernel. Other waveforms ignore it." },
+      { key: "morph", label: "Morph", defaultValue: "0.5", min: "0.01", mid: "0.5", max: "0.99", step: "0.01" },
+      { key: "blend", label: "Blend", defaultValue: "0.5", min: "0", mid: "0.5", max: "1", step: "0.01" },
       {
         key: "bright",
         label: "Bright",
@@ -5608,9 +5389,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         max: "1",
         nonlinearSlider: true,
-        step: "0.001",
-        tooltip:
-          "Harmonic tilt (DSF geometric rolloff): 0 = sine, 1 = the full bright wave. Band-limited at every setting. Nonlinear slider: more sensitivity near 0 (where most of the useful range is)."
+        step: "0.001"
       },
       {
         defaultValue: "1",
@@ -5655,7 +5434,7 @@ const nodeGraphModuleDefinitions = (
     outputChannels: { Out: "green" },
     outputs: ["Out"],
     parameters: [
-      { key: "frequency", label: "Frequency", kind: "frequency", defaultValue: "100", min: "0", mid: "220", max: "20000", step: "any", unit: "Hz", tooltip: "Default slider 0…20 kHz. Pitch MOD can run down through 0. Thru-zero: enable Bipolar on Frequency (domain-add MOD). Domain min/max are slider guides." },
+      { key: "frequency", label: "Frequency", kind: "frequency", defaultValue: "100", min: "0", mid: "220", max: "20000", step: "any", unit: "Hz" },
       {
         defaultValue: "0",
         key: "phase",
@@ -5676,9 +5455,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.12",
         max: "1",
         nonlinearSlider: true,
-        step: "0.001",
-        tooltip:
-          "Geometric decay of the same band-limited series. 0 = sine (fundamental only). 1 = bright. Nonlinear slider: more sensitivity near 0."
+        step: "0.001"
       },
       {
         key: "symmetry",
@@ -5688,9 +5465,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         max: "1",
         nonlinearSlider: false,
-        step: "0.001",
-        tooltip:
-          "Mix of +a and −a on the same partials. 0 = saw family. 1 = alternating pulse. 0.5 keeps even harmonics."
+        step: "0.001"
       },
       {
         key: "width",
@@ -5700,9 +5475,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         max: "1",
         nonlinearSlider: false,
-        step: "0.001",
-        tooltip:
-          "All harmonics → odd-only square-to-sine DSF. 0 = saw family. 1 = band-limited square / pulse (no PWM)."
+        step: "0.001"
       },
       {
         key: "rotate",
@@ -5714,9 +5487,7 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: false,
         step: "0.001",
         wraparound: true,
-        unit: "\u03C6",
-        tooltip:
-          "Common phase on every partial. Sweeps pulse / folded shapes of the same spectrum."
+        unit: "\u03C6"
       },
       {
         key: "slice",
@@ -5726,9 +5497,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.2",
         max: "1",
         nonlinearSlider: true,
-        step: "0.001",
-        tooltip:
-          "Start partial of the closed-form brick. 0 = from the fundamental. Higher = formant band that cannot alias."
+        step: "0.001"
       },
       {
         key: "spacing",
@@ -5738,9 +5507,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         max: "4",
         nonlinearSlider: true,
-        step: "any",
-        tooltip:
-          "Moorer partial ratio. Partial k sits at f·(1+(k−1)·Spacing). 1 = harmonic. Below 1 packs partials; above 1 stretches them (inharmonic, still Nyquist-capped)."
+        step: "any"
       },
       {
         key: "oddEven",
@@ -5750,9 +5517,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         max: "1",
         nonlinearSlider: false,
-        step: "any",
-        tooltip:
-          "0 = all partials of the Spacing series. 1 = odd-numbered terms only (drops the even-numbered partials of that series)."
+        step: "any"
       },
       {
         defaultValue: "1",
@@ -5825,9 +5590,9 @@ const nodeGraphModuleDefinitions = (
     parameters: [
       { key: "frequency", label: "Frequency", kind: "frequency", defaultValue: "110", min: "0", mid: "220", max: "20000", step: "any", unit: "Hz" },
       { key: "saw", label: "Osc", defaultValue: "1", min: "0", mid: "0.5", max: "1", step: "any" },
-      { key: "sub", label: "Sub", defaultValue: "0", min: "0", mid: "1", max: "2", step: "any", tooltip: "Sub oscillator level (up to 2: the Sub can dominate; Drive grinds it)." },
-      { key: "noise", label: "Noise", defaultValue: "0", min: "0", mid: "0.5", max: "1", step: "any", tooltip: "Band-limited white noise (4-pole lowpass at Noise Tone, moving with Shift) through its own copy of the formant bank, added after Drive so it never crackles. Stereo: independent per side." },
-      { key: "pw", label: "PW", defaultValue: "0.5", min: "0.02", mid: "0.5", max: "0.98", step: "any", tooltip: "Square: pulse width (high fraction of the cycle, 0.5 = square). Glottal: open quotient. Smooth to sweep (alias-free)." },
+      { key: "sub", label: "Sub", defaultValue: "0", min: "0", mid: "1", max: "2", step: "any" },
+      { key: "noise", label: "Noise", defaultValue: "0", min: "0", mid: "0.5", max: "1", step: "any" },
+      { key: "pw", label: "PW", defaultValue: "0.5", min: "0.02", mid: "0.5", max: "0.98", step: "any" },
       {
         choices: ["-1 oct", "-2 oct"],
         choiceKeys: ["oct1", "oct2"],
@@ -5842,12 +5607,11 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "Sub one or two octaves under Frequency."
+        step: "1"
       },
-      { key: "subDirect", label: "Sub Direct", defaultValue: "0", min: "0", mid: "0.5", max: "1", step: "any", tooltip: "Share of the Sub sent around the formant bank, straight into Drive: the low end stays steady while the vowels move. 0 = all through the bank." },
-      { key: "subPw", label: "Sub PW", defaultValue: "0.5", min: "0", mid: "0.5", max: "1", step: "any", nonlinearSlider: false, tooltip: "Pulse width of the Sub when Sub Wave = Square (0.5 = square). Same law as PW on the main Square." },
-      { key: "noiseTone", label: "Noise Tone", kind: "frequency", defaultValue: "8000", min: "500", mid: "4000", max: "20000", step: "any", unit: "Hz", tooltip: "Noise lowpass cutoff (4-pole) at Shift 0; moves with Shift. Low = dark breath, high = bright hiss." },
+      { key: "subDirect", label: "Sub Direct", defaultValue: "0", min: "0", mid: "0.5", max: "1", step: "any" },
+      { key: "subPw", label: "Sub PW", defaultValue: "0.5", min: "0", mid: "0.5", max: "1", step: "any", nonlinearSlider: false },
+      { key: "noiseTone", label: "Noise Tone", kind: "frequency", defaultValue: "8000", min: "500", mid: "4000", max: "20000", step: "any", unit: "Hz" },
       {
         choices: ["Saw", "Square", "Glottal"],
         choiceKeys: ["saw", "square", "glottal"],
@@ -5862,12 +5626,11 @@ const nodeGraphModuleDefinitions = (
         max: "2",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "Main oscillator wave (level = Osc). Saw / Square: BLIT. Glottal: a vocal-fold pulse (glottal flow derivative: smooth open phase, sharp alias-free closure); PW sets its open quotient (lower = pressed and buzzy, higher = soft and breathy)."
+        step: "1"
       },
-      { key: "jitter", label: "Jitter", defaultValue: "0", min: "0", mid: "0.25", max: "1", step: "any", tooltip: "Random pitch change every cycle (1 = +-6 %, about a semitone). A little makes a voice sound alive; a lot sounds rough or old." },
-      { key: "shimmer", label: "Shimmer", defaultValue: "0", min: "0", mid: "0.25", max: "1", step: "any", tooltip: "Random loudness change every cycle (1 = +-60 %). A little is natural; a lot is gravelly / vocal fry." },
-      { key: "breath", label: "Breath", defaultValue: "0", min: "-1", mid: "0", max: "1", step: "any", showSign: true, tooltip: "Noise as breath: -1 = in (thin, bright, higher, wider, quieter: a gasp), +1 = out (fuller, darker, resonant: a sigh). Shapes Noise, aspiration and H." },
+      { key: "jitter", label: "Jitter", defaultValue: "0", min: "0", mid: "0.25", max: "1", step: "any" },
+      { key: "shimmer", label: "Shimmer", defaultValue: "0", min: "0", mid: "0.25", max: "1", step: "any" },
+      { key: "breath", label: "Breath", defaultValue: "0", min: "-1", mid: "0", max: "1", step: "any", showSign: true },
       {
         choices: ["Off", "P", "T", "K", "B", "D", "G"],
         choiceKeys: ["off", "p", "t", "k", "b", "d", "g"],
@@ -5882,8 +5645,7 @@ const nodeGraphModuleDefinitions = (
         max: "6",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "A Trigger hit plays this stop consonant into the voice: closure (silence), burst, aspiration, then voicing returns with the formants gliding in from the consonant. Trigger height = strength. P T K voiceless, B D G voiced."
+        step: "1"
       },
       {
         choices: ["Off", "S", "Sh", "F", "Th", "H"],
@@ -5899,10 +5661,9 @@ const nodeGraphModuleDefinitions = (
         max: "5",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "Hiss consonant at Fric Lvl: S / Sh / F / Th are shaped noise added clean after Drive; H is breath through the vowel's formants. With the voice on too you get Z / Zh / V / Dh."
+        step: "1"
       },
-      { key: "fricLevel", label: "Fric Level", defaultValue: "0", min: "0", mid: "0.5", max: "1", step: "any", tooltip: "Fricative level. Envelope it for sss-ah." },
+      { key: "fricLevel", label: "Fric Level", defaultValue: "0", min: "0", mid: "0.5", max: "1", step: "any" },
       {
         choices: ["Sine", "Saw", "Square"],
         choiceKeys: ["sine", "saw", "square"],
@@ -5917,8 +5678,7 @@ const nodeGraphModuleDefinitions = (
         max: "2",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "Sub oscillator one octave down (level = Sub). Saw and Square are BLIT (alias-free) and carry harmonics up into the formants; Sine only shows through Body."
+        step: "1"
       },
       {
         choices: ["E A O U", "I E", "A E I", "O E I", "Y U", "R A E", "M A", "N O", "N A U", "W AE"],
@@ -5940,7 +5700,7 @@ const nodeGraphModuleDefinitions = (
       { key: "shift", label: "Shift", defaultValue: "0", min: "-4", mid: "0", max: "7", step: "any", unit: "oct", showSign: true, nonlinearSlider: false },
       { key: "resonance", label: "Resonance", defaultValue: "1", min: "0.25", mid: "1", max: "4", step: "any" },
       { key: "body", label: "Body", defaultValue: "0.5", min: "0", mid: "0.5", max: "1", step: "any" },
-      { key: "drive", label: "Drive", defaultValue: "0", min: "0", mid: "0.5", max: "1", step: "any", tooltip: "Tube-like saturation (asymmetric tanh, even harmonics, anti-aliased) on the voiced formants + Body + direct Sub. Noise is added after it, so it stays clean." },
+      { key: "drive", label: "Drive", defaultValue: "0", min: "0", mid: "0.5", max: "1", step: "any" },
       nodeGraphOutputAmplitudeParam,
       { choices: ["Off", "On"], defaultValue: "1", displayChoices: true, divideChoicesVisibly: true, key: "on1", label: "On 1", linearSmoothing: false, max: "1", mid: "0", min: "0", step: "1" },
       { choices: ["Off", "On"], defaultValue: "1", displayChoices: true, divideChoicesVisibly: true, key: "on2", label: "On 2", linearSmoothing: false, max: "1", mid: "0", min: "0", step: "1" },
@@ -5987,8 +5747,7 @@ const nodeGraphModuleDefinitions = (
         mid: "3",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Same wave on every voice. Saw: rising saw (Morph ignored). Squircle: Morph 0 is a sine, Morph 1 is a square. Trisaw: naive trisaw-center; Morph slides the opposing peaks (0 and 1 are saw extremes, 0.5 is the triangle). Center Pulse: high in the middle, width = Morph. Left Edge Pulse: high from the start, width = Morph. Right Edge Pulse: high at the end, width = Morph. Pulse Morph 0 is no high region (constant -1), Morph 1 is full high. Ramp: falling saw (Morph ignored). Sawmorph: clean band-limited DSF sine at Morph 0 through to saw at Morph 1." },
+        step: "1" },
       {
         key: "morph",
         label: "Morph",
@@ -5996,8 +5755,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         mid: "0.5",
         max: "1",
-        step: "any",
-        tooltip: "Continuous 0 to 1. Squircle: 0 is a sine, 1 is a square (RoundShape sine-to-square, shifted onto the first-half square). Trisaw: peak slide of trisaw-center. Center / Left / Right Pulse: pulse width (0 = no high region, 1 = full high). Sawmorph: 0 is sine and 1 is a band-limited saw. Saw and Ramp ignore Morph." },
+        step: "any" },
       {
         choices: ["Off", "On"],
         choiceKeys: ["off", "on"],
@@ -6012,8 +5770,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "Squircle only. Off leaves the ellipsoid sine-to-square formula unchanged. On adds Robin's ?1-sample cycle dither to that shape's phase (same short/mid/long pick as the voice pitch dither). Not oversampling. Saw, Ramp, Trisaw, and pulses ignore it."
+        step: "1"
       },
       {
         choices: ["Dual Channel", "Alternating"],
@@ -6027,10 +5784,9 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Dual Channel: independent N-voice banks on L and R sharing the same detune map (1 = one per channel at unison). Alternating: one bank, pans L R L R… across the detune stack (not low-half Left / high-half Right)." },
+        step: "1" },
       // Frequency-modulated detune (each voice at a detuned Hz), not phase mod.
-      { key: "frequency", label: "Frequency", kind: "frequency", defaultValue: "100", min: "10", mid: "220", max: "20000", step: "any", unit: "Hz", tooltip: "Center pitch. Wired ƒ cancels Frequency. Detune is frequency-domain (each voice runs at a different Hz)." },
+      { key: "frequency", label: "Frequency", kind: "frequency", defaultValue: "100", min: "10", mid: "220", max: "20000", step: "any", unit: "Hz" },
       {
         choices: ["Linear", "Chordal", "Emotional", "Realistic", "Classic", "Uniform", "Exponential"],
         defaultValue: "2",
@@ -6043,8 +5799,7 @@ const nodeGraphModuleDefinitions = (
         mid: "2",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Linear/Chordal/Classic/Exponential = RatioGenerator layouts mapped into ±Detune/2. Emotional & Realistic = same, then median cluster → unison and extremes re-stretched to ±Detune/2. Uniform = even spacing in cents." },
+        step: "1" },
       {
         key: "detuneCents",
         label: "Detune",
@@ -6055,8 +5810,7 @@ const nodeGraphModuleDefinitions = (
         step: "any",
         unit: "cents",
         nonlinearSlider: true,
-        sliderCurve: "skew",
-        tooltip: "Total detune spread in cents across the voice stack (± half of this). Face 0…1 = −0.5…+0.5 octave and wraps (voices beyond ±0.5 oct stay visible). Domain max is a guide — raise it for wider spreads." },
+        sliderCurve: "skew" },
       {
         constraint: "cpu",
         key: "voices",
@@ -6065,8 +5819,7 @@ const nodeGraphModuleDefinitions = (
         min: "1",
         mid: "8",
         max: "32",
-        step: "any",
-        tooltip: "Voice count (UI max 32, hard-cap 128). Dual Channel: N per Left and N per Right (same detune map). Alternating: N voices panned L R L R…. Decimal like Hypersaw (7.5 → last half amp)." },
+        step: "any" },
       {
         key: "phaseSpread",
         label: "Random Phase",
@@ -6074,8 +5827,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         mid: "1",
         max: "2",
-        step: "any",
-        tooltip: "Live phase-offset depth. Each voice has a fixed random unit (re-rolled on Reset); this scales that offset every sample (wrapped). 0 = aligned. Domain min/max are guides — raise them for deeper offsets." },
+        step: "any" },
       {
         key: "portaTimeMin",
         label: "Portamento Min",
@@ -6087,8 +5839,7 @@ const nodeGraphModuleDefinitions = (
         step: "any",
         unit: "s",
         linearSmoothing: false,
-        smoothingType: "none",
-        tooltip: "Shortest per-voice glide time when pitch/detune targets move. Min and Max both 0 (or ≤0.1 ms) bypasses portamento (instant). Each voice picks a random time between Min and Max (re-rolled on Reset)." },
+        smoothingType: "none" },
       {
         key: "portaTimeMax",
         label: "Portamento Max",
@@ -6100,8 +5851,7 @@ const nodeGraphModuleDefinitions = (
         step: "any",
         unit: "s",
         linearSmoothing: false,
-        smoothingType: "none",
-        tooltip: "Longest per-voice glide time. Min and Max both 0 bypasses the glide circuit. Raise Max above 0 to enable portamento." },
+        smoothingType: "none" },
       {
         key: "portamentoStyle",
         label: "Portamento Style",
@@ -6111,8 +5861,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         step: "any",
         linearSmoothing: false,
-        smoothingType: "none",
-        tooltip: "SoEm Supersaw Style: below 0.5 = linear glide, above = exponential. Within each half, warps how each voice’s random time sits between Min and Max (Rational curve — bunch toward Min or Max). Default 0.126 ≈ mild Min bias. Min and Max both 0 bypasses portamento entirely." },
+        smoothingType: "none" },
       {
         key: "detuneTilt",
         label: "Detune Tilt",
@@ -6121,8 +5870,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         max: "2",
         step: "any",
-        bipolar: true,
-        tooltip: "Pitch-dependent detune spread vs 440 Hz. Positive: less detune on low notes, more on high. Negative reverses. Unclamped in DSP — domain is a guide." },
+        bipolar: true },
       {
         key: "jitterSpeed",
         label: "Jitter Speed",
@@ -6132,8 +5880,7 @@ const nodeGraphModuleDefinitions = (
         mid: "10",
         max: "20000",
         step: "any",
-        unit: "Hz",
-        tooltip: "How fast each voice’s pitch walk steps (drunken rate). Domain is a guide — metaparameter may raise Max. DSP only saturates step size at 1 sample/tick (≈ sample-rate Hz)." },
+        unit: "Hz" },
       {
         key: "jitterDepth",
         label: "Jitter Depth",
@@ -6142,8 +5889,7 @@ const nodeGraphModuleDefinitions = (
         mid: "25",
         max: "1200",
         step: "any",
-        unit: "cents",
-        tooltip: "How far the walk may wander (±cents clamp). Not a gain/offset — Depth 0 freezes in place until Reset. Face: detune seats the line; jitter walks from that seat (1200¢ span). Metaparameter may raise Max." },
+        unit: "cents" },
       {
         key: "jitterFilter",
         label: "Jitter Filter",
@@ -6153,8 +5899,7 @@ const nodeGraphModuleDefinitions = (
         mid: "40",
         max: "20000",
         step: "any",
-        unit: "Hz",
-        tooltip: "One shared one-pole LPF on every voice’s walk (same cutoff at every pitch). 0 = hold (no filter update)." },
+        unit: "Hz" },
       {
         choices: ["Fixed", "Random"],
         defaultValue: "1",
@@ -6166,10 +5911,9 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "Fixed = ±step each tick. Random = bipolar random step (Hypersaw Random Steps). Same mode for every saw." },
+        step: "1" },
       { key: "amplitude", label: "Amplitude", defaultValue: "1", min: "0", mid: "1", max: "1", step: "0.01" },
-      { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1", tooltip: "Random phase / jitter seed. Same Seed = same voices." },
+      { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1" },
     ]
   },
   hyperpluck: {
@@ -6205,8 +5949,7 @@ const nodeGraphModuleDefinitions = (
         max: "6",
         mid: "2",
         min: "0",
-        step: "1",
-        tooltip: "PolyBLEP waves. Morph sets the width of Trisaw, Pulse, Center Pulse, and Square. Sawmorph is a clean band-limited DSF sine at 0 through to saw at 1. Saw and Ramp ignore Morph. All voices start in phase." },
+        step: "1" },
       {
         key: "morph",
         label: "Morph",
@@ -6215,7 +5958,6 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         max: "1",
         step: "any",
-        tooltip: "Width. 0.5 is the centered shape. Trisaw, Pulse, Center Pulse, and Square follow it. Sawmorph is sine at 0 and a band-limited saw at 1. Saw and Ramp stay fixed.",
       },
       {
         choices: ["Mono", "Dual Channel", "Alternating"],
@@ -6229,9 +5971,8 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Mono: N oscillators mixed to Mono (copied to L/R). Dual Channel: same N-voice bank copied to Left and Right. Alternating: N voices panned L R L R… Voices=7 is always 7 oscillators, never 14." },
-      { key: "frequency", label: "Frequency", kind: "frequency", defaultValue: "100", min: "0", mid: "220", max: "20000", step: "any", unit: "Hz", tooltip: "Center pitch. Wired ƒ cancels Frequency. Detune is a Hz offset added to ƒ." },
+        step: "1" },
+      { key: "frequency", label: "Frequency", kind: "frequency", defaultValue: "100", min: "0", mid: "220", max: "20000", step: "any", unit: "Hz" },
       {
         choices: ["Linear", "Chordal", "Emotional", "Realistic", "Classic", "Uniform", "Exponential"],
         defaultValue: "2",
@@ -6244,8 +5985,7 @@ const nodeGraphModuleDefinitions = (
         mid: "2",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Linear/Chordal/Classic/Exponential = RatioGenerator layouts mapped into ±Detune/2 Hz. Emotional & Realistic = same, then median cluster → unison and extremes re-stretched to ±Detune/2. Uniform = even spacing in Hz." },
+        step: "1" },
       {
         key: "detuneHz",
         label: "Detune",
@@ -6256,8 +5996,7 @@ const nodeGraphModuleDefinitions = (
         step: "any",
         unit: "Hz",
         nonlinearSlider: true,
-        sliderCurve: "skew",
-        tooltip: "Total Hz spread across the voice stack (± half of this), added to ƒ. Walk rate does not scale with pitch. Face is phase vs the first oscillator." },
+        sliderCurve: "skew" },
       {
         constraint: "cpu",
         key: "voices",
@@ -6266,8 +6005,7 @@ const nodeGraphModuleDefinitions = (
         min: "1",
         mid: "8",
         max: "32",
-        step: "any",
-        tooltip: "Voice count (UI max 32, hard-cap 128). Dual Channel: N per Left and N per Right (same detune map). Alternating: N voices panned L R L R…. Decimal like Hypersaw (7.5 → last half amp)." },
+        step: "any" },
       {
         choices: ["Linear", "Exponential", "Random"],
         defaultValue: "0",
@@ -6281,7 +6019,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "1",
-        tooltip: "Circular phase layout in [0, 1). Linear = i/N (10 voices: 0, 0.1, … 0.9 — never 1, which is 0). Exponential bunches toward 0. Random draws per voice and re-rolls on Reset.",
       },
       {
         key: "phaseMultiply",
@@ -6291,7 +6028,6 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         max: "4",
         step: "any",
-        tooltip: "Scales the phase layout. 0 = all voices aligned. 1 = algorithm as written. 2 = twice the offsets, wrapped. Envelope this to open dispersion after attack.",
       },
       {
         choices: ["Free", "Reset"],
@@ -6351,7 +6087,7 @@ const nodeGraphModuleDefinitions = (
         step: "1",
       },
       { key: "amplitude", label: "Amplitude", defaultValue: "1", min: "0", mid: "1", max: "1", step: "0.01" },
-      { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1", tooltip: "Random phase layout seed. Same Seed = same layout." },
+      { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1" },
     ]
   },
   hypersaw2: {
@@ -6402,8 +6138,7 @@ const nodeGraphModuleDefinitions = (
         max: "64",
         step: "any",
         nonlinearSlider: true,
-        sliderCurve: "skew",
-        tooltip: "Number of PolyBLEP oscillators (max 64). Decimal like Additive: 12.5 → 13 oscillators with the last at half amplitude." },
+        sliderCurve: "skew" },
       {
         key: "centerSide",
         label: "Center/Side",
@@ -6413,8 +6148,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         step: "0.01",
         nonlinearSlider: false,
-        sliderCurve: "linear",
-        tooltip: "0 = center voices only, 1 = side voices only. Face: additive off-red=left, off-blue=right, center=both→white." },
+        sliderCurve: "linear" },
       {
         key: "waveform",
         label: "Waveform",
@@ -6426,8 +6160,7 @@ const nodeGraphModuleDefinitions = (
         choices: ["Trisaw", "Saw", "Pulse Center", "Ramp", "Pulse", "RectifiedSin", "Trapezoid", "Sawmorph"],
         displayChoices: true,
         linearSmoothing: false,
-        smoothingType: "none",
-        tooltip: "soemdsp PolyBLEP shape for every oscillator. Pulse / Pulse Center / Trisaw use Morph as PWM. Sawmorph uses clean band-limited DSF sine at 0 through to saw at 1." },
+        smoothingType: "none" },
       {
         key: "morph",
         label: "Morph",
@@ -6439,10 +6172,7 @@ const nodeGraphModuleDefinitions = (
         maxDigits: 5,
         nonlinearSlider: true,
         sliderCurve: "bipolarRational",
-        step: "0",
-        tooltip:
-          "PWM / width (0…1). 0.5 = center / 50%. Affects Trisaw, Pulse, and Pulse Center. Sawmorph is sine at 0 and a band-limited saw at 1. "
-          + "Same bipolar rational −0.9 skew as PolyBLEP Morph (finer near center)." },
+        step: "0" },
       {
         key: "frequency",
         label: "Frequency",
@@ -6454,10 +6184,7 @@ const nodeGraphModuleDefinitions = (
         step: "any",
         unit: "Hz",
         nonlinearSlider: false,
-        sliderCurve: "linear",
-        tooltip:
-          "Shared fundamental for every oscillator. 0 Hz is valid (frozen phase). "
-          + "Thru-zero: enable Bipolar on Frequency. Domain is param-owned — DSP does not floor Hz." },
+        sliderCurve: "linear" },
       {
         key: "phase",
         label: "Phase",
@@ -6470,8 +6197,7 @@ const nodeGraphModuleDefinitions = (
         unit: "\u03C6",
         wraparound: true,
         nonlinearSlider: false,
-        sliderCurve: "linear",
-        tooltip: "Global phase add on every voice (cycles). Also slides the face phase lines." },
+        sliderCurve: "linear" },
       {
         key: "phaseCollapse",
         label: "Phase Collapse",
@@ -6484,10 +6210,7 @@ const nodeGraphModuleDefinitions = (
         displayChoices: true,
         divideChoicesVisibly: true,
         linearSmoothing: false,
-        nonlinearSlider: false,
-        tooltip:
-          "Where Distance 0 settles. Merge (0): all phases stack together. "
-          + "Distribute (1): walk collapses onto even centers (i/N)." },
+        nonlinearSlider: false },
       {
         key: "randomizePhase",
         label: "Random Phase",
@@ -6497,10 +6220,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         step: "any",
         nonlinearSlider: false,
-        sliderCurve: "linear",
-        tooltip:
-          "Permanent random starting phase offset per saw (after Distance). "
-          + "0 = no extra random offset." },
+        sliderCurve: "linear" },
       {
         key: "jitterDistance",
         shortName: "Dist",
@@ -6512,10 +6232,7 @@ const nodeGraphModuleDefinitions = (
         step: "any",
         curveAmount: "-0.9",
         nonlinearSlider: true,
-        sliderCurve: "custom",
-        tooltip:
-          "Walk room around phase centers. 0 = collapse onto centers (Merge or Distribute). "
-          + "Uses normal parameter smoothing (param menu)." },
+        sliderCurve: "custom" },
       {
         key: "jitterSpeed",
         shortName: "Spd",
@@ -6528,8 +6245,7 @@ const nodeGraphModuleDefinitions = (
         step: "any",
         unit: "Hz",
         nonlinearSlider: true,
-        sliderCurve: "skew",
-        tooltip: "Walk step rate in Hz when Distance > 0. Same at every pitch." },
+        sliderCurve: "skew" },
       {
         key: "jitterSteps",
         shortName: "Mode",
@@ -6543,9 +6259,7 @@ const nodeGraphModuleDefinitions = (
         displayChoices: true,
         divideChoicesVisibly: true,
         linearSmoothing: false,
-        nonlinearSlider: false,
-        tooltip:
-          "Fixed: drunk ±step (original Hypersaw). Random: noise×step (noisier grain)." },
+        nonlinearSlider: false },
       {
         key: "jitterFilter",
         shortName: "Filt",
@@ -6558,9 +6272,7 @@ const nodeGraphModuleDefinitions = (
         step: "any",
         unit: "Hz",
         nonlinearSlider: true,
-        sliderCurve: "skew",
-        tooltip:
-          "Walk LPF cutoff in Hz. Same at every pitch. Low = smooth. High = rawer steps." },
+        sliderCurve: "skew" },
       {
         key: "jitterDistanceTiltSource",
         shortName: "Src",
@@ -6574,10 +6286,7 @@ const nodeGraphModuleDefinitions = (
         displayChoices: true,
         divideChoicesVisibly: true,
         linearSmoothing: false,
-        nonlinearSlider: false,
-        tooltip:
-          "Wavelength: higher pitches move more so phase travel matches. "
-          + "Division: allotted 1/N slot space (legacy)." },
+        nonlinearSlider: false },
       {
         key: "vibratoDistance",
         shortName: "Dist",
@@ -6589,11 +6298,7 @@ const nodeGraphModuleDefinitions = (
         step: "any",
         curveAmount: "-0.9",
         nonlinearSlider: true,
-        sliderCurve: "custom",
-        tooltip:
-          "Scales each saw's phase spread by the shared vibrato LFO "
-          + "(phaseOffset = spread × (LFO×Distance + 1) + walk). Not pitch FM. "
-          + "Center saw is unmodulated. 0 = rest." },
+        sliderCurve: "custom" },
       {
         key: "vibratoSpeed",
         shortName: "Spd",
@@ -6606,8 +6311,7 @@ const nodeGraphModuleDefinitions = (
         step: "any",
         unit: "Hz",
         nonlinearSlider: true,
-        sliderCurve: "skew",
-        tooltip: "Shared vibrato LFO rate in Hz. Same at every pitch." },
+        sliderCurve: "skew" },
       {
         key: "vibratoPhaseVary",
         shortName: "Vary",
@@ -6618,10 +6322,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         step: "any",
         nonlinearSlider: false,
-        sliderCurve: "linear",
-        tooltip:
-          "Per-voice sine start phase (Master Seed). "
-          + "0 = all in phase; 1 = full random 0…1 offset." },
+        sliderCurve: "linear" },
       {
         key: "vibratoDistanceTiltSource",
         shortName: "Src",
@@ -6635,10 +6336,7 @@ const nodeGraphModuleDefinitions = (
         displayChoices: true,
         divideChoicesVisibly: true,
         linearSmoothing: false,
-        nonlinearSlider: false,
-        tooltip:
-          "Wavelength: higher pitches move more so phase travel matches. "
-          + "Division: allotted 1/N slot space." },
+        nonlinearSlider: false },
       {
         key: "seed",
         label: "Seed",
@@ -6652,8 +6350,7 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: true,
         sliderCurve: "skew",
         linearSmoothing: false,
-        smoothingType: "none",
-        tooltip: "Master seed for Random Phase and per-voice Random Steps jitter." },
+        smoothingType: "none" },
       {
         key: "amplitude",
         label: "Amplitude",
@@ -6663,8 +6360,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         step: "0.01",
         nonlinearSlider: false,
-        sliderCurve: "linear",
-        tooltip: "Output level." },
+        sliderCurve: "linear" },
     ]
   },
   vibratoGenerator: {
@@ -6695,8 +6391,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         max: "20",
         step: "any",
-        unit: "Hz",
-        tooltip: "AM Index Bias (carrier Hz). f = Speed × (1 + sine × Top Morph)." },
+        unit: "Hz" },
       {
         curveAmount: "-0.7",
         key: "morph",
@@ -6708,8 +6403,7 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: true,
         showSign: false,
         sliderCurve: "bipolarRational",
-        step: "any",
-        tooltip: "AM Index (normalized). Scales the PolyBLEP sine into Speed. 0 = constant Speed. 1 = Speed × (1 + sine). Spawn 0…1." },
+        step: "any" },
       {
         curveAmount: "0.9",
         key: "sideMorph",
@@ -6721,8 +6415,7 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: true,
         showSign: false,
         sliderCurve: "edges",
-        step: "any",
-        tooltip: "Adds sine × Side Morph to phase (cycles). 0 = no phase wobble. Breadboard: Sine → attenuverter → Phase." },
+        step: "any" },
       {
         key: "phase",
         label: "Phase",
@@ -6733,8 +6426,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         step: "0.01",
         unit: "\u03C6",
-        wraparound: true,
-        tooltip: "LFO phase (turns)." },
+        wraparound: true },
       {
         key: "randomFreq",
         label: "Random Freq",
@@ -6742,8 +6434,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         mid: "0.5",
         max: "1",
-        step: "any",
-        tooltip: "S&H random multiplier on LFO increment (VibratoGenerator randomFreqMult)." },
+        step: "any" },
       {
         key: "randomAmp",
         label: "Random Amp",
@@ -6751,8 +6442,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         mid: "0.5",
         max: "1",
-        step: "any",
-        tooltip: "S&H random multiplier on LFO amplitude (VibratoGenerator randomAmpMult)." },
+        step: "any" },
       {
         key: "seed",
         label: "Seed",
@@ -6764,8 +6454,7 @@ const nodeGraphModuleDefinitions = (
         step: "1",
         maxDigits: 0,
         linearSmoothing: false,
-        smoothingType: "none",
-        tooltip: "Seed for vibrato S&H randomizers." },
+        smoothingType: "none" },
       {
         defaultValue: "0",
         key: "delay",
@@ -6776,8 +6465,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.1",
         min: "0",
         step: "any",
-        unit: "s",
-        tooltip: "Delay the incoming Gate going high. Attack starts after this. 0 = Gate-on is immediate. No Gate cable skips to sustain." },
+        unit: "s" },
       {
         defaultValue: "0",
         key: "endDelay",
@@ -6788,8 +6476,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.1",
         min: "0",
         step: "any",
-        unit: "s",
-        tooltip: "Delay the incoming Gate going low. Release starts after this. 0 = Gate-off is immediate." },
+        unit: "s" },
       {
         defaultValue: "0.01",
         key: "attack",
@@ -6800,8 +6487,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.1",
         min: "0",
         step: "any",
-        unit: "s",
-        tooltip: "Depth fade-in after delayed Gate-on. 0 = instant snap. No Gate cable skips Attack and stays at full depth." },
+        unit: "s" },
       {
         defaultValue: "0.1",
         key: "release",
@@ -6812,8 +6498,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         step: "any",
-        unit: "s",
-        tooltip: "Depth release time after delayed Gate-off. 0 = instant snap." },
+        unit: "s" },
       {
         choices: ["Log", "Lin", "Exp"],
         choiceKeys: ["log", "lin", "exp"],
@@ -6829,8 +6514,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Attack curve: Log starts slow and finishes fast; Lin rises linearly; Exp keeps the existing exponential rise. Hidden — enable from the parameter visibility menu." },
+        step: "1" },
       {
         choices: ["Log", "Lin", "Exp"],
         choiceKeys: ["log", "lin", "exp"],
@@ -6845,8 +6529,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Release curve: Log starts slow and finishes fast; Lin falls linearly; Exp keeps the existing exponential fall." },
+        step: "1" },
       {
         key: "amplitude",
         label: "Amplitude",
@@ -6854,8 +6537,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         mid: "0.5",
         max: "1",
-        step: "any",
-        tooltip: "Output depth (−1…+1 × Amplitude × depthEnv)." },
+        step: "any" },
     ] },
   wowAndFlutter: {
     planRole: "source",
@@ -6880,8 +6562,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         max: "20",
         step: "any",
-        unit: "Hz",
-        tooltip: "Slow sine wow LFO rate (tape-style wow)." },
+        unit: "Hz" },
       {
         key: "phase",
         label: "Wow Phase",
@@ -6892,8 +6573,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         step: "0.01",
         unit: "\u03C6",
-        wraparound: true,
-        tooltip: "Wow LFO phase offset (turns)." },
+        wraparound: true },
       {
         key: "wowAmp",
         label: "Wow Amp",
@@ -6901,8 +6581,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         mid: "0.5",
         max: "1",
-        step: "any",
-        tooltip: "Wow sine depth (WowAndFlutter wowAmp_)." },
+        step: "any" },
       {
         key: "flutterFrequency",
         label: "Flutter Frequency",
@@ -6912,8 +6591,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         max: "100",
         step: "any",
-        unit: "Hz",
-        tooltip: "Flutter random-walk rate (FlexibleRandomWalk frequency)." },
+        unit: "Hz" },
       {
         key: "flutterJitter",
         label: "Flutter Jitter",
@@ -6921,8 +6599,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         mid: "0.25",
         max: "1",
-        step: "any",
-        tooltip: "Flutter walk jitter (header default 0.01)." },
+        step: "any" },
       {
         key: "flutterAmp",
         label: "Flutter Amp",
@@ -6930,8 +6607,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         mid: "0.5",
         max: "1",
-        step: "any",
-        tooltip: "Flutter noise depth (WowAndFlutter flutterAmp_)." },
+        step: "any" },
       {
         key: "seed",
         label: "Seed",
@@ -6943,8 +6619,7 @@ const nodeGraphModuleDefinitions = (
         step: "1",
         maxDigits: 0,
         linearSmoothing: false,
-        smoothingType: "none",
-        tooltip: "Seed for flutter random walk." },
+        smoothingType: "none" },
       {
         key: "amplitude",
         label: "Amplitude",
@@ -6952,8 +6627,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         mid: "0.5",
         max: "1",
-        step: "any",
-        tooltip: "Master output level: (wow×wowAmp + flutter×flutterAmp) × Amplitude." },
+        step: "any" },
     ] },
   lutCell: {
     planRole: "source",
@@ -7006,8 +6680,7 @@ const nodeGraphModuleDefinitions = (
         min: "-4",
         nonlinearSlider: false,
         showSign: true,
-        step: "any",
-        tooltip: "0 = first harmonic (×1). Each step multiplies to the next harmonic; negatives divide." },
+        step: "any" },
       {
         defaultValue: "0",
         key: "offset",
@@ -7017,8 +6690,7 @@ const nodeGraphModuleDefinitions = (
         min: "-1",
         nonlinearSlider: false,
         showSign: true,
-        step: "any",
-        tooltip: "−1 = next harmonic down, +1 = next harmonic up from Harmonic." },
+        step: "any" },
       {
         defaultValue: "100",
         key: "frequency",
@@ -7028,8 +6700,7 @@ const nodeGraphModuleDefinitions = (
         mid: "100",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "Base Hz when ƒ is unwired. Wired ƒ cancels this knob. Also available unchanged on ƒ0." },
+        unit: "Hz" },
     ] },
   noiseGenerator: {
     planRole: "source",
@@ -7060,8 +6731,7 @@ const nodeGraphModuleDefinitions = (
         mid: "2",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Uniform uses Shape (even ↔ Gaussian). Gaussian is pure normal. Brown/Pink/Crackle/Blue/Violet are spectral colors."
+        step: "1"
       },
       {
         defaultValue: "0",
@@ -7071,8 +6741,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "White (Uniform mode) only: 0 = even bipolar, 1 = Gaussian (normal). Smoothstep-blended full-range morph. Use for phase/amp noise (e.g. Softwave-style PM)."
+        step: "any"
       },
       {
         defaultValue: "0",
@@ -7163,7 +6832,6 @@ const nodeGraphModuleDefinitions = (
         smoothingType: "onePole",
         step: "any",
         unit: "Hz",
-        tooltip: "Band centre ƒ. Highpass sits here; lowpass sits at ƒ×Spread. Below Start the mix is 0.",
       },
       {
         defaultValue: "2000",
@@ -7175,7 +6843,6 @@ const nodeGraphModuleDefinitions = (
         min: "20",
         step: "any",
         unit: "Hz",
-        tooltip: "ƒ where the noise-band mix begins. Below this the output is silent.",
       },
       {
         defaultValue: "7000",
@@ -7187,7 +6854,6 @@ const nodeGraphModuleDefinitions = (
         min: "20",
         step: "any",
         unit: "Hz",
-        tooltip: "ƒ where the noise-band mix reaches Amount. Log ramp between Start and Full.",
       },
       {
         defaultValue: "1",
@@ -7198,7 +6864,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Noise-band mix at Full.",
       },
       {
         defaultValue: "4",
@@ -7209,7 +6874,6 @@ const nodeGraphModuleDefinitions = (
         min: "1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Lowpass / highpass ratio. 4 = Filter Morph ƒ…4ƒ band.",
       },
       {
         choices: ["1", "2", "3", "4"],
@@ -7222,7 +6886,6 @@ const nodeGraphModuleDefinitions = (
         mid: "2",
         min: "1",
         step: "1",
-        tooltip: "Highpass poles at ƒ. Filter Morph uses 2.",
       },
       {
         choices: ["1", "2", "3", "4"],
@@ -7235,7 +6898,6 @@ const nodeGraphModuleDefinitions = (
         mid: "2",
         min: "1",
         step: "1",
-        tooltip: "Lowpass poles at ƒ×Spread. Filter Morph uses 2.",
       },
       {
         choices: ["Off", "On"],
@@ -7250,7 +6912,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "1",
-        tooltip: "On = independent L/R streams from Seed. Off = copy Left to Right.",
       },
       {
         defaultValue: "1",
@@ -7327,8 +6988,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "What each event looks like. Trigger: one sample. Sinc: a band-limited impulse (windowed sinc, peak on the event). PolyBLEP Saw: a ramp that starts at the event and completes before the next one. Half Sine: the same ramp with a half-sine curve, a bassier saw. Sine: one full sine cycle from event to event. Rect Sine: a rectified sine arch, sharp at the bottom and rounded at the top. The ramp and sine shapes are anti-aliased at the event's exact time."
+        step: "1"
       },
       {
         choices: ["Random ±", "Bipolar"],
@@ -7342,8 +7002,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Random: every event is flipped to + or - at random (classic velvet noise). Bipolar: every event is the shape's own bipolar form (a saw always runs -1 to +1, an impulse is always +1), so it works as a plain event generator."
+        step: "1"
       },
       {
         defaultValue: "2500",
@@ -7355,8 +7014,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: true,
         step: "any",
-        unit: "Hz",
-        tooltip: "Events per second, one at a random place in every period. Low values give sparse events (rain, vinyl dust), high values smooth noise. 0 Hz pauses: no new events. Above the sample rate it fires every sample."
+        unit: "Hz"
       },
       {
         defaultValue: "2000",
@@ -7368,8 +7026,7 @@ const nodeGraphModuleDefinitions = (
         min: "20",
         nonlinearSlider: true,
         step: "any",
-        unit: "Hz",
-        tooltip: "Sinc shape only: the lowpass cutoff of the impulse. The lobes are 1 / (2 x Cutoff) seconds apart, so a low cutoff gives wide, slow ringing before and after each tick and a high cutoff is nearly a plain tick. At the Nyquist frequency it is an exact band-limited impulse."
+        unit: "Hz"
       },
       {
         defaultValue: "8",
@@ -7379,8 +7036,7 @@ const nodeGraphModuleDefinitions = (
         mid: "8",
         min: "1",
         nonlinearSlider: true,
-        step: "1",
-        tooltip: "Sinc shape only: how many ringing lobes are kept before and after the peak. More lobes ring longer; the kernel reaches at most about 1000 samples each side. CPU cost grows with the reach."
+        step: "1"
       },
       {
         defaultValue: "1",
@@ -7391,8 +7047,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        unit: "%",
-        tooltip: "0% = identical L/R events (mono). 100% = independent L/R events for decorrelated stereo."
+        unit: "%"
       },
       {
         defaultValue: "1",
@@ -7406,8 +7061,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         smoothingType: "none",
-        step: "1",
-        tooltip: "RNG seed for event positions and signs. Same seed = identical sequence."
+        step: "1"
       },
       {
         defaultValue: "1",
@@ -7417,8 +7071,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Output level, 0.0 to 1.0."
+        step: "any"
       },
     ],
   },
@@ -7494,8 +7147,7 @@ const nodeGraphModuleDefinitions = (
         sliderCurve: "skew",
         // Continuous (velvet_reverb v2): 1.66 is a 1.66-sample pulse.
         step: "any",
-        unit: "smp",
-        tooltip: "Maximum randomized rectangular pulse width. 1 = bright velvet noise; higher values = wider rectangular pulses for natural 6 dB/oct high-frequency damping."
+        unit: "smp"
       },
       {
         defaultValue: "0",
@@ -7506,8 +7158,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        unit: "smp",
-        tooltip: "Darkness at the end of the tail. The widest pulse grows from Darkness at the first tap to this at the last, so the tail gets darker as it goes, like a room where the highs die first. The tail's level stays set by Amp Decay; this only changes its colour. 0 = off (the whole tail uses Darkness)."
+        unit: "smp"
       },
       // Tail Random: how much per-tap width randomness sits on the Darkness /
       // Tail Darkness curve. 1 = the previous behaviour (widths drawn uniformly
@@ -7549,8 +7200,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        unit: "%",
-        tooltip: "0% = identical L/R tap offsets (mono). 100% = independent L/R taps for decorrelated stereo."
+        unit: "%"
       },
       {
         defaultValue: "1",
@@ -7564,8 +7214,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         smoothingType: "none",
-        step: "1",
-        tooltip: "RNG seed for tap positions, signs, and pulse widths. Same seed = identical taps."
+        step: "1"
       },
       // Length (velvet_reverb v4; key stays "decay"): the tail in seconds the Taps
       // spread over, so longer = sparser, not more taps. This max is the source of
@@ -7664,8 +7313,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        unit: "%",
-        tooltip: "Dry/wet mix (0% = dry input, 100% = wet)."
+        unit: "%"
       },
     ],
   },
@@ -7694,8 +7342,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "step": "any",
-        "unit": "%",
-        "tooltip": "Blend each geometric reflection into a deterministic nine-tap signed cluster. Zero preserves the original room IR. Static scattering breaks up regular reflection spacing without moving delays or pitch wobble. Cluster weights retain the path DC sum; no automatic output normalization is applied."
+        "unit": "%"
       },
       {
         "key": "diffusionMs",
@@ -7705,8 +7352,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "10",
         "max": "100",
         "step": "any",
-        "unit": "ms",
-        "tooltip": "Maximum additional arrival spread for each reflection cluster in milliseconds. Zero disables spreading. Longer clusters can sound more diffuse but change coloration; they are an imaginary rough-wall model, not exact rectangular-room geometry. Edits rebuild and crossfade the IR; capacity errors retain the previous response."
+        "unit": "ms"
       },
       {
         "key": "roomWidth",
@@ -7717,8 +7363,7 @@ const nodeGraphModuleDefinitions = (
         "max": "10",
         "step": "any",
         "unit": "m",
-        "nonlinearSlider": true,
-        "tooltip": "Room X dimension in meters. Image-source wall reflections generate a finite impulse response; edits queue an incremental rebuild and 50 ms crossfade. Capacity is 65536 samples; Error reports requests too large for that capacity."
+        "nonlinearSlider": true
       },
       {
         "key": "roomDepth",
@@ -7729,8 +7374,7 @@ const nodeGraphModuleDefinitions = (
         "max": "10",
         "step": "any",
         "unit": "m",
-        "nonlinearSlider": true,
-        "tooltip": "Room Y dimension in meters. Short dimensions create tighter reflection spacing and stronger comb coloration, not an STFT smear."
+        "nonlinearSlider": true
       },
       {
         "key": "roomHeight",
@@ -7741,8 +7385,7 @@ const nodeGraphModuleDefinitions = (
         "max": "10",
         "step": "any",
         "unit": "m",
-        "nonlinearSlider": true,
-        "tooltip": "Room Z dimension in meters. Sound speed is 343 m/s. No diffuse late reverb or feedback loop is added."
+        "nonlinearSlider": true
       },
       {
         "key": "reflectionOrder",
@@ -7752,8 +7395,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "2",
         "max": "4",
         "step": "1",
-        "linearSmoothing": false,
-        "tooltip": "Maximum wall bounces, 1 through 4: 6, 24, 62 or 128 image-source paths per ear. Higher order gives denser reflections and costs more IR-build and convolution work."
+        "linearSmoothing": false
       },
       {
         "key": "sourceX",
@@ -7763,8 +7405,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "step": "any",
-        "unit": "%",
-        "tooltip": "Source position as a fraction of room width: 0% at the left wall, 100% at the right wall. Wet input is the average of Left and Right; dry stereo is retained."
+        "unit": "%"
       },
       {
         "key": "sourceY",
@@ -7774,8 +7415,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "step": "any",
-        "unit": "%",
-        "tooltip": "Source position as a fraction of room depth, front to back."
+        "unit": "%"
       },
       {
         "key": "sourceZ",
@@ -7785,8 +7425,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "step": "any",
-        "unit": "%",
-        "tooltip": "Source position as a fraction of room height, floor to ceiling."
+        "unit": "%"
       },
       {
         "key": "listenerX",
@@ -7796,8 +7435,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "step": "any",
-        "unit": "%",
-        "tooltip": "Listener center as a fraction of room width. Left and right receivers are separated along X by Ear Distance and kept at least 1 mm inside the side walls."
+        "unit": "%"
       },
       {
         "key": "listenerY",
@@ -7807,8 +7445,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "step": "any",
-        "unit": "%",
-        "tooltip": "Listener position as a fraction of room depth. Position changes regenerate reflection distances and amplitudes."
+        "unit": "%"
       },
       {
         "key": "listenerZ",
@@ -7818,8 +7455,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "step": "any",
-        "unit": "%",
-        "tooltip": "Listener position as a fraction of room height."
+        "unit": "%"
       },
       {
         "key": "absorption",
@@ -7829,8 +7465,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "step": "any",
-        "unit": "%",
-        "tooltip": "Energy absorbed at each wall bounce: 100% removes all reflections; 0% gives undamped reflection gains. Distance uses 1/r amplitude with a 1 mm singularity floor. No hidden loudness normalization or limiter."
+        "unit": "%"
       },
       {
         "key": "dampingHz",
@@ -7841,8 +7476,7 @@ const nodeGraphModuleDefinitions = (
         "max": "20000",
         "step": "any",
         "unit": "Hz",
-        "nonlinearSlider": true,
-        "tooltip": "Wall lowpass pole frequency in Hz, divided by reflection order for darker later paths. Finite exponential IR tails end at -100 dB amplitude. Fractional arrivals use two-sample interpolation, with its inherent high-frequency rolloff."
+        "nonlinearSlider": true
       },
       {
         "key": "earDistance",
@@ -7852,8 +7486,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.18",
         "max": "0.5",
         "step": "any",
-        "unit": "m",
-        "tooltip": "Stereo receiver separation in meters. Zero makes identical wet channels. This is a spaced-receiver model, not an HRTF or binaural head simulation."
+        "unit": "m"
       },
       {
         "key": "mix",
@@ -7863,8 +7496,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "step": "any",
-        "unit": "%",
-        "tooltip": "Delayed dry stereo versus reflected sound. Direct path is excluded from the IR; dry and wet share 256 samples of convolution buffering latency. Ready becomes high after the first kernel is built; Error reports an invalid or over-capacity request."
+        "unit": "%"
       }
     ],
   },
@@ -7890,22 +7522,22 @@ const nodeGraphModuleDefinitions = (
     ],
     parameters: [
       ...NODE_GRAPH_SPECTRAL_CHAIN_FFT.spectralPrism,
-      {"key":"centreDb","label":"Centre","defaultValue":"0","min":"-60","mid":"-12","max":"0","step":"any","unit":"dB","tooltip":"Attenuate the rotated mid after side generation. 0 dB leaves it unchanged; lower values reduce the centre and mono fold-down without turning up the sides. Not output amplitude."},
-      {"key":"spread","label":"Spread","defaultValue":"1","min":"0","mid":"1","max":"40","step":"any","tooltip":"Energy-normalized spectral stereo rotation. Zero leaves stereo placement unchanged; larger values move more mid into side without the old Width boost. Stereo power is preserved per bin before Centre attenuation. Mono fold-down changes."},
-      {"key":"fold","label":"Fold","defaultValue":"0","min":"0","mid":"1","max":"12","step":"any","tooltip":"Triangle-fold the seeded pattern before Spread. Zero preserves the original pattern; higher values reflect it repeatedly to create more alternating spectral structure. Does not fold the audio waveform."},
-      {"key":"monoBassHz","label":"Mono Bass","kind":"frequency","defaultValue":"120","min":"20","mid":"120","max":"500","step":"any","unit":"Hz","nonlinearSlider":true,"tooltip":"Generated spread fades in over one octave centred here. Existing stereo bass is retained; mono input below this region stays mono."},
-      {"key":"tilt","label":"Tilt","defaultValue":"0","min":"-1","mid":"0","max":"1","step":"any","bipolar":true,"tooltip":"Spread slope above Mono Bass. Zero is even; positive favours highs, negative favours low-mids. Never bypasses the bass fade."},
-      {"key":"smoothCents","label":"Smooth","defaultValue":"300","min":"50","mid":"300","max":"2400","step":"any","unit":"¢","nonlinearSlider":true,"tooltip":"Correlation length of the seeded pan field in cents. Narrow is more independent and metallic; wide is a gentle wash. Only the field is smoothed, not the audio mid."},
-      {"key":"phase","label":"Phase","defaultValue":"0.25","min":"0","mid":"0.5","max":"1","step":"any","tooltip":"Rotate the spectral M/S exchange from coherent at zero to quadrature at one. Stereo power is preserved; this changes phase, not the coefficient magnitudes shown on the display."},
-      {"key":"shimmerSpeedHz","label":"Shimmer Speed","defaultValue":"0","min":"-50","mid":"0","max":"50","step":"any","unit":"Hz","bipolar":true,"nonlinearSlider":true,"tooltip":"Continuous travel of the seeded pattern: positive moves right toward higher frequencies, negative left. One Hz moves one Smooth correlation length per second. Zero freezes the current position; never reverses like an LFO. Motion advances at native STFT hops."},
-      {"key":"shimmerDepth","label":"Shimmer Depth","defaultValue":"0.5","min":"0","mid":"0.5","max":"1","step":"any","tooltip":"Blend from the fixed seeded pattern at zero to the travelling pattern at one. Controls how strongly each frequency moves left/right as the pattern passes, without changing Shimmer Speed. With speed zero, blends against the frozen position."},
-      {"key":"evolveRateHz","label":"Evolve Rate","defaultValue":"1","min":"0","mid":"1","max":"100","step":"any","unit":"Hz","nonlinearSlider":true,"tooltip":"New independently seeded patterns per second, joined by smooth quintic transitions. Unlike Shimmer, changes the pattern itself rather than sliding it. Zero freezes evolution. Evaluated at STFT hops; smaller FFT sizes reveal faster motion."},
-      {"key":"evolveDepth","label":"Evolve Depth","defaultValue":"0","min":"0","mid":"0.5","max":"1","step":"any","tooltip":"Blend from the original pattern at zero to continuously evolving seeded patterns at one. Works with or without Shimmer, and before Fold. Seed makes the evolution deterministic. Fast rates intentionally create noisy stereo motion and sidebands."},
-      {"key":"evolveTransition","label":"Evolve Transition","defaultValue":"1","min":"0","mid":"0.5","max":"1","step":"any","tooltip":"Fraction of each Evolve period spent morphing to the next pattern. One morphs throughout; lower values hold longer then change faster. Zero is hard seeded steps. Transition time = this value / Evolve Rate seconds; quintic transitions, evaluated at STFT hops."},
-      {"key":"shimmerQuantize","label":"Quantize","defaultValue":"0","min":"0","mid":"0.5","max":"1","step":"any","tooltip":"Shimmer transition sharpness: zero is continuous travel, one holds then snaps. Intermediate values shorten the transition between fixed steps of one Smooth region. STFT overlap still softens the sound. Does not quantize input pitch."},
-      {"key":"mix","label":"Mix","defaultValue":"1","min":"0","mid":"0.5","max":"1","step":"any","tooltip":"Aligned delayed dry to prism wet. Delay follows the active FFT size through its warmed crossfade."},
-      {"key":"amplitude","label":"Amp","defaultValue":"1","min":"0","mid":"1","max":"2","step":"any","tooltip":"Final amplitude multiplier after dry/wet Mix. Zero silences both outputs. Independent of Centre, Spread and Fold."},
-      {"key":"seed","kind":"seed","label":"Seed","defaultValue":"0","min":"0","mid":"0","max":"16777215","maxDigits":0,"step":"1","linearSmoothing":false,"nonlinearSlider":false,"smoothingType":"none","tooltip":"Prism pattern seed. Same Seed = same pattern; new modules get their own."},
+      {"key":"centreDb","label":"Centre","defaultValue":"0","min":"-60","mid":"-12","max":"0","step":"any","unit":"dB"},
+      {"key":"spread","label":"Spread","defaultValue":"1","min":"0","mid":"1","max":"40","step":"any"},
+      {"key":"fold","label":"Fold","defaultValue":"0","min":"0","mid":"1","max":"12","step":"any"},
+      {"key":"monoBassHz","label":"Mono Bass","kind":"frequency","defaultValue":"120","min":"20","mid":"120","max":"500","step":"any","unit":"Hz","nonlinearSlider":true},
+      {"key":"tilt","label":"Tilt","defaultValue":"0","min":"-1","mid":"0","max":"1","step":"any","bipolar":true},
+      {"key":"smoothCents","label":"Smooth","defaultValue":"300","min":"50","mid":"300","max":"2400","step":"any","unit":"¢","nonlinearSlider":true},
+      {"key":"phase","label":"Phase","defaultValue":"0.25","min":"0","mid":"0.5","max":"1","step":"any"},
+      {"key":"shimmerSpeedHz","label":"Shimmer Speed","defaultValue":"0","min":"-50","mid":"0","max":"50","step":"any","unit":"Hz","bipolar":true,"nonlinearSlider":true},
+      {"key":"shimmerDepth","label":"Shimmer Depth","defaultValue":"0.5","min":"0","mid":"0.5","max":"1","step":"any"},
+      {"key":"evolveRateHz","label":"Evolve Rate","defaultValue":"1","min":"0","mid":"1","max":"100","step":"any","unit":"Hz","nonlinearSlider":true},
+      {"key":"evolveDepth","label":"Evolve Depth","defaultValue":"0","min":"0","mid":"0.5","max":"1","step":"any"},
+      {"key":"evolveTransition","label":"Evolve Transition","defaultValue":"1","min":"0","mid":"0.5","max":"1","step":"any"},
+      {"key":"shimmerQuantize","label":"Quantize","defaultValue":"0","min":"0","mid":"0.5","max":"1","step":"any"},
+      {"key":"mix","label":"Mix","defaultValue":"1","min":"0","mid":"0.5","max":"1","step":"any"},
+      {"key":"amplitude","label":"Amp","defaultValue":"1","min":"0","mid":"1","max":"2","step":"any"},
+      {"key":"seed","kind":"seed","label":"Seed","defaultValue":"0","min":"0","mid":"0","max":"16777215","maxDigits":0,"step":"1","linearSmoothing":false,"nonlinearSlider":false,"smoothingType":"none"},
     ],
   },
   spectralWarp: {
@@ -7938,8 +7570,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0",
         "max": "2000",
         "step": "any",
-        "unit": "Hz",
-        "tooltip": "Add this many Hz after nonlinear warping. Positive shifts up; negative shifts down. This is additive frequency shifting, not a semitone pitch control. Frequencies leaving 0..Nyquist are rejected, not folded or wrapped."
+        "unit": "Hz"
       },
       {
         "key": "pitchSemitones",
@@ -7949,8 +7580,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0",
         "max": "24",
         "step": "any",
-        "unit": "st",
-        "tooltip": "Multiply warped partial frequencies by 2^(Pitch/12), before adding Shift. Warp one and Shift zero give musical transposition. Preserves local peak-region shape, not formant-corrected or transient-perfect pitch shifting. Continuous native smoothing; no fixed semitone range clamp."
+        "unit": "st"
       },
       {
         "key": "stereoShiftHz",
@@ -7960,8 +7590,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0",
         "max": "1000",
         "step": "any",
-        "unit": "Hz",
-        "tooltip": "Total right-minus-left additive frequency-shift difference in Hz. Left gets -half, right +half, after Warp and Pitch, around the main Shift value. Zero preserves matched stereo processing. Negative reverses sides; out-of-band frequencies are rejected."
+        "unit": "Hz"
       },
       {
         "key": "warp",
@@ -7970,8 +7599,7 @@ const nodeGraphModuleDefinitions = (
         "min": ".25",
         "mid": "1",
         "max": "4",
-        "step": "any",
-        "tooltip": "Positive dimensionless exponent: warped = Pivot * (f_in / Pivot)^Warp. Pitch then multiplies it, followed by Shift and per-channel Stereo Shift. One gives linear frequency mapping. Above one spreads partials away from Pivot; below one crowds them. Peak regions retain local phase structure."
+        "step": "any"
       },
       {
         "key": "pivotHz",
@@ -7983,8 +7611,7 @@ const nodeGraphModuleDefinitions = (
         "max": "16000",
         "step": "any",
         "unit": "Hz",
-        "nonlinearSlider": true,
-        "tooltip": "Actual Hz held fixed by Warp before Shift is added. Must be above zero and below Nyquist. Warp one ignores Pivot. Partial frequencies are estimated from frame-to-frame phase; nearby unresolved partials can move together."
+        "nonlinearSlider": true
       },
       {
         "key": "mix",
@@ -7993,8 +7620,7 @@ const nodeGraphModuleDefinitions = (
         "min": "0",
         "mid": ".5",
         "max": "1",
-        "step": "any",
-        "tooltip": "Delayed dry to spectral wet, aligned at the active FFT Size. Partial wet/dry intentionally mixes original and transformed frequencies. FFT changes alter delay during the warmed crossfade."
+        "step": "any"
       },
       {
         "key": "gainDb",
@@ -8004,8 +7630,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0",
         "max": "24",
         "step": "any",
-        "unit": "dB",
-        "tooltip": "Explicit final gain in dB. No hidden amplitude normalization, limiter or clipping. Mapped spectral regions can overlap and add in level."
+        "unit": "dB"
       },
     ],
   },
@@ -8039,8 +7664,7 @@ const nodeGraphModuleDefinitions = (
         "min": "0",
         "mid": ".5",
         "max": "1",
-        "step": "any",
-        "tooltip": "Spectral-envelope transfer amount. Zero reconstructs Synth; one replaces its broad power envelope with Voice's while retaining Synth fine structure and phase. Not an audio crossfade. Silent Synth stays silent."
+        "step": "any"
       },
       {
         "key": "widthHz",
@@ -8050,8 +7674,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "300",
         "max": "4000",
         "step": "any",
-        "unit": "Hz",
-        "tooltip": "Full width in Hz of the power-envelope averaging neighborhood. Zero transfers individual-bin magnitudes; wider neighborhoods preserve more Synth harmonic fine structure. Fractional bin widths interpolate continuously. FFT Size sets analysis resolution."
+        "unit": "Hz"
       },
       {
         "key": "formantShift",
@@ -8061,8 +7684,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0",
         "max": "24",
         "step": "any",
-        "unit": "st",
-        "tooltip": "Shift Voice's spectral envelope in semitones. Positive moves formants up; negative moves them down. Synth harmonic frequencies and phases are unchanged. Out-of-band envelope regions become zero, never wrap. Width is measured before shifting."
+        "unit": "st"
       },
       {
         "key": "attackMs",
@@ -8072,8 +7694,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "10",
         "max": "1000",
         "step": "any",
-        "unit": "ms",
-        "tooltip": "Rising spectral power-envelope time constant in milliseconds. Updated each hop (FFT Size / Overlap). Zero is immediate at frame rate. Both Voice and Synth use this setting."
+        "unit": "ms"
       },
       {
         "key": "releaseMs",
@@ -8083,8 +7704,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "50",
         "max": "2000",
         "step": "any",
-        "unit": "ms",
-        "tooltip": "Falling spectral power-envelope time constant in milliseconds. Higher values retain the Voice envelope longer, but do not freeze Synth phase or create sound without Synth input."
+        "unit": "ms"
       },
       {
         "key": "mix",
@@ -8093,8 +7713,7 @@ const nodeGraphModuleDefinitions = (
         "min": "0",
         "mid": ".5",
         "max": "1",
-        "step": "any",
-        "tooltip": "Delayed dry Synth to cross-synthesized output, aligned to the active FFT Size. FFT-size edits warm a second engine then crossfade, intentionally changing delay. Voice is not directly mixed into output."
+        "step": "any"
       },
       {
         "key": "gainDb",
@@ -8104,8 +7723,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0",
         "max": "24",
         "step": "any",
-        "unit": "dB",
-        "tooltip": "Explicit final output gain in dB. No automatic loudness matching, hidden limiter or clipping. Envelope replacement can increase individual spectral components."
+        "unit": "dB"
       },
       {
         "key": "whitening",
@@ -8117,8 +7735,7 @@ const nodeGraphModuleDefinitions = (
         "step": "any",
         "hidden": true,
         "modulation": false,
-        "parameterOutput": false,
-        "tooltip": "Under construction. Reserved for independent removal of Synth's original spectral envelope. Currently inactive: changing this value does nothing."
+        "parameterOutput": false
       },
       {
         "key": "transientBlend",
@@ -8130,8 +7747,7 @@ const nodeGraphModuleDefinitions = (
         "step": "any",
         "hidden": true,
         "modulation": false,
-        "parameterOutput": false,
-        "tooltip": "Under construction. Reserved for retaining Synth attacks alongside the transferred envelope. Currently inactive: changing this value does nothing."
+        "parameterOutput": false
       },
     ],
   },
@@ -8176,8 +7792,7 @@ const nodeGraphModuleDefinitions = (
         "step": "1",
         "linearSmoothing": false,
         "displayChoices": true,
-        "divideChoicesVisibly": false,
-        "tooltip": "One-Pole is the broad first-order disperser. Biquad uses Robin-compatible second-order allpasses with Q control for stronger focused chirps. Both use the same energy-preserving normalized lattice. Mode changes morph valid reflection coefficients over 10 ms."
+        "divideChoicesVisibly": false
       },
       {
         "key": "tuningMode",
@@ -8202,8 +7817,7 @@ const nodeGraphModuleDefinitions = (
         "step": "1",
         "linearSmoothing": false,
         "displayChoices": true,
-        "divideChoicesVisibly": false,
-        "tooltip": "Center uses Center Freq, Center Spread and Center Curve. Range uses Low Freq, High Freq and Freq Shape, matching Robin's logarithmic stage distribution. Wired f sets the geometric center in either mode; Range endpoints are scaled together."
+        "divideChoicesVisibly": false
       },
       {
         "key": "lowFreq",
@@ -8215,8 +7829,7 @@ const nodeGraphModuleDefinitions = (
         "max": "20000",
         "step": "any",
         "unit": "Hz",
-        "nonlinearSlider": true,
-        "tooltip": "Range tuning only. Actual Hz of the first stage before stereo offset. Endpoints may be reversed. One stage uses Low Freq. Corner frequencies stay below Nyquist; f input retunes the range center."
+        "nonlinearSlider": true
       },
       {
         "key": "highFreq",
@@ -8228,8 +7841,7 @@ const nodeGraphModuleDefinitions = (
         "max": "20000",
         "step": "any",
         "unit": "Hz",
-        "nonlinearSlider": true,
-        "tooltip": "Range tuning only. Actual Hz of the last stage before stereo offset. Endpoints may be reversed. One stage uses Low Freq. Corner frequencies stay below Nyquist; f input retunes the range center."
+        "nonlinearSlider": true
       },
       {
         "key": "freqShape",
@@ -8238,8 +7850,7 @@ const nodeGraphModuleDefinitions = (
         "min": "-5",
         "mid": "0",
         "max": "5",
-        "step": "any",
-        "tooltip": "Range tuning only. Robin's stage-frequency distribution shape, not a normalized amount. Zero is uniform logarithmic spacing; positive and negative crowd stages toward opposite ends. Same mapping as Robin Sinepulse Allpass."
+        "step": "any"
       },
       {
         "key": "lowQ",
@@ -8249,8 +7860,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "1",
         "max": "20",
         "step": "any",
-        "nonlinearSlider": true,
-        "tooltip": "Biquad only. Dimensionless Q at the first stage. Higher values concentrate group delay and make longer, more tonal chirps without boosting static spectral magnitude. Q must be positive; no hidden 1000-Q ceiling in Dispersion."
+        "nonlinearSlider": true
       },
       {
         "key": "highQ",
@@ -8260,8 +7870,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "1",
         "max": "20",
         "step": "any",
-        "nonlinearSlider": true,
-        "tooltip": "Biquad only. Dimensionless Q at the last stage. Higher values concentrate group delay and make longer, more tonal chirps without boosting static spectral magnitude. Q must be positive; no hidden 1000-Q ceiling in Dispersion."
+        "nonlinearSlider": true
       },
       {
         "key": "qShape",
@@ -8270,8 +7879,7 @@ const nodeGraphModuleDefinitions = (
         "min": "-5",
         "mid": "0",
         "max": "5",
-        "step": "any",
-        "tooltip": "Biquad only. Robin-compatible logarithmic Q distribution contour between Low Q and High Q. Zero is uniform log spacing. One stage uses Low Q."
+        "step": "any"
       },
       {
         "key": "outputGainDb",
@@ -8281,8 +7889,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0",
         "max": "24",
         "step": "any",
-        "unit": "dB",
-        "tooltip": "Explicit final gain in dB after dry/wet Mix. Default 0 dB preserves the allpass level. No limiter, hidden clipping or automatic loudness matching."
+        "unit": "dB"
       },
       {
         "key": "frequency",
@@ -8294,8 +7901,7 @@ const nodeGraphModuleDefinitions = (
         "max": "10000",
         "step": "any",
         "unit": "Hz",
-        "nonlinearSlider": true,
-        "tooltip": "Center tuning only: geometric center in Hz. Wired f replaces this value in Center mode and sets the geometric center of Low/High Freq in Range mode. Zero f collapses corner tuning to DC. Negative f uses magnitude."
+        "nonlinearSlider": true
       },
       {
         "key": "stages",
@@ -8305,8 +7911,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "32",
         "max": "256",
         "step": "1",
-        "linearSmoothing": false,
-        "tooltip": "Actual cascade depth, 0..256, matching Robin's structural limit. Zero is a wire. Biquad gives two poles per stage; One-Pole gives one. Count changes crossfade taps over 50 ms; removed states clear only after fading. More stages cost more CPU."
+        "linearSmoothing": false
       },
       {
         "key": "spreadOct",
@@ -8316,8 +7921,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "2",
         "max": "8",
         "step": "any",
-        "unit": "oct",
-        "tooltip": "Center tuning only: total octave span around Center Freq. Range tuning instead uses Low/High Freq and Freq Shape."
+        "unit": "oct"
       },
       {
         "key": "curve",
@@ -8326,8 +7930,7 @@ const nodeGraphModuleDefinitions = (
         "min": "-1",
         "mid": "0",
         "max": "1",
-        "step": "any",
-        "tooltip": "Center tuning only: normalized rational contour for Center Spread. Range tuning instead uses Robin's Freq Shape."
+        "step": "any"
       },
       {
         "key": "direction",
@@ -8352,8 +7955,7 @@ const nodeGraphModuleDefinitions = (
         "step": "1",
         "linearSmoothing": false,
         "displayChoices": true,
-        "divideChoicesVisibly": false,
-        "tooltip": "Low Late delays low frequencies more; High Late reflects the allpass coefficients so delay concentrates toward Nyquist. Does not reverse recorded audio or introduce negative delay. Direction changes ramp coefficients over 10 ms through valid lattice rotations."
+        "divideChoicesVisibly": false
       },
       {
         "key": "stereoOct",
@@ -8363,8 +7965,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0",
         "max": "2",
         "step": "any",
-        "unit": "oct",
-        "tooltip": "Signed octave difference between right and left stage tuning. Zero gives identical processing with independent channel states. Nonzero offsets turn mono excitation into different stereo phase/time shapes; mono summing may cancel frequencies."
+        "unit": "oct"
       },
       {
         "key": "mix",
@@ -8374,8 +7975,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "step": "any",
-        "unit": "%",
-        "tooltip": "Immediate dry/wet blend. Fully wet static processing preserves spectral magnitude while changing phase and group delay. Mixing dry and wet intentionally produces comb coloration. Zero buffering latency, no lookahead, no automatic gain, limiter or clipping."
+        "unit": "%"
       }
     ],
   },
@@ -8404,8 +8004,7 @@ const nodeGraphModuleDefinitions = (
         "step": "any",
         "hidden": true,
         "modulation": false,
-        "parameterOutput": false,
-        "tooltip": "Under construction. Reserved for changing the object's structure/aspect and modal relationships. Currently inactive: changing this value does nothing."
+        "parameterOutput": false
       },
       {
         "key": "dampingCurve",
@@ -8417,8 +8016,7 @@ const nodeGraphModuleDefinitions = (
         "step": "any",
         "hidden": true,
         "modulation": false,
-        "parameterOutput": false,
-        "tooltip": "Under construction. Reserved for shaping high-mode decay. Currently inactive: changing this value does nothing."
+        "parameterOutput": false
       },
       {
         "key": "modalDisplay",
@@ -8444,8 +8042,7 @@ const nodeGraphModuleDefinitions = (
         "hidden": true,
         "modulation": false,
         "parameterOutput": false,
-        "linearSmoothing": false,
-        "tooltip": "Under construction. Reserved for a display of modal frequencies and ringing energy. Currently inactive: no modal display is implemented."
+        "linearSmoothing": false
       },
       {
         "key": "material",
@@ -8473,8 +8070,7 @@ const nodeGraphModuleDefinitions = (
         "step": "1",
         "linearSmoothing": false,
         "displayChoices": true,
-        "divideChoicesVisibly": false,
-        "tooltip": "Procedural modal character: beam-like Wood, rectangular-plate Metal, or stylized Glass. Not measured material samples or an exact physical simulation. Material/position changes ramp modal ratios and pickup gains over 10 ms without clearing ringing state."
+        "divideChoicesVisibly": false
       },
       {
         "key": "frequency",
@@ -8486,8 +8082,7 @@ const nodeGraphModuleDefinitions = (
         "max": "4000",
         "step": "any",
         "unit": "Hz",
-        "nonlinearSlider": true,
-        "tooltip": "Lowest modal frequency in Hz. A wired f input replaces this knob, including zero. Retuning preserves modal state; rapid modulation bends the ringing modes. Modes fade smoothly from 90% of Nyquist to Nyquist instead of folding back."
+        "nonlinearSlider": true
       },
       {
         "key": "decay",
@@ -8499,8 +8094,7 @@ const nodeGraphModuleDefinitions = (
         "max": "20",
         "step": "any",
         "unit": "s",
-        "nonlinearSlider": true,
-        "tooltip": "Low-frequency modal decay to -60 dB in seconds. Higher modes decay faster according to Damping and material. Zero stops wet resonance. Each mode is approximately peak-gain normalized; this is not impulse-normalized synthesis and very short impulses can be quiet."
+        "nonlinearSlider": true
       },
       {
         "key": "dampingHz",
@@ -8512,8 +8106,7 @@ const nodeGraphModuleDefinitions = (
         "max": "20000",
         "step": "any",
         "unit": "Hz",
-        "nonlinearSlider": true,
-        "tooltip": "Frequency scale in Hz for shortening higher-mode RT60. Lower settings sound duller and die faster. Wood loses high modes faster than Metal; Glass retains them longer. This is frequency-dependent modal decay, not an input lowpass."
+        "nonlinearSlider": true
       },
       {
         "key": "inharmonicity",
@@ -8523,8 +8116,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "step": "any",
-        "unit": "%",
-        "tooltip": "Zero makes harmonic mode spacing; 100% uses the selected material's procedural mode ratios. Changes ramp over 10 ms. No IR files, random samples, convolution or FFT buffering."
+        "unit": "%"
       },
       {
         "key": "position",
@@ -8534,8 +8126,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "step": "any",
-        "unit": "%",
-        "tooltip": "Virtual strike position changes how strongly modes are excited, including nodal cancellations. The exact endpoints are fixed-boundary nodes and may be silent. This is a live audio effect, not a trigger-driven exciter."
+        "unit": "%"
       },
       {
         "key": "stereoSpread",
@@ -8545,8 +8136,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "step": "any",
-        "unit": "%",
-        "tooltip": "Separation of the two virtual pickups. Mono excitation can produce different modal balances on left and right; zero links pickup weighting. Input channel histories remain separate with no mono downmix or crossfeed."
+        "unit": "%"
       },
       {
         "key": "modes",
@@ -8556,8 +8146,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "16",
         "max": "64",
         "step": "1",
-        "linearSmoothing": false,
-        "tooltip": "Mode count, structurally bounded to 1 through 64. More modes add object detail and CPU work; modes beyond Nyquist are faded out. Mode-count changes ramp output weights instead of abruptly dumping every tail."
+        "linearSmoothing": false
       },
       {
         "key": "inputGainDb",
@@ -8567,8 +8156,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0",
         "max": "36",
         "step": "any",
-        "unit": "dB",
-        "tooltip": "Explicit excitation gain in dB, applied only to wet processing. Raise it for single-sample impulses; start at 0 dB for sustained audio. There is no hidden limiter, clipping, automatic makeup or mode-count loudness normalization."
+        "unit": "dB"
       },
       {
         "key": "mix",
@@ -8578,8 +8166,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "step": "any",
-        "unit": "%",
-        "tooltip": "Immediate dry versus resonant wet audio. Zero algorithmic buffering latency; no lookahead or delay compensation required."
+        "unit": "%"
       }
     ],
   },
@@ -8619,8 +8206,7 @@ const nodeGraphModuleDefinitions = (
         "max": "10",
         "unit": "s",
         "step": "any",
-        "nonlinearSlider": true,
-        "tooltip": "Spectral power averaging time constant in seconds. Zero follows each frame; longer values soften attacks and leave slowly decaying spectral clouds. Not a delay or freeze."
+        "nonlinearSlider": true
       },
       {
         "key": "blurHz",
@@ -8632,8 +8218,7 @@ const nodeGraphModuleDefinitions = (
         "max": "4000",
         "unit": "Hz",
         "step": "any",
-        "nonlinearSlider": true,
-        "tooltip": "Power-spreading neighborhood half-width in Hz, the same number of Hz at every pitch (so a high partial gets a narrower musical interval than a low one; Pitch Blur is the constant-interval version). Smooth triangular kernel; it moves power between bins without adding any. Zero leaves bins separate. FFT Size sets the frequency resolution."
+        "nonlinearSlider": true
       },
       {
         "key": "blurCents",
@@ -8644,8 +8229,7 @@ const nodeGraphModuleDefinitions = (
         "max": "1200",
         "unit": "¢",
         "step": "any",
-        "nonlinearSlider": true,
-        "tooltip": "Power-spreading half-width in cents, added to Frequency Blur: the same musical interval at every pitch, so a bass note and a high note are smeared by the same relative amount. Smooth triangular kernel; it moves power between bins without adding any. Zero is off."
+        "nonlinearSlider": true
       },
       {
         "key": "diffusion",
@@ -8655,8 +8239,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "unit": "×",
-        "step": "any",
-        "tooltip": "Phase excursion amount, from coherent phase to full diffusion. Rotates each bin without complex-spectrum crossfade cancellations. Stereo Spread controls channel decorrelation; no makeup gain."
+        "step": "any"
       },
       {
         "key": "diffusionSpeedHz",
@@ -8668,8 +8251,7 @@ const nodeGraphModuleDefinitions = (
         "max": "200",
         "unit": "Hz",
         "step": "any",
-        "nonlinearSlider": true,
-        "tooltip": "How fast the diffused phases drift, in Hz. The default 30 Hz melts the blur into a soft wash with no ringing tones; very low values (about 2 Hz) bring back the old glassy sound, which can ring metallic with a wide blur. Only does something while Diffusion is above 0."
+        "nonlinearSlider": true
       },
       NODE_GRAPH_SPECTRAL_CHAIN_FFT.spectralSmear.hopMode,
       {
@@ -8680,8 +8262,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "unit": "×",
-        "step": "any",
-        "tooltip": "Opposite-channel phase diffusion spread. Zero links the phase motion; higher values give mono input a stereo wash. Does not crossfeed audio. Requires Diffusion above zero; mono summing can change tone through phase cancellation."
+        "step": "any"
       },
       {
         "key": "monoBassHz",
@@ -8693,8 +8274,7 @@ const nodeGraphModuleDefinitions = (
         "max": "1000",
         "unit": "Hz",
         "step": "any",
-        "nonlinearSlider": true,
-        "tooltip": "Below this frequency both ears get the same phase motion, so the bass stays solid in mono. One-octave smooth transition. 0 = off. Only does something while Diffusion and Stereo Spread are above 0."
+        "nonlinearSlider": true
       },
       {
         "key": "phaseSmoothMs",
@@ -8706,8 +8286,7 @@ const nodeGraphModuleDefinitions = (
         "max": "200",
         "unit": "ms",
         "step": "any",
-        "nonlinearSlider": true,
-        "tooltip": "Time constant for smoothing the unwrapped phase-diffusion trajectory. Zero keeps raw phase motion. Does not smooth spectral magnitudes or reduce their contrast. Updates at the STFT hop rate."
+        "nonlinearSlider": true
       },
       {
         "key": "amplitudeSmoothMs",
@@ -8719,8 +8298,7 @@ const nodeGraphModuleDefinitions = (
         "max": "200",
         "unit": "ms",
         "step": "any",
-        "nonlinearSlider": true,
-        "tooltip": "Additional symmetric per-bin magnitude smoothing after frequency spreading. Zero preserves the sharp amplitude texture. Increase gently to soften chatter; this is not compression, saturation or limiting. Updates at the STFT hop rate."
+        "nonlinearSlider": true
       },
       {
         "key": "mix",
@@ -8730,12 +8308,10 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "unit": "%",
-        "step": "any",
-        "tooltip": "Dry/wet blend aligned to the selected FFT Size. Both paths have that many samples of delay."
+        "step": "any"
       },
       {
         ...nodeGraphOutputAmplitudeParam,
-        tooltip: "Output level after Mix, a signed gain (negative inverts). No automatic leveling, limiter or clipping: overs past 0 dB are possible.",
       },
       {
         "key": "seed",
@@ -8749,8 +8325,7 @@ const nodeGraphModuleDefinitions = (
         "step": "1",
         "nonlinearSlider": false,
         "linearSmoothing": false,
-        "smoothingType": "none",
-        "tooltip": "The random pattern of the diffusion. The same Seed, input and settings always give the same output; each new module gets its own."
+        "smoothingType": "none"
       },
     ],
   },
@@ -8788,8 +8363,7 @@ const nodeGraphModuleDefinitions = (
         "max": "2000",
         "step": "any",
         "unit": "ms",
-        "nonlinearSlider": true,
-        "tooltip": "Minimum added spectral delay in milliseconds, beyond FFT Size latency. Continuous read-head movement can change pitch while delay is edited. Zero Spread and zero Feedback make all bands share this delay; integer-hop delays reconstruct exactly within FFT rounding."
+        "nonlinearSlider": true
       },
       {
         "key": "spreadMs",
@@ -8800,8 +8374,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0",
         "max": "2000",
         "step": "any",
-        "unit": "ms",
-        "tooltip": "Additional delay range in milliseconds. Positive puts highs later; negative puts lows later. Base Delay is always the minimum. Base plus absolute Spread must fit the reported native capacity: roughly 10.8 seconds at 48 kHz or 2.7 seconds at 192 kHz. Invalid requests retain the previous valid settings and raise Error."
+        "unit": "ms"
       },
       {
         "key": "pivotHz",
@@ -8813,8 +8386,7 @@ const nodeGraphModuleDefinitions = (
         "max": "16000",
         "step": "any",
         "unit": "Hz",
-        "nonlinearSlider": true,
-        "tooltip": "Frequency at the midpoint of the uncurved delay distribution. Must be above zero and below Nyquist. Curve warps that distribution; DC and Nyquist remain its endpoints."
+        "nonlinearSlider": true
       },
       {
         "key": "curve",
@@ -8823,8 +8395,7 @@ const nodeGraphModuleDefinitions = (
         "min": "-1",
         "mid": "0",
         "max": "1",
-        "step": "any",
-        "tooltip": "Rational delay-distribution contour. Zero follows the Pivot mapping; positive moves more frequencies toward the high endpoint, negative toward the low endpoint. This changes timing, not spectral amplitude."
+        "step": "any"
       },
       {
         "key": "feedback",
@@ -8834,8 +8405,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0",
         "max": "1",
         "step": "any",
-        "unit": "%",
-        "tooltip": "Spectral delay feedback coefficient; negative reverses feedback polarity. Absolute values below 100% decay; 100% can sustain and larger user-defined values can grow. Tilt attenuates one frequency region; Crossfeed routes the feedback between channels. No hidden limiter or clipping. The feedback loop has at least one STFT hop of delay even when a band's requested delay is shorter."
+        "unit": "%"
       },
       {
         "key": "feedbackTiltDb",
@@ -8845,8 +8415,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0",
         "max": "24",
         "step": "any",
-        "unit": "dB",
-        "tooltip": "Feedback endpoint contrast in dB, shaped around Frequency Pivot. Positive retains high-frequency feedback and attenuates lows; negative retains lows and attenuates highs. At the Pivot, attenuation is half the absolute Tilt. Zero is flat. This is attenuation-only, not dB per octave or a hidden boost, and does not filter the first echo."
+        "unit": "dB"
       },
       {
         "key": "crossfeed",
@@ -8856,8 +8425,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "step": "any",
-        "unit": "%",
-        "tooltip": "Feedback routing between independent stereo delay histories. Zero keeps each channel separate; 50% mixes both feedback lanes equally; 100% swaps them so a left-only excitation alternates channels on later echoes. The first echo and dry signal stay in their original channels. Mono excitation stays centered; no extra lookahead or latency."
+        "unit": "%"
       },
       {
         "key": "mix",
@@ -8867,8 +8435,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "step": "any",
-        "unit": "%",
-        "tooltip": "Dry/wet mix. Dry is aligned to FFT Size latency, not to the additional band delays. Left and Right spectral histories remain independent; no mono downmix or stereo crossfeed."
+        "unit": "%"
       },
     ],
   },
@@ -8911,8 +8478,7 @@ const nodeGraphModuleDefinitions = (
         "step": "1",
         "linearSmoothing": false,
         "displayChoices": true,
-        "divideChoicesVisibly": false,
-        "tooltip": "Hold stops the decay: the tail rings forever. New input can still raise each band, up to the level a 60 s decay would sustain, so playing into a held tail layers onto it without growing without bound. Back to Decay and the tail fades out with the Decay and Damping times."
+        "divideChoicesVisibly": false
       },
       {
         "key": "decaySeconds",
@@ -8924,8 +8490,7 @@ const nodeGraphModuleDefinitions = (
         "max": "60",
         "unit": "s",
         "step": "any",
-        "nonlinearSlider": true,
-        "tooltip": "Time for the tail to fall 60 dB below the Damping Frequency. Each band's energy decays on its own, with no feedback loop, so long decays cost no more CPU. A sustained sound's wet level stays about the same at any Decay (one broadband gain from the Decay setting, so damping and timbre stay untouched; not a compressor). 0 is the shortest tail the decay can compute (the continuous limit of a vanishing time), not a mute."
+        "nonlinearSlider": true
       },
       {
         "key": "damping",
@@ -8935,8 +8500,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "step": "any",
-        "unit": "%",
-        "tooltip": "How much faster the highs die than the lows, inside the decay itself (not a filter after it): above the Damping Frequency the decay time falls towards (1 - Damping) x Decay, so the tail gets darker the longer it rings. 0 is an even decay at every frequency; 100% makes the top end vanish almost at once."
+        "unit": "%"
       },
       {
         "key": "dampingHz",
@@ -8948,8 +8512,7 @@ const nodeGraphModuleDefinitions = (
         "max": "16000",
         "step": "any",
         "unit": "Hz",
-        "nonlinearSlider": true,
-        "tooltip": "Where Damping starts. At this frequency the decay time is shortened by half of Damping; an octave above, by 80% of it. Below it the decay stays close to Decay."
+        "nonlinearSlider": true
       },
       {
         "key": "preDelayMs",
@@ -8961,8 +8524,7 @@ const nodeGraphModuleDefinitions = (
         "max": "300",
         "step": "any",
         "unit": "ms",
-        "nonlinearSlider": true,
-        "tooltip": "Gap between the dry sound and the start of the tail. At 0 the tail swells up with the dry sound. It moves in whole hops (FFT Size / Overlap: 10.7 ms at 2048 and 4x, 48 kHz)."
+        "nonlinearSlider": true
       },
       {
         "key": "buildMs",
@@ -8974,8 +8536,7 @@ const nodeGraphModuleDefinitions = (
         "max": "2000",
         "step": "any",
         "unit": "ms",
-        "nonlinearSlider": true,
-        "tooltip": "Swell time of the tail. The input's energy flows into the tail over about this time instead of at once, so long Build values fade the reverb in behind the sound (a bloom). It keeps the total energy, only spreads it in time. 0 is an instant onset."
+        "nonlinearSlider": true
       },
       {
         "key": "width",
@@ -8985,8 +8546,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "step": "any",
-        "unit": "%",
-        "tooltip": "Stereo width of the tail. 100% gives Left and Right independent phases (fully decorrelated, wide even from a mono source); 0 gives both the same phases (a centred tail). Each side keeps its own energy, so a hard-panned source still rings on its side."
+        "unit": "%"
       },
       {
         "key": "spread",
@@ -8997,8 +8557,7 @@ const nodeGraphModuleDefinitions = (
         "max": "4",
         "step": "any",
         "unit": "ERB",
-        "nonlinearSlider": false,
-        "tooltip": "How wide each band of the tail is smeared, in ERBs (one ERB is about one critical band). 0 keeps each bin's energy in place (a tiny amount above 0 sounds the same): a held tone has a little grain from the random phase each frame, but noise is a smooth wash with no metallic repeat at the FFT Size. 1 (the default) spreads each band by about one critical band, so a tone decays as a soft hiss instead of a slow warble. Higher values, up to 4, make a wider, more diffuse wash. The energy store and the decay times stay the same; only the resynthesis is smeared, and the smear preserves energy. Every frame uses a new random phase; Width still sets Left/Right decorrelation."
+        "nonlinearSlider": false
       },
       {
         "key": "blur",
@@ -9010,8 +8569,7 @@ const nodeGraphModuleDefinitions = (
         "max": "1000",
         "step": "any",
         "unit": "ms",
-        "nonlinearSlider": true,
-        "tooltip": "Time constant of a soft white wash under the tail, in milliseconds: each band's energy is smeared across neighbouring STFT frames over about this time, and each bin gets a random phase-drift step. 0 (the default) is off. The slider is skewed so small times stay usable. Decay times stay the same."
+        "nonlinearSlider": true
       },
       {
         "key": "split",
@@ -9021,8 +8579,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "step": "any",
-        "unit": "%",
-        "tooltip": "How much of each band is treated as a tone vs noise. 0 (the default) is the current behaviour: every band is smeared and given a random phase. At 100%, stable harmonics (a consistent instantaneous frequency, smoothed over many frames with hysteresis so a held saw does not flip) are resynthesised as steady sinusoids with no Spread, while noisy energy still gets Spread and a random phase. Once a band is classified, that decision is held after the input stops, so a harmonic keeps ringing with a continuous phase in the tail. In between, the two are blended."
+        "unit": "%"
       },
       {
         "key": "shimmer",
@@ -9032,8 +8589,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.35",
         "max": "1",
         "step": "any",
-        "unit": "%",
-        "tooltip": "How much of the tail energy is pitch-shifted by Interval each hop. 0 (the default) leaves the spectrum alone. Raise it and the wash climbs (or falls) as it decays; the blend is continuous, including at 0. A broadband scale keeps the store from growing."
+        "unit": "%"
       },
       {
         "key": "interval",
@@ -9045,8 +8601,7 @@ const nodeGraphModuleDefinitions = (
         "step": "any",
         "unit": "st",
         "showSign": true,
-        "bipolar": true,
-        "tooltip": "Pitch shift of the shimmered energy, in semitones. 0 (the centre) leaves pitch alone. +12 (the default) is up an octave each hop; negative values descend. Fractions are fine. Energy is split across fractional bins."
+        "bipolar": true
       },
       {
         "key": "mix",
@@ -9056,8 +8611,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "step": "any",
-        "unit": "%",
-        "tooltip": "Dry / wet. The dry signal is delayed by FFT Size to line up with the tail. 100% is the tail alone."
+        "unit": "%"
       },
     ],
   },
@@ -9112,8 +8666,7 @@ const nodeGraphModuleDefinitions = (
         "step": "1",
         "linearSmoothing": false,
         "displayChoices": true,
-        "divideChoicesVisibly": false,
-        "tooltip": "Frozen captures a complete analysis window and holds its spectrum forever, with evolving phase. Decay holds the same way but fades magnitudes with the Decay slider (T60, time to -60 dB). Live releases to delayed input. Switching Frozen and Decay while held is continuous: decay starts from the current level, without a new capture. A wired Freeze gate holds while it is above 0, in the mode the button shows (Frozen or Decay). If the button is Live and the gate is high, the hold is Frozen. Each rise of the gate (the unipolar trigger) captures; at 0 or below it releases. Held reports a completed active capture in either held mode."
+        "divideChoicesVisibly": false
       },
       {
         "key": "recapture",
@@ -9125,7 +8678,6 @@ const nodeGraphModuleDefinitions = (
         "step": "1",
         "control": "number",
         "linearSmoothing": false,
-        "tooltip": "Button action counter: every click requests a new capture while held (Frozen or Decay). Requests are latched until an available FFT capture boundary; rapid requests coalesce. The wired Recapture input is a unipolar trigger: any rise of its level requests a capture while held.",
         "modulation": false,
         "parameterOutput": false
       },
@@ -9139,8 +8691,7 @@ const nodeGraphModuleDefinitions = (
         "max": "1000",
         "step": "any",
         "unit": "ms",
-        "nonlinearSlider": true,
-        "tooltip": "Crossfade duration between warmed held states after recapture or an FFT-size edit. Zero switches directly after warm-up. Does not smooth or compress the held sound itself. Rapid requests queue the latest capture."
+        "nonlinearSlider": true
       },
       {
         "key": "follow",
@@ -9150,8 +8701,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "step": "any",
-        "unit": "%",
-        "tooltip": "How strongly the held spectrum continuously glides toward the live input; it does not take a new snapshot. 0% holds the capture unchanged. 100% is near-live. Mid settings give a short fade into the current sound. For hard periodic snapshots, use Capture Rate."
+        "unit": "%"
       },
       {
         "key": "captureHz",
@@ -9163,8 +8713,7 @@ const nodeGraphModuleDefinitions = (
         "max": "3000",
         "step": "any",
         "unit": "Hz",
-        "nonlinearSlider": true,
-        "tooltip": "While held (Frozen or Decay), jumps to a fresh capture this many times per second, the same as pressing Recapture. 0 is off. The timer restarts when a hold begins. Each snapshot waits for the next FFT hop (FFT Size / Overlap) and is crossfaded by Capture Blend; requests that arrive during a blend combine into the next capture. The real top speed is one snapshot per hop, so it depends on FFT Size, Overlap, and the sample rate — about 94 Hz at 2048/4x and 48 kHz, or 1500 Hz at 512/16x and 48 kHz (3000 Hz at 96 kHz). Asking for more still lands at most once per hop."
+        "nonlinearSlider": true
       },
       {
         "key": "decaySeconds",
@@ -9176,8 +8725,7 @@ const nodeGraphModuleDefinitions = (
         "max": "60",
         "unit": "s",
         "step": "any",
-        "nonlinearSlider": true,
-        "tooltip": "Time for held magnitudes to fall 60 dB (T60), in seconds. Used only in Decay mode. The range is 0.05 to 60 s (values below 0.05 are clamped to 0.05). Recapture restarts from the current input."
+        "nonlinearSlider": true
       },
       {
         "key": "diffusion",
@@ -9187,8 +8735,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "unit": "%",
-        "step": "any",
-        "tooltip": "Phase excursion amount added to the evolving held spectrum. Zero retains captured phase advance; higher values create a more diffuse texture without magnitude crossfade cancellations."
+        "step": "any"
       },
       {
         "key": "stereoSpread",
@@ -9198,8 +8745,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "unit": "%",
-        "step": "any",
-        "tooltip": "Opposite-channel phase diffusion for stereo width, including from mono input. Zero links diffusion motion; requires Diffusion above zero. Input channels remain separate."
+        "step": "any"
       },
       {
         "key": "mix",
@@ -9209,8 +8755,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "unit": "%",
-        "step": "any",
-        "tooltip": "Live/held blend aligned to the selected FFT Size. Capture/release has a separate 20 ms handoff; Capture Blend controls replacement of held states. Held reports an active ready capture."
+        "step": "any"
       },
     ],
   },
@@ -9247,8 +8792,7 @@ const nodeGraphModuleDefinitions = (
         "max": "1200",
         "unit": "¢",
         "step": "any",
-        "nonlinearSlider": true,
-        "tooltip": "How wide the cloud is around every partial, in cents either side: the same musical width at every pitch. Small values add air and keep the pitch tonal; large values turn each harmonic into a soft diffuse band. The centre pitch never moves. 0 is dry."
+        "nonlinearSlider": true
       },
       {
         "key": "grain",
@@ -9258,8 +8802,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "1",
         "max": "6",
         "unit": "dB",
-        "step": "any",
-        "tooltip": "Fast random level flicker on every frequency bin, in dB. It only ever dips bins, scaled to unity mean power, so on average it leaves the level alone. 0 is a smooth, hissy cloud; a few dB makes the fur rougher and more textured."
+        "step": "any"
       },
       {
         "key": "stereoSpread",
@@ -9269,8 +8812,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "unit": "×",
-        "step": "any",
-        "tooltip": "How differently the cloud moves in each ear. 0 = the same in both (mono in stays mono); 1 = fully independent fur left and right, a wide stereo wash. Changes phase only, never level, and does not cross-feed. In mono, a high Spread can sound up to about 3 dB quieter."
+        "step": "any"
       },
       {
         "key": "monoBassHz",
@@ -9282,8 +8824,7 @@ const nodeGraphModuleDefinitions = (
         "max": "1000",
         "unit": "Hz",
         "step": "any",
-        "nonlinearSlider": true,
-        "tooltip": "Keeps the cloud identical in both ears below this frequency, so the low end stays solid in mono. Smooth one-octave transition. 0 = off."
+        "nonlinearSlider": true
       },
       {
         "constraint": "cpu",
@@ -9294,8 +8835,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "2",
         "max": "4",
         "step": "1",
-        "linearSmoothing": false,
-        "tooltip": "Independent cloud layers summed together. More voices make the low, still-tonal harmonics denser and smoother. Costs CPU per voice."
+        "linearSmoothing": false
       },
       {
         "key": "mix",
@@ -9305,12 +8845,10 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "unit": "%",
-        "step": "any",
-        "tooltip": "Dry/wet blend aligned to the selected FFT Size. Both paths have that many samples of delay."
+        "step": "any"
       },
       {
         ...nodeGraphOutputAmplitudeParam,
-        tooltip: "Output level after Mix, a signed gain (negative inverts). No automatic leveling, limiter or clipping: overs past 0 dB are possible.",
       },
       {
         "key": "seed",
@@ -9324,8 +8862,7 @@ const nodeGraphModuleDefinitions = (
         "step": "1",
         "nonlinearSlider": false,
         "linearSmoothing": false,
-        "smoothingType": "none",
-        "tooltip": "Random pattern of the cloud. The same Seed, input and settings always give the same output."
+        "smoothingType": "none"
       },
     ],
   },
@@ -9362,8 +8899,7 @@ const nodeGraphModuleDefinitions = (
         "max": "200",
         "unit": "¢",
         "step": "any",
-        "nonlinearSlider": true,
-        "tooltip": "How far each partial's pitch wobbles, in cents (average, RMS): the same musical amount on low and high notes. Every harmonic moves on its own, so the tone swims instead of doing one vibrato. 0 is dry."
+        "nonlinearSlider": true
       },
       {
         "key": "rate",
@@ -9375,8 +8911,7 @@ const nodeGraphModuleDefinitions = (
         "max": "20",
         "unit": "Hz",
         "step": "any",
-        "nonlinearSlider": true,
-        "tooltip": "Average wobble speed in Hz. Around 2-6 Hz is a lush, vocal warble; slower is a gentle swim; faster gets nervous. Each partial runs at its own speed around this (see Drunk). Motion updates about 94 times a second at FFT 4096 (half that at 8192, a quarter at 16384), so very high rates step at big FFT sizes."
+        "nonlinearSlider": true
       },
       {
         "key": "drunk",
@@ -9386,8 +8921,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "unit": "×",
-        "step": "any",
-        "tooltip": "How irregular the wobble is. 0 = every partial is a smooth, regular vibrato at Rate (just out of step with each other); 1 = a wandering, organic motion with each partial's speed spread over an octave."
+        "step": "any"
       },
       {
         "constraint": "cpu",
@@ -9398,8 +8932,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "2",
         "max": "4",
         "step": "1",
-        "linearSmoothing": false,
-        "tooltip": "How many independently wobbling copies sing each partial. More voices make a thicker chorus that gently beats; the beating is heard as is (no leveling). Costs CPU per voice."
+        "linearSmoothing": false
       },
       {
         "key": "stereoSpread",
@@ -9409,8 +8942,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "unit": "×",
-        "step": "any",
-        "tooltip": "How differently the two ears wobble, and how wide the voices are spread. 0 = identical channels; 1 = each ear has its own motion and the voices fan out left to right. The voices' pan gains average to 1 per ear."
+        "step": "any"
       },
       {
         "key": "monoBassHz",
@@ -9422,8 +8954,7 @@ const nodeGraphModuleDefinitions = (
         "max": "1000",
         "unit": "Hz",
         "step": "any",
-        "nonlinearSlider": true,
-        "tooltip": "Below this frequency both ears wobble identically and the voices stay centred, so the bass stays solid in mono. One-octave smooth transition. 0 = off."
+        "nonlinearSlider": true
       },
       {
         "key": "mix",
@@ -9433,12 +8964,10 @@ const nodeGraphModuleDefinitions = (
         "mid": "0.5",
         "max": "1",
         "unit": "%",
-        "step": "any",
-        "tooltip": "Dry/wet blend aligned to the selected FFT Size. Both paths have that many samples of delay."
+        "step": "any"
       },
       {
         ...nodeGraphOutputAmplitudeParam,
-        tooltip: "Output level after Mix, a signed gain (negative inverts). No automatic leveling, limiter or clipping: overs past 0 dB are possible.",
       },
       {
         "key": "seed",
@@ -9452,8 +8981,7 @@ const nodeGraphModuleDefinitions = (
         "step": "1",
         "nonlinearSlider": false,
         "linearSmoothing": false,
-        "smoothingType": "none",
-        "tooltip": "The random pattern of the wobble. The same Seed, input and settings always give the same output."
+        "smoothingType": "none"
       },
     ],
   },
@@ -9484,8 +9012,7 @@ const nodeGraphModuleDefinitions = (
         "min": "-1",
         "mid": "0",
         "max": "1",
-        "step": "any",
-        "tooltip": "Positive emphasizes stronger spectral regions; negative lifts weaker regions relative to the mean. Relative contrast is independent of input level. Zero disables contrast."
+        "step": "any"
       },
       {
         "key": "scale",
@@ -9495,8 +9022,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "1",
         "max": "4",
         "step": "any",
-        "unit": "oct",
-        "tooltip": "Spectral neighborhood width across 32 overlapping logarithmic analysis regions. Zero keeps regions independent; broad values link their dynamics. This is not FFT size."
+        "unit": "oct"
       },
       {
         "key": "thresholdDb",
@@ -9506,8 +9032,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "-24",
         "max": "0",
         "step": "any",
-        "unit": "dB",
-        "tooltip": "Downward compression threshold for each stereo-linked analysis region, not whole-signal peak level. Ratio 1 disables threshold compression."
+        "unit": "dB"
       },
       {
         "key": "ratio",
@@ -9516,8 +9041,7 @@ const nodeGraphModuleDefinitions = (
         "min": "1",
         "mid": "4",
         "max": "20",
-        "step": "any",
-        "tooltip": "Downward compression ratio above Threshold. One leaves the threshold stage neutral."
+        "step": "any"
       },
       {
         "key": "attackMs",
@@ -9528,7 +9052,6 @@ const nodeGraphModuleDefinitions = (
         "max": "200",
         "step": "any",
         "unit": "ms",
-        "tooltip": "Gain-reduction time constant. Spectral gain decisions update every 256 samples; zero means one-hop response.",
         "nonlinearSlider": true
       },
       {
@@ -9540,7 +9063,6 @@ const nodeGraphModuleDefinitions = (
         "max": "1000",
         "step": "any",
         "unit": "ms",
-        "tooltip": "Time constant for gain recovery and upward detail enhancement.",
         "nonlinearSlider": true
       },
       {
@@ -9551,8 +9073,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "12",
         "max": "36",
         "step": "any",
-        "unit": "dB",
-        "tooltip": "Explicit maximum positive spectral gain before Output Gain. Prevents upward contrast from giving arbitrarily large boost to near-silent regions. This is a gain limit, not an audio clipper."
+        "unit": "dB"
       },
       {
         "key": "gainDb",
@@ -9562,8 +9083,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "0",
         "max": "24",
         "step": "any",
-        "unit": "dB",
-        "tooltip": "Output makeup gain after spectral processing. No hidden loudness normalization, saturation or limiter."
+        "unit": "dB"
       },
       {
         "key": "mix",
@@ -9572,8 +9092,7 @@ const nodeGraphModuleDefinitions = (
         "min": "0",
         "mid": "0.5",
         "max": "1",
-        "step": "any",
-        "tooltip": "Dry/wet blend with both paths aligned to the FFT Size delay. Contrast 0, Ratio 1 and Output Gain 0 are neutral."
+        "step": "any"
       },
     ],
   },
@@ -10097,8 +9616,7 @@ const nodeGraphModuleDefinitions = (
         "step": "1",
         "displayChoices": true,
         "divideChoicesVisibly": false,
-        "linearSmoothing": false,
-        "tooltip": "Manual uses Threshold. Learn averages a noise-only passage without gating; then choose Use Profile. Ready is 1 once a complete frame was learned. Use Profile without a learned profile passes audio unchanged. Profiles are engine-session state, not saved in patches; engine rebuild or sample-rate change clears them."
+        "linearSmoothing": false
       },
       {
         "key": "thresholdDb",
@@ -10108,8 +9626,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "-60",
         "max": "0",
         "step": "any",
-        "unit": "dB",
-        "tooltip": "Manual gate threshold per FFT bin, in normalized one-sided bin-power dBFS. Knee controls how sharply bins open. Not a whole-signal peak threshold."
+        "unit": "dB"
       },
       {
         "key": "marginDb",
@@ -10119,8 +9636,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "3",
         "max": "24",
         "step": "any",
-        "unit": "dB",
-        "tooltip": "Use Profile only: threshold offset above each learned noise-bin mean power. More margin rejects more noise and can remove quiet wanted detail."
+        "unit": "dB"
       },
       {
         "key": "depthDb",
@@ -10130,8 +9646,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "48",
         "max": "120",
         "step": "any",
-        "unit": "dB",
-        "tooltip": "Maximum attenuation for closed bins. Zero disables attenuation; no hard audio clipping."
+        "unit": "dB"
       },
       {
         "key": "kneeDb",
@@ -10141,8 +9656,7 @@ const nodeGraphModuleDefinitions = (
         "mid": "6",
         "max": "24",
         "step": "any",
-        "unit": "dB",
-        "tooltip": "Transition width around the manual or learned threshold. Zero hard-switches bins for abrupt harmonic pop-in; 6 dB retains the original soft behavior. For extreme effects also set Attack, Release and Smooth to zero. STFT overlap still blends adjacent frames."
+        "unit": "dB"
       },
       {
         "key": "attackMs",
@@ -10153,7 +9667,6 @@ const nodeGraphModuleDefinitions = (
         "max": "200",
         "step": "any",
         "unit": "ms",
-        "tooltip": "Opening time constant when a bin exceeds its threshold. Decisions update once per hop (FFT Size / Overlap samples).",
         "nonlinearSlider": true
       },
       {
@@ -10165,7 +9678,6 @@ const nodeGraphModuleDefinitions = (
         "max": "1000",
         "step": "any",
         "unit": "ms",
-        "tooltip": "Retriggerable peak-hold duration after a bin falls below threshold, before Release closes it. Zero preserves the original behavior. Timed in milliseconds at the STFT hop rate; no DSP maximum. This holds the gain open, not the audio itself.",
         "nonlinearSlider": true
       },
       {
@@ -10177,7 +9689,6 @@ const nodeGraphModuleDefinitions = (
         "max": "1000",
         "step": "any",
         "unit": "ms",
-        "tooltip": "Closing time constant. Longer release reduces spectral chatter and preserves tails.",
         "nonlinearSlider": true
       },
       {
@@ -10187,8 +9698,7 @@ const nodeGraphModuleDefinitions = (
         "min": "0",
         "mid": "0.5",
         "max": "1",
-        "step": "any",
-        "tooltip": "Links neighboring bin gain decisions with a five-bin triangular average to reduce isolated musical-noise artifacts. Zero keeps decisions independent."
+        "step": "any"
       },
       {
         "key": "mix",
@@ -10197,8 +9707,7 @@ const nodeGraphModuleDefinitions = (
         "min": "0",
         "mid": "0.5",
         "max": "1",
-        "step": "any",
-        "tooltip": "Dry/wet blend aligned to the FFT Size delay. Stereo channels share gain decisions to preserve their image."
+        "step": "any"
       },
     ],
   },
@@ -10220,16 +9729,11 @@ const nodeGraphModuleDefinitions = (
     displayType: "spectralStyle",
     displayHeightGu: 3,
     parameters: [
-      { key: "bands", label: "Bands", defaultValue: "32", min: "5", mid: "32", max: "100", step: "1", linearSmoothing: false,
-        tooltip: "Number of logarithmic IIR bands from 40 Hz to 90% of Nyquist. Changes warm a new layout for 20 ms, then crossfade for 20 ms. Rapid edits queue the latest count. More bands use more CPU and can change level; no automatic gain compensation. Native capacity is 100." },
-      { key: "bandWidth", label: "Band Width", defaultValue: "0.75", min: "0.001", mid: "0.1", max: "4", step: "any", unit: "oct", nonlinearSlider: true,
-        tooltip: "Nominal octave width of each logarithmic IIR band. Very narrow bands ring; wider bands overlap. High-frequency widths warp near Nyquist. No automatic level compensation." },
-      { key: "followerMs", label: "Follower", defaultValue: "0.25", min: "0", mid: "1", max: "20", step: "any", unit: "ms", nonlinearSlider: true,
-        tooltip: "Rectified envelope time constant in milliseconds, shared attack/release. Zero retains instantaneous waveform ripple and crunchy audio-rate modulation. Longer times smooth the envelope." },
-      { key: "formantShift", label: "Formant Shift", defaultValue: "0", min: "-24", mid: "0", max: "24", step: "any", unit: "st",
-        tooltip: "Moves the synth filter centers relative to the analysis bands without changing synth pitch. Bands approaching the output Nyquist limit fade out rather than wrap." },
-      { key: "mix", label: "Mix", defaultValue: "1", min: "0", mid: "0.5", max: "1", step: "any",
-        tooltip: "Dry voice to vocoded synth. Both paths include the 128-sample resampling reference delay; IIR phase and ringing remain frequency dependent." },
+      { key: "bands", label: "Bands", defaultValue: "32", min: "5", mid: "32", max: "100", step: "1", linearSmoothing: false },
+      { key: "bandWidth", label: "Band Width", defaultValue: "0.75", min: "0.001", mid: "0.1", max: "4", step: "any", unit: "oct", nonlinearSlider: true },
+      { key: "followerMs", label: "Follower", defaultValue: "0.25", min: "0", mid: "1", max: "20", step: "any", unit: "ms", nonlinearSlider: true },
+      { key: "formantShift", label: "Formant Shift", defaultValue: "0", min: "-24", mid: "0", max: "24", step: "any", unit: "st" },
+      { key: "mix", label: "Mix", defaultValue: "1", min: "0", mid: "0.5", max: "1", step: "any" },
       {
         key: "frequencyCurve",
         label: "Curve",
@@ -10242,8 +9746,7 @@ const nodeGraphModuleDefinitions = (
         parameterOutput: false,
         // Face-only: never sent to native, not part of the C++ metadata.
         displayOnly: true,
-        step: "any",
-        tooltip: "Display frequency spacing: 0 = linear Hz, 1 = logarithmic. Display only; the audio is unchanged."
+        step: "any"
       },
     ],
   },
@@ -10271,28 +9774,17 @@ const nodeGraphModuleDefinitions = (
     displayModes: [{ key: "bodyAndBands", label: "Body / Bands", renderer: "spectralResonatorFace", source: {}, settingsSchema: "" }],
     parameters: [
       { key: "frequency", label: "Frequency", kind: "frequency", defaultValue: "110",
-        min: "10", mid: "110", max: "20000", step: "any", nonlinearSlider: true, unit: "Hz",
-        tooltip: "Body fundamental and BLIT carrier pitch in Hz. A wired f input replaces this value sample by sample." },
-      { key: "bodySize", label: "Size", defaultValue: "4", min: "1", mid: "4", max: "8", step: "any", unit: "cycles",
-        tooltip: "Length of the finite Buzz pulse train in periods. Fractional values fade the last pulse continuously; more periods make narrower harmonic teeth." },
-      { key: "body", label: "Body", defaultValue: "0", min: "0", mid: "0.5", max: "1", step: "any",
-        tooltip: "Physical body morph: 0 = finite Buzz, 0.5 = damped String, 1 = closed-open Tube with odd harmonics. The pulse train shortens into String; then string feedback recedes as the tube's modal coupling develops." },
-      { key: "bodyDecay", label: "Decay", kind: "time", defaultValue: "0.08", min: "0.001", mid: "0.08", max: "1", step: "any", unit: "s", nonlinearSlider: true,
-        tooltip: "Body decay time constant (1/e in seconds). String includes loop damping; Tube's fundamental follows this time and upper modes lose energy faster with square-root wall losses. No effect at the pure Buzz endpoint." },
-      { key: "vocoderMix", label: "Vocoder", defaultValue: "0", min: "0", mid: "0.5", max: "1", step: "any",
-        tooltip: "Blend from body-only to the body-colored STFT vocoder. Dry, body and vocoder retain the same 2184-sample timing reference." },
-      { key: "crunch", label: "Crunch", defaultValue: "0.25", min: "0", mid: "0.5", max: "1", step: "any",
-        tooltip: "Moves from long, narrow-band STFT analysis to short, wide-band analysis. Effective Response and Bandwidth follow Crunch plus their trims." },
-      { key: "response", label: "Response", defaultValue: "0", min: "-1", mid: "0", max: "1", step: "any",
-        tooltip: "Bipolar trim around Crunch: negative is longer, positive shorter. Effective frames span 2048 to 32 samples logarithmically. Set Crunch to 1/3 and Bandwidth to -1/3 for the original unsmoothed 512-sample sound." },
-      { key: "bandwidth", label: "Bandwidth", defaultValue: "0", min: "-1", mid: "0", max: "1", step: "any",
-        tooltip: "Bipolar spectral-width trim around Crunch. Negative narrows; positive widens. Zero effective width preserves individual bins; full width shares one mean envelope across the spectrum. The log-frequency smoothing kernel is normalized at its boundaries." },
-      { key: "formantShift", label: "Formant Shift", defaultValue: "0", min: "-24", mid: "0", max: "24", step: "any", unit: "st",
-        tooltip: "Shifts the vocoder's spectral envelope in semitones without changing carrier pitch. Frequencies outside the analysis spectrum are dropped, not wrapped. Takes effect at each active frame's analysis hop." },
-      { key: "transitionMs", label: "Transition", defaultValue: "20", min: "0", mid: "20", max: "100", step: "any", unit: "ms",
-        tooltip: "Crossfade time for Frequency and Size changes. Zero retunes directly for audio-rate modulation. While a fade is active, its destination follows new parameter values without restarting the fade." },
-      { key: "mix", label: "Mix", defaultValue: "1", min: "0", mid: "0.5", max: "1", step: "any",
-        tooltip: "Dry/wet balance. Dry, body and all vocoder sizes retain the same 2184-sample timing reference." },
+        min: "10", mid: "110", max: "20000", step: "any", nonlinearSlider: true, unit: "Hz" },
+      { key: "bodySize", label: "Size", defaultValue: "4", min: "1", mid: "4", max: "8", step: "any", unit: "cycles" },
+      { key: "body", label: "Body", defaultValue: "0", min: "0", mid: "0.5", max: "1", step: "any" },
+      { key: "bodyDecay", label: "Decay", kind: "time", defaultValue: "0.08", min: "0.001", mid: "0.08", max: "1", step: "any", unit: "s", nonlinearSlider: true },
+      { key: "vocoderMix", label: "Vocoder", defaultValue: "0", min: "0", mid: "0.5", max: "1", step: "any" },
+      { key: "crunch", label: "Crunch", defaultValue: "0.25", min: "0", mid: "0.5", max: "1", step: "any" },
+      { key: "response", label: "Response", defaultValue: "0", min: "-1", mid: "0", max: "1", step: "any" },
+      { key: "bandwidth", label: "Bandwidth", defaultValue: "0", min: "-1", mid: "0", max: "1", step: "any" },
+      { key: "formantShift", label: "Formant Shift", defaultValue: "0", min: "-24", mid: "0", max: "24", step: "any", unit: "st" },
+      { key: "transitionMs", label: "Transition", defaultValue: "20", min: "0", mid: "20", max: "100", step: "any", unit: "ms" },
+      { key: "mix", label: "Mix", defaultValue: "1", min: "0", mid: "0.5", max: "1", step: "any" },
     ],
   },
   noiseConvReverb: {
@@ -10330,7 +9822,6 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: true,
         step: "any",
         unit: "s",
-        tooltip: "Generated impulse length, from tiny colored filters to long reverb tails. This is the time the tail falls to -60 dB (T60); Start/End Cutoff darken or brighten the tail without shortening it. The final quarter tapers to zero, capped at 20 ms. Changes rebuild the IR and crossfade; this is not a sample-rate modulation control.",
       },
       {
         curveAmount: "-0.9",
@@ -10367,7 +9858,6 @@ const nodeGraphModuleDefinitions = (
         unit: "Hz",
         nonlinearSlider: true,
         step: "any",
-        tooltip: "IR lowpass cutoff at the end, in Hz. Spectral Shape curves the frequency trajectory from Start Cutoff to End Cutoff. May be higher or lower than Start Cutoff. Changes rebuild and crossfade the kernel.",
       },
       {
         defaultValue: "1500",
@@ -10380,7 +9870,6 @@ const nodeGraphModuleDefinitions = (
         unit: "Hz",
         nonlinearSlider: true,
         step: "any",
-        tooltip: "IR lowpass cutoff at the start, in Hz, passed directly to the native engine. Spectral Shape curves the trajectory toward End Cutoff. Tiny IR length also limits spectral selectivity; increase Length for deeper muffling.",
       },
       {
         defaultValue: "1",
@@ -10448,8 +9937,7 @@ const nodeGraphModuleDefinitions = (
         mid: "8",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "How fast the reflecting walk steps (Hz). Higher = jumpy." },
+        unit: "Hz" },
       {
         defaultValue: "1",
         key: "amplitude",
@@ -10584,8 +10072,7 @@ const nodeGraphModuleDefinitions = (
         min: "0.01",
         step: "any",
         unit: "steps/s",
-        maxDigits: 6,
-        tooltip: "Steps per second. 44100 at 44.1 kHz = one step per sample; above the sample rate steps are skipped. 0 freezes."
+        maxDigits: 6
       },
       {
         choices: ["Hold", "Linear", "1-Pole", "2-Pole", "Cosine", "Smoothstep", "Cubic", "B-Spline", "Quintic B-Spline", "Gaussian", "Quadratic In", "Quadratic Out"],
@@ -10599,8 +10086,7 @@ const nodeGraphModuleDefinitions = (
         mid: "4",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Hold = steps. Linear = ramp. 1-Pole / 2-Pole = lowpass chasing each step, cutoff Speed/2. Cosine = S-curve. Smoothstep = polynomial S-curve, a touch steeper in the middle. Cubic = Catmull-Rom through the steps. B-Spline = smooth, rounds the peaks. Quintic B-Spline = 6-point, even smoother, never overshoots. Gaussian = soft blur over ~16 steps, smoothest. Quadratic In = t², starts slow. Quadratic Out = 1-(1-t)², ends slow."
+        step: "1"
       },
       {
         defaultValue: "0",
@@ -10611,8 +10097,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Where in the 2,097,152-step period playback starts and Reset returns to (0 = first step, e.g. the leading 3 of pi; 1 = the last step)."
+        step: "any"
       },
       {
         choices: ["Wrap", "Ping-Pong"],
@@ -10626,8 +10111,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "At the end of the period: Wrap jumps back to step 0; Ping-Pong plays backwards, then forwards again."
+        step: "1"
       },
       {
         choices: ["Off", "On"],
@@ -10641,8 +10125,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "On snaps the smoothed output to the nearest of 10 levels (smoothing still sets when it changes)."
+        step: "1"
       },
       {
         defaultValue: "1",
@@ -10653,8 +10136,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         step: "1",
-        linearSmoothing: false,
-        tooltip: "Has no effect: Pi Noise always plays the stored digits of pi."
+        linearSmoothing: false
       },
       {
         defaultValue: "1",
@@ -10663,8 +10145,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "1",
         min: "0",
-        step: "any",
-        tooltip: "Output gain on Bipolar and Unipolar, applied per sample (Trigger and Index are not scaled)."
+        step: "any"
       },
     ]
   },
@@ -10801,8 +10282,7 @@ const nodeGraphModuleDefinitions = (
         min: "0.01",
         nonlinearSlider: true,
         step: "any",
-        unit: "Hz",
-        tooltip: "Steps per second. 2 = a beat, 220 = a tone. The pattern stays the same at any Rate (only Spacing picks it); at audio rates it becomes timbre. Ignored while Advance is wired." },
+        unit: "Hz" },
       {
         defaultValue: "7.3",
         key: "spacing",
@@ -10812,8 +10292,7 @@ const nodeGraphModuleDefinitions = (
         min: "1",
         nonlinearSlider: true,
         step: "any",
-        unit: "smp",
-        tooltip: "Picks the pattern: the distance between steps in grid samples. Its fractional part sets the accents (x.25 cycles every 4 steps, x.3 every 10); the whole part sets how sharp the edges are against the step. Does not change speed (Rate does)." },
+        unit: "smp" },
       {
         defaultValue: "8",
         key: "length",
@@ -10822,8 +10301,7 @@ const nodeGraphModuleDefinitions = (
         mid: "16",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Steps per loop. The loop restarts on a whole internal sample, so the pattern repeats exactly. 0 = free (never resets)." },
+        step: "1" },
       {
         defaultValue: "0",
         key: "rotate",
@@ -10832,8 +10310,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Where step 0 lands between two internal samples. Shifts every remainder: a variation of the same pattern." },
+        step: "any" },
       {
         defaultValue: "0",
         key: "loopShift",
@@ -10842,8 +10319,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Each time the Length loop wraps, Rotate moves on by this much (wrapping 0..1), so every pass plays a new variation of the pattern: a 2D Sturmian walk (Spacing steps along the loop, Loop Shift steps between loops). 0 = the loop repeats exactly; small values drift slowly; 1/n comes back after n loops; irrational values (0.618...) never repeat. Reset returns to the first loop. No effect when Length is 0." },
+        step: "any" },
       {
         defaultValue: "2",
         key: "gate",
@@ -10853,8 +10329,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: true,
         step: "any",
-        unit: "smp",
-        tooltip: "Step length in internal samples. Near 0 the steps get very quiet but keep their accents (Exaggerate brings them back up). Below about 4 the edges overlap and accents follow the remainders; from about 4 every step is full Level." },
+        unit: "smp" },
       {
         defaultValue: "1",
         key: "amplitude",
@@ -10863,8 +10338,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Step height." },
+        step: "any" },
       {
         defaultValue: "0",
         key: "exaggerate",
@@ -10873,8 +10347,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Widens the accent range: each step's accent is stretched toward the loop's full 0..1 range (the quietest step toward 0, the loudest to 1). Applies to the BLIT out, the trigger and Velocity." },
+        step: "any" },
       {
         defaultValue: "0",
         key: "sharpness",
@@ -10883,8 +10356,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Shape of each step on the BLIT out. 0 = a soft bump as wide as the grid (wide at slow Rates). 1 = a crisp spike about one sample wide, still band-limited and placed between samples. The accents (pattern) do not change." },
+        step: "any" },
     ],
   },
   clock: {
@@ -10934,8 +10406,7 @@ const nodeGraphModuleDefinitions = (
         mid: "10",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "Clock rate in Hz. Wired ƒ cancels Rate (absolute Hz), same as oscillators." },
+        unit: "Hz" },
       {
         defaultValue: "0",
         key: "phase",
@@ -10957,8 +10428,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Where in the cycle the gate goes high. Quantized to whole samples." },
+        step: "any" },
       {
         defaultValue: "0.5",
         key: "pulseEnd",
@@ -10967,8 +10437,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Where in the cycle the gate goes low. Quantized to whole samples." },
+        step: "any" },
       {
         defaultValue: "1",
         key: "amplitude",
@@ -11018,8 +10487,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Numerator of Numer/Denom × whole note. 1/4 = one beat. Numer 0 = no beat (ƒ 0)." },
+        step: "1" },
       {
         control: "number",
         defaultValue: "4",
@@ -11031,8 +10499,7 @@ const nodeGraphModuleDefinitions = (
         mid: "8",
         min: "1",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Denominator of Numer/Denom × whole note. At Numer=1: Denom 4=¼, 8=⅛, 16=1/16." },
+        step: "1" },
       {
         choices: ["Normal", "Dotted", "Triplet"],
         defaultValue: "0",
@@ -11045,8 +10512,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Normal = Numer/Denom as written. Dotted = 1.5×. Triplet = 2/3×. Changing it moves Beat / Phase to wherever the new grid is at this beat." },
+        step: "1" },
     ] },
 
   // Metronome: Mode Sync (master playhead, continuous on BPM change) / Free. BPM is this node only.
@@ -11130,8 +10596,7 @@ const nodeGraphModuleDefinitions = (
         mid: "160",
         min: "1",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "This metronome's tempo (beats per minute). When BPM In is wired, that value is the tempo and this slider is ignored. Unwired uses this slider. Independent of other metronomes." },
+        step: "1" },
       {
         defaultValue: "0.5",
         key: "pulseWidth",
@@ -11140,8 +10605,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0.01",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Gate high duty of each cycle (0..1). 0.5 = square. Affects Gate 0-1." },
+        step: "any" },
       {
         defaultValue: "4",
         key: "beats",
@@ -11150,8 +10614,7 @@ const nodeGraphModuleDefinitions = (
         max: "16",
         mid: "4",
         min: "1",
-        step: "1",
-        tooltip: "Beats per bar for the click. Beat 1 = hi click (downbeat); other beats = lo click." },
+        step: "1" },
       {
         control: "number",
         defaultValue: "1",
@@ -11163,9 +10626,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip:
-          "Numerator of Numer/Denom × whole note. Numer=0 → no clock. 1/4 = one beat at BPM." },
+        step: "1" },
       {
         control: "number",
         defaultValue: "4",
@@ -11177,9 +10638,7 @@ const nodeGraphModuleDefinitions = (
         mid: "8",
         min: "1",
         nonlinearSlider: false,
-        step: "1",
-        tooltip:
-          "Denominator of Numer/Denom × whole note. At Numer=1: Denom 4=¼, 8=⅛, 16=1/16, 32=1/32." },
+        step: "1" },
       {
         choices: ["Normal", "Dotted", "Triplet"],
         defaultValue: "0",
@@ -11192,9 +10651,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip:
-          "Normal = Numer/Denom as written. Dotted = 1.5×. Triplet = 2/3×." },
+        step: "1" },
       {
         choices: ["Free", "Sync"],
         defaultValue: "1",
@@ -11207,9 +10664,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip:
-          "Sync = follows the master playhead, so metronomes with the same BPM and Reset share beats. Free = runs its own phase from its last Reset. In both, a BPM change only changes speed from that moment (no phase jump)." },
+        step: "1" },
       {
         defaultValue: "1",
         key: "amplitude",
@@ -11219,8 +10674,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Output level for gate and trigger outs." },
+        step: "any" },
     ]
   },
   randomClock: {
@@ -11239,10 +10693,10 @@ const nodeGraphModuleDefinitions = (
     inputs: ["Reset"],
     outputs: ["Trigger", "Gate"],
     parameters: [
-      { defaultValue: "0.25", key: "minSeconds", kind: "time", label: "Min", max: "60", maxDigits: 5, mid: "0.25", min: "0", step: "any", unit: "s", tooltip: "Shortest wait between random triggers." },
-      { defaultValue: "1", key: "maxSeconds", kind: "time", label: "Max", max: "60", maxDigits: 5, mid: "1", min: "0", step: "any", unit: "s", tooltip: "Longest wait between random triggers. Changing Min/Max remaps the current wait immediately." },
+      { defaultValue: "0.25", key: "minSeconds", kind: "time", label: "Min", max: "60", maxDigits: 5, mid: "0.25", min: "0", step: "any", unit: "s" },
+      { defaultValue: "1", key: "maxSeconds", kind: "time", label: "Max", max: "60", maxDigits: 5, mid: "1", min: "0", step: "any", unit: "s" },
       { defaultValue: "0.5", key: "duty", unit: "%", label: "Duty", max: "1", mid: "0.5", min: "0", nonlinearSlider: true, sliderCurve: "edges", curveAmount: "0.3", step: "any" },
-      { defaultValue: "0.01", key: "triggerTime", kind: "time", label: "Trigger", max: "1", maxDigits: 5, mid: "0.01", min: "0", step: "any", unit: "s", tooltip: "How long the Trigger output stays high. Gate length is Duty × this interval." },
+      { defaultValue: "0.01", key: "triggerTime", kind: "time", label: "Trigger", max: "1", maxDigits: 5, mid: "0.01", min: "0", step: "any", unit: "s" },
       { defaultValue: "1", key: "level", label: "Level", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
       { defaultValue: "1", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "1", min: "0", nonlinearSlider: false, step: "1" },
 
@@ -11331,8 +10785,8 @@ const nodeGraphModuleDefinitions = (
     inputs: [],
     outputs: ["Pulse"],
     parameters: [
-      { defaultValue: "0", key: "lowRange", label: "Low Range", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any", tooltip: "Minimum explosion pulse amplitude (0-1 speed sends this)." },
-      { defaultValue: "1", key: "highRange", label: "High Range", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any", tooltip: "Maximum explosion pulse amplitude (1 speed, or no speed data, sends this)." },
+      { defaultValue: "0", key: "lowRange", label: "Low Range", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
+      { defaultValue: "1", key: "highRange", label: "High Range", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
     ]
   },
   nextPatch: {
@@ -11379,14 +10833,14 @@ const nodeGraphModuleDefinitions = (
       f: "\u0192",
       CV: "CV" },
     parameters: [
-      { defaultValue: "120", key: "bpm", label: "BPM", max: "320", maxDigits: 3, mid: "120", min: "1", nonlinearSlider: false, step: "1", tooltip: "Local tempo. Each step is a 16th note. Clocked to transport start/stop." },
-      { defaultValue: "16", key: "stepLength", label: "Steps", linearSmoothing: false, max: "32", mid: "16", min: "1", nonlinearSlider: false, step: "1", tooltip: "Active step count (1-32). Stored steps outside this length are kept." },
-      { defaultValue: "1", key: "gateHeight", label: "Gate Height", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any", tooltip: "Gate hold and Trigger pulse height." },
-      { defaultValue: "100", key: "gateLength", label: "Gate Length", max: "100", maxDigits: 4, mid: "50", min: "0", nonlinearSlider: false, step: "any", unit: "%", tooltip: "How long Gate stays high inside an On step (percent of the 16th). Tie stays high for the whole step." },
-      { defaultValue: "0", key: "accentLow", label: "Low Accent", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any", tooltip: "CV when the current step is on and Accent is off." },
-      { defaultValue: "1", key: "accentHigh", label: "High Accent", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any", tooltip: "CV when the current step is on and Accent is on." },
-      { defaultValue: "0.06", key: "slideTime", kind: "time", label: "Slide Time", max: "2", maxDigits: 4, mid: "0.06", min: "0", step: "any", unit: "s", tooltip: "Linear glide toward the next step pitch when that step's Slide is on. 0 = instant." },
-      { defaultValue: "0", key: "semitoneOffset", label: "Semitone Offset", linearSmoothing: false, max: "48", mid: "0", min: "-48", nonlinearSlider: false, showSign: true, step: "1", unit: "st", tooltip: "Integer semitone shift of every pitch out. Use this to pick another root or jump octaves." },
+      { defaultValue: "120", key: "bpm", label: "BPM", max: "320", maxDigits: 3, mid: "120", min: "1", nonlinearSlider: false, step: "1" },
+      { defaultValue: "16", key: "stepLength", label: "Steps", linearSmoothing: false, max: "32", mid: "16", min: "1", nonlinearSlider: false, step: "1" },
+      { defaultValue: "1", key: "gateHeight", label: "Gate Height", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
+      { defaultValue: "100", key: "gateLength", label: "Gate Length", max: "100", maxDigits: 4, mid: "50", min: "0", nonlinearSlider: false, step: "any", unit: "%" },
+      { defaultValue: "0", key: "accentLow", label: "Low Accent", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
+      { defaultValue: "1", key: "accentHigh", label: "High Accent", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
+      { defaultValue: "0.06", key: "slideTime", kind: "time", label: "Slide Time", max: "2", maxDigits: 4, mid: "0.06", min: "0", step: "any", unit: "s" },
+      { defaultValue: "0", key: "semitoneOffset", label: "Semitone Offset", linearSmoothing: false, max: "48", mid: "0", min: "-48", nonlinearSlider: false, showSign: true, step: "1", unit: "st" },
     ] },
   sequencer: {
     planRole: "source",
@@ -11485,8 +10939,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Dry/wet on Left and Right. 0 = dry input, 1 = mixed taps."
+        step: "any"
       },
       {
         choices: ["Dual", "Split", "Mono"],
@@ -11500,8 +10953,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Dual: a full set of taps for each side. Right taps sit between the Left taps and get their own random offsets and drift. Split: one set of taps, every other tap goes Left or Right. Mono: the original single set of taps, same taps on Left and Right."
+        step: "1"
       },
       {
         defaultValue: "7",
@@ -11511,8 +10963,7 @@ const nodeGraphModuleDefinitions = (
         mid: "7",
         min: "1",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Number of parallel delay taps. 1 = a single delay of Time."
+        step: "1"
       },
       {
         defaultValue: "0.1",
@@ -11524,8 +10975,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.1",
         min: "0",
         step: "any",
-        unit: "s",
-        tooltip: "Farthest tap of the exponential layout. Shorter taps pack toward 0 (k=3)."
+        unit: "s"
       },
       {
         defaultValue: "0",
@@ -11537,8 +10987,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.05",
         min: "0",
         step: "any",
-        unit: "s",
-        tooltip: "Multiplies each tap's seeded random [0,1] extra delay. 0 = exponential times only. 0.05 s = each tap adds 0…50 ms from Seed."
+        unit: "s"
       },
       {
         defaultValue: "0.25",
@@ -11548,8 +10997,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "How fast each tap's FBM drift wanders. 0 = frozen. 0.25 Hz = slow wander."
+        unit: "Hz"
       },
       {
         defaultValue: "0",
@@ -11559,8 +11007,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.1",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Depth of the per-tap drift as a fraction of that tap's delay. 0.1 = up to +-10% time. 0 = no drift."
+        step: "any"
       },
       {
         defaultValue: "1",
@@ -11572,8 +11019,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Chooses the random extra delay for each tap. Random Offset scales those values."
+        step: "1"
       },
       nodeGraphOutputAmplitudeParam,
     ]
@@ -11683,8 +11129,7 @@ const nodeGraphModuleDefinitions = (
         minusInf: true,
         nonlinearSlider: true,
         step: "any",
-        unit: "dB",
-        tooltip: "Extra gain on the Left path (−∞…+12 dB). 0 dB is unity."
+        unit: "dB"
       },
       {
         defaultValue: "0",
@@ -11697,8 +11142,7 @@ const nodeGraphModuleDefinitions = (
         minusInf: true,
         nonlinearSlider: true,
         step: "any",
-        unit: "dB",
-        tooltip: "Extra gain on the Right path (−∞…+12 dB). 0 dB is unity."
+        unit: "dB"
       },
       {
         choices: ["Sum", "Average", "Power", "Equal-power", "Peak", "Left", "Right"],
@@ -11712,8 +11156,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "How Left and Right become Mono Out. Sum = L+R. Average = (L+R)/2 (unity for dual-mono). Power = RMS with mid sign. Equal-power = (L+R)/√2. Peak = larger-magnitude channel. Left / Right = that channel only."
+        step: "1"
       },
       {
         defaultValue: "0",
@@ -11723,8 +11166,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "DC offset after scale."
+        step: "any"
       },
       {
         defaultValue: "0",
@@ -11737,8 +11179,7 @@ const nodeGraphModuleDefinitions = (
         minusInf: true,
         nonlinearSlider: true,
         step: "any",
-        unit: "dB",
-        tooltip: "Master gain (−∞…+12 dB) applied to Mono/Left/Right. 0 dB is unity."
+        unit: "dB"
       },
     ]
   },
@@ -11770,8 +11211,7 @@ const nodeGraphModuleDefinitions = (
         minusInf: true,
         nonlinearSlider: true,
         step: "any",
-        unit: "dB",
-        tooltip: "Extra gain on the Left path (−∞…+12 dB). 0 dB is unity."
+        unit: "dB"
       },
       {
         defaultValue: "0",
@@ -11784,8 +11224,7 @@ const nodeGraphModuleDefinitions = (
         minusInf: true,
         nonlinearSlider: true,
         step: "any",
-        unit: "dB",
-        tooltip: "Extra gain on the Right path (−∞…+12 dB). 0 dB is unity."
+        unit: "dB"
       },
       {
         choices: ["Sum", "Average", "Power", "Equal-power", "Peak", "Left", "Right"],
@@ -11799,8 +11238,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "How Left and Right become Mono Out. Sum = L+R. Average = (L+R)/2 (unity for dual-mono). Power = RMS with mid sign. Equal-power = (L+R)/√2. Peak = larger-magnitude channel. Left / Right = that channel only."
+        step: "1"
       },
       {
         defaultValue: "0",
@@ -11810,8 +11248,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "DC offset after scale."
+        step: "any"
       },
       {
         defaultValue: "0",
@@ -11824,8 +11261,7 @@ const nodeGraphModuleDefinitions = (
         minusInf: true,
         nonlinearSlider: true,
         step: "any",
-        unit: "dB",
-        tooltip: "Master gain (−∞…+12 dB) applied to Mono/Left/Right. 0 dB is unity."
+        unit: "dB"
       },
     ]
   },
@@ -11895,8 +11331,7 @@ const nodeGraphModuleDefinitions = (
         smoothingMode: "internal",
         smoothingSeconds: 0.0333,
         step: "any",
-        unit: "dB",
-        tooltip: "Pair 1 level (−∞…+12 dB). 0 dB is unity." },
+        unit: "dB" },
       {
         defaultValue: "0",
         key: "volume2",
@@ -11912,8 +11347,7 @@ const nodeGraphModuleDefinitions = (
         smoothingMode: "internal",
         smoothingSeconds: 0.0333,
         step: "any",
-        unit: "dB",
-        tooltip: "Pair 2 level (−∞…+12 dB). 0 dB is unity." },
+        unit: "dB" },
       {
         defaultValue: "0",
         key: "volume3",
@@ -11929,8 +11363,7 @@ const nodeGraphModuleDefinitions = (
         smoothingMode: "internal",
         smoothingSeconds: 0.0333,
         step: "any",
-        unit: "dB",
-        tooltip: "Pair 3 level (−∞…+12 dB). 0 dB is unity." },
+        unit: "dB" },
       {
         defaultValue: "0",
         key: "volume4",
@@ -11946,8 +11379,7 @@ const nodeGraphModuleDefinitions = (
         smoothingMode: "internal",
         smoothingSeconds: 0.0333,
         step: "any",
-        unit: "dB",
-        tooltip: "Pair 4 level (−∞…+12 dB). 0 dB is unity." },
+        unit: "dB" },
       {
         defaultValue: "0",
         key: "pan1",
@@ -11956,8 +11388,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Pair 1 stereo balance. 0 = unchanged. −1 = left only. +1 = right only." },
+        step: "any" },
       {
         defaultValue: "0",
         key: "pan2",
@@ -11966,8 +11397,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Pair 2 stereo balance. 0 = unchanged. −1 = left only. +1 = right only." },
+        step: "any" },
       {
         defaultValue: "0",
         key: "pan3",
@@ -11976,8 +11406,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Pair 3 stereo balance. 0 = unchanged. −1 = left only. +1 = right only." },
+        step: "any" },
       {
         defaultValue: "0",
         key: "pan4",
@@ -11986,8 +11415,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Pair 4 stereo balance. 0 = unchanged. −1 = left only. +1 = right only." },
+        step: "any" },
       {
         defaultValue: "0",
         // max = the spawn slider max (user-editable); hardMax keeps the previous
@@ -12006,8 +11434,7 @@ const nodeGraphModuleDefinitions = (
         smoothingMode: "internal",
         smoothingSeconds: 0.0333,
         step: "any",
-        unit: "dB",
-        tooltip: "Master gain after all four pairs. Spawn slider max is 0 dB (unity); type or edit the range up to +12 dB. −∞ is silence." },
+        unit: "dB" },
     ] },
   mixStereo2: {
     planRole: "processor",
@@ -12033,8 +11460,7 @@ const nodeGraphModuleDefinitions = (
         smoothingMode: "internal",
         smoothingSeconds: 0.0333,
         step: "any",
-        unit: "dB",
-        tooltip: "Pair 1 level (−∞…+12 dB). 0 dB is unity." },
+        unit: "dB" },
       {
         defaultValue: "0",
         key: "volume2",
@@ -12050,8 +11476,7 @@ const nodeGraphModuleDefinitions = (
         smoothingMode: "internal",
         smoothingSeconds: 0.0333,
         step: "any",
-        unit: "dB",
-        tooltip: "Pair 2 level (−∞…+12 dB). 0 dB is unity." },
+        unit: "dB" },
       {
         defaultValue: "0",
         key: "pan1",
@@ -12060,8 +11485,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Pair 1 stereo balance. 0 = unchanged. −1 = left only. +1 = right only." },
+        step: "any" },
       {
         defaultValue: "0",
         key: "pan2",
@@ -12070,8 +11494,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Pair 2 stereo balance. 0 = unchanged. −1 = left only. +1 = right only." },
+        step: "any" },
       {
         defaultValue: "0",
         // max = the spawn slider max (user-editable); hardMax keeps the previous
@@ -12090,8 +11513,7 @@ const nodeGraphModuleDefinitions = (
         smoothingMode: "internal",
         smoothingSeconds: 0.0333,
         step: "any",
-        unit: "dB",
-        tooltip: "Master gain after both pairs. Spawn slider max is 0 dB (unity); type or edit the range up to +12 dB. −∞ is silence." },
+        unit: "dB" },
     ] },
   // Legacy type id → MixStereo4 (load alias until patches re-save).
   mixStereo: {
@@ -12202,8 +11624,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-4",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Pitch transpose in octaves (× 2^oct). Applied after Multiply." },
+        step: "1" },
       {
         defaultValue: "0",
         key: "semitones",
@@ -12212,8 +11633,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-12",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Pitch transpose in semitones (× 2^(st/12))." },
+        step: "1" },
       {
         defaultValue: "0",
         key: "cents",
@@ -12222,8 +11642,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-100",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Fine pitch transpose in cents (× 2^(cents/1200))." },
+        step: "1" },
       {
         defaultValue: "1",
         key: "multiply",
@@ -12232,8 +11651,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Scale mixed ƒ before pitch transpose (FM depth / ratio). 1 = unity." },
+        step: "any" },
       {
         defaultValue: "0",
         key: "add",
@@ -12244,8 +11662,7 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: false,
         showSign: true,
         step: "any",
-        unit: "Hz",
-        tooltip: "Bipolar Hz offset after Multiply and pitch transpose." },
+        unit: "Hz" },
     ] },
   u2b: {
     planRole: "processor",
@@ -12287,8 +11704,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "Pitch→Hz: MIDI-ish pitch to frequency. Hz→Pitch: frequency to pitch (69 = tuning Hz)." },
+        step: "1" },
       {
         defaultValue: "440",
         key: "tuning",
@@ -12298,8 +11714,7 @@ const nodeGraphModuleDefinitions = (
         min: "1",
         nonlinearSlider: false,
         step: "any",
-        unit: "Hz",
-        tooltip: "A4 reference Hz. MIDI pitch 69 maps to this frequency." },
+        unit: "Hz" },
     ] },
   pitchMutator: {
     planRole: "processor",
@@ -12366,8 +11781,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0.5",
         min: "0",
-        step: "any",
-        tooltip: "Where the gradient plays, 0 to 1 across its stops. Blend = this + In. The same value as Blend on the Gradients page." }
+        step: "any" }
     ] },
   pitchManager: {
     planRole: "processor",
@@ -12418,8 +11832,7 @@ const nodeGraphModuleDefinitions = (
         min: "1",
         nonlinearSlider: false,
         step: "any",
-        unit: "Hz",
-        tooltip: "A4 reference Hz. MIDI 69 maps to this frequency when converting Pitch→Hz." },
+        unit: "Hz" },
       {
         defaultValue: "55",
         key: "low",
@@ -12429,8 +11842,7 @@ const nodeGraphModuleDefinitions = (
         min: "1",
         nonlinearSlider: true,
         step: "any",
-        unit: "Hz",
-        tooltip: "Hz when the 0–1 input is 0. f = Low · (High / Low)^x, unclamped." },
+        unit: "Hz" },
       {
         defaultValue: "3520",
         key: "high",
@@ -12440,8 +11852,7 @@ const nodeGraphModuleDefinitions = (
         min: "1",
         nonlinearSlider: true,
         step: "any",
-        unit: "Hz",
-        tooltip: "Hz when the 0–1 input is 1. Octave, Semitones, Cents and the pitch input add on top." },
+        unit: "Hz" },
       {
         defaultValue: "0",
         key: "octave",
@@ -12450,8 +11861,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-4",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Add octaves to the zero-based pitch before Hz conversion." },
+        step: "1" },
       {
         defaultValue: "0",
         key: "semitones",
@@ -12460,8 +11870,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-12",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Add semitones to the zero-based pitch before Hz conversion." },
+        step: "1" },
       {
         defaultValue: "0",
         key: "cents",
@@ -12470,8 +11879,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-100",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Add cents / 100 to the zero-based pitch before Hz conversion." },
+        step: "1" },
       {
         defaultValue: "1",
         key: "multiply",
@@ -12480,8 +11888,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Hz-domain multiply after Pitch→Hz. Applies to ƒ and inc, not the ♯/♭ thru." },
+        step: "any" },
       {
         defaultValue: "0",
         key: "add",
@@ -12492,8 +11899,7 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: false,
         showSign: true,
         step: "any",
-        unit: "Hz",
-        tooltip: "Hz-domain offset after Multiply. Applies to ƒ and inc, not the ♯/♭ thru." },
+        unit: "Hz" },
     ] },
 
   ampDb: {
@@ -12526,8 +11932,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "dB→Amp: 10^(dB/20), 0 dB = 1. Amp→dB: 20·log10(|amp|), default. Mute floor −140 dB / −120 dB." },
+        step: "1" },
     ] },
 
   b2u: {
@@ -12572,8 +11977,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         mid: "64",
         max: "127",
-        step: "any",
-        tooltip: "Out = In / Divide. |Divide| is floored to Planck (1e-7); |Out| is clamped to Planck…1/Planck (1e7)." },
+        step: "any" },
     ] },
   crossfade2: {
     planRole: "processor",
@@ -12598,8 +12002,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Blend address across 2 stereo pairs (0 selects pair 1, 1 selects pair 2). Fractional values crossfade adjacent pairs." },
+        step: "any" },
     ] },
   crossfade3: {
     planRole: "processor",
@@ -12624,8 +12027,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Blend address across 3 stereo pairs (0 selects pair 1, 2 selects pair 3). Fractional values crossfade adjacent pairs." },
+        step: "any" },
     ] },
   crossfade4: {
     planRole: "processor",
@@ -12650,8 +12052,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Blend address across 4 stereo pairs (0 selects pair 1, 3 selects pair 4). Fractional values crossfade adjacent pairs." },
+        step: "any" },
     ] },
   ringMod: {
     planRole: "processor",
@@ -12719,8 +12120,7 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: true,
         showSign: true,
         sliderCurve: "bipolarRational",
-        step: "any",
-        tooltip: "Scale and invert. 0 = mute, +1 = unity, −1 = invert. Bipolar rational is finer around 0." },
+        step: "any" },
       {
         defaultValue: "0",
         key: "offset",
@@ -12730,8 +12130,7 @@ const nodeGraphModuleDefinitions = (
         min: "-1",
         nonlinearSlider: false,
         showSign: true,
-        step: "any",
-        tooltip: "DC offset after scale." },
+        step: "any" },
     ]
   },
   // Rectifier (graph_engine process_rectifier): Full |x| / Half + / Half -
@@ -12759,8 +12158,7 @@ const nodeGraphModuleDefinitions = (
         max: "2",
         mid: "1",
         min: "0",
-        step: "1",
-        tooltip: "Full = |x| (both halves up, octave-up). Half + = only the positive half. Half - = only the negative half, flipped up." },
+        step: "1" },
       {
         defaultValue: "0",
         key: "soft",
@@ -12769,8 +12167,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Rounds the fold at 0 (no sharp corner, fewer harsh harmonics). 0 = exact rectifier." },
+        step: "any" },
     ],
   },
   attenumax: {
@@ -12795,8 +12192,7 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: true,
         showSign: true,
         sliderCurve: "bipolarRational",
-        step: "any",
-        tooltip: "Normalized index. Scales In only. 0 → Out is Bias. 1 → Out = Bias + In×Bias. DSP does not clamp; raise min/max for |index| > 1." },
+        step: "any" },
       {
         defaultValue: "1",
         key: "bias",
@@ -12806,8 +12202,7 @@ const nodeGraphModuleDefinitions = (
         min: "-10",
         nonlinearSlider: false,
         showSign: true,
-        step: "any",
-        tooltip: "Carrier. Always added. Out = Bias + In × Bias × Amplitude. Amp 0 still outputs Bias." },
+        step: "any" },
     ]
   },
   range: {
@@ -12840,8 +12235,7 @@ const nodeGraphModuleDefinitions = (
         min: "-10",
         nonlinearSlider: true,
         showSign: true,
-        step: "any",
-        tooltip: "Input value that maps to Out Min. Default −1 (bipolar). Slider domain −10…+10." },
+        step: "any" },
       {
         defaultValue: "1",
         key: "inHigh",
@@ -12851,8 +12245,7 @@ const nodeGraphModuleDefinitions = (
         min: "-10",
         nonlinearSlider: true,
         showSign: true,
-        step: "any",
-        tooltip: "Input value that maps to Out Max. Default +1 (bipolar). Slider domain −10…+10." },
+        step: "any" },
       {
         defaultValue: "0",
         key: "outLow",
@@ -12862,8 +12255,7 @@ const nodeGraphModuleDefinitions = (
         min: "-10",
         nonlinearSlider: true,
         showSign: true,
-        step: "any",
-        tooltip: "Output at In Min. Default 0. Slider domain −10…+10." },
+        step: "any" },
       {
         defaultValue: "1",
         key: "outHigh",
@@ -12873,8 +12265,7 @@ const nodeGraphModuleDefinitions = (
         min: "-10",
         nonlinearSlider: true,
         showSign: true,
-        step: "any",
-        tooltip: "Output at In Max. Default +1. Slider domain −10…+10." },
+        step: "any" },
     ]
   },
   tubeSaturation: {
@@ -12931,8 +12322,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Input gain into the tube grid (0...4). Higher Drive pushes harder into the load-line curve."
+        step: "any"
       },
       {
         defaultValue: "0",
@@ -12943,8 +12333,7 @@ const nodeGraphModuleDefinitions = (
         min: "-1",
         nonlinearSlider: false,
         showSign: true,
-        step: "any",
-        tooltip: "Grid bias / operating point (-1...+1). Shifts where the transfer curve sits (asymmetry / even harmonics). Level is matched to Bias 0 as set by Gain Compensation (boost capped at 4x / +12 dB)."
+        step: "any"
       },
       {
         defaultValue: "0.5",
@@ -12954,8 +12343,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Blends precomputed plate load lines (light to heavy). No same-sample feedback iteration."
+        step: "any"
       },
       {
         choices: ["Small Signal", "Large Signal"],
@@ -12973,8 +12361,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "How Bias is level-matched to Bias 0 (boost capped at 4x / +12 dB). Small Signal = matches quiet input; hot Drive at negative Bias gets louder. Large Signal = matches full-scale input; quiet input at extreme Bias is matched less."
+        step: "1"
       },
       {
         defaultValue: "1",
@@ -12985,8 +12372,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Dry/wet. 0 = clean input, 1 = full tube."
+        step: "any"
       },
       nodeGraphOutputAmplitudeParam,
     ]
@@ -13019,8 +12405,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Antialiasing. Off is the raw clip. ADAA1 uses the previous sample. ADAA2 uses two previous samples and falls back when the input is flat."
+        step: "1"
       },
       {
         defaultValue: "0.5",
@@ -13031,8 +12416,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Input push into the soft-knee curve."
+        step: "any"
       },
       {
         defaultValue: "0",
@@ -13043,8 +12427,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Amplitude (0...1) where limiting starts. Below this the driven signal is unchanged."
+        step: "any"
       },
       {
         curveAmount: "-0.9",
@@ -13056,8 +12439,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: true,
         sliderCurve: "custom",
-        step: "any",
-        tooltip: "How gradual the transition from Threshold toward full scale is. 0 = hard at Threshold."
+        step: "any"
       },
       {
         defaultValue: "1",
@@ -13067,8 +12449,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Output scale after shaping."
+        step: "any"
       },
     ]
   },
@@ -13104,8 +12485,7 @@ const nodeGraphModuleDefinitions = (
         min: "-180",
         nonlinearSlider: false,
         step: "any",
-        unit: "°",
-        tooltip: "Extra rotation after the classic 45° vectorscope (mono vertical). 0 = unchanged. Positive is counterclockwise." },
+        unit: "°" },
     ],
     defaultWidthGu: 4,
     defaultHeightGu: 4,
@@ -13154,8 +12534,7 @@ const nodeGraphModuleDefinitions = (
         mid: "8",
         min: "0",
         nonlinearSlider: true,
-        step: "any",
-        tooltip: "Sensitivity of |Δsample| → Speed. Higher turns Inertia white faster on edges."
+        step: "any"
       },
       {
         defaultValue: "1",
@@ -13164,8 +12543,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0.5",
         min: "0",
-        step: "any",
-        tooltip: "How fast Inertia drops toward white when speed rises (1 = instant)."
+        step: "any"
       },
       {
         defaultValue: "0.005",
@@ -13174,8 +12552,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0.05",
         min: "0",
-        step: "any",
-        tooltip: "How fast Inertia recovers toward full color when the wave is smooth."
+        step: "any"
       },
       {
         defaultValue: "0.667",
@@ -13187,8 +12564,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "0.01",
         unit: "\u03C6",
-        wraparound: true,
-        tooltip: "Base hue of the solid color face (0=red … ~0.67=blue). Not mixed into Speed/Inertia signal math."
+        wraparound: true
       },
       {
         defaultValue: "0.5",
@@ -13197,8 +12573,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0.5",
         min: "0",
-        step: "any",
-        tooltip: "Base lightness of the solid color face 0…1. Not mixed into Speed/Inertia signal math."
+        step: "any"
       },
     ]
   },
@@ -13351,7 +12726,6 @@ const nodeGraphModuleDefinitions = (
         smoothingMode: "off",
         smoothingType: "none",
         step: "1",
-        tooltip: "Music Player transport. 0 Off (reset), 1 Stop, 2 Pause, 3 Loop, 4 Play, 5 Loop All.",
       },
       ...nodeGraphControllerDisplayParameter(),
     ],
@@ -13390,8 +12764,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1.5",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Real-pole stacks. Bypass = dry. LP / HP use LPF / HPF. BP is HP→LP in series (no cutoff swap — HPF above LPF collapses the band)."
+        step: "1"
       },
       {
         choices: ["6", "12", "18", "24"],
@@ -13405,8 +12778,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1.5",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Cascaded real 1-poles. 6 dB = one pole; 24 dB = four. No resonance."
+        step: "1"
       },
       {
         defaultValue: "1",
@@ -13416,8 +12788,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1.6",
         min: "1",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Pole spread ratio k. 1 = same freq; ~1.5 gentle spread; above ~2.2 a stair-step. No effect at 6 dB."
+        step: "any"
       },
       {
         defaultValue: "200",
@@ -13429,8 +12800,7 @@ const nodeGraphModuleDefinitions = (
         mid: "200",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "Highpass cutoff (HP and BP). In BP, raising this past LPF collapses the passband (series HP→LP)."
+        unit: "Hz"
       },
       {
         defaultValue: "1000",
@@ -13442,8 +12812,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1000",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "Lowpass cutoff (LP and BP). In BP, lowering this past HPF collapses the passband (series HP→LP)."
+        unit: "Hz"
       },
       {
         choices: ["Off", "On"],
@@ -13456,13 +12825,10 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "On = scale poles so the labeled cutoff is −3 dB. Off = every pole sits on the staggered freqs. No effect at 6 dB."
+        step: "1"
       },
       {
-        ...nodeGraphOutputAmplitudeParam,
-        // Spawn domain 0…1 (def 1). MOD clamps to the slider range like every param.
-        tooltip: "Output scale (0…1 at spawn)." },
+        ...nodeGraphOutputAmplitudeParam },
     ]
   },
   // Constant-slope spectral tilt around a pivot (shared spectral_tilt).
@@ -13502,8 +12868,7 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: false,
         showSign: true,
         step: "any",
-        unit: "dB/oct",
-        tooltip: "Constant slope through the spectrum, 0 dB at Pivot. +dB/oct is brighter (HF up, LF down); −dB/oct is darker."
+        unit: "dB/oct"
       },
       {
         defaultValue: "1000",
@@ -13515,8 +12880,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1000",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "Frequency the tilt balances around (0 dB). When ƒ is wired, that Hz is absolute. Unwired uses this knob."
+        unit: "Hz"
       },
         nodeGraphOutputAmplitudeParam,
     ]
@@ -13540,8 +12904,7 @@ const nodeGraphModuleDefinitions = (
         max: "12",
         mid: "4.32",
         min: "0.5",
-        step: "any",
-        tooltip: "Bandwidth of every band. 4.32 is one-third octave, so a fader is about the level at that frequency. Lower Q is wider and neighboring cuts stack." },
+        step: "any" },
       {
         defaultValue: "1",
         key: "mix", unit: "%",
@@ -13549,8 +12912,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0.5",
         min: "0",
-        step: "any",
-        tooltip: "Dry/wet. 0 = bypass, 1 = fully equalized." },
+        step: "any" },
       ...(() => {
         const hz = [
           25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200,
@@ -13573,7 +12935,6 @@ const nodeGraphModuleDefinitions = (
           min: "-12",
           showSign: true,
           step: "any",
-          tooltip: `${f} Hz peaking band (dB).`,
           unit: "dB" }));
       })(),
       nodeGraphOutputAmplitudeParam,
@@ -13624,8 +12985,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Isolate: Cut/Boost down dips the band; up keeps the peak at 0 dB and drops everything else."
+        step: "1"
       },
       nodeGraphZdfSlopeParam,
       {
@@ -13639,9 +12999,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1000",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip:
-          "Cutoff / center in Hz. When ƒ is wired, that Hz is absolute. Unwired uses this knob (Hz). 0 allowed (frozen)."
+        unit: "Hz"
       },
       {
         defaultValue: "0.707",
@@ -13651,8 +13009,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.707",
         min: "0.01",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Resonance / bandwidth. ~0.707 is Butterworth-like for Lowpass/Highpass. High Q pings."
+        step: "any"
       },
       {
         defaultValue: "0",
@@ -13664,8 +13021,7 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: false,
         showSign: true,
         step: "any",
-        unit: "dB",
-        tooltip: "Peak / shelves: classic dB. Isolate: down = cut the band, up = keep the peak and cut the rest. Ignored on Bypass, Lowpass, Highpass."
+        unit: "dB"
       },
         nodeGraphOutputAmplitudeParam,
     ]
@@ -13695,8 +13051,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1000",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "When ƒ is wired, that Hz is the cutoff (absolute). Unwired uses this knob (Hz). 0 allowed. DSP floors tiny values only when coefficients would blow up."
+        unit: "Hz"
       },
         nodeGraphOutputAmplitudeParam,
     ]
@@ -13735,8 +13090,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Butterworth multipole (maximally flat). Fine for tone or a simple two-way LP+HP split; for 3+ bands use 3–6 Crossover."
+        step: "1"
       },
       {
         constraint: "cpu",
@@ -13747,8 +13101,7 @@ const nodeGraphModuleDefinitions = (
         mid: "4",
         min: "2",
         nonlinearSlider: false,
-        step: "2",
-        tooltip: "Even order 2…8 (cascade of biquads)."
+        step: "2"
       },
       {
         defaultValue: "1000",
@@ -13760,8 +13113,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1000",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "Cutoff / center. When ƒ is wired, that Hz is the cutoff. Unwired uses this knob. 0 allowed (frozen)."
+        unit: "Hz"
       },
       {
         defaultValue: "1",
@@ -13772,8 +13124,7 @@ const nodeGraphModuleDefinitions = (
         min: "0.05",
         nonlinearSlider: false,
         step: "any",
-        unit: "oct",
-        tooltip: "BP/BR width in octaves."
+        unit: "oct"
       },
         nodeGraphOutputAmplitudeParam,
     ]
@@ -13811,8 +13162,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "One Linkwitz–Riley-shaped LP or HP path—good for a manual two-way split. For 3+ bands with matched band outs, use 3–6 Crossover."
+        step: "1"
       },
       {
         defaultValue: "1000",
@@ -13835,8 +13185,7 @@ const nodeGraphModuleDefinitions = (
         mid: "4",
         min: "2",
         nonlinearSlider: false,
-        step: "2",
-        tooltip: "Total even order (two Butterworth of order/2)."
+        step: "2"
       },
       {
         defaultValue: "1",
@@ -13885,8 +13234,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Bessel multipole — maximally flat group delay."
+        step: "1"
       },
       {
         defaultValue: "1000",
@@ -13958,8 +13306,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Chebyshev Type I — equiripple passband, steeper roll-off."
+        step: "1"
       },
       {
         defaultValue: "1000",
@@ -14004,8 +13351,7 @@ const nodeGraphModuleDefinitions = (
         min: "0.01",
         nonlinearSlider: false,
         step: "any",
-        unit: "dB",
-        tooltip: "Passband ripple in dB."
+        unit: "dB"
       },
         nodeGraphOutputAmplitudeParam,
     ]
@@ -14043,8 +13389,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Elliptic (Cauer) — sharpest transition for a given order (freestanding SOS approx)."
+        step: "1"
       },
       {
         defaultValue: "1000",
@@ -14089,8 +13434,7 @@ const nodeGraphModuleDefinitions = (
         min: "0.01",
         nonlinearSlider: false,
         step: "any",
-        unit: "dB",
-        tooltip: "Passband ripple in dB (elliptic approx)."
+        unit: "dB"
       },
         nodeGraphOutputAmplitudeParam,
     ]
@@ -14126,8 +13470,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1000",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "Center. When ƒ is wired, that Hz is the center (absolute). Unwired uses this knob (Hz)."
+        unit: "Hz"
       },
       {
         defaultValue: "1",
@@ -14137,8 +13480,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0.01",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Resonance. High Q pings / long tails."
+        step: "any"
       },
         nodeGraphOutputAmplitudeParam,
     ]
@@ -14174,8 +13516,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1000",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "Allpass transition frequency (phase curve center). When ƒ is wired, that Hz is the center. Unwired uses this knob (Hz)."
+        unit: "Hz"
       },
       {
         defaultValue: "0.707",
@@ -14185,8 +13526,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.707",
         min: "0.01",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Phase slope sharpness around Frequency. Flat magnitude always."
+        step: "any"
       },
         nodeGraphOutputAmplitudeParam,
     ]
@@ -14221,8 +13561,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1000",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "Cutoff in Hz."
+        unit: "Hz"
       },
       {
         defaultValue: "0.707",
@@ -14232,8 +13571,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.707",
         min: "0.01",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "~0.707 is Butterworth-like per 12 dB stage. High Q pings."
+        step: "any"
       },
       nodeGraphOutputAmplitudeParam,
     ]
@@ -14268,8 +13606,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1000",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "Cutoff in Hz."
+        unit: "Hz"
       },
       {
         defaultValue: "0.707",
@@ -14279,8 +13616,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.707",
         min: "0.01",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "~0.707 is Butterworth-like per 12 dB stage. High Q pings."
+        step: "any"
       },
       nodeGraphOutputAmplitudeParam,
     ]
@@ -14345,8 +13681,7 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: false,
         linearSmoothing: false,
         smoothingType: "none",
-        step: "2",
-        tooltip: "Linkwitz-Riley order: 2 / 4 / 8 (about 12 / 24 / 48 dB/oct). LR4 is the usual default. LR8 is heavier CPU."
+        step: "2"
       },
       {
         defaultValue: "1000",
@@ -14358,8 +13693,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1000",
         min: "20",
         step: "any",
-        unit: "Hz",
-        tooltip: "Crossover split frequency. When ƒ is wired, that Hz is the split. Unwired uses this knob. Splits stay non-decreasing."
+        unit: "Hz"
       },
         nodeGraphOutputAmplitudeParam,
     ]
@@ -14440,8 +13774,7 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: false,
         linearSmoothing: false,
         smoothingType: "none",
-        step: "2",
-        tooltip: "Linkwitz-Riley order: 2 / 4 / 8 (about 12 / 24 / 48 dB/oct). LR4 is the usual default. LR8 is heavier CPU."
+        step: "2"
       },
       {
         defaultValue: "300",
@@ -14453,8 +13786,7 @@ const nodeGraphModuleDefinitions = (
         mid: "300",
         min: "20",
         step: "any",
-        unit: "Hz",
-        tooltip: "Lower split (Low | mid). Wide 20 Hz–20 kHz range; non-decreasing with Frequency 2."
+        unit: "Hz"
       },
       {
         defaultValue: "3000",
@@ -14466,8 +13798,7 @@ const nodeGraphModuleDefinitions = (
         mid: "3000",
         min: "20",
         step: "any",
-        unit: "Hz",
-        tooltip: "Upper split (mid | High). Wide 20 Hz–20 kHz range; non-decreasing with Frequency 1."
+        unit: "Hz"
       },
         nodeGraphOutputAmplitudeParam,
     ]
@@ -14560,8 +13891,7 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: false,
         linearSmoothing: false,
         smoothingType: "none",
-        step: "2",
-        tooltip: "Linkwitz-Riley order: 2 / 4 / 8 (about 12 / 24 / 48 dB/oct). LR4 is the usual default. LR8 is heavier CPU."
+        step: "2"
       },
       {
         defaultValue: "200",
@@ -14573,8 +13903,7 @@ const nodeGraphModuleDefinitions = (
         mid: "200",
         min: "20",
         step: "any",
-        unit: "Hz",
-        tooltip: "Split Low | 1. Wide 20 Hz–20 kHz; non-decreasing across splits."
+        unit: "Hz"
       },
       {
         defaultValue: "1000",
@@ -14586,8 +13915,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1000",
         min: "20",
         step: "any",
-        unit: "Hz",
-        tooltip: "Split 1 | 2. Wide 20 Hz–20 kHz; non-decreasing across splits."
+        unit: "Hz"
       },
       {
         defaultValue: "5000",
@@ -14599,8 +13927,7 @@ const nodeGraphModuleDefinitions = (
         mid: "5000",
         min: "20",
         step: "any",
-        unit: "Hz",
-        tooltip: "Split 2 | High. Wide 20 Hz–20 kHz; non-decreasing across splits."
+        unit: "Hz"
       },
         nodeGraphOutputAmplitudeParam,
     ]
@@ -14715,8 +14042,7 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: false,
         linearSmoothing: false,
         smoothingType: "none",
-        step: "2",
-        tooltip: "Linkwitz-Riley order: 2 / 4 / 8 (about 12 / 24 / 48 dB/oct). LR4 is the usual default. LR8 is heavier CPU."
+        step: "2"
       },
       {
         defaultValue: "150",
@@ -14728,8 +14054,7 @@ const nodeGraphModuleDefinitions = (
         mid: "150",
         min: "20",
         step: "any",
-        unit: "Hz",
-        tooltip: "Split Low | 1. Wide 20 Hz–20 kHz; non-decreasing across splits."
+        unit: "Hz"
       },
       {
         defaultValue: "500",
@@ -14741,8 +14066,7 @@ const nodeGraphModuleDefinitions = (
         mid: "500",
         min: "20",
         step: "any",
-        unit: "Hz",
-        tooltip: "Split 1 | 2. Wide 20 Hz–20 kHz; non-decreasing across splits."
+        unit: "Hz"
       },
       {
         defaultValue: "2000",
@@ -14754,8 +14078,7 @@ const nodeGraphModuleDefinitions = (
         mid: "2000",
         min: "20",
         step: "any",
-        unit: "Hz",
-        tooltip: "Split 2 | 3. Wide 20 Hz–20 kHz; non-decreasing across splits."
+        unit: "Hz"
       },
       {
         defaultValue: "8000",
@@ -14767,8 +14090,7 @@ const nodeGraphModuleDefinitions = (
         mid: "8000",
         min: "20",
         step: "any",
-        unit: "Hz",
-        tooltip: "Split 3 | High. Wide 20 Hz–20 kHz; non-decreasing across splits."
+        unit: "Hz"
       },
         nodeGraphOutputAmplitudeParam,
     ]
@@ -14897,8 +14219,7 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: false,
         linearSmoothing: false,
         smoothingType: "none",
-        step: "2",
-        tooltip: "Linkwitz-Riley order: 2 / 4 / 8 (about 12 / 24 / 48 dB/oct). LR4 is the usual default. LR8 is heavier CPU."
+        step: "2"
       },
       {
         defaultValue: "100",
@@ -14910,8 +14231,7 @@ const nodeGraphModuleDefinitions = (
         mid: "100",
         min: "20",
         step: "any",
-        unit: "Hz",
-        tooltip: "Split Low | 1. Wide 20 Hz–20 kHz; non-decreasing across splits."
+        unit: "Hz"
       },
       {
         defaultValue: "300",
@@ -14923,8 +14243,7 @@ const nodeGraphModuleDefinitions = (
         mid: "300",
         min: "20",
         step: "any",
-        unit: "Hz",
-        tooltip: "Split 1 | 2. Wide 20 Hz–20 kHz; non-decreasing across splits."
+        unit: "Hz"
       },
       {
         defaultValue: "1000",
@@ -14936,8 +14255,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1000",
         min: "20",
         step: "any",
-        unit: "Hz",
-        tooltip: "Split 2 | 3. Wide 20 Hz–20 kHz; non-decreasing across splits."
+        unit: "Hz"
       },
       {
         defaultValue: "3000",
@@ -14949,8 +14267,7 @@ const nodeGraphModuleDefinitions = (
         mid: "3000",
         min: "20",
         step: "any",
-        unit: "Hz",
-        tooltip: "Split 3 | 4. Wide 20 Hz–20 kHz; non-decreasing across splits."
+        unit: "Hz"
       },
       {
         defaultValue: "10000",
@@ -14962,8 +14279,7 @@ const nodeGraphModuleDefinitions = (
         mid: "10000",
         min: "20",
         step: "any",
-        unit: "Hz",
-        tooltip: "Split 4 | High. Wide 20 Hz–20 kHz; non-decreasing across splits."
+        unit: "Hz"
       },
         nodeGraphOutputAmplitudeParam,
     ]
@@ -15020,8 +14336,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Sine. Dithered Sine = Robin Schmidt cycle-length dither. Dithered Trisaw = Robin Schmidt's dithering oscillator, trisaw form (Morph 0.5 triangle, 0 / 1 saws). PolyBLEP Trisaw = antialiased (PolyBLAMP) triangle, same Morph (0.5 triangle, 0 / 1 saws). Soft Square = soundemote.dev SquareToSine. Soft Tri = soundemote.dev Ellipsoid Sym, triangle (Morph 0) to sine (Morph 1). Soft Square and Soft Tri round off automatically at high pitches so they never alias."
+        step: "1"
       },
       {
         defaultValue: "440",
@@ -15036,9 +14351,7 @@ const nodeGraphModuleDefinitions = (
         smoothingSeconds: 0.0333,
         smoothingType: "onePole",
         step: "any",
-        unit: "Hz",
-        tooltip:
-          "Default slider 0…20 kHz. Pitch MOD can run down through 0. Thru-zero: enable Bipolar on Frequency (domain-add MOD). Domain min/max are slider guides. Wired ƒ replaces this knob."
+        unit: "Hz"
       },
       {
         defaultValue: "0.5",
@@ -15049,8 +14362,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Shape per source. Sine: none. Dithered Sine: dither amount (0 = plain sine). Trisaw: peak position (0.5 = triangle, edges = saw). Soft Square: 0 = sine, 0.5 = soft square, 1 = near-hard square. Soft Tri: 0 = sharp triangle, 1 = rounded."
+        step: "any"
       },
       {
         defaultValue: "0",
@@ -15062,8 +14374,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        unit: "cents",
-        tooltip: "Slider 0..4800 cents (4 octaves), 300 c at the middle for fine vibrato-to-noise control. 1σ exponential pitch wobble in cents around the effective frequency. 0 = none."
+        unit: "cents"
       },
       {
         defaultValue: "0",
@@ -15074,8 +14385,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Level-preserving full-band noise AM. 1 = full ring mod (no carrier)."
+        step: "any"
       },
       {
         choices: ["White", "Gaussian", "Average", "Pink", "Brown", "Blue", "Violet"],
@@ -15091,8 +14401,7 @@ const nodeGraphModuleDefinitions = (
         mid: "2",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Noise for audio, Pitch Mod and Amp Mod. White = flat (uniform) distribution, Gaussian = normal, Average = Gaussian with 2-sample averaged Pitch Mod noise (smoother, null at Nyquist). Pink / Brown / Blue / Violet spectral colors. All unit std, so Pitch Mod cents stay true."
+        step: "1"
       },
       {
         defaultValue: "1",
@@ -15105,8 +14414,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Master seed. Reset jack reseeds every generator from this value."
+        step: "1"
       },
       {
         defaultValue: "1",
@@ -15174,9 +14482,7 @@ const nodeGraphModuleDefinitions = (
         smoothingSeconds: 0.0333,
         smoothingType: "onePole",
         step: "any",
-        unit: "Hz",
-        tooltip:
-          "Default slider 0…20 kHz. Pitch MOD can run down through 0. Thru-zero: enable Bipolar on Frequency (domain-add MOD). Domain min/max are slider guides. Wired ƒ replaces this knob."
+        unit: "Hz"
       },
       {
         defaultValue: "0.3",
@@ -15187,8 +14493,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.3",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Bandwidth: 0 = tight ring (Q 2000), 1 = broad noise (Q 0.5)."
+        step: "any"
       },
       {
         defaultValue: "0",
@@ -15200,8 +14505,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        unit: "cents",
-        tooltip: "1σ exponential wobble of the filter centre in cents around the effective frequency. 0 = none."
+        unit: "cents"
       },
       {
         defaultValue: "0",
@@ -15212,8 +14516,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Level-preserving full-band noise AM. 1 = full ring mod (no carrier)."
+        step: "any"
       },
       {
         choices: ["White", "Gaussian", "Average", "Pink", "Brown", "Blue", "Violet"],
@@ -15229,8 +14532,7 @@ const nodeGraphModuleDefinitions = (
         mid: "2",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Noise for audio, Pitch Mod and Amp Mod. White = flat (uniform) distribution, Gaussian = normal, Average = Gaussian with 2-sample averaged Pitch Mod noise (smoother, null at Nyquist). Pink / Brown / Blue / Violet spectral colors. All unit std, so Pitch Mod cents stay true."
+        step: "1"
       },
       {
         defaultValue: "1",
@@ -15243,8 +14545,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Master seed. Reset jack reseeds every generator from this value."
+        step: "1"
       },
       {
         defaultValue: "1",
@@ -15304,9 +14605,7 @@ const nodeGraphModuleDefinitions = (
         smoothingSeconds: 0.0333,
         smoothingType: "onePole",
         step: "any",
-        unit: "Hz",
-        tooltip:
-          "Sine pitch and noise band centre. Default slider 0…20 kHz. Wired ƒ replaces this knob."
+        unit: "Hz"
       },
       {
         defaultValue: "0",
@@ -15317,8 +14616,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "0 = pure sine. 1 = full noise. Bandwidth over Crossfade sets how wide the noise band opens."
+        step: "any"
       },
       {
         defaultValue: "0",
@@ -15329,8 +14627,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "0 = constant loudness across the crossfade. 1 = level falls to silence as Crossfade reaches 1 (squared)."
+        step: "any"
       },
       {
         defaultValue: "1",
@@ -15341,8 +14638,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "How far the noise band opens as Crossfade rises. 0 = stays a tight ring at the pitch. 1 = full Width curve (Q 2000 → 0.5) at Crossfade 1."
+        step: "any"
       },
       {
         defaultValue: "0",
@@ -15353,8 +14649,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "White-noise pitch wobble on the sine only. 0 = none. 1 = none at Crossfade 0, rising to ±2400 cents at Crossfade 1. Color is the noise band; the band stays on Frequency."
+        step: "any"
       },
       {
         choices: ["White", "Gaussian", "Average", "Pink", "Brown", "Blue", "Violet"],
@@ -15370,8 +14665,7 @@ const nodeGraphModuleDefinitions = (
         mid: "2",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Noise colour. White / Gaussian / Average / Pink / Brown / Blue / Violet. Level stays flat across the keyboard."
+        step: "1"
       },
       {
         defaultValue: "1",
@@ -15384,8 +14678,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Master seed. Reset jack reseeds every noise generator from this value."
+        step: "1"
       },
       {
         defaultValue: "1",
@@ -15450,8 +14743,7 @@ const nodeGraphModuleDefinitions = (
         mid: "3000",
         min: "500",
         step: "any",
-        unit: "Hz",
-        tooltip: "Sweep start frequency (the click). Latched on each Trigger. Clamped to 50 Hz ... half the sample rate." },
+        unit: "Hz" },
       {
         defaultValue: "0",
         key: "lowFreq",
@@ -15463,8 +14755,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        unit: "Hz",
-        tooltip: "Frequency the sweep settles toward (a tuned body). 0 = keeps falling. Latched on each Trigger." },
+        unit: "Hz" },
       {
         defaultValue: "0.2",
         key: "sweepTime",
@@ -15476,8 +14767,7 @@ const nodeGraphModuleDefinitions = (
         min: "0.05",
         step: "any",
         unit: "s",
-        displayTransform: (value) => ({ maxDigits: 1, unit: "ms", value: value * 1000 }), displayInverse: (value) => value / 1000,
-        tooltip: "Time to fall from High Freq to Low Freq + 50 Hz. Latched on each Trigger. From Robin Schmidt's SweepKicker, RS-MET." },
+        displayTransform: (value) => ({ maxDigits: 1, unit: "ms", value: value * 1000 }), displayInverse: (value) => value / 1000 },
       {
         defaultValue: "0",
         key: "chirp",
@@ -15486,8 +14776,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Tail power of the sweep. + holds the highs longer, then drops fast. - drops fast at first, then lingers low. Acts at once. From Robin Schmidt's SweepKicker, RS-MET." },
+        step: "any" },
       {
         defaultValue: "0",
         key: "chirpShape",
@@ -15496,8 +14785,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Attack knee vs decay at the same tail power. + keeps the start frequency a little longer, - rounds the knee. Acts at once. From Robin Schmidt's SweepKicker, RS-MET." },
+        step: "any" },
       {
         choices: ["SawSine", "TriSine", "SawTri"],
         choiceKeys: ["sawSine", "triSine", "sawTri"],
@@ -15514,8 +14802,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "SawSine: fat saw (Morph 1) to sine (0). TriSine: hyperbolic tent, triangle (1) to sine (0). SawTri: saw (1) to triangle (0). Morph 1 is high-frequency content." },
+        step: "1" },
       {
         defaultValue: "1",
         key: "waveShape",
@@ -15524,8 +14811,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "1 = high-frequency end, 0 = low-frequency end. Modulate 1→0 as the kick falls. TriSine floors tent softness by pitch so the triangle end does not alias like a naive tent." },
+        step: "any" },
       {
         defaultValue: "0",
         key: "phase",
@@ -15537,8 +14823,7 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: false,
         step: "any",
         unit: "\u03C6",
-        wraparound: true,
-        tooltip: "Start phase offset. Trigger hard-resets the oscillator to this phase. 0 = clean start at zero. +-0.25 = starts at a peak: hard click." },
+        wraparound: true },
       {
         defaultValue: "0.5",
         key: "decay",
@@ -15549,8 +14834,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.4",
         min: "0.02",
         step: "any",
-        unit: "s",
-        tooltip: "Amplitude envelope: seconds to fall 60 dB (T60) after a hit. Drives the 0–1 output and the Kick level. Acts at once." },
+        unit: "s" },
       {
         defaultValue: "1",
         key: "amplitude",
@@ -15559,8 +14843,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Kick output level. Does not scale the 0–1 output." },
+        step: "any" },
       {
         choices: ["Free", "Latch"],
         defaultValue: "0",
@@ -15585,8 +14868,7 @@ const nodeGraphModuleDefinitions = (
         mid: "4",
         min: "1",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "How many stolen tails can fade at once. Only one kick is live; a retrigger fades the previous over Fade Time. Decay does not stretch Fade Time." },
+        step: "1" },
       {
         choices: ["Off", "On"],
         defaultValue: "1",
@@ -15600,8 +14882,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "On: a stolen voice fades out over Fade Time instead of cutting (no retrigger click, including Voices 1). Off: hard cut."
+        step: "1"
       },
       {
         defaultValue: "2",
@@ -15653,8 +14934,7 @@ const nodeGraphModuleDefinitions = (
         max: "256",
         mid: "50",
         min: "0",
-        step: "1",
-        tooltip: "Number of allpass stages, 0 to 256. More stages = a longer zap and more CPU. 0 = a wire. Around 50 is Robin's sweet spot. From Robin Schmidt's FlatZapper, RS-MET." },
+        step: "1" },
       {
         choices: ["One-Pole", "Biquad"],
         choiceKeys: ["onePole", "biquad"],
@@ -15671,8 +14951,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Allpass type per stage. Biquad = RBJ cookbook allpass (uses the Q params). One-Pole = first-order allpass (softer zap; Q params do nothing). From Robin Schmidt's FlatZapper, RS-MET." },
+        step: "1" },
       {
         defaultValue: "15",
         key: "lowFreq",
@@ -15683,8 +14962,7 @@ const nodeGraphModuleDefinitions = (
         mid: "141",
         min: "1",
         step: "any",
-        unit: "Hz",
-        tooltip: "Tuning of the first (lowest) stage: where the zap ends. Stages are clamped below half the sample rate." },
+        unit: "Hz" },
       {
         defaultValue: "8000",
         key: "highFreq",
@@ -15695,8 +14973,7 @@ const nodeGraphModuleDefinitions = (
         mid: "447",
         min: "10",
         step: "any",
-        unit: "Hz",
-        tooltip: "Tuning of the last (highest) stage: where the zap starts. Below Low Freq flips the tuning order." },
+        unit: "Hz" },
       {
         defaultValue: "0",
         key: "freqShape",
@@ -15705,8 +14982,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-5",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Bends the stage tunings between Low Freq and High Freq. 0 = even spacing in pitch (the self-similar zap). + / - bunch the stages toward one end. From Robin Schmidt's FlatZapper, RS-MET." },
+        step: "any" },
       {
         defaultValue: "1",
         key: "lowQ",
@@ -15714,8 +14990,7 @@ const nodeGraphModuleDefinitions = (
         max: "8",
         mid: "1",
         min: "0.125",
-        step: "any",
-        tooltip: "Q of the first (lowest) stage. Biquad only. Around 1 is the sweet spot; higher rings longer and more tonal." },
+        step: "any" },
       {
         defaultValue: "1",
         key: "highQ",
@@ -15723,8 +14998,7 @@ const nodeGraphModuleDefinitions = (
         max: "8",
         mid: "1",
         min: "0.125",
-        step: "any",
-        tooltip: "Q of the last (highest) stage. Biquad only." },
+        step: "any" },
       {
         defaultValue: "0",
         key: "qShape",
@@ -15733,8 +15007,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-5",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Bends the Q values between Low Q and High Q, like Freq Shape. Biquad only." },
+        step: "any" },
       {
         defaultValue: "1",
         key: "impulse",
@@ -15743,8 +15016,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Height of the Trigger impulse (x hit height). Negative flips the zap. ToolChain's Exciter." },
+        step: "any" },
       {
         defaultValue: "1",
         key: "input",
@@ -15753,8 +15025,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Gain of the In jack into the chain. Negative flips it." },
+        step: "any" },
       {
         defaultValue: "1",
         key: "mix", unit: "%",
@@ -15763,8 +15034,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Dry / wet. 1 = only the dispersed signal. Below 1 the dry impulse and In come through as a click / dry layer." },
+        step: "any" },
       {
         defaultValue: "1",
         key: "amplitude",
@@ -15773,8 +15043,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Output level." },
+        step: "any" },
     ] },
   // Electro Snare (docs/SNARE_PLAN.md): one snare voice, Algorithm choice,
   // one fixed shared param set (Modal moved to Modal Snare). Native only: native_modules/electro_snare/electro_snare.cpp.
@@ -15823,8 +15092,7 @@ const nodeGraphModuleDefinitions = (
         mid: "2",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Snare design. 808: two pinged resonators + high-passed noise. 909: two phase-reset rounded triangles + two noise bands. Simmons: SDS-V style sine with bend + resonant-lowpassed noise + click. FM: Chowning 1:1.4 FM drum + noise. Knobs keep their values when you switch." },
+        step: "1" },
       {
         defaultValue: "180",
         key: "tune",
@@ -15835,8 +15103,7 @@ const nodeGraphModuleDefinitions = (
         mid: "250",
         min: "40",
         step: "any",
-        unit: "Hz",
-        tooltip: "Rest pitch of the body. 808: low resonator (high = x1.93). 909: VCO1 (VCO2 = x1.72). Simmons: oscillator. FM: carrier (modulator = x1.4)." },
+        unit: "Hz" },
       {
         defaultValue: "0.5",
         key: "tone",
@@ -15845,8 +15112,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Timbre. 808: low <-> high resonator mix (panel Tone). 909: noise lowpass 2 -> 12 kHz (brighter). Simmons: noise resonant lowpass 300 Hz -> 12 kHz. FM: peak FM index 0 -> 8." },
+        step: "any" },
       {
         defaultValue: "0.5",
         key: "snappy",
@@ -15855,8 +15121,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Snare-wire noise amount. 808: noise envelope level (panel Snappy). 909: level of both noise bands (panel Snappy). Simmons: noise <-> tone balance. FM: noise level." },
+        step: "any" },
       {
         defaultValue: "0.25",
         key: "bodyDecay",
@@ -15867,8 +15132,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.3",
         min: "0.01",
         step: "any",
-        unit: "s",
-        tooltip: "How long the tonal body rings: seconds to fall 60 dB (T60). 808: low resonator (high 0.31x). 909: VCO1 envelope (VCO2 0.6x). Simmons: shared VCA (noise and tone). FM: carrier and FM index." },
+        unit: "s" },
       {
         defaultValue: "0.2",
         key: "snapDecay",
@@ -15879,8 +15143,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.3",
         min: "0.01",
         step: "any",
-        unit: "s",
-        tooltip: "How long the noise rings: seconds to fall 60 dB (T60). 808 / FM: noise envelope. 909: main noise band (this is the 909 panel's Tone). Simmons: extra noise envelope inside the VCA (at or above Body Decay = stock SDS-V)." },
+        unit: "s" },
       {
         defaultValue: "0",
         key: "bend",
@@ -15890,8 +15153,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        unit: "oct",
-        tooltip: "Pitch drop at the hit: starts this many octaves above Tune and falls back. 0 = stock 808. 808 / 909 / FM: ~20 ms drop (909 ~0.5 oct). Simmons: falls over half the Body Decay (1-2 oct)." },
+        unit: "oct" },
       {
         defaultValue: "1",
         key: "amplitude",
@@ -15900,8 +15162,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Output level. Does not scale Env." },
+        step: "any" },
       {
         defaultValue: "2",
         key: "simNoiseQ",
@@ -16167,7 +15428,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "1",
-        tooltip: "Hat design. 808: six PolyBLEP squares (205-800 Hz) through the 7.1 kHz band-pass and a high-pass. 606: six squares (606 tuning, by ear) into a resonant high-pass. FM: metallic FM carrier ring-modulated by a pulse pair, high-passed. Noise: band-passed white noise. Knobs keep their values when you switch.",
       },
       {
         defaultValue: "1",
@@ -16179,7 +15439,6 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: true,
         step: "any",
         unit: "x",
-        tooltip: "Metal pitch scale, 1 = stock. 808 / 606: all six squares. FM: every operator. Noise: band-pass centre (8 kHz x Tune).",
       },
       {
         defaultValue: "0.5",
@@ -16190,7 +15449,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Brightness. 808 / 606: band-pass and high-pass move together, one octave down (0) to one up (1). FM: modulation index 2 -> 12 and high-pass. Noise: band-pass Q 0.5 -> 5.",
       },
       {
         defaultValue: "0.05",
@@ -16203,7 +15461,6 @@ const nodeGraphModuleDefinitions = (
         min: "0.005",
         step: "any",
         unit: "s",
-        tooltip: "Closed hit decay: seconds to fall 60 dB (T60).",
       },
       {
         defaultValue: "0.5",
@@ -16216,7 +15473,6 @@ const nodeGraphModuleDefinitions = (
         min: "0.05",
         step: "any",
         unit: "s",
-        tooltip: "Open hit decay: seconds to fall 60 dB (T60).",
       },
       {
         defaultValue: "1",
@@ -16227,7 +15483,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Metallic source <-> white noise; 1 = all metal (stock 808 / 606). Noise algorithm: band-passed (1) <-> raw (0) noise.",
       },
       {
         defaultValue: "3000",
@@ -16266,7 +15521,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Output level. Does not scale Env.",
       },
       {
         choices: ["Free", "Latch"],
@@ -16342,7 +15596,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "1",
-        tooltip: "Tom design. 808: pinged resonator with a level-tied pitch drop + low-passed noise. 909: three phase-reset rounded triangles with a pitch sweep + tom noise. Simmons: SDS-V bending sine + resonant-lowpassed noise + click. Knobs keep their values when you switch.",
       },
       {
         defaultValue: "135",
@@ -16355,7 +15608,6 @@ const nodeGraphModuleDefinitions = (
         min: "40",
         step: "any",
         unit: "Hz",
-        tooltip: "Rest pitch (808 mid tom ~135 Hz). 808: resonator. 909: VCO1 (others x1.5, x2.21). Simmons: oscillator.",
       },
       {
         defaultValue: "0.25",
@@ -16367,7 +15619,6 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: false,
         step: "any",
         unit: "oct",
-        tooltip: "Pitch drop at the hit: starts this many octaves above Tune and falls back. 808: tied to the decaying body level. 909: ~50 ms sweep. Simmons: over half the Body Decay (1-2 oct for the classic sound).",
       },
       {
         defaultValue: "0.5",
@@ -16378,7 +15629,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Timbre. 808: noise lowpass 300 Hz -> 8 kHz. 909: VCO1 clipper, sine (0) -> square (1). Simmons: noise resonant lowpass 300 Hz -> 12 kHz.",
       },
       {
         defaultValue: "0.2",
@@ -16391,7 +15641,6 @@ const nodeGraphModuleDefinitions = (
         min: "0.02",
         step: "any",
         unit: "s",
-        tooltip: "How long the body rings: seconds to fall 60 dB (T60). 808: resonator (noise 1.3x). 909: VCO1 (VCO2 0.7x, VCO3 0.5x). Simmons: shared VCA.",
       },
       {
         defaultValue: "0.2",
@@ -16402,7 +15651,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Attack noise amount (noise envelope fixed per algorithm). Simmons: noise <-> tone balance.",
       },
       {
         defaultValue: "1",
@@ -16413,7 +15661,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Output level. Does not scale Env.",
       },
       {
         choices: ["Free", "Latch"],
@@ -16489,7 +15736,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "1",
-        tooltip: "Clap design. 808: noise through one 1 kHz band-pass into four sawtooth bursts + a reverb-like tail. 909: same burst train on a 1.14 kHz band, tail on its own brighter band. Simple: one noise burst + tail. Knobs keep their values when you switch.",
       },
       {
         defaultValue: "0.5",
@@ -16500,7 +15746,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Brightness: moves the band-pass centre one octave down (0) or up (1) from stock (808 1 kHz, 909 1.14 kHz / 2.4 kHz tail, Simple 1.2 kHz), level-compensated.",
       },
       {
         defaultValue: "0.5",
@@ -16511,7 +15756,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Burst spacing, 5 ms (0) to 20 ms (1); stock ~10 ms (808) / 11 ms (909) at 0.5. Simple: the length of its single burst on the same scale.",
       },
       {
         defaultValue: "0.3",
@@ -16524,7 +15768,6 @@ const nodeGraphModuleDefinitions = (
         min: "0.05",
         step: "any",
         unit: "s",
-        tooltip: "Tail (reverb) decay: seconds to fall 60 dB (T60).",
       },
       {
         defaultValue: "0.6",
@@ -16535,7 +15778,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Burst vs tail mix: 0 = tail only, 1 = bursts only.",
       },
       {
         defaultValue: "1",
@@ -16546,7 +15788,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Output level. Does not scale Env.",
       },
       {
         choices: ["Free", "Latch"],
@@ -16623,7 +15864,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "1",
-        tooltip: "Kick design. 808: pinged resonator (bridged-T stand-in) with an attack pitch jump + click. 909: phase-reset soft-clipped triangle with a pitch sweep + pulse/noise attack. Simmons: bending sine + filtered noise + click. Knobs keep their values when you switch.",
       },
       {
         defaultValue: "52",
@@ -16636,7 +15876,6 @@ const nodeGraphModuleDefinitions = (
         min: "30",
         step: "any",
         unit: "Hz",
-        tooltip: "Rest pitch (808 ~49-56 Hz).",
       },
       {
         defaultValue: "1.5",
@@ -16648,7 +15887,6 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: false,
         step: "any",
         unit: "oct",
-        tooltip: "Pitch above Tune at the hit, in octaves, falling back with Bend Time.",
       },
       {
         defaultValue: "0.005",
@@ -16661,7 +15899,6 @@ const nodeGraphModuleDefinitions = (
         min: "0.001",
         step: "any",
         unit: "s",
-        tooltip: "How fast the pitch falls: seconds to fall 60 dB (T60) of the bend.",
       },
       {
         defaultValue: "0.6",
@@ -16674,7 +15911,6 @@ const nodeGraphModuleDefinitions = (
         min: "0.05",
         step: "any",
         unit: "s",
-        tooltip: "Body decay: seconds to fall 60 dB (T60).",
       },
       {
         defaultValue: "0.3",
@@ -16685,7 +15921,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Attack transient level. 808: trigger pulse. 909: pulse + low-passed noise (909 Attack). Simmons: high-passed noise click.",
       },
       {
         defaultValue: "0.5",
@@ -16696,7 +15931,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Timbre. 808: output lowpass 200 Hz -> 20 kHz. 909: clipper drive, sine (0) -> square (1). Simmons: tone (0) <-> noise (1) balance.",
       },
       {
         defaultValue: "1",
@@ -16707,7 +15941,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Output level. Does not scale Env.",
       },
       {
         choices: ["Free", "Latch"],
@@ -16748,8 +15981,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1000",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "Under construction — Bessel–Thomson cutoff / delay frequency." },
+        unit: "Hz" },
       {
         constraint: "cpu",
         defaultValue: "4",
@@ -16759,8 +15991,7 @@ const nodeGraphModuleDefinitions = (
         mid: "4",
         min: "2",
         nonlinearSlider: false,
-        step: "2",
-        tooltip: "Under construction — Bessel–Thomson order." },
+        step: "2" },
         nodeGraphOutputAmplitudeParam,
     ]
   },
@@ -16784,8 +16015,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1000",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "Under construction — natural frequency √(k/m)." },
+        unit: "Hz" },
       {
         defaultValue: "0.5",
         key: "damping", unit: "%",
@@ -16794,8 +16024,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Under construction — damper / zeta." },
+        step: "any" },
         nodeGraphOutputAmplitudeParam,
     ]
   },
@@ -16815,9 +16044,7 @@ const nodeGraphModuleDefinitions = (
         min: "0.01",
         nonlinearSlider: false,
         step: "any",
-        unit: "Hz",
-        tooltip:
-          "Free-run rate when Clock is unconnected. Ignored while Clock is wired (external rising edges advance)." },
+        unit: "Hz" },
       {
         defaultValue: "4",
         key: "bits",
@@ -16826,8 +16053,7 @@ const nodeGraphModuleDefinitions = (
         mid: "4",
         min: "1",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Active bit width (1–4). Count wraps at 2^bits." },
+        step: "1" },
     ]
   },
   // Under construction: Open Sound Control bridge (Controller shelf).
@@ -16857,8 +16083,7 @@ const nodeGraphModuleDefinitions = (
         max: "65535",
         mid: "9000",
         min: "1",
-        step: "1",
-        tooltip: "Under construction — UDP port for OSC send/receive."
+        step: "1"
       },
       {
         defaultValue: "0",
@@ -16867,8 +16092,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "Under construction — destination host index / local bind mode (placeholder)."
+        step: "1"
       },
       {
         defaultValue: "0.5",
@@ -16878,8 +16102,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Under construction — manual float for send tests until network routing lands."
+        step: "any"
       },
     ]
   },
@@ -16901,8 +16124,7 @@ const nodeGraphModuleDefinitions = (
         mid: "440",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "Under construction — 3D wavetable playback frequency."
+        unit: "Hz"
       },
       {
         defaultValue: "0",
@@ -16912,8 +16134,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Under construction — X morph across the 3D wavetable volume."
+        step: "any"
       },
       {
         defaultValue: "0",
@@ -16923,8 +16144,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Under construction — Y morph across the 3D wavetable volume."
+        step: "any"
       },
       {
         defaultValue: "1",
@@ -16934,8 +16154,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Under construction — output level."
+        step: "any"
       },
     ]
   },
@@ -16964,8 +16183,7 @@ const nodeGraphModuleDefinitions = (
         mid: "4",
         min: "1",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Under construction — planned grid columns for multi-point control."
+        step: "1"
       },
       {
         defaultValue: "4",
@@ -16975,8 +16193,7 @@ const nodeGraphModuleDefinitions = (
         mid: "4",
         min: "1",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Under construction — planned grid rows for multi-point control."
+        step: "1"
       },
       {
         defaultValue: "1",
@@ -16987,8 +16204,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "Under construction — planned scan / morph rate across the flex grid."
+        unit: "Hz"
       },
     ]
   },
@@ -17032,8 +16248,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Which chaos taps feed the stereo outs (pre-filter = before the LP cascade)." },
+        step: "1" },
       {
         defaultValue: "0",
         key: "phase",
@@ -17044,9 +16259,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "0.01",
         unit: "\u03C6",
-        wraparound: true,
-        tooltip:
-          "Phase offset (cycles) for both oscillators. Knob + Phase MOD — useful at 0 Hz." },
+        wraparound: true },
       {
         defaultValue: "55",
         key: "frequency",
@@ -17056,9 +16269,7 @@ const nodeGraphModuleDefinitions = (
         mid: "110",
         min: "-10000",
         step: "any",
-        unit: "Hz",
-        tooltip:
-          "Base frequency (signed; negative reverses phase). ƒ = absolute Hz. Pitch then transposes everything; Lowpass/Highpass are octave offsets from the pitched master." },
+        unit: "Hz" },
       {
         bipolar: true,
         defaultValue: "0",
@@ -17069,9 +16280,7 @@ const nodeGraphModuleDefinitions = (
         min: "-10",
         nonlinearSlider: false,
         step: "any",
-        unit: "oct",
-        tooltip:
-          "Octaves added to Frequency. The Pitch jack adds to this knob. Oscillators, FM, detune, Lowpass, and Highpass all move together." },
+        unit: "oct" },
       {
         defaultValue: "0",
         key: "masterFm",
@@ -17079,8 +16288,7 @@ const nodeGraphModuleDefinitions = (
         max: "20000",
         mid: "0",
         min: "-20000",
-        step: "any",
-        tooltip: "Added to both FM depths." },
+        step: "any" },
       {
         bipolar: true,
         defaultValue: "6",
@@ -17091,9 +16299,7 @@ const nodeGraphModuleDefinitions = (
         min: "-10",
         nonlinearSlider: false,
         step: "any",
-        unit: "oct",
-        tooltip:
-          "LP cutoff = masterHz × 2^offset, where masterHz = Frequency × 2^Pitch. 0 = at pitched master, +1 = one octave higher (more open)." },
+        unit: "oct" },
       {
         defaultValue: "4",
         key: "taps",
@@ -17103,8 +16309,7 @@ const nodeGraphModuleDefinitions = (
         mid: "8",
         min: "1",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Number of cascaded passive lowpass poles (1…64)." },
+        step: "1" },
       {
         bipolar: true,
         defaultValue: "-2",
@@ -17115,9 +16320,7 @@ const nodeGraphModuleDefinitions = (
         min: "-10",
         nonlinearSlider: false,
         step: "any",
-        unit: "oct",
-        tooltip:
-          "HP cutoff = masterHz × 2^offset, where masterHz = Frequency × 2^Pitch. 0 = at pitched master. Range is metaparam min/max." },
+        unit: "oct" },
       {
         choices: ["Before Osc2", "After Osc2", "Before & After"],
         defaultValue: "0",
@@ -17129,9 +16332,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip:
-          "Where Highpass sits in the chaos chain that feeds Osc2. Before = HP→LP→Osc2. After = LP→HP→Osc2. Both = HP→LP→HP→Osc2." },
+        step: "1" },
       {
         defaultValue: "0",
         key: "osc1Detune",
@@ -17157,8 +16358,7 @@ const nodeGraphModuleDefinitions = (
         max: "20000",
         mid: "0",
         min: "-20000",
-        step: "any",
-        tooltip: "Osc1 FM depth from Osc2." },
+        step: "any" },
       {
         defaultValue: "0",
         key: "fm2",
@@ -17166,8 +16366,7 @@ const nodeGraphModuleDefinitions = (
         max: "20000",
         mid: "0",
         min: "-20000",
-        step: "any",
-        tooltip: "Osc2 FM depth from filtered Osc1." },
+        step: "any" },
       {
         defaultValue: "0",
         key: "pan",
@@ -17185,8 +16384,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Gain on X and Y. 0 is silence, 1 is unity (spawns 0…1)." },
+        step: "any" },
     ] },
   // Under construction: few-body gravity (Chaos shelf). First Doppler piece.
   gravity: {
@@ -17215,8 +16413,7 @@ const nodeGraphModuleDefinitions = (
         mid: "8",
         min: "2",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Under construction — planned particle count (few bodies, phosphor orbits)."
+        step: "1"
       },
       {
         defaultValue: "1",
@@ -17226,8 +16423,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Under construction — planned gravitational strength."
+        step: "any"
       },
       {
         defaultValue: "0.05",
@@ -17237,8 +16433,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.05",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Under construction — planned Plummer softening to avoid 1/r² blowups."
+        step: "any"
       },
       {
         defaultValue: "1",
@@ -17248,8 +16443,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Under construction — output scale."
+        step: "any"
       },
     ]
   },
@@ -17283,8 +16477,7 @@ const nodeGraphModuleDefinitions = (
         mid: "120",
         min: "20",
         step: "any",
-        unit: "BPM",
-        tooltip: "Under construction — planned Drummer tempo (BPM)."
+        unit: "BPM"
       },
       {
         defaultValue: "0.5",
@@ -17294,8 +16487,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Under construction — planned groove / swing amount."
+        step: "any"
       },
       {
         defaultValue: "1",
@@ -17305,8 +16497,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Under construction — planned hit density / fill amount."
+        step: "any"
       },
     ]
   },
@@ -17369,8 +16560,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Pattern: up, dn, up/dn, dn/up, or random over Arp Keys."
+        step: "1"
       },
       {
         defaultValue: "8",
@@ -17382,11 +16572,7 @@ const nodeGraphModuleDefinitions = (
         mid: "8",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip:
-          "Free-run step rate when Trigger and f are unconnected. "
-          + "Ignored whenever f is patched (external rate in Hz). "
-          + "Trigger edges always win over both."
+        unit: "Hz"
       },
       {
         defaultValue: "8",
@@ -17397,8 +16583,7 @@ const nodeGraphModuleDefinitions = (
         mid: "8",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Steps before pattern restart (esp. Random). 0 = natural wrap / free-run RNG."
+        step: "1"
       },
       {
         defaultValue: "1",
@@ -17411,8 +16596,7 @@ const nodeGraphModuleDefinitions = (
         maxDigits: 0,
         mid: "1",
         min: "0",
-        step: "1",
-        tooltip: "RNG seed for Random. Reset re-seeds from this value."
+        step: "1"
       },
       {
         defaultValue: "0",
@@ -17424,8 +16608,7 @@ const nodeGraphModuleDefinitions = (
         min: "-4",
         nonlinearSlider: false,
         step: "1",
-        unit: "oct",
-        tooltip: "Transpose arpeggiated pitch by whole octaves (−4…+4). Applied to ♯/♭, ƒ, and inc outs."
+        unit: "oct"
       },
       {
         defaultValue: "0",
@@ -17436,9 +16619,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip:
-          "Rotate the pattern (including Random) by this many steps. Same seed, different offset → a shifted sequence."
+        step: "1"
       },
       {
         defaultValue: "1",
@@ -17449,11 +16630,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        unit: "%",
-        tooltip:
-          "How long Gate stays high, as a share of one step. 100% = legato (Gate never drops between steps). "
-          + "Lower = shorter notes; 0% = a one-sample gate. Step length comes from Rate / the f jack, "
-          + "or from the gap between Trigger edges when Trigger is patched (the first clocked step stays open)."
+        unit: "%"
       },
     ]
   },
@@ -17479,8 +16656,7 @@ const nodeGraphModuleDefinitions = (
         mid: "5",
         min: "1",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Under construction — GM program (5 = Electric Piano 1)."
+        step: "1"
       },
       {
         defaultValue: "1",
@@ -17490,8 +16666,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Under construction — output level."
+        step: "any"
       },
     ]
   },
@@ -17521,8 +16696,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "1",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Under construction — drum kit program (1 = Standard Kit)."
+        step: "1"
       },
       {
         defaultValue: "1",
@@ -17532,8 +16706,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Under construction — output level."
+        step: "any"
       },
     ]
   },
@@ -17574,8 +16747,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1000",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "When ƒ is wired, that Hz is the cutoff. Unwired uses this knob. 0 allowed. Circuit floors tiny values for coefficient stability only."
+        unit: "Hz"
       },
       {
         constraint: "cpu",
@@ -17588,8 +16760,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         setup: true,
-        step: "1",
-        tooltip: "Identical biquad copies (0 = passthrough). Setup param: once per block, resets delay lines. Purple square — not realtime CV."
+        step: "1"
       },
       {
         defaultValue: "1",
@@ -17659,13 +16830,11 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip:
-          "0…1 pitch-norm (maps to MIDI −12…+135 → Hz). Knob/Bias → Cutoff MOD sets this directly (not unit-add)." },
+        step: "any" },
       { defaultValue: "0.2", key: "resonance", label: "Resonance", max: "1", mid: "0.2", min: "0", nonlinearSlider: false, step: "any" },
       { defaultValue: "0.5", key: "chaos", label: "Chaos", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
         nodeGraphOutputAmplitudeParam,
-        { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1", tooltip: "Chaos noise seed. Same Seed = same output; new modules get their own." },
+        { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1" },
     ]
   },
   // Superlove Filter Rev2: LP18/LP24 Softwave-Tri breadboard; HP6/BP6 = Rev1 HP/BP.
@@ -17708,9 +16877,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip:
-          "0…1 pitch-norm (maps to MIDI −12…+135 → Hz). Knob/Bias → Cutoff MOD sets this directly (not unit-add)." },
+        step: "any" },
       { defaultValue: "0.2", key: "resonance", label: "Resonance", max: "1", mid: "0.2", min: "0", nonlinearSlider: false, step: "any" },
       {
         defaultValue: "1",
@@ -17720,9 +16887,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip:
-          "0…1. LP18/LP24: Softwave Tri morph. HP6/BP6: trisaw morph (full range, not remapped)." },
+        step: "any" },
       {
         defaultValue: "0",
         key: "phase",
@@ -17732,9 +16897,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        wraparound: true,
-        tooltip:
-          "Phase into the waveshaper (wraps). 0 is the zero-crossing on LP (Softwave Tri) and on HP/BP (trisaw has a built-in +0.75 so its falling-edge zero lines up)." },
+        wraparound: true },
       {
         defaultValue: "0",
         key: "noise",
@@ -17743,11 +16906,9 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip:
-          "Bipolar white 0…1 (true amplitude). LP: added into Softwave Phase. HP/BP: added into the feedback summer." },
+        step: "any" },
         nodeGraphOutputAmplitudeParam,
-        { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1", tooltip: "Noise seed. Same Seed = same output; new modules get their own." },
+        { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1" },
     ]
   },
   vcvrackSuperloveFilter: {
@@ -17828,8 +16989,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "0…1 pitch-norm (MIDI −12…+135 → Hz)." },
+        step: "any" },
       { defaultValue: "0.2", key: "resonance", label: "Resonance", max: "1", mid: "0.2", min: "0", nonlinearSlider: false, step: "any" },
       {
         defaultValue: "0.5",
@@ -17839,8 +16999,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Input gain 0…4. Default 0.5. Noon 1.0 on the VCV panel is a 4t² curve; this slider is linear gain." },
+        step: "any" },
       { defaultValue: "0", key: "noise", label: "Noise", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
       {
         defaultValue: "0",
@@ -17850,10 +17009,9 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Stereo cutoff offset. Only when Left and Right are both wired." },
+        step: "any" },
       nodeGraphOutputAmplitudeParam,
-      { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1", tooltip: "Noise seed. Same Seed = same output; new modules get their own." },
+      { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1" },
     ]
   },
   chaoticPhaseLockingFilter: {
@@ -17868,7 +17026,7 @@ const nodeGraphModuleDefinitions = (
     parameters: [
       { defaultValue: "0.5", key: "frequency", label: "Cutoff", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
       { defaultValue: "0.2", key: "resonance", label: "Resonance", max: "1", mid: "0.2", min: "0", nonlinearSlider: false, step: "any" },
-      { defaultValue: "1", key: "chaos", label: "Chaos", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any", tooltip: "Ellipse shape (1 − chaos). Original default 1." },
+      { defaultValue: "1", key: "chaos", label: "Chaos", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
       {
         defaultValue: "0",
         key: "phase",
@@ -17878,8 +17036,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        wraparound: true,
-        tooltip: "Added into the ellipse waveshaper (original setPhase). 0 = original." },
+        wraparound: true },
       nodeGraphOutputAmplitudeParam,
     ]
   },
@@ -17930,9 +17087,7 @@ const nodeGraphModuleDefinitions = (
         mid: "440",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip:
-          "Rings at this frequency: complex poles at r·e^{±jω} with ω = 2πf/fs. When ƒ is wired, that Hz is the ring (absolute). Unwired uses this knob (Hz)."
+        unit: "Hz"
       },
       {
         defaultValue: "1",
@@ -17944,9 +17099,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0.001",
         step: "any",
-        unit: "s",
-        tooltip:
-          "Time in seconds for the ring envelope to fall to 1/e (~37%). Meaningful seconds: 0.1 = short pluck, 1 = long metallic, 10 = very long. Hold forces undamped (r = 1)."
+        unit: "s"
       },
       {
         choices: ["Off", "On"],
@@ -17960,8 +17113,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "On = undamped ring (r = 1): after excitation the mode holds a pure sinusoid forever."
+        step: "1"
       },
       {
         choices: ["Bump", "Noise", "Edge"],
@@ -17975,9 +17127,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip:
-          "Exciter fired on each Trigger edge, one burst shorter than the period. Bump = one smooth hump (Soft widens it). Noise = a filtered noise burst. Edge = one ramp-and-drop cycle: the ramp follows Curve (the Step Graph curve), Soft sets how fast it drops. Every shape has its DC removed, so the ring never drifts."
+        step: "1"
       },
       {
         defaultValue: "0.5",
@@ -17988,9 +17138,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.88",
         min: "0",
         nonlinearSlider: true,
-        step: "any",
-        tooltip:
-          "Softness of the exciter, latched at each hit. Bump: 1 = gentle hump about half the burst wide, 0 = a near-click spike about one sample wide (the width shrinks geometrically, most of the change near 0), still with no DC. Noise: 1 = dark, 0 = white. Edge: 0 = drops in one sample (a cliff), 1 = the drop takes half the burst."
+        step: "any"
       },
       {
         defaultValue: "0.5",
@@ -18000,9 +17148,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0.05",
         nonlinearSlider: false,
-        step: "any",
-        tooltip:
-          "Exciter length as a fraction of one period (1/Frequency), latched at each hit. Narrow = bright tick or pong, wide = round pow or thump. Tied to the period, so the timbre follows pitch. Kept under one period so the burst never overlaps its own echo."
+        step: "any"
       },
       {
         defaultValue: "0",
@@ -18012,9 +17158,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         nonlinearSlider: false,
-        step: "any",
-        tooltip:
-          "Edge shape only: bend of its ramp, latched at each hit, the same Rational curve as Step Graph segments (−1…+1). 0 = straight saw ramp; + = rises fast then levels off before the drop (rounder, softer edge); − = starts slow and rushes into the drop (sharper, brighter edge). Other shapes ignore it."
+        step: "any"
       },
       {
         defaultValue: "0",
@@ -18028,9 +17172,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         smoothingType: "none",
-        step: "1",
-        tooltip:
-          "Which noise the Noise shape uses, latched at each hit. With Noise Hit Same, the same Seed gives the identical burst every hit, in any Mode Ping (the hit view draws exactly that burst). With New, Seed (mixed with a per-module salt) picks this module's own noise stream and each hit continues it. Other shapes ignore it."
+        step: "1"
       },
       {
         choices: ["New", "Same"],
@@ -18044,9 +17186,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip:
-          "Noise shape only. New = every hit takes fresh noise (the next stretch of this module's stream, so repeated notes vary like a real pluck). Same = every hit replays one burst picked by Seed (machine-gun identical, like a sample)."
+        step: "1"
       },
       {
         choices: ["Stack", "Choke"],
@@ -18060,9 +17200,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip:
-          "What a new hit does to a ring that is still sounding. Stack = adds into it (re-plucking a ringing string). Choke = fades the old ring out over 2 ms, clears it, then rings fresh."
+        step: "1"
       },
       {
         defaultValue: "1",
@@ -18072,8 +17210,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Impulse-normalized level: each hit's ring peaks near Amplitude x velocity at any Frequency, Decay, Shape or Width (the exciter's strength at Frequency is divided out, at most 64x). Not clipped: tall or stacked hits ring above 1 and still decay at Decay; only a NaN / Inf ring resets to silence."
+        step: "any"
       },
     ]
   },
@@ -18128,9 +17265,7 @@ const nodeGraphModuleDefinitions = (
         mid: "110",
         min: "10",
         step: "any",
-        unit: "Hz",
-        tooltip:
-          "Pitch of the comb: delay D = fs/f (fractional). When ƒ is wired, that Hz is the pitch (absolute). Unwired uses this knob (Hz)."
+        unit: "Hz"
       },
       {
         defaultValue: "1",
@@ -18142,9 +17277,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0.001",
         step: "any",
-        unit: "s",
-        tooltip:
-          "Feedback only: wall-clock seconds for the loop envelope to fall to 1/e. g = exp(−D/(τ·fs)) with D = fs/f. Hold ≈ undamped. Unused in Feedforward."
+        unit: "s"
       },
       {
         choices: ["Off", "On"],
@@ -18158,8 +17291,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Feedback only: g ≈ 1 (sustained loop), partials above Low Cut ring forever. DC cannot pile up: with + polarity the loop subtracts the mean of its last period (exact for every harmonic, so pitch and Decay are untouched)."
+        step: "1"
       },
       {
         defaultValue: "0",
@@ -18169,9 +17301,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.35",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip:
-          "Feedback only: one-pole lowpass in the loop (Karplus–Strong style). 0 = bright pure comb, 1 = dark / faster high-partial loss."
+        step: "any"
       },
       {
         defaultValue: "1",
@@ -18183,9 +17313,7 @@ const nodeGraphModuleDefinitions = (
         mid: "100",
         min: "1",
         step: "any",
-        unit: "Hz",
-        tooltip:
-          "Highpass on the input (one-pole), before the comb: the bottom edge of what excites it (Damping trims the top). Low partials get less to ring with, so the comb sounds thinner. It is outside the loop, so it never changes pitch or Decay. At the bottom of its range it only keeps DC out."
+        unit: "Hz"
       },
       {
         choices: ["Feedback", "Feedforward"],
@@ -18199,9 +17327,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip:
-          "Feedback = recursive comb (resonates / can sustain). Feedforward = FIR color only (notches/peaks, no self-resonance)."
+        step: "1"
       },
       {
         choices: ["+", "−"],
@@ -18215,8 +17341,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "+ = delayed term added (peaks at k·f). − = subtracted (peaks at odd half-multiples)."
+        step: "1"
       },
       {
         defaultValue: "1",
@@ -18226,8 +17351,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Feedforward only: amount of delayed input mixed in (0 = dry, 1 = full comb color). Ignored in Feedback."
+        step: "any"
       },
       {
         defaultValue: "1",
@@ -18237,8 +17361,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Input scale before the comb."
+        step: "any"
       },
     ]
   },
@@ -18292,9 +17415,7 @@ const nodeGraphModuleDefinitions = (
         mid: "110",
         min: "10",
         step: "any",
-        unit: "Hz",
-        tooltip:
-          "Pitch of the pluck: loop delay D = fs/f (fractional, Thiran). When ƒ is wired, that Hz is the pitch (absolute). Unwired uses this knob (Hz)."
+        unit: "Hz"
       },
       {
         defaultValue: "1",
@@ -18306,9 +17427,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0.001",
         step: "any",
-        unit: "s",
-        tooltip:
-          "Seconds for the ring to fall to 1/e (about -8.7 dB), same law as Comb Resonator: loop gain g = exp(-D/(τ·fs)). T60 is about 6.9 x Decay."
+        unit: "s"
       },
       {
         defaultValue: "0.2",
@@ -18318,9 +17437,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.35",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip:
-          "One-pole lowpass in the loop (Karplus-Strong). 0 = bright, every partial rings for Decay. Higher = the top partials die faster than the body (pow instead of pong)."
+        step: "any"
       },
       {
         defaultValue: "1",
@@ -18332,9 +17449,7 @@ const nodeGraphModuleDefinitions = (
         mid: "100",
         min: "1",
         step: "any",
-        unit: "Hz",
-        tooltip:
-          "Low end of the exciter, latched at each hit: a zero-phase highpass on the burst, the bottom edge of its spectrum (Soft is the top edge), like highpassing a saw before the comb. Partials below Low Cut get less energy, so the pluck sounds thinner and clickier. The burst still ends on time and has no DC. It never touches the loop, so pitch and Decay stay exact. At the bottom of its range it does nothing audible."
+        unit: "Hz"
       },
       {
         choices: ["+", "−"],
@@ -18348,8 +17463,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "+ = all harmonics of Frequency. − = inverted loop: odd harmonics of Frequency/2, hollow and an octave down."
+        step: "1"
       },
       {
         choices: ["Bump", "Noise", "Edge"],
@@ -18363,9 +17477,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip:
-          "Exciter fired on each Trigger edge, one burst shorter than the period. Bump = one smooth hump (Soft widens it). Noise = a filtered noise burst. Edge = one ramp-and-drop cycle: the ramp follows Curve (the Step Graph curve), Soft sets how fast it drops. Every shape has its DC removed, so the loop never drifts."
+        step: "1"
       },
       {
         defaultValue: "0.3",
@@ -18376,9 +17488,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.88",
         min: "0",
         nonlinearSlider: true,
-        step: "any",
-        tooltip:
-          "Softness of the exciter, latched at each hit. Bump: 1 = gentle hump about half the burst wide, 0 = a near-click spike about one sample wide (the width shrinks geometrically, most of the change near 0), still with no DC. Noise: 1 = dark, 0 = white. Edge: 0 = drops in one sample (a cliff), 1 = the drop takes half the burst."
+        step: "any"
       },
       {
         defaultValue: "0.5",
@@ -18388,9 +17498,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0.05",
         nonlinearSlider: false,
-        step: "any",
-        tooltip:
-          "Exciter length as a fraction of one period (1/Frequency), latched at each hit. Narrow = bright tick or pong, wide = round pow or thump. Tied to the period, so the timbre follows pitch. Kept under one period so the burst never overlaps its own echo."
+        step: "any"
       },
       {
         defaultValue: "0",
@@ -18400,9 +17508,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         nonlinearSlider: false,
-        step: "any",
-        tooltip:
-          "Edge shape only: bend of its ramp, latched at each hit, the same Rational curve as Step Graph segments (−1…+1). 0 = straight saw ramp; + = rises fast then levels off before the drop (rounder, softer edge); − = starts slow and rushes into the drop (sharper, brighter edge). Other shapes ignore it."
+        step: "any"
       },
       {
         defaultValue: "0",
@@ -18416,9 +17522,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         smoothingType: "none",
-        step: "1",
-        tooltip:
-          "Which noise the Noise shape uses, latched at each hit. With Noise Hit Same, the same Seed gives the identical burst every hit, in any Comb Pluck (the hit view draws exactly that burst). With New, Seed (mixed with a per-module salt) picks this module's own noise stream and each hit continues it. Other shapes ignore it."
+        step: "1"
       },
       {
         choices: ["New", "Same"],
@@ -18432,9 +17536,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip:
-          "Noise shape only. New = every hit takes fresh noise (the next stretch of this module's stream, so repeated notes vary like a real pluck). Same = every hit replays one burst picked by Seed (machine-gun identical, like a sample)."
+        step: "1"
       },
       {
         choices: ["Stack", "Choke"],
@@ -18448,9 +17550,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip:
-          "What a new hit does to a ring that is still sounding. Stack = adds into it (re-plucking a ringing string). Choke = fades the old ring out over 2 ms, clears it, then rings fresh."
+        step: "1"
       },
       {
         defaultValue: "1",
@@ -18460,8 +17560,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Output level. The first pass of the loop is the exciter itself, so each hit peaks near Level x velocity at any Frequency or Decay."
+        step: "any"
       },
     ]
   },
@@ -18499,8 +17598,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Bandpass: parallel peaks. Allpass: series stages mixed with dry (classic phaser notches)."
+        step: "1"
       },
       {
         constraint: "cpu",
@@ -18510,8 +17608,7 @@ const nodeGraphModuleDefinitions = (
         max: "8",
         mid: "4",
         min: "1",
-        step: "1",
-        tooltip: "1–8 stages. Bandpass = parallel. Allpass = series."
+        step: "1"
       },
       {
         defaultValue: "1000",
@@ -18523,8 +17620,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1000",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "Geometric center of the bandpass bank."
+        unit: "Hz"
       },
       {
         defaultValue: "0.5",
@@ -18534,8 +17630,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         step: "any",
-        unit: "oct",
-        tooltip: "Octaves between adjacent bands."
+        unit: "oct"
       },
       {
         defaultValue: "0",
@@ -18545,8 +17640,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         step: "any",
-        unit: "oct",
-        tooltip: "Left/right bank offset in octaves. Unused if only Mono out is wired."
+        unit: "oct"
       },
       {
         defaultValue: "1",
@@ -18556,8 +17650,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0.01",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Resonance of each bandpass. High Q pings / long tails."
+        step: "any"
       },
       {
         defaultValue: "0.2",
@@ -18567,8 +17660,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.2",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "LFO rate. Sweeps the whole bank in octaves."
+        unit: "Hz"
       },
       {
         defaultValue: "0.5",
@@ -18578,8 +17670,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         step: "any",
-        unit: "oct",
-        tooltip: "LFO sweep amount in octaves."
+        unit: "oct"
       },
       {
         defaultValue: "0.3",
@@ -18588,8 +17679,7 @@ const nodeGraphModuleDefinitions = (
         max: "4",
         mid: "0.3",
         min: "-2",
-        step: "any",
-        tooltip: "Last wet summed back into the bank. Negative inverts. Output mutes above 1."
+        step: "any"
       },
       {
         defaultValue: "0.5",
@@ -18598,8 +17688,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0.5",
         min: "0",
-        step: "any",
-        tooltip: "Dry/wet."
+        step: "any"
       },
       nodeGraphOutputAmplitudeParam,
     ]
@@ -18623,8 +17712,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.005",
         min: "0",
         step: "any",
-        unit: "s",
-        tooltip: "Base delay. Comb notches at n / delay. 0 is through-zero."
+        unit: "s"
       },
       {
         defaultValue: "0.002",
@@ -18635,8 +17723,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.002",
         min: "0",
         step: "any",
-        unit: "s",
-        tooltip: "LFO amount added to Delay (seconds)."
+        unit: "s"
       },
       {
         defaultValue: "0.2",
@@ -18646,8 +17733,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.2",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "LFO rate. Sweeps delay time."
+        unit: "Hz"
       },
       {
         defaultValue: "0",
@@ -18658,8 +17744,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         step: "any",
-        unit: "s",
-        tooltip: "Left/right delay offset. Unused if only Mono out is wired."
+        unit: "s"
       },
       {
         defaultValue: "0.5",
@@ -18668,8 +17753,7 @@ const nodeGraphModuleDefinitions = (
         max: "4",
         mid: "0.5",
         min: "-2",
-        step: "any",
-        tooltip: "Around the delay. Negative inverts. Output mutes above 1."
+        step: "any"
       },
       {
         defaultValue: "0.5",
@@ -18678,8 +17762,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0.5",
         min: "0",
-        step: "any",
-        tooltip: "Dry/wet."
+        step: "any"
       },
       nodeGraphOutputAmplitudeParam,
     ]
@@ -18704,8 +17787,7 @@ const nodeGraphModuleDefinitions = (
         max: "16",
         mid: "7",
         min: "1",
-        step: "1",
-        tooltip: "Parallel delay lines. Each has its own vibrato (shared knobs, seed + voice index)." },
+        step: "1" },
       {
         defaultValue: "18",
         key: "delay",
@@ -18714,8 +17796,7 @@ const nodeGraphModuleDefinitions = (
         mid: "18",
         min: "0",
         step: "any",
-        unit: "ms",
-        tooltip: "Base delay. time = Delay + vibrato × Depth." },
+        unit: "ms" },
       {
         defaultValue: "3",
         key: "depth",
@@ -18724,8 +17805,7 @@ const nodeGraphModuleDefinitions = (
         mid: "3",
         min: "0",
         step: "any",
-        unit: "ms",
-        tooltip: "Vibrato throw in milliseconds. LFO is ±1 × Depth." },
+        unit: "ms" },
       {
         defaultValue: "0.5",
         key: "mix", unit: "%",
@@ -18733,8 +17813,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0.5",
         min: "0",
-        step: "any",
-        tooltip: "Dry/wet." },
+        step: "any" },
       {
         defaultValue: "0.5",
         key: "spread",
@@ -18742,8 +17821,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0.5",
         min: "0",
-        step: "any",
-        tooltip: "Per-voice phase offset (i/N turns). 0 = all LFOs lock. Needed when Vib Random ƒ is 0." },
+        step: "any" },
       {
         defaultValue: "0",
         key: "phase",
@@ -18754,8 +17832,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "0.01",
         unit: "\u03C6",
-        wraparound: true,
-        tooltip: "Shared LFO phase (turns)." },
+        wraparound: true },
       {
         defaultValue: "3.5",
         key: "frequency",
@@ -18765,8 +17842,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "Shared vibrato Speed. f = Speed × (1 + sine × Vib Top Morph)." },
+        unit: "Hz" },
       {
         curveAmount: "-0.7",
         defaultValue: "0",
@@ -18777,8 +17853,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: true,
         sliderCurve: "bipolarRational",
-        step: "any",
-        tooltip: "Shared AM Index into Vibrato Speed." },
+        step: "any" },
       {
         curveAmount: "0.9",
         defaultValue: "0",
@@ -18789,8 +17864,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: true,
         sliderCurve: "edges",
-        step: "any",
-        tooltip: "Shared sine × Vib Side Morph added to LFO phase (cycles)." },
+        step: "any" },
       {
         defaultValue: "0",
         key: "randomFreq",
@@ -18798,8 +17872,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0.5",
         min: "0",
-        step: "any",
-        tooltip: "Per-voice S&H on LFO increment. Different seeds decorrelate." },
+        step: "any" },
       {
         defaultValue: "0",
         key: "randomAmp",
@@ -18807,8 +17880,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0.5",
         min: "0",
-        step: "any",
-        tooltip: "Evenly spread each voice's modulation depth. 0 = all at Depth. 1 = depths from 0 to Depth across voices." },
+        step: "any" },
       {
         defaultValue: "1",
         key: "seed",
@@ -18820,8 +17892,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         smoothingType: "none",
-        step: "1",
-        tooltip: "Base seed. Voice i uses Seed + i." },
+        step: "1" },
       {
         defaultValue: "200",
         key: "hpfFrequency",
@@ -18832,8 +17903,7 @@ const nodeGraphModuleDefinitions = (
         mid: "200",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "6 dB/oct highpass on the chorus wet, before Mix." },
+        unit: "Hz" },
       {
         defaultValue: "8000",
         key: "lpfFrequency",
@@ -18844,8 +17914,7 @@ const nodeGraphModuleDefinitions = (
         mid: "8000",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "6 dB/oct lowpass on the chorus wet after HP, before Mix." },
+        unit: "Hz" },
       nodeGraphOutputAmplitudeParam,
     ]
   },
@@ -18867,8 +17936,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0.5",
         min: "0",
-        step: "any",
-        tooltip: "Dry/wet." },
+        step: "any" },
       {
         defaultValue: "0.5",
         key: "spread",
@@ -18876,8 +17944,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0.5",
         min: "0",
-        step: "any",
-        tooltip: "Stereo width only. 0 = all voices centered. 1 = voices panned L…R. Face color: red = L, blue = R. Does not change delay times." },
+        step: "any" },
       {
         constraint: "cpu",
         defaultValue: "7",
@@ -18887,8 +17954,7 @@ const nodeGraphModuleDefinitions = (
         max: "16",
         mid: "7",
         min: "1",
-        step: "1",
-        tooltip: "Parallel delay lines. Each has its own FBM (Seed + voice index)." },
+        step: "1" },
       {
         defaultValue: "18",
         key: "delay",
@@ -18897,8 +17963,7 @@ const nodeGraphModuleDefinitions = (
         mid: "18",
         min: "0",
         step: "any",
-        unit: "ms",
-        tooltip: "Base delay. time = Pre-delay + modulator × Depth." },
+        unit: "ms" },
       {
         defaultValue: "3",
         key: "depth",
@@ -18907,8 +17972,7 @@ const nodeGraphModuleDefinitions = (
         mid: "3",
         min: "0",
         step: "any",
-        unit: "ms",
-        tooltip: "FBM throw in milliseconds. Modulator is ±1 × Depth. Face shows the full ±1 swing about center (Pre-delay not plotted)." },
+        unit: "ms" },
       {
         defaultValue: "0.4",
         key: "frequency",
@@ -18920,8 +17984,7 @@ const nodeGraphModuleDefinitions = (
         step: "any",
         unit: "Hz",
         nonlinearSlider: true,
-        sliderCurve: "skew",
-        tooltip: "FBM time rate." },
+        sliderCurve: "skew" },
       {
         defaultValue: "200",
         key: "hpfFrequency",
@@ -18932,8 +17995,7 @@ const nodeGraphModuleDefinitions = (
         mid: "200",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "6 dB/oct highpass on the ensemble wet, before Mix." },
+        unit: "Hz" },
       {
         defaultValue: "8000",
         key: "lpfFrequency",
@@ -18944,8 +18006,7 @@ const nodeGraphModuleDefinitions = (
         mid: "8000",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "6 dB/oct lowpass on the ensemble wet after HP, before Mix." },
+        unit: "Hz" },
       {
         defaultValue: "1",
         key: "seed",
@@ -18957,8 +18018,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         smoothingType: "none",
-        step: "1",
-        tooltip: "Base seed. Voice i uses Seed + i." },
+        step: "1" },
       nodeGraphOutputAmplitudeParam,
     ]
   },
@@ -18975,8 +18035,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-5000",
         step: "any",
-        unit: "Hz",
-        tooltip: "Frequency shift Δf in Hz (through-zero). Adds Δ to every partial — breaks harmonic ratios (not pitch shift)."
+        unit: "Hz"
       },
       {
         defaultValue: "0",
@@ -18986,8 +18045,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-50",
         step: "any",
-        unit: "Hz",
-        tooltip: "Fine shift offset in Hz, added to Shift."
+        unit: "Hz"
       },
       {
         defaultValue: "0",
@@ -18996,8 +18054,7 @@ const nodeGraphModuleDefinitions = (
         max: "0.95",
         mid: "0",
         min: "0",
-        step: "any",
-        tooltip: "Regenerative feedback of the shifted signal into the input (classic Bode spice)."
+        step: "any"
       },
       {
         defaultValue: "1",
@@ -19006,8 +18063,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0.5",
         min: "0",
-        step: "any",
-        tooltip: "Dry/wet blend. 1 = fully shifted."
+        step: "any"
       },
     ]
   },
@@ -19028,9 +18084,7 @@ const nodeGraphModuleDefinitions = (
         mid: "100",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip:
-          "Allpass corner (group-delay focus). When ƒ is wired, that Hz is the corner. Unwired uses this knob. Default slider 0…20 kHz — not hard-clamped."
+        unit: "Hz"
       },
       {
         // Cascade depth: each step is one 2nd-order allpass (biquad). Cost is
@@ -19042,9 +18096,7 @@ const nodeGraphModuleDefinitions = (
         max: "64",
         mid: "32",
         min: "1",
-        step: "1",
-        tooltip:
-          "Number of cascaded 2nd-order allpass stages (1…64). More filters = deeper group-delay smear, higher CPU. Legacy patches with Amount 0…1 are remapped here."
+        step: "1"
       },
       {
         defaultValue: "0.5",
@@ -19053,8 +18105,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0.5",
         min: "0",
-        step: "any",
-        tooltip: "Q of each allpass: high Pinch concentrates group delay in a narrow band around Frequency."
+        step: "any"
       },
         nodeGraphOutputAmplitudeParam,
     ]
@@ -19072,8 +18123,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0.5",
         min: "0",
-        step: "any",
-        tooltip: "Temporal spectral smear: holds magnitudes across STFT frames (0 = instant, 1 = long wash / freeze-ish)."
+        step: "any"
       },
       {
         defaultValue: "0",
@@ -19082,8 +18132,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0",
         min: "0",
-        step: "any",
-        tooltip: "Smear energy across neighboring FFT bins (0 = sharp spectrum, 1 = wide frequency wash)."
+        step: "any"
       },
       {
         constraint: "cpu",
@@ -19093,8 +18142,7 @@ const nodeGraphModuleDefinitions = (
         max: "4096",
         mid: "2048",
         min: "256",
-        step: "1",
-        tooltip: "STFT window length (snapped to power of two, 256–4096). Larger = finer freq, more latency/CPU."
+        step: "1"
       },
       {
         defaultValue: "1",
@@ -19103,8 +18151,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0.5",
         min: "0",
-        step: "any",
-        tooltip: "Dry/wet. Dry is delayed to match STFT latency so the blend stays time-aligned."
+        step: "any"
       },
     ]
   },
@@ -19125,8 +18172,7 @@ const nodeGraphModuleDefinitions = (
         mid: "110",
         min: "10",
         step: "any",
-        unit: "Hz",
-        tooltip: "Under construction. Planned: waveguide pitch from loop delay (like Comb, with physical loss/dispersion)."
+        unit: "Hz"
       },
       {
         defaultValue: "1",
@@ -19138,8 +18184,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0.001",
         step: "any",
-        unit: "s",
-        tooltip: "Under construction. Planned: wall-clock seconds to 1/e of the waveguide loop envelope."
+        unit: "s"
       },
       {
         defaultValue: "0.25",
@@ -19149,8 +18194,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.25",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Under construction. Planned: termination / loop lowpass loss (brightness vs sustain)."
+        step: "any"
       },
       {
         defaultValue: "0",
@@ -19160,8 +18204,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.25",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Under construction. Planned: stiffness / allpass dispersion (inharmonic partials, bars/stiff strings)."
+        step: "any"
       },
       {
         defaultValue: "1",
@@ -19171,8 +18214,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Under construction. Currently scales dry passthrough only."
+        step: "any"
       },
     ]
   },
@@ -19322,8 +18364,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "0 Forward (high+fast first). 0.5 reverse then forward, peak in the middle. 1 reverse (peak at the end)."
+        step: "any"
       },
       {
         choices: ["+", "\u2212"],
@@ -19338,8 +18379,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Pulse height invert next to A Start. + as drawn. \u2212 flips each height around (A Start + A End)/2. Same times."
+        step: "1"
       },
       {
         // Edge Fade (pulse_train v38). Stored 0 = On (top of the stack, the
@@ -19356,8 +18396,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Edge Fade. On: when Stretch (or a negative End Delay) cuts the train, the last pulse before the cut fades by how far the edge is toward the next pulse, so pulses slide in and out instead of popping. Off: hard cut."
+        step: "1"
       },
       {
         // Stored 3: host-rate BLIT AA. Unsupported shapes are silent.
@@ -19388,16 +18427,15 @@ const nodeGraphModuleDefinitions = (
         mid: "2",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Trigger: single-sample pulses. Gate: 50% high between pulses. Saw/Ramp: naive ramp from one pulse to the next. TriSaw/Sine: one cycle starting and ending at 0. Pulse Left/Center/Right: -1/+1 pulse. Rect Sine: zero-mean |sin| hump. Each grain starts at a pulse and ends at the next."
+        step: "1"
       },
       // Morph: TriSaw peak (0 falling saw, 0.5 triangle, 1 rising saw); Pulse Left/Center/Right width (0.5 = square). Other shapes ignore it.
       { defaultValue: "0.5", key: "morph", label: "Morph", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
-      { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1", tooltip: "Locks the antialiasing pattern. Same Seed = same offsets on every trigger. Change Seed for a different noise texture." },
+      { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1" },
       // Count is continuous (pulse_train v37): between integers the last pulse fades
       // in and the gaps shrink smoothly. maxDigits 4 also marks the new saved range
       // copy (node-graph-patch-migrations.js drops the old step 1).
-      { defaultValue: "12", key: "count", label: "Count", max: "1280", maxDigits: 4, mid: "64", min: "1", nonlinearSlider: true, sliderCurve: "skew", step: "any", tooltip: "Pulses in the train (one-way). Slider 1–1280, mid-skew (64 at the midpoint). Type above the slider for denser trains (DSP up to 16384)." },
+      { defaultValue: "12", key: "count", label: "Count", max: "1280", maxDigits: 4, mid: "64", min: "1", nonlinearSlider: true, sliderCurve: "skew", step: "any" },
       { defaultValue: "1", key: "frequency", label: "Frequency", max: "20000", mid: "10", min: "0.01", nonlinearSlider: true, step: "any", unit: "Hz" },
       // Stretch -1..+1: span multiplier m = 0 at -1 (all pulses at once), (1+s)^2
       // below 0, 1 at 0, Count^s above 0 (+1: one pulse per window, linear spacing).
@@ -19418,9 +18456,8 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "1",
-        tooltip: "Time warp family. Curve 0 is even (linear) in every family. Expo is the original (e^(k u)-1)/(e^k-1). Harmonic mixes that linear spacing toward multiples of a base time (gaps 1τ, 2τ, 3τ…). Rational is rational_curve01.",
       },
-      { defaultValue: "3", key: "curve", label: "ƒ Crv", max: "10", mid: "0", min: "-10", nonlinearSlider: false, step: "any", tooltip: "Frequency/time curve. 0 even (linear). Expo: + gaps grow, − gaps shrink. Harmonic: |ƒ Crv|/10 mixes linear toward 1τ,2τ,3τ… (+) or the reverse (−). Rational: skew ±1 at the knob ends." },
+      { defaultValue: "3", key: "curve", label: "ƒ Crv", max: "10", mid: "0", min: "-10", nonlinearSlider: false, step: "any" },
       { defaultValue: "1", key: "ampStart", label: "Amp Start", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
       { defaultValue: "0.2", key: "ampEnd", label: "Amp End", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
       { defaultValue: "0", key: "ampCurve", label: "Amp Curve", max: "10", mid: "0", min: "-10", nonlinearSlider: false, step: "any" },
@@ -19465,13 +18502,13 @@ const nodeGraphModuleDefinitions = (
       { defaultValue: "0", key: "startTime", label: "Start Time", max: "10", mid: "1", min: "0", nonlinearSlider: false, step: "any", unit: "s" },
       { defaultValue: "0.5", key: "centerTime", label: "Center Time", max: "10", mid: "1", min: "0", nonlinearSlider: false, step: "any", unit: "s" },
       { defaultValue: "1", key: "endTime", label: "End Time", max: "10", mid: "1", min: "0", nonlinearSlider: false, step: "any", unit: "s" },
-      { defaultValue: "0.3", key: "timeSpread", label: "Time Spread", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any", tooltip: "0 piles sparks at Center Time. 1 fills Start→End." },
-      { defaultValue: "0.5", key: "spread", label: "Spread", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any", tooltip: "Disk radius around X0/Y0. 0 = every spark on the pivot." },
-      { defaultValue: "0", key: "x0", label: "X0", max: "1", mid: "0", min: "-1", nonlinearSlider: false, step: "any", tooltip: "Explosion pivot X (Left)." },
-      { defaultValue: "0", key: "y0", label: "Y0", max: "1", mid: "0", min: "-1", nonlinearSlider: false, step: "any", tooltip: "Explosion pivot Y (Right)." },
+      { defaultValue: "0.3", key: "timeSpread", label: "Time Spread", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
+      { defaultValue: "0.5", key: "spread", label: "Spread", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
+      { defaultValue: "0", key: "x0", label: "X0", max: "1", mid: "0", min: "-1", nonlinearSlider: false, step: "any" },
+      { defaultValue: "0", key: "y0", label: "Y0", max: "1", mid: "0", min: "-1", nonlinearSlider: false, step: "any" },
       { defaultValue: "20", key: "numberOfPulses", label: "Sparks", max: "1000", maxDigits: 5, mid: "20", min: "1", nonlinearSlider: false, step: "1" },
       { defaultValue: "0", key: "fadeTime", label: "Fade", max: "60", mid: "1", min: "0", nonlinearSlider: false, smoothingType: "none", linearSmoothing: false, step: "any", unit: "s" },
-      { defaultValue: "0.002", key: "hold", kind: "time", label: "Hold", max: "0.25", maxDigits: 5, mid: "0.002", min: "0", step: "any", unit: "s", tooltip: "Dwell at each spark so a 2D scope burns a dot. 0 is still one sample. Beam parks at X0/Y0 between sparks." },
+      { defaultValue: "0.002", key: "hold", kind: "time", label: "Hold", max: "0.25", maxDigits: 5, mid: "0.002", min: "0", step: "any", unit: "s" },
       { defaultValue: "0", key: "seed", kind: "seed",
         maxDigits: 0, label: "Seed", max: "16777215", mid: "1", min: "0", nonlinearSlider: false, step: "1" },
     ]
@@ -19563,7 +18600,7 @@ const nodeGraphModuleDefinitions = (
         step: "any"
       },
         nodeGraphOutputAmplitudeParam,
-        { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1", tooltip: "Chaos noise seed. Same Seed = same output; new modules get their own." },
+        { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1" },
     ]
   },
   flowerChildFilterRev3: {
@@ -19634,8 +18671,7 @@ const nodeGraphModuleDefinitions = (
         mid: "440",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "Hz. Self-osc pitch is referenced at Resonance 0.8. MOD adds Hz."
+        unit: "Hz"
       },
       {
         defaultValue: "0.2",
@@ -19669,8 +18705,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "On mixes a noise band highpassed at Frequency and lowpassed at 4×Frequency into the inner oscillator. Left and Right each have their own stream. Start / Full / Amount set the mix."
+        step: "1"
       },
       {
         defaultValue: "2000",
@@ -19681,8 +18716,7 @@ const nodeGraphModuleDefinitions = (
         mid: "2000",
         min: "20",
         step: "any",
-        unit: "Hz",
-        tooltip: "Frequency where the noise-band mix begins. Below this the inner oscillator stays clean."
+        unit: "Hz"
       },
       {
         defaultValue: "7000",
@@ -19693,8 +18727,7 @@ const nodeGraphModuleDefinitions = (
         mid: "7000",
         min: "20",
         step: "any",
-        unit: "Hz",
-        tooltip: "Frequency where the noise-band mix reaches Amount. Log ramp between Start and Full."
+        unit: "Hz"
       },
       {
         defaultValue: "1",
@@ -19704,11 +18737,10 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Noise-band mix at Full. 0 = inner oscillator only. 1 = replace with the ƒ…4ƒ band."
+        step: "any"
       },
         nodeGraphOutputAmplitudeParam,
-        { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1", tooltip: "Chaos + dither noise seed. Same Seed = same output; new modules get their own." },
+        { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1" },
     ]
   },
   ladderFilter: {
@@ -19825,8 +18857,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1000",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "When ƒ is wired, that Hz is the cutoff (absolute). Unwired uses this knob (Hz). 0 allowed (frozen). No hardware 200 Hz floor."
+        unit: "Hz"
       },
       {
         defaultValue: "0",
@@ -19907,8 +18938,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Regen into the delay line. Range 0–1 (clamped in DSP so tails stay stable)."
+        step: "any"
       },
       { defaultValue: "0.35", key: "mix", unit: "%", label: "Mix", max: "1", mid: "0.35", min: "0", nonlinearSlider: false, step: "any" },
       {
@@ -19923,9 +18953,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip:
-          "Delay-time modulator shape (same family as Ping Pong / SoEmReverb). Parabol = smooth cyclic wow. Random Walk = filtered stepped drift. FBM = fractal Brownian organic flutter."
+        step: "1"
       },
       { defaultValue: "0.02", key: "modAmount", label: "Mod", max: "0.5", maxDigits: 5, mid: "0.02", min: "0", nonlinearSlider: false, step: "any" },
       { defaultValue: "0.1", key: "modRate", kind: "frequency", label: "Mod Rate", max: "90", maxDigits: 5, mid: "0.1", min: "0", step: "any", unit: "Hz" },
@@ -19942,9 +18970,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip:
-          "Delay-line fractional read. Linear only for now (Hermite parked — CPU experiment)."
+        step: "1"
       },
       {
         defaultValue: "0",
@@ -19955,8 +18981,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        unit: "%",
-        tooltip: "How much of the feedback is pitch-shifted by Interval. 0 (the default) leaves the echoes alone. Raise it and each repeat climbs (or falls) by Interval; the blend is continuous, including at 0."
+        unit: "%"
       },
       {
         defaultValue: "12",
@@ -19968,8 +18993,7 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: false,
         showSign: true,
         step: "any",
-        unit: "st",
-        tooltip: "Pitch shift of the shimmered feedback, in semitones. +12 (the default) is up an octave each echo; negative values descend. Fractions are fine."
+        unit: "st"
       },
       {
         defaultValue: "1",
@@ -19979,10 +19003,9 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Output gain after dry/wet mix (Mix L / Mix R). Legacy patches with Level map here."
+        step: "any"
       },
-      { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1", tooltip: "Mod variation seed. Same Seed = same modulation pattern." },
+      { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1" },
     ]
   },
   // Ping Pong: Mix L/R = audio; LFO L/R = gold CV (raw bipolar LFO before Amp).
@@ -20040,8 +19063,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Delay-line fractional read. Linear (default). Hidden — enable from the parameter visibility menu." },
+        step: "1" },
       {
         choices: ["PingPong Off", "Left Right", "Left Middle Right"],
         defaultValue: "1",
@@ -20054,8 +19076,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "PingPong Off = parallel stereo delay. Left Right = L→R bounce. Left Middle Right = taps at T / 2T / 3T panned L, center, R."
+        step: "1"
       },
       {
         control: "number",
@@ -20068,9 +19089,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip:
-          "Numerator of Numer/Denom × whole note. Numer=0 → no delay. Examples: 1/4, 1/8, 1/16, 1/32." },
+        step: "1" },
       {
         control: "number",
         defaultValue: "4",
@@ -20082,9 +19101,7 @@ const nodeGraphModuleDefinitions = (
         mid: "8",
         min: "1",
         nonlinearSlider: false,
-        step: "1",
-        tooltip:
-          "Denominator of Numer/Denom × whole note. At Numer=1: Denom 4=¼, 8=⅛, 16=1/16, 32=1/32." },
+        step: "1" },
       {
         choices: ["Normal", "Dotted", "Triplet"],
         defaultValue: "0",
@@ -20097,9 +19114,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip:
-          "Normal = Numer/Denom as written. Dotted = 1.5×. Triplet = 2/3×." },
+        step: "1" },
       {
         bipolar: true,
         defaultValue: "0",
@@ -20112,11 +19127,7 @@ const nodeGraphModuleDefinitions = (
         min: "-500",
         nonlinearSlider: true,
         step: "any",
-        unit: "ms",
-        tooltip:
-          "Static trim (ms) of the tempo-base delay on both taps: "
-          + "delay = tempoBase + Offset + LFO_Amp×lfo. Not LFO depth — that is LFO Amp. "
-          + "Negative shortens, positive lengthens. Sample-accurate — pitches when swept or MOD’d." },
+        unit: "ms" },
       {
         choices: ["Parabol", "Random Walk", "FBM"],
         defaultValue: "0",
@@ -20129,9 +19140,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip:
-          "Shape of the built-in delay-time modulator. Parabol / Random Walk / FBM." },
+        step: "1" },
       {
         defaultValue: "0.35",
         key: "lfoRate", shortName: "ƒ",
@@ -20142,10 +19151,7 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: true,
         sliderCurve: "skew",
         step: "any",
-        unit: "Hz",
-        tooltip:
-          "LFO speed in Hz (0…20). Speed only — depth is LFO Amp (ms). "
-          + "Gold LFO L/R outs move whenever Rate > 0, even if Amp is 0." },
+        unit: "Hz" },
       {
         defaultValue: "25",
         key: "lfoAmp", shortName: "Amp",
@@ -20158,11 +19164,7 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: true,
         sliderCurve: "skew",
         step: "any",
-        unit: "ms",
-        tooltip:
-          "How far the LFO moves delay time (ms) around (tempoBase + Offset). "
-          + "Default 25 ms is audible wow; 0 = tempoBase+Offset only (Rate still drives gold LFO outs). "
-          + "Unlike Delay Mod (fraction of delay time), this depth is absolute milliseconds." },
+        unit: "ms" },
       {
         defaultValue: "0.25",
         key: "lfoVariation", shortName: "Vary",
@@ -20170,8 +19172,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0.25",
         min: "0",
-        step: "any",
-        tooltip: "Detunes L vs R LFO rates so the two delays don’t lock together." },
+        step: "any" },
       {
         defaultValue: "8000",
         key: "lpfFrequency", shortName: "LPF",
@@ -20182,8 +19183,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: true,
         step: "any",
-        unit: "Hz",
-        tooltip: "Passive one-pole lowpass in the feedback loop (darkens repeats). 0 Hz holds (closed); DSP caps at Nyquist. Slider min/max are guides only." },
+        unit: "Hz" },
       {
         defaultValue: "20",
         key: "hpfFrequency", shortName: "HPF",
@@ -20194,8 +19194,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: true,
         step: "any",
-        unit: "Hz",
-        tooltip: "Passive one-pole highpass in the feedback loop (thins mud / DC). Slider min/max are guides only; DSP caps at Nyquist." },
+        unit: "Hz" },
       {
         defaultValue: "1",
         key: "hpfPoles", shortName: "HPF P",
@@ -20212,10 +19211,8 @@ const nodeGraphModuleDefinitions = (
         max: "4",
         min: "1",
         step: "1" },
-      { defaultValue: "100", key: "hpfShelf", label: "HP Shelf", max: "100", mid: "50", min: "0", nonlinearSlider: false, step: "any", unit: "%",
-        tooltip: "Feedback HPF mix: dry + Shelf x (filtered - dry). 100% = full filter." },
-      { defaultValue: "100", key: "lpfShelf", label: "LP Shelf", max: "100", mid: "50", min: "0", nonlinearSlider: false, step: "any", unit: "%",
-        tooltip: "Feedback LPF mix: dry + Shelf x (filtered - dry). 100% = full filter." },
+      { defaultValue: "100", key: "hpfShelf", label: "HP Shelf", max: "100", mid: "50", min: "0", nonlinearSlider: false, step: "any", unit: "%" },
+      { defaultValue: "100", key: "lpfShelf", label: "LP Shelf", max: "100", mid: "50", min: "0", nonlinearSlider: false, step: "any", unit: "%" },
       {
         defaultValue: "0.35",
         key: "feedback",
@@ -20224,9 +19221,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip:
-          "Feedback into the saturated tape loop. Saturate soft-clips. >1 can self-oscillate." },
+        step: "any" },
       {
         defaultValue: "1",
         key: "saturate",
@@ -20234,9 +19229,7 @@ const nodeGraphModuleDefinitions = (
         max: "4",
         mid: "1",
         min: "0.01",
-        step: "any",
-        tooltip:
-          "Soft clip in the feedback path (tape grunge). Lower = harder saturation; higher = cleaner." },
+        step: "any" },
       {
         defaultValue: "0.35",
         key: "mix", unit: "%",
@@ -20245,8 +19238,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.35",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Dry/wet mix on Mix L / Mix R." },
+        step: "any" },
       {
         defaultValue: "1",
         key: "amplitude",
@@ -20255,9 +19247,8 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Output amplitude after dry/wet mix." },
-        { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1", tooltip: "LFO random (walk / FBM) seed. Same Seed = same modulation." },
+        step: "any" },
+        { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1" },
     ]
   },
   // Under construction: Doppler card only (Space shelf). No DSP or runtime implementation.
@@ -20284,16 +19275,16 @@ const nodeGraphModuleDefinitions = (
     outputs: ["Left", "Right"],
     outputLabels: { Left: "Left", Right: "Right" },
     parameters: [
-      { choices: ["Squircle", "Random", "Fractal"], defaultValue: "0", displayChoices: true, divideChoicesVisibly: true, key: "roomPreset", label: "Room", linearSmoothing: false, max: "2", mid: "0", min: "0", nonlinearSlider: false, step: "1", tooltip: "Preset room shape sampled by the wireframe display below. Squircle blends continuously between an ellipsoid and a box via Roundness; Random and Fractal perturb that same elliptical base per direction using Seed." },
-      { defaultValue: "1", key: "roomWidth", label: "Width", max: "2", mid: "1", min: "0.2", nonlinearSlider: false, step: "any", tooltip: "Room proportion along X/Z (the floor footprint), relative to Scale. Applies to all room presets, not just Squircle." },
-      { defaultValue: "1", key: "roomHeight", label: "Height", max: "2", mid: "1", min: "0.2", nonlinearSlider: false, step: "any", tooltip: "Room proportion along Y (ceiling height), relative to Scale. Applies to all room presets, not just Squircle." },
-      { defaultValue: "4", key: "roomScale", label: "Scale", max: "20", mid: "4", min: "0.5", nonlinearSlider: false, step: "any", unit: "m", tooltip: "Real-world size in meters: Width/Height are proportions (1.0 = default), multiplied by this to get the actual center-to-wall distance in meters that the delay taps' timing is computed from (distance / speed of sound)." },
-      { defaultValue: "0.3", key: "roomRoundness", label: "Roundness", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any", tooltip: "0 = perfect ellipsoid (sphere at Width=Height), 1 = a box (cube at Width=Height). Superellipsoid blend, |x/a|^n+|y/b|^n+|z/c|^n=1, only affects the Squircle preset." },
-      { defaultValue: "17", key: "earDistance", label: "Ear Distance", max: "60", mid: "17", min: "0", nonlinearSlider: false, step: "any", unit: "cm", tooltip: "Distance between the two listener ears in centimeters (17cm is a typical human head). Each ear samples the room from its own offset position along X, so Left/Right delay taps genuinely differ -- 0 collapses back to a single centered listener (mono)." },
-      { control: "number", defaultValue: "0", key: "roomSeed", label: "Seed", linearSmoothing: false, max: "9999", maxDigits: 0, mid: "1", min: "0", nonlinearSlider: false, step: "1", tooltip: "Randomizes the Random/Fractal room shape and each bounce's scatter direction. Same seed always reproduces the same shape and echo pattern." },
-      { constraint: "cpu", control: "number", defaultValue: "6", key: "rayCount", label: "Rays", linearSmoothing: false, max: "16", maxDigits: 1, mid: "6", min: "1", nonlinearSlider: false, step: "1", tooltip: "Number of initial directions sampled from each ear (X). Total delay taps = Rays x Bounces." },
-      { constraint: "cpu", control: "number", defaultValue: "3", key: "bounceCount", label: "Bounces", linearSmoothing: false, max: "6", maxDigits: 1, mid: "3", min: "1", nonlinearSlider: false, step: "1", tooltip: "Number of wall bounces simulated per ray (Y). Total delay taps = Rays x Bounces." },
-      { defaultValue: "0.6", key: "reflectivity", unit: "%", label: "Reflectivity", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any", tooltip: "1 = mirror-like: each bounce reflects off the room's real surface normal, stays coherent, and loses little energy. 0 = rough/absorptive: each bounce scatters into a random direction and energy drops fast -- reads as more diffusion. Also sets the shared diffusion cascade's feedback (1 - Reflectivity)." },
+      { choices: ["Squircle", "Random", "Fractal"], defaultValue: "0", displayChoices: true, divideChoicesVisibly: true, key: "roomPreset", label: "Room", linearSmoothing: false, max: "2", mid: "0", min: "0", nonlinearSlider: false, step: "1" },
+      { defaultValue: "1", key: "roomWidth", label: "Width", max: "2", mid: "1", min: "0.2", nonlinearSlider: false, step: "any" },
+      { defaultValue: "1", key: "roomHeight", label: "Height", max: "2", mid: "1", min: "0.2", nonlinearSlider: false, step: "any" },
+      { defaultValue: "4", key: "roomScale", label: "Scale", max: "20", mid: "4", min: "0.5", nonlinearSlider: false, step: "any", unit: "m" },
+      { defaultValue: "0.3", key: "roomRoundness", label: "Roundness", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
+      { defaultValue: "17", key: "earDistance", label: "Ear Distance", max: "60", mid: "17", min: "0", nonlinearSlider: false, step: "any", unit: "cm" },
+      { control: "number", defaultValue: "0", key: "roomSeed", label: "Seed", linearSmoothing: false, max: "9999", maxDigits: 0, mid: "1", min: "0", nonlinearSlider: false, step: "1" },
+      { constraint: "cpu", control: "number", defaultValue: "6", key: "rayCount", label: "Rays", linearSmoothing: false, max: "16", maxDigits: 1, mid: "6", min: "1", nonlinearSlider: false, step: "1" },
+      { constraint: "cpu", control: "number", defaultValue: "3", key: "bounceCount", label: "Bounces", linearSmoothing: false, max: "6", maxDigits: 1, mid: "3", min: "1", nonlinearSlider: false, step: "1" },
+      { defaultValue: "0.6", key: "reflectivity", unit: "%", label: "Reflectivity", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
       { defaultValue: "0.5", key: "mix", unit: "%", label: "Mix", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
       { defaultValue: "1", key: "level", label: "Level", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
     ]
@@ -20348,14 +19339,14 @@ const nodeGraphModuleDefinitions = (
       "Mix L": "Mix L",
       "Mix R": "Mix R" },
     parameters: [
-      { defaultValue: "0.43", key: "mix", unit: "%", label: "Mix", max: "1", mid: "0.43", min: "0", nonlinearSlider: false, step: "any", tooltip: "Dry/wet balance on the Mix outputs (not a wet-only path)." },
-      { defaultValue: "140", key: "diffusionSize", label: "Diffusion Size", max: "400", mid: "140", min: "0", nonlinearSlider: false, smoothingSeconds: 0.05, step: "any", unit: "ms", tooltip: "Longest diffusion delay line, in ms (each line gets a random fraction of it)." },
-      { defaultValue: "0.70", key: "diffusionAmount", unit: "%", label: "Diffusion Amount", max: "1", mid: "0.70", min: "0", nonlinearSlider: false, step: "any", tooltip: "Strength of early diffusion." },
-      { defaultValue: "8", key: "delaySize", label: "Delay Time", max: "400", mid: "50", min: "0", nonlinearSlider: true, smoothingSeconds: 0.05, step: "any", unit: "ms", tooltip: "Length of the 2 main reverb delay taps, in ms." },
-      { defaultValue: "0.70", key: "recycle", unit: "%", label: "Recycle", max: "1", mid: "0.70", min: "0", nonlinearSlider: false, step: "any", tooltip: "Feedback amount for the reverb tail." },
-      { defaultValue: "0.028", key: "lfoAmplitude", label: "Mod(~)Amp", max: "0.4", mid: "0.028", min: "0", nonlinearSlider: false, step: "any", unit: "\u00d7", tooltip: "Delay modulation depth as a fraction of each line's own delay length (0.1 = each line swings by 10% of its length)." },
-      { defaultValue: "2.40684", key: "lfoBaseSpeed", label: "Mod(~)Speed", max: "20", mid: "2.40684", min: "0.5", nonlinearSlider: true, step: "any", unit: "Hz", tooltip: "Delay modulation LFO rate in Hz (base rate; Mod(~)Vary slows some lines down)." },
-      { defaultValue: "249.75", key: "lfoVariation", label: "Mod(~)Vary", max: "250", mid: "125", min: "0", nonlinearSlider: false, step: "any", unit: "ms", tooltip: "Spread of modulation speed between delay lines: up to this many ms of extra LFO period per line. 0 = all lines modulate at the same speed." },
+      { defaultValue: "0.43", key: "mix", unit: "%", label: "Mix", max: "1", mid: "0.43", min: "0", nonlinearSlider: false, step: "any" },
+      { defaultValue: "140", key: "diffusionSize", label: "Diffusion Size", max: "400", mid: "140", min: "0", nonlinearSlider: false, smoothingSeconds: 0.05, step: "any", unit: "ms" },
+      { defaultValue: "0.70", key: "diffusionAmount", unit: "%", label: "Diffusion Amount", max: "1", mid: "0.70", min: "0", nonlinearSlider: false, step: "any" },
+      { defaultValue: "8", key: "delaySize", label: "Delay Time", max: "400", mid: "50", min: "0", nonlinearSlider: true, smoothingSeconds: 0.05, step: "any", unit: "ms" },
+      { defaultValue: "0.70", key: "recycle", unit: "%", label: "Recycle", max: "1", mid: "0.70", min: "0", nonlinearSlider: false, step: "any" },
+      { defaultValue: "0.028", key: "lfoAmplitude", label: "Mod(~)Amp", max: "0.4", mid: "0.028", min: "0", nonlinearSlider: false, step: "any", unit: "\u00d7" },
+      { defaultValue: "2.40684", key: "lfoBaseSpeed", label: "Mod(~)Speed", max: "20", mid: "2.40684", min: "0.5", nonlinearSlider: true, step: "any", unit: "Hz" },
+      { defaultValue: "249.75", key: "lfoVariation", label: "Mod(~)Vary", max: "250", mid: "125", min: "0", nonlinearSlider: false, step: "any", unit: "ms" },
       {
         choices: ["Parabol", "FBM"],
         choiceKeys: ["parabol", "fbm"],
@@ -20372,7 +19363,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "1",
-        tooltip: "Delay-time modulator. Parabol = original Sabrina cyclic wow. FBM = fractal Brownian flutter (same family as SoEm Reverb / Delay).",
       },
       {
         defaultValue: "1",
@@ -20384,9 +19374,8 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Modulation depth multiplier on the 2 main (non-diffuse) delay taps. 1 = original Sabrina, 0 = those taps hold a fixed length (diffusion keeps modulating), 2 = double depth.",
       },
-      { control: "number", defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "1", min: "0", nonlinearSlider: false, step: "1", tooltip: "Randomizes the delay line pattern. Same seed always reproduces the same reverb character." },
+      { control: "number", defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "1", min: "0", nonlinearSlider: false, step: "1" },
       nodeGraphOutputAmplitudeParam,
     ]
   },
@@ -20447,14 +19436,14 @@ const nodeGraphModuleDefinitions = (
       "Mix L": "Mix L",
       "Mix R": "Mix R" },
     parameters: [
-      { defaultValue: "0.43", key: "mix", unit: "%", label: "Mix", max: "1", mid: "0.43", min: "0", nonlinearSlider: false, step: "any", tooltip: "Dry/wet balance on the Mix outputs (not a wet-only path). Sabrina Reverb is frozen to the plugin 0.1.7 sound: bug fixes only." },
-      { defaultValue: "0.35", key: "diffusionSize", label: "Diffusion Size", max: "1", mid: "0.35", min: "0", nonlinearSlider: false, smoothingSeconds: 0.05, step: "any", tooltip: "Size of the diffusion network." },
-      { defaultValue: "0.70", key: "diffusionAmount", unit: "%", label: "Diffusion Amount", max: "1", mid: "0.70", min: "0", nonlinearSlider: false, step: "any", tooltip: "Strength of early diffusion." },
-      { defaultValue: "0.02", key: "delaySize", label: "Delay Time", max: "1", mid: "0.02", min: "0", nonlinearSlider: false, smoothingSeconds: 0.05, step: "any", tooltip: "Main reverb delay length." },
-      { defaultValue: "0.70", key: "recycle", unit: "%", label: "Recycle", max: "1", mid: "0.70", min: "0", nonlinearSlider: false, step: "any", tooltip: "Feedback amount for the reverb tail." },
-      { defaultValue: "0.07", key: "lfoAmplitude", label: "LFO Amp", max: "1", mid: "0.07", min: "0", nonlinearSlider: false, step: "any", tooltip: "Amount of delay modulation." },
-      { defaultValue: "0.83", key: "lfoBaseSpeed", label: "LFO Speed", max: "1", mid: "0.83", min: "0", nonlinearSlider: false, step: "any", tooltip: "Speed of delay modulation (Walter's original map): LFO period 1.225 s (0) to 0.25 s (1); higher = faster. Frozen module: bug fixes only, no sound changes." },
-      { defaultValue: "0.999", key: "lfoVariation", label: "LFO Vary", max: "1", mid: "0.999", min: "0", nonlinearSlider: false, step: "any", tooltip: "Spread of modulation speed between delay lines. 0 = all lines modulate at the same speed; higher = more spread." },
+      { defaultValue: "0.43", key: "mix", unit: "%", label: "Mix", max: "1", mid: "0.43", min: "0", nonlinearSlider: false, step: "any" },
+      { defaultValue: "0.35", key: "diffusionSize", label: "Diffusion Size", max: "1", mid: "0.35", min: "0", nonlinearSlider: false, smoothingSeconds: 0.05, step: "any" },
+      { defaultValue: "0.70", key: "diffusionAmount", unit: "%", label: "Diffusion Amount", max: "1", mid: "0.70", min: "0", nonlinearSlider: false, step: "any" },
+      { defaultValue: "0.02", key: "delaySize", label: "Delay Time", max: "1", mid: "0.02", min: "0", nonlinearSlider: false, smoothingSeconds: 0.05, step: "any" },
+      { defaultValue: "0.70", key: "recycle", unit: "%", label: "Recycle", max: "1", mid: "0.70", min: "0", nonlinearSlider: false, step: "any" },
+      { defaultValue: "0.07", key: "lfoAmplitude", label: "LFO Amp", max: "1", mid: "0.07", min: "0", nonlinearSlider: false, step: "any" },
+      { defaultValue: "0.83", key: "lfoBaseSpeed", label: "LFO Speed", max: "1", mid: "0.83", min: "0", nonlinearSlider: false, step: "any" },
+      { defaultValue: "0.999", key: "lfoVariation", label: "LFO Vary", max: "1", mid: "0.999", min: "0", nonlinearSlider: false, step: "any" },
       {
         choices: ["Parabol", "FBM"],
         choiceKeys: ["parabol", "fbm"],
@@ -20471,7 +19460,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "1",
-        tooltip: "Delay-time modulator. Parabol = original Sabrina cyclic wow. FBM = fractal Brownian flutter (same family as SoEm Reverb / Delay).",
       },
       {
         defaultValue: "1",
@@ -20483,7 +19471,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Modulation depth multiplier on the 2 main (non-diffuse) delay taps. 1 = original Sabrina, 0 = those taps hold a fixed length (diffusion keeps modulating), 2 = double depth.",
       },
       {
         defaultValue: "0",
@@ -20495,9 +19482,8 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Walk the morph lane (0…1). Only knobs that differ between the surrounding stops are written. Seed and Style snap at the midpoint. Empty lane does nothing.",
       },
-      { control: "number", defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "1", min: "0", nonlinearSlider: false, step: "1", tooltip: "Randomizes the delay line pattern. Same seed always reproduces the same reverb character." },
+      { control: "number", defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "1", min: "0", nonlinearSlider: false, step: "1" },
       nodeGraphOutputAmplitudeParam,
     ]
   },
@@ -20563,7 +19549,7 @@ const nodeGraphModuleDefinitions = (
       "Mix L": "Mix L",
       "Mix R": "Mix R" },
     parameters: [
-      { defaultValue: "0.43", key: "mix", unit: "%", label: "Mix", max: "1", mid: "0.43", min: "0", step: "any", tooltip: "Dry/wet balance on the Mix outputs." },
+      { defaultValue: "0.43", key: "mix", unit: "%", label: "Mix", max: "1", mid: "0.43", min: "0", step: "any" },
       {
         choices: ["Off", "On"],
         defaultValue: "0",
@@ -20574,8 +19560,7 @@ const nodeGraphModuleDefinitions = (
         linearSmoothing: false,
         max: "1",
         min: "0",
-        step: "1",
-        tooltip: "Off = free Echo Time in seconds. On = one beat-derived echo base for both echo L/R (X/Y × Normal|Dotted|Triplet + offset). Diffusion stays free-time."
+        step: "1"
       },
       {
         defaultValue: "0.35",
@@ -20585,8 +19570,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.35",
         min: "0.0001",
         step: "any",
-        unit: "s",
-        tooltip: "Free-time echo base (seconds). Ignored when Tempo Sync is On."
+        unit: "s"
       },
       {
         control: "number",
@@ -20598,8 +19582,7 @@ const nodeGraphModuleDefinitions = (
         maxDigits: 1,
         mid: "1",
         min: "0",
-        step: "1",
-        tooltip: "Numerator of the tempo-synced echo fraction (X/Y of a whole note). Used when Tempo Sync is On."
+        step: "1"
       },
       {
         control: "number",
@@ -20611,8 +19594,7 @@ const nodeGraphModuleDefinitions = (
         maxDigits: 1,
         mid: "4",
         min: "0",
-        step: "1",
-        tooltip: "Denominator of the tempo-synced echo fraction. X/0 is treated as X/1."
+        step: "1"
       },
       {
         choices: ["Normal", "Dotted", "Triplet"],
@@ -20624,8 +19606,7 @@ const nodeGraphModuleDefinitions = (
         linearSmoothing: false,
         max: "2",
         min: "0",
-        step: "1",
-        tooltip: "Normal = X/Y. Dotted = 1.5×. Triplet = 2/3×. Used when Tempo Sync is On."
+        step: "1"
       },
       {
         defaultValue: "0",
@@ -20636,8 +19617,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-500",
         step: "any",
-        unit: "ms",
-        tooltip: "Added on top of free or tempo-synced echo base (ms). Good LFO target for push/pull around the beat."
+        unit: "ms"
       },
       { defaultValue: "0.5", key: "recycle", label: "Recycle", max: "2", mid: "0.5", min: "0", step: "any" },
       { constraint: "cpu", control: "number", defaultValue: "10", key: "numDelays", label: "Num Delays", max: "12", min: "0", step: "1" },
@@ -20658,8 +19638,7 @@ const nodeGraphModuleDefinitions = (
         linearSmoothing: false,
         max: "2",
         min: "0",
-        step: "1",
-        tooltip: "Delay-time modulator shape. Parabol = smooth cyclic pitch bend. Random Walk = filtered stepped drift. FBM = fractal Brownian motion (organic wow)."
+        step: "1"
       },
       { choices: ["PostDelay", "PreDelay", "Slapback"], defaultValue: "0", displayChoices: true, key: "echoMode", label: "Delay Mode", max: "2", min: "0", step: "1" },
       {
@@ -20672,8 +19651,7 @@ const nodeGraphModuleDefinitions = (
         linearSmoothing: false,
         max: "1",
         min: "0",
-        step: "1",
-        tooltip: "On = L→R→L bounce (dry injects Left; Right is delayed Left). Off = parallel same-side echo."
+        step: "1"
       },
       { choices: ["Mod Off", "Mod On"], defaultValue: "1", displayChoices: true, key: "doModulateEcho", label: "Mod Echo", max: "1", min: "0", step: "1" },
       { defaultValue: "1", key: "saturate", label: "Saturate", max: "4", mid: "1", min: "0.01", step: "any" },
@@ -20725,7 +19703,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: true,
         step: "any",
-        tooltip: "VCO center (Hz) when the loop is at rest. 0 Hz is frozen phase. DSP caps at Nyquist.",
         unit: "Hz" },
       {
         defaultValue: "4",
@@ -20735,8 +19712,7 @@ const nodeGraphModuleDefinitions = (
         mid: "4",
         min: "0.1",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Octaves the loop may pull around Frequency. Small = soft lock; large = hunt / scream." },
+        step: "any" },
       { choices: ["XOR", "RS Flip", "PFD"], defaultValue: "1", displayChoices: true, divideChoicesVisibly: true, key: "type", label: "PC Type", linearSmoothing: false, max: "2", mid: "1", min: "0", nonlinearSlider: false, step: "1" },
       {
         defaultValue: "10",
@@ -20747,7 +19723,6 @@ const nodeGraphModuleDefinitions = (
         mid: "10",
         min: "0.01",
         step: "any",
-        tooltip: "Loop-filter cutoff. Lower = slower grab / more glide.",
         unit: "Hz" },
     ]
   },
@@ -20833,8 +19808,7 @@ const nodeGraphModuleDefinitions = (
         max: "4096",
         mid: "1024",
         min: "128",
-        step: "1",
-        tooltip: "Analysis window in samples (128–4096). Larger windows track lower frequencies but update more slowly. Min pitch ≈ 2×sampleRate/window (e.g. 1024 @ 48 kHz ≈ 94 Hz; 4096 ≈ 23 Hz)."
+        step: "1"
       },
       {
         defaultValue: "0.93",
@@ -20844,8 +19818,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         step: "0.001",
-        nonlinearSlider: false,
-        tooltip: "Fidelity (clarity) threshold 0…1. Below threshold Frequency/Gate report 0 (display shows —). 0 = accept everything; 1 = nearly never lock."
+        nonlinearSlider: false
       },
     ]
   },
@@ -20877,8 +19850,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.9",
         min: "0",
         nonlinearSlider: true,
-        step: "any",
-        tooltip: "Gate goes high when fidelity ≥ threshold. Mid of the slider sits at 0.9 (Helmholtz lock is ~0.93)." },
+        step: "any" },
     ] },
   // RMS Stereo — Left/Right in, music RMS = (L+R)/2 (or the lone side). Face = RMS A.
   // Per-channel outs still computed in DSP; listed in hiddenOutputs until port show/hide ships.
@@ -20920,8 +19892,7 @@ const nodeGraphModuleDefinitions = (
         min: "-70",
         maxDigits: 4,
         step: "any",
-        unit: "LUFS",
-        tooltip: "Under construction — gate threshold in LUFS (placeholder)." },
+        unit: "LUFS" },
     ] },
   // Hard rate limit: max |Δ| per sample from up/down slews in seconds.
   // Separate Up/Down Shape: Lin / Log / Exp / Smooth.
@@ -20958,9 +19929,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip:
-          "Rising glide curve. Lin = constant rate. Log = fast start, eases in. Exp = slow start, finishes quickly. Smooth = slow start and end."
+        step: "1"
       },
       {
         choices: ["Lin", "Log", "Exp", "Smooth"],
@@ -20974,9 +19943,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip:
-          "Falling glide curve. Lin = constant rate. Log = fast start, eases in. Exp = slow start, finishes quickly. Smooth = slow start and end."
+        step: "1"
       },
       {
         defaultValue: "0.05",
@@ -20988,8 +19955,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.05",
         min: "0",
         step: "any",
-        unit: "s",
-        tooltip: "Seconds to reach a higher target from the current value (any amplitude — Hz, CV, audio). 0 = instant."
+        unit: "s"
       },
       {
         defaultValue: "0.05",
@@ -21001,8 +19967,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.05",
         min: "0",
         step: "any",
-        unit: "s",
-        tooltip: "Seconds to reach a lower target from the current value (any amplitude). 0 = instant."
+        unit: "s"
       },
       {
         defaultValue: "0",
@@ -21013,8 +19978,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Offset added before slew (0…1). Hidden by default — show it to step the target by hand." },
+        step: "any" },
     ]
   },
   // Mid/Side matrix (0.5 convention): M=(L+R)/2, S=(L−R)/2.
@@ -21034,8 +19998,7 @@ const nodeGraphModuleDefinitions = (
         min: "-24",
         nonlinearSlider: false,
         step: "any",
-        unit: "dB",
-        tooltip: "Mid level after encode. 0 dB = unity Mid for correlated L=R. Old linear 0…4 patches convert on load."
+        unit: "dB"
       },
       {
         defaultValue: "0",
@@ -21047,8 +20010,7 @@ const nodeGraphModuleDefinitions = (
         min: "-24",
         nonlinearSlider: false,
         step: "any",
-        unit: "dB",
-        tooltip: "Side level after encode. 0 dB = unity. Old linear 0…4 patches convert on load."
+        unit: "dB"
       },
     ]
   },
@@ -21100,9 +20062,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip:
-          "+90° = Hilbert Q. −90° = inverted Q. 0° = I (same delay as Q, not a raw dry bypass). Use on Mid/Side Out Side, then add to Out Mid." },
+        step: "1" },
       nodeGraphOutputAmplitudeParam,
     ]
   },
@@ -21140,9 +20100,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip:
-          "On = apply makeup of −Ceiling after the brickwall so limited peaks sit at 0 dBFS. Off = output stays at the Ceiling. Gain jack still reports the reduction." },
+        step: "1" },
       {
         defaultValue: "-1",
         key: "ceiling",
@@ -21152,8 +20110,7 @@ const nodeGraphModuleDefinitions = (
         min: "-24",
         nonlinearSlider: false,
         step: "any",
-        unit: "dB",
-        tooltip: "Hard brickwall ceiling in dBFS. Protective peak hold — not musical squash."
+        unit: "dB"
       },
       {
         choices: ["Off", "On"],
@@ -21167,9 +20124,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip:
-          "On = delay audio by Look-ahead so gain can fall before peaks. Off = instantaneous limiting (no delay)."
+        step: "1"
       },
       {
         defaultValue: "5",
@@ -21181,9 +20136,7 @@ const nodeGraphModuleDefinitions = (
         mid: "5",
         min: "0",
         step: "any",
-        unit: "ms",
-        tooltip:
-          "Look-ahead delay in milliseconds (modulatable). Used only when Look-ahead is On. Audio is delayed by this amount so gain can fall before peaks — not host-compensated."
+        unit: "ms"
       },
       {
         defaultValue: "0",
@@ -21194,8 +20147,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Extra look-ahead in samples (added to Look-ahead ms). Same idea as Sample Delay samples. Hidden by default — show it from Parameter Settings."
+        step: "1"
       },
       {
         defaultValue: "0.2",
@@ -21207,8 +20159,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.2",
         min: "0",
         step: "any",
-        unit: "ms",
-        tooltip: "How fast gain reduces when over ceiling (0 = instant)."
+        unit: "ms"
       },
       {
         defaultValue: "100",
@@ -21220,8 +20171,7 @@ const nodeGraphModuleDefinitions = (
         mid: "100",
         min: "1",
         step: "any",
-        unit: "ms",
-        tooltip: "How fast gain returns to unity after a peak (slow enough not to pump bass)."
+        unit: "ms"
       },
       {
         defaultValue: "1",
@@ -21233,9 +20183,7 @@ const nodeGraphModuleDefinitions = (
         min: "0.5",
         nonlinearSlider: false,
         step: "any",
-        unit: "x",
-        tooltip:
-          "Over-reduction after the exact brickwall cut. 1× = just enough for the Ceiling. 2× = twice the dB of dip. Slider min/max are yours in Parameter Settings — DSP does not clamp this. Hidden by default." },
+        unit: "x" },
     ]
   },
   // Pump Limiter — input gain / threshold / ratio GR, sidechain detect, Env out.
@@ -21276,8 +20224,7 @@ const nodeGraphModuleDefinitions = (
         min: "-24",
         nonlinearSlider: false,
         step: "any",
-        unit: "dB",
-        tooltip: "Drive into detect (In or Sidechain) before GR. Raise to hit Threshold harder (more pump)." },
+        unit: "dB" },
       {
         defaultValue: "-18",
         key: "threshold",
@@ -21287,8 +20234,7 @@ const nodeGraphModuleDefinitions = (
         min: "-48",
         nonlinearSlider: false,
         step: "any",
-        unit: "dB",
-        tooltip: "Level where gain reduction starts. Lower = more compression/pump on typical program." },
+        unit: "dB" },
       {
         defaultValue: "8",
         key: "ratio",
@@ -21298,8 +20244,7 @@ const nodeGraphModuleDefinitions = (
         min: "1",
         nonlinearSlider: false,
         step: "any",
-        unit: ":1",
-        tooltip: "How hard GR climbs above Threshold. ~4–8 = firm. ~12–20 = heavy pump." },
+        unit: ":1" },
       {
         choices: ["Off", "On"],
         defaultValue: "1",
@@ -21312,8 +20257,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "How early the detector hears the hit. The audio is delayed by this much, and Attack uses that head start. Off = gain moves on the sample itself." },
+        step: "1" },
       {
         defaultValue: "5",
         key: "lookaheadMs",
@@ -21324,8 +20268,7 @@ const nodeGraphModuleDefinitions = (
         mid: "5",
         min: "0",
         step: "any",
-        unit: "ms",
-        tooltip: "Look-ahead delay in ms when Look-ahead is On. Part of the sound (not host-compensated)." },
+        unit: "ms" },
       {
         defaultValue: "0",
         hidden: true,
@@ -21335,8 +20278,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Extra look-ahead in samples (added to LA Time). Hidden by default." },
+        step: "1" },
       {
         defaultValue: "5",
         key: "attack",
@@ -21347,8 +20289,7 @@ const nodeGraphModuleDefinitions = (
         mid: "5",
         min: "0",
         step: "any",
-        unit: "ms",
-        tooltip: "How long gain takes to finish falling after a hit is seen. If this is shorter than Look-ahead, the fall finishes before the hit plays and the output stays at Threshold. If this is longer, the hit can still poke through." },
+        unit: "ms" },
       {
         defaultValue: "0",
         key: "hold",
@@ -21359,8 +20300,7 @@ const nodeGraphModuleDefinitions = (
         mid: "100",
         min: "0",
         step: "any",
-        unit: "ms",
-        tooltip: "How long gain reduction is held after it stops deepening, before Release starts. A new peak restarts the hold. 0 = release right away." },
+        unit: "ms" },
       {
         defaultValue: "250",
         key: "release",
@@ -21371,8 +20311,7 @@ const nodeGraphModuleDefinitions = (
         mid: "250",
         min: "20",
         step: "any",
-        unit: "ms",
-        tooltip: "How fast gain recovers after a hit — the main pump/breathe timing. Longer = slower swell back." },
+        unit: "ms" },
       {
         defaultValue: "1",
         key: "amplitude",
@@ -21381,8 +20320,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Final output trim after GR. 0…1. Lower if the bus is too hot; no autogain." },
+        step: "any" },
     ]
   },
   // Pump Curve — triggered ideal compressor GR envelope (no detector).
@@ -21436,7 +20374,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "1",
-        tooltip: "How gain moves. Lin = linear one-pole. dB = log one-pole. Opto = fast attack, slowing release. FET = ~0.1 ms attack.",
       },
       {
         defaultValue: "8",
@@ -21448,7 +20385,6 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: false,
         step: "any",
         unit: ":1",
-        tooltip: "Ideal compressor ratio for a Depth dB overshoot. 20 = infinite (hard floor).",
       },
       {
         defaultValue: "12",
@@ -21460,7 +20396,6 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: false,
         step: "any",
         unit: "dB",
-        tooltip: "Imaginary overshoot above threshold. The GR envelope aims at the static gain for this step.",
       },
       {
         defaultValue: "5",
@@ -21473,7 +20408,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "any",
         unit: "ms",
-        tooltip: "How fast gain falls to the target dip. FET ignores this (~0.1 ms).",
       },
       {
         defaultValue: "0",
@@ -21486,7 +20420,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "any",
         unit: "ms",
-        tooltip: "How long the dip sits at target before Release. Gate mode holds while Trigger is high, then this.",
       },
       {
         defaultValue: "250",
@@ -21499,7 +20432,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "any",
         unit: "ms",
-        tooltip: "How fast gain returns to unity after Hold.",
       },
       {
         defaultValue: "0",
@@ -21510,7 +20442,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Softens Depth. 0 = full Depth. 1 = no GR.",
       },
       {
         defaultValue: "0",
@@ -21522,7 +20453,6 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: false,
         step: "any",
         unit: "dB",
-        tooltip: "Gain on the wet audio path only. Gain / Env jacks stay at the GR multiplier.",
       },
       {
         defaultValue: "1",
@@ -21533,7 +20463,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Dry/wet around GR. 1 = fully ducked. 0 = dry In.",
       },
       {
         choices: ["Trig", "Gate"],
@@ -21548,7 +20477,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "1",
-        tooltip: "Trig = one-shot attack-hold-release on each hit. Gate = dip while Trigger is high, then Hold/Release on fall.",
       },
     ],
   },
@@ -21589,8 +20517,7 @@ const nodeGraphModuleDefinitions = (
         min: "-80",
         nonlinearSlider: false,
         step: "any",
-        unit: "dB",
-        tooltip: "How loud the detect peak must be to open the gate." },
+        unit: "dB" },
       {
         defaultValue: "-44",
         key: "closeThreshold",
@@ -21600,8 +20527,7 @@ const nodeGraphModuleDefinitions = (
         min: "-80",
         nonlinearSlider: false,
         step: "any",
-        unit: "dB",
-        tooltip: "After open, how quiet the detect peak must fall to start closing. DSP clamps Close to Open or lower." },
+        unit: "dB" },
       {
         defaultValue: "1",
         key: "attack",
@@ -21612,8 +20538,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         step: "any",
-        unit: "ms",
-        tooltip: "Time to ramp gain from closed to open. 0 = snap open." },
+        unit: "ms" },
       {
         defaultValue: "50",
         key: "hold",
@@ -21624,8 +20549,7 @@ const nodeGraphModuleDefinitions = (
         mid: "50",
         min: "0",
         step: "any",
-        unit: "ms",
-        tooltip: "After the detect peak drops below Close, stay fully open this long before Release. 0 = release immediately." },
+        unit: "ms" },
       {
         defaultValue: "80",
         key: "release",
@@ -21636,8 +20560,7 @@ const nodeGraphModuleDefinitions = (
         mid: "80",
         min: "1",
         step: "any",
-        unit: "ms",
-        tooltip: "Time to ramp gain from open to the Range floor." },
+        unit: "ms" },
       {
         defaultValue: "-80",
         key: "range",
@@ -21647,8 +20570,7 @@ const nodeGraphModuleDefinitions = (
         min: "-80",
         nonlinearSlider: false,
         step: "any",
-        unit: "dB",
-        tooltip: "Closed gain floor. -80 is mute. 0 dB = the gate does nothing when closed." },
+        unit: "dB" },
       {
         defaultValue: "1",
         key: "amplitude",
@@ -21657,8 +20579,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Output trim after the gate." },
+        step: "any" },
     ]
   },
   // Sidechain: Dry/Wet crossfade that moves from Mix to Ducked Mix under a
@@ -21717,8 +20638,7 @@ const nodeGraphModuleDefinitions = (
         min: "-48",
         nonlinearSlider: false,
         step: "any",
-        unit: "dB",
-        tooltip: "Key level where ducking starts. Lower = ducks on quieter hits." },
+        unit: "dB" },
       {
         defaultValue: "8",
         key: "ratio",
@@ -21728,8 +20648,7 @@ const nodeGraphModuleDefinitions = (
         min: "1",
         nonlinearSlider: false,
         step: "any",
-        unit: ":1",
-        tooltip: "How hard it ducks above Threshold. 1 = no ducking; 8 = firm; 20 = near full duck." },
+        unit: ":1" },
       {
         defaultValue: "5",
         key: "attack",
@@ -21740,8 +20659,7 @@ const nodeGraphModuleDefinitions = (
         mid: "5",
         min: "0",
         step: "any",
-        unit: "ms",
-        tooltip: "How fast the mix moves toward Ducked Mix when the key hits. 0 = instant." },
+        unit: "ms" },
       {
         defaultValue: "0",
         key: "hold",
@@ -21752,8 +20670,7 @@ const nodeGraphModuleDefinitions = (
         mid: "100",
         min: "0",
         step: "any",
-        unit: "ms",
-        tooltip: "How long the mix stays ducked after the key drops, before Release starts. 0 = release right away." },
+        unit: "ms" },
       {
         defaultValue: "250",
         key: "release",
@@ -21764,8 +20681,7 @@ const nodeGraphModuleDefinitions = (
         mid: "250",
         min: "20",
         step: "any",
-        unit: "ms",
-        tooltip: "How fast the mix returns to Mix after Hold. Longer = slower swell." },
+        unit: "ms" },
       {
         defaultValue: "0.35",
         key: "mix", unit: "%",
@@ -21774,8 +20690,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Dry/Wet crossfade at rest (no ducking). 0 = all Dry, 1 = all Wet." },
+        step: "any" },
       {
         defaultValue: "0",
         key: "duckedMix", unit: "%",
@@ -21784,8 +20699,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Dry/Wet crossfade at full ducking. Below Mix = the Wet ducks on hits; above Mix = the Wet swells on hits." },
+        step: "any" },
     ]
   },
   // Exponential approach: out += (in − out) * k with separate rise/fall k (0…1).
@@ -21820,8 +20734,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "On = rise uses Attack Hz. Off = rising edges snap instantly (Attack ignored); Release still applies on the way down." },
+        step: "1" },
       {
         defaultValue: "20000",
         key: "attack",
@@ -21832,8 +20745,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1000",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "Rise cutoff in Hz (when Smooth Attack is On). 0 = freeze going up. 20 kHz = jump to target this sample."
+        unit: "Hz"
       },
       {
         defaultValue: "20",
@@ -21845,8 +20757,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1000",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "Fall cutoff in Hz. 0 = freeze going down. Lower = more inertia."
+        unit: "Hz"
       },
     ]
   },
@@ -21925,8 +20836,7 @@ const nodeGraphModuleDefinitions = (
         max: "5",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "Glide curve from the previous hold to the new sample: Linear = t, Smoothstep = 3t²-2t³, Quadratic Out = 1-(1-t)² (ends slow), Quadratic In = t² (starts slow), Cosine = (1-cos πt)/2, Hold = jump, no glide. Only active when Smoothing > 0. Applies to Ext and internal Left/Right, internal Sample Freq or external Clock." },
+        step: "1" },
       {
         defaultValue: "0",
         key: "smoothing",
@@ -21937,8 +20847,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        unit: "\u00d7 period",
-        tooltip: "Glide time as a factor of the clock period (1/Sample Freq, or the last Clock interval). 0 = classic hold (instant step at the latch), 1 = glide lasts one period, >1 = never quite arrives before the next latch. Not clamped above." },
+        unit: "\u00d7 period" },
       {
         defaultValue: "0",
         key: "phaseOffset",
@@ -21949,8 +20858,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        unit: "cycles",
-        tooltip: "Delays the Right lane's latch by this fraction of the clock period (0 and 1 = with Left, 0.5 = halfway). Ext and Left always latch on the clock." },
+        unit: "cycles" },
       {
         choices: ["Bipolar", "Unipolar"],
         defaultValue: "0",
@@ -21963,9 +20871,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip:
-          "Bipolar = −1…1 (raw hold / noise). Unipolar = 0…1 on audio outs for MOD into unipolar params (Sweep, Frequency, etc.) without a B2U. Face/waterfall reads Left Raw / Right Raw (bipolar full height; ignores Polarity), same spirit as Amplitude." },
+        step: "1" },
       {
         defaultValue: "1",
         key: "amplitude",
@@ -21973,9 +20879,8 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0.5",
         min: "0",
-        step: "any",
-        tooltip: "Scale Ext Out (and L/R audio). Face Left Raw / Right Raw always show full hold. 0 = mute, 1 = full. Use instead of an external attenuverter for MOD depth." },
-        { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1", tooltip: "Internal noise seed (Left/Right lanes). Same Seed = same held values." },
+        step: "any" },
+        { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1" },
     ] },
   // Time Quantizer: changes of In only land on the project-tempo grid
   // (project/host BPM, aligned to the transport position). Native time_quantizer.cpp.
@@ -22018,8 +20923,7 @@ const nodeGraphModuleDefinitions = (
         max: "5",
         mid: "2",
         min: "0",
-        step: "1",
-        tooltip: "Grid spacing as a note value of the project tempo (1/4 = one beat). Grid lines are aligned to the transport position." },
+        step: "1" },
       {
         choices: ["Normal", "Dotted", "Triplet"],
         defaultValue: "0",
@@ -22032,8 +20936,7 @@ const nodeGraphModuleDefinitions = (
         max: "2",
         mid: "1",
         min: "0",
-        step: "1",
-        tooltip: "Normal, Dotted (x1.5) or Triplet (x2/3) Division, same as Metronome." },
+        step: "1" },
       {
         defaultValue: "0.000001",
         key: "changeThreshold",
@@ -22044,8 +20947,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.01",
         min: "0",
         nonlinearSlider: true,
-        step: "any",
-        tooltip: "How far In must differ from Out to count as a change. Tiny default = exact change detection." },
+        step: "any" },
     ],
   },
   // MIDI CC — hardware CC / pitch bend / aftertouch to signals (Controllers).
@@ -22501,8 +21403,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "One-shot: Gate edge plays start→end once. Hold: play while Gate high, stop at end or release. Loop: loop start↔end while Gate high." },
+        step: "1" },
       {
         defaultValue: "0",
         key: "start",
@@ -22512,8 +21413,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Playback begins here. In Loop mode, the loop wraps back to Loop Start." },
+        step: "any" },
       {
         defaultValue: "0",
         key: "loopStart",
@@ -22523,8 +21423,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Loop mode returns here after reaching End. This is independent of playback Start." },
+        step: "any" },
       {
         defaultValue: "1",
         key: "end",
@@ -22534,8 +21433,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "One-shot / Hold endpoint and Loop endpoint as 0…1 of the loaded sample." },
+        step: "any" },
       {
         defaultValue: "1",
         key: "speed",
@@ -22547,12 +21445,11 @@ const nodeGraphModuleDefinitions = (
         min: "-8",
         showSign: true,
         step: "any",
-        unit: "x",
-        tooltip: "Playback rate. 1 = original, negative = reverse." },
+        unit: "x" },
       { defaultValue: "1", key: "amplitude", label: "Amplitude", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
-      { defaultValue: "1", key: "zoom", label: "Zoom", max: "64", mid: "8", min: "1", nonlinearSlider: false, step: "any", unit: "×", tooltip: "Waveform view magnification. 1× shows the whole sample." },
+      { defaultValue: "1", key: "zoom", label: "Zoom", max: "64", mid: "8", min: "1", nonlinearSlider: false, step: "any", unit: "×" },
       { choices: ["Smooth", "Snap", "Off"], defaultValue: "0", displayChoices: true, divideChoicesVisibly: true, key: "scrollMode", label: "Scroll", linearSmoothing: false, max: "2", mid: "1", min: "0", nonlinearSlider: false, step: "1" },
-      { defaultValue: "0", key: "viewPhase", label: "View Phase", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any", tooltip: "Positions the view when Scroll is Off." },
+      { defaultValue: "0", key: "viewPhase", label: "View Phase", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
     ] },
   sampleLooper: {
     // Hand-written face (node-graph-module-face.js): Start / Loop Start / Loop End / End span, Sample | Level | Pitch | XFade, mode.
@@ -22603,8 +21500,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "0.01",
-        tooltip: "Path scan morph: 0% reverse-saw (end→start jump), 50% triangle (forward then reverse), 100% forward-saw (start→end jump)."
+        step: "0.01"
       },
       { defaultValue: "0.5", key: "smoothing", label: "Smoothing", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
         nodeGraphOutputAmplitudeParam,
@@ -22719,7 +21615,6 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-8",
         showSign: true,
-        tooltip: "Forward / reverse speed. Adds to Speed: 0 no change, negative pushes toward reverse.",
       }),
       // Fine phase skip. Internal 0.156 s Papoulis.
       {
@@ -22739,8 +21634,7 @@ const nodeGraphModuleDefinitions = (
         smoothingType: "papoulis",
         step: "any",
         unit: "\u03C6",
-        wraparound: false,
-        tooltip: "Fine scratch skip (−0.003…+0.003). 0.156 s Papoulis internal glide."
+        wraparound: false
       },
       { defaultValue: "0", key: "start", label: "[⇐", linearSmoothing: false, smoothingMode: "off", smoothingType: "none", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
       { defaultValue: "1", key: "end", label: "⇒]", linearSmoothing: false, smoothingMode: "off", smoothingType: "none", max: "1", mid: "0.5", min: "0", nonlinearSlider: false, step: "any" },
@@ -22791,8 +21685,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         showSign: true,
         hidden: true,
-        parameterOutput: false,
-        tooltip: "Pitch wheel. Drag it on the face; with Spring on (Display Settings) it returns to the default on release. Range and smooth time are Parameter Settings." },
+        parameterOutput: false },
       {
         ...nodeGraphControllerBiasParameter(),
         key: "mod",
@@ -22802,8 +21695,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0.5",
         hidden: true,
-        parameterOutput: false,
-        tooltip: "Mod wheel. Drag it on the face; it holds on release unless Spring is on (Display Settings). Range and smooth time are Parameter Settings." },
+        parameterOutput: false },
     ]
   },
   // Cheap poly ADSR: Analog (one-pole) / Linear / Smoothstep. Velocity from Gate
@@ -22837,10 +21729,7 @@ const nodeGraphModuleDefinitions = (
         max: "3",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip:
-          "Analog = one-pole (exp decay tail). Linear / Smoothstep / Log = finite time. "
-          + "Log = log attack (fast then ease) and log decay/release (finishes the drop, no floor taper)." },
+        step: "1" },
       {
         defaultValue: "0.01",
         key: "attack",
@@ -22850,8 +21739,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.2",
         min: "0",
         step: "any",
-        unit: "s",
-        tooltip: "Attack time. Modulatable. Gate↑ attacks from current level (no hard restart)." },
+        unit: "s" },
       {
         defaultValue: "0.2",
         key: "decay",
@@ -22861,8 +21749,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         step: "any",
-        unit: "s",
-        tooltip: "Decay time to Sustain × velocity. Modulatable." },
+        unit: "s" },
       {
         defaultValue: "0.7",
         key: "sustain",
@@ -22870,8 +21757,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0.5",
         min: "0",
-        step: "any",
-        tooltip: "Sustain level (0…1), scaled by Gate velocity. Modulatable." },
+        step: "any" },
       {
         defaultValue: "0.3",
         key: "release",
@@ -22881,8 +21767,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         step: "any",
-        unit: "s",
-        tooltip: "Release time after Gate falls. Modulatable." },
+        unit: "s" },
       {
         defaultValue: "1",
         key: "level",
@@ -22890,8 +21775,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0.5",
         min: "0",
-        step: "any",
-        tooltip: "Output scale. Modulatable." },
+        step: "any" },
       {
         choices: ["Free", "Latch"],
         defaultValue: "0",
@@ -22905,8 +21789,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Latch: freeze Shape/Attack/Decay/Sustain/Release/Level on rising Gate (held through release). Free: knobs always live. Unconnected Gate = Free." },
+        step: "1" },
     ] },
   // Full shapeable DADSR with bipolar Attack/Fall curves (0=linear, +=exp, −=log).
   expAdsr: {
@@ -22938,8 +21821,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "Latch: Delay/Attack/Decay/Sustain/Release/curves/Loop/Level freeze on Gate rise — knob/mod changes wait until the next trigger. Free: params apply live." },
+        step: "1" },
       {
         defaultValue: "0",
         key: "delay",
@@ -23007,8 +21889,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Bipolar segment shape. 0 = linear, + = exponential (fast→slow), − = logarithmic (slow→fast)."
+        step: "any"
       },
       {
         defaultValue: "0",
@@ -23019,8 +21900,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Bipolar shape for decay and release. 0 = linear, + = exp, − = log."
+        step: "any"
       },
       {
         choices: ["Off", "On"],
@@ -23073,8 +21953,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Gate = follow high/low (AR). Trigger = rising edge fires one Attack→Decay."
+        step: "1"
       },
       {
         choices: ["Off", "Loop", "LFO"],
@@ -23088,8 +21967,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Off = one-shot (Trigger) or follow (Gate). Loop = auto-repeat AD. LFO = free-run AD; Gate rising edge hard-syncs."
+        step: "1"
       },
       {
         defaultValue: "0.01",
@@ -23101,8 +21979,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.1",
         min: "0",
         step: "any",
-        unit: "s",
-        tooltip: "Rise time constant. ~63% of the way toward peak in this time."
+        unit: "s"
       },
       {
         defaultValue: "0.25",
@@ -23114,8 +21991,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         step: "any",
-        unit: "s",
-        tooltip: "Fall time constant."
+        unit: "s"
       },
       {
         defaultValue: "1",
@@ -23125,8 +22001,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0.001",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Power-law after the one-pole (raw^Curve). 1 = linear; >1 digs in; <1 expands the middle."
+        step: "any"
       },
       {
         defaultValue: "1",
@@ -23136,8 +22011,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Output scale after shape."
+        step: "any"
       },
     ]
   },
@@ -23191,8 +22065,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Gate = follow high/low (hold at peak while gated). Trigger = rising edge fires one Attack→Release." },
+        step: "1" },
       {
         defaultValue: "0.01",
         key: "attack",
@@ -23203,8 +22076,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.1",
         min: "0",
         step: "any",
-        unit: "s",
-        tooltip: "Linear rise time 0→1. 0 = instant snap." },
+        unit: "s" },
       {
         defaultValue: "0.25",
         key: "release",
@@ -23215,8 +22087,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         step: "any",
-        unit: "s",
-        tooltip: "Linear fall time from current level → 0. 0 = instant snap." },
+        unit: "s" },
       {
         defaultValue: "1",
         key: "amplitude",
@@ -23225,8 +22096,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Output scale after the envelope." },
+        step: "any" },
     ] },
   curveAttackRelease: {
     // Hand-written face (node-graph-module-face.js): Gate / Trig, Attack | A Crv | Release | R Crv, Amp, recalc.
@@ -23254,8 +22124,7 @@ const nodeGraphModuleDefinitions = (
         max: "1",
         mid: "0",
         min: "0",
-        step: "1",
-        tooltip: "Latch: Attack/Release/curves/Amplitude freeze on Gate rise. Free: params apply live." },
+        step: "1" },
       {
         choices: ["Gate", "Trigger"],
         defaultValue: "0",
@@ -23268,8 +22137,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Gate = follow high/low (hold at peak while gated). Trigger = rising edge fires one Attack→Release." },
+        step: "1" },
       {
         defaultValue: "0.01",
         key: "attack",
@@ -23280,8 +22148,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.1",
         min: "0",
         step: "any",
-        unit: "s",
-        tooltip: "Rise time 0→1. 0 = instant snap." },
+        unit: "s" },
       {
         defaultValue: "0",
         key: "attackShape",
@@ -23291,8 +22158,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Bipolar segment shape. 0 = linear, + = exponential (fast→slow), − = logarithmic (slow→fast)." },
+        step: "any" },
       {
         defaultValue: "0.25",
         key: "release",
@@ -23303,8 +22169,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         step: "any",
-        unit: "s",
-        tooltip: "Fall time from current level → 0. 0 = instant snap." },
+        unit: "s" },
       {
         defaultValue: "0",
         key: "releaseShape",
@@ -23314,8 +22179,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Bipolar shape for release. 0 = linear, + = exp, − = log." },
+        step: "any" },
       {
         defaultValue: "1",
         key: "amplitude",
@@ -23395,8 +22259,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Latch: knobs freeze on a rising Latch input (Attack, Release, Amp Curve, Flt Curve, Tail Span, Mem Depth, Charge, Discharge, Warm Gain, Amp). Free: knobs apply live. Latch never resets the envelope. Unconnected Latch input keeps the module in Free." },
+        step: "1" },
       {
         defaultValue: "0",
         key: "attack",
@@ -23408,8 +22271,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "any",
         unit: "s",
-        displayTransform: (value) => ({ maxDigits: 1, unit: "ms", value: value * 1000 }), displayInverse: (value) => value / 1000,
-        tooltip: "One-pole rise toward the Light target from the current level (no snap-reset). ~63% of the way in this time. 0 = instant." },
+        displayTransform: (value) => ({ maxDigits: 1, unit: "ms", value: value * 1000 }), displayInverse: (value) => value / 1000 },
       {
         defaultValue: "0.1",
         key: "release",
@@ -23421,8 +22283,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "any",
         unit: "s",
-        displayTransform: (value) => ({ maxDigits: 1, unit: "ms", value: value * 1000 }), displayInverse: (value) => value / 1000,
-        tooltip: "One-pole fall toward the Light target. ~63% of the way in this time when Tail Span and Mem Depth are at rest. 0 = instant." },
+        displayTransform: (value) => ({ maxDigits: 1, unit: "ms", value: value * 1000 }), displayInverse: (value) => value / 1000 },
       {
         defaultValue: "1",
         key: "curve",
@@ -23431,8 +22292,7 @@ const nodeGraphModuleDefinitions = (
         maxDigits: 5,
         mid: "1",
         min: "0.001",
-        step: "any",
-        tooltip: "Power-law on Amp Env only (raw^Amp Curve). 1 = linear; >1 digs in; <1 expands the middle. Independent of Flt Curve." },
+        step: "any" },
       {
         defaultValue: "2",
         key: "memoryDepth",
@@ -23442,8 +22302,7 @@ const nodeGraphModuleDefinitions = (
         mid: "2",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "How much a warm cell stretches Release — up to (1 + Mem Depth)× longer when memory is full. 0 = Release stays as set. Default 2." },
+        step: "any" },
       {
         defaultValue: "1",
         key: "memoryCharge",
@@ -23455,8 +22314,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "any",
         unit: "s",
-        displayTransform: (value) => ({ maxDigits: 1, unit: "ms", value: value * 1000 }), displayInverse: (value) => value / 1000,
-        tooltip: "How fast memory warms toward the current cell level. Memory drives Mem Depth and Warm Gain. 0 = instant." },
+        displayTransform: (value) => ({ maxDigits: 1, unit: "ms", value: value * 1000 }), displayInverse: (value) => value / 1000 },
       {
         defaultValue: "3",
         key: "memoryDischarge",
@@ -23468,8 +22326,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "any",
         unit: "s",
-        displayTransform: (value) => ({ maxDigits: 1, unit: "ms", value: value * 1000 }), displayInverse: (value) => value / 1000,
-        tooltip: "How fast memory cools toward the current cell level. Typically longer than Charge so warmth lingers after Light falls. 0 = instant." },
+        displayTransform: (value) => ({ maxDigits: 1, unit: "ms", value: value * 1000 }), displayInverse: (value) => value / 1000 },
       {
         defaultValue: "100",
         key: "releaseSpan",
@@ -23478,8 +22335,7 @@ const nodeGraphModuleDefinitions = (
         maxDigits: 5,
         mid: "100",
         min: "0",
-        step: "any",
-        tooltip: "How much faster the cell falls while bright than while dark. Attack follows the same idea more mildly. 0 = constant speed at every level." },
+        step: "any" },
       {
         defaultValue: "0",
         key: "memoryBright",
@@ -23489,8 +22345,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.25",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "How much a warm cell boosts Light. Target = Light × (1 + Warm Gain × memory), clipped to 0…1. 0 = Light is the target unchanged." },
+        step: "any" },
       {
         defaultValue: "2",
         key: "fltCurve",
@@ -23499,12 +22354,10 @@ const nodeGraphModuleDefinitions = (
         maxDigits: 5,
         mid: "1",
         min: "0.001",
-        step: "any",
-        tooltip: "Power-law on Flt Env only (raw^Flt Curve). 1 = linear; >1 digs in; <1 expands the middle. Independent of Amp Curve. Default 2." },
+        step: "any" },
       {
         ...nodeGraphOutputAmplitudeParam,
-        label: "Amp",
-        tooltip: "Output scale on Amp Env and Flt Env. Does not scale Mem or the Light display line." },
+        label: "Amp" },
     ] },
   pluckEnvelope: {
     // Hand-written face: Soften | Tail, Synth | Amp, Free / Latch.
@@ -23544,8 +22397,7 @@ const nodeGraphModuleDefinitions = (
         maxDigits: 4,
         mid: "0.2",
         min: "0",
-        step: "any",
-        tooltip: "0…1 = Attack 0…0.02 s. KT (MIDI 0…127) unit-mods that span: −10% at 0, −41.25% at 127." },
+        step: "any" },
       {
         defaultValue: "1.1",
         key: "tail",
@@ -23554,8 +22406,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1.1",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "How long the pluck rings. Higher = longer. Inverted breadboard Dampen (0 = shortest, 2.2 = longest)." },
+        step: "any" },
       {
         defaultValue: "1.64",
         key: "synthVsAcoustic",
@@ -23564,8 +22415,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.8",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "DC offset on the inverted-env → expo → Release path. Higher = more acoustic linger." },
+        step: "any" },
       { key: "amplitude", label: "Amplitude", defaultValue: "1", min: "0", mid: "1", max: "1", step: "0.01" },
       {
         choices: ["Free", "Latch"],
@@ -23580,8 +22430,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Latch: freeze Soften Attack on rising Trigger (release fold from Tail / Synth stays live). Free: knobs always live."
+        step: "1"
       },
     ] },
   pingEnvelope: {
@@ -23630,8 +22479,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "for Lin Amp = current sandbox ping (fb x0.7718, 0-1000 Hz, amp on inertial target). for Exp Amp = soundemote.io / old pluck3 (0-10 Hz, amp on output). Default for Lin Amp (key Long, choiceId 1)." },
+        step: "1" },
       {
         choices: ["Free", "Latch"],
         defaultValue: "1",
@@ -23645,8 +22493,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Latch: freeze Attack/Decay/Amplitude on rising Trigger. Free: knobs always live. Rising Trigger never resets the envelope level." },
+        step: "1" },
       {
         defaultValue: "0",
         key: "attack",
@@ -23657,8 +22504,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.01",
         min: "0",
         step: "any",
-        unit: "s",
-        tooltip: "One-pole rise toward Trigger/Gate from the current level (no snap-reset). 0 = instant." },
+        unit: "s" },
       {
         defaultValue: "0.5",
         key: "decay",
@@ -23667,8 +22513,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "for Lin model: 0 = short fall, 1 = long (x=clamp(env+(0.5−Decay))→0…10 Hz). for Exp model: 0 = offset 1, 1 = offset 0 (env×0.7718+(1−Decay)→0…1000 Hz)." },
+        step: "any" },
       {
         defaultValue: "1",
         key: "amplitude",
@@ -23677,8 +22522,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "for Lin model: scales output (env×amp). for Exp model: scales Trigger into inertial target." },
+        step: "any" },
     ] },
   resonantEnvelope: {
     planRole: "processor",
@@ -23748,8 +22592,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Fit keeps Out inside 0…1 and clips the release undershoot to silence. Raw is the filter, above 1 and below 0. A 0…1 slider at the destination still clamps Raw." },
+        step: "1" },
       {
         choices: ["Free", "Latch"],
         defaultValue: "1",
@@ -23763,8 +22606,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Latch freezes Attack, Decay, Resonance, Impulse, and Amplitude on each rising Trigger. Tracking and ƒ stay live. A rise never resets the envelope level." },
+        step: "1" },
       {
         defaultValue: "0",
         key: "tracking",
@@ -23773,8 +22615,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "How strongly Frequency (or wired ƒ) speeds the envelope. 0 ignores it. 1 at one octave above 440 Hz halves Attack and Decay and doubles the ring. 440 Hz is neutral." },
+        step: "any" },
       {
         defaultValue: "440",
         key: "frequency",
@@ -23788,8 +22629,7 @@ const nodeGraphModuleDefinitions = (
         smoothingSeconds: 0.0333,
         smoothingType: "onePole",
         step: "any",
-        unit: "Hz",
-        tooltip: "Pitch that Tracking compares against 440 Hz. Wired ƒ replaces this knob." },
+        unit: "Hz" },
       {
         defaultValue: "0",
         key: "resonance",
@@ -23798,8 +22638,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "0 is a smooth one-pole envelope. 1 is the most bounce. Damping is 4 × 200^(−Resonance)." },
+        step: "any" },
       {
         defaultValue: "0.01",
         key: "attack",
@@ -23810,8 +22649,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.01",
         min: "0",
         step: "any",
-        unit: "s",
-        tooltip: "Time constant while Trigger is high. 0 maps to 0.5 ms so a resonant attack still rings instead of snapping." },
+        unit: "s" },
       {
         defaultValue: "0.3",
         key: "decay",
@@ -23822,8 +22660,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.3",
         min: "0.001",
         step: "any",
-        unit: "s",
-        tooltip: "Dominant time constant after Trigger falls. Resonance moves the ring frequency and keeps this decay." },
+        unit: "s" },
       {
         defaultValue: "0",
         key: "impulse",
@@ -23832,8 +22669,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "0 follows the Trigger level. 1 is a ping on each rise, then the envelope decays even while Trigger is held." },
+        step: "any" },
       {
         defaultValue: "1",
         key: "amplitude",
@@ -23842,8 +22678,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Peak height. Fit scales the filter so this is the highest point. Raw can overshoot it." },
+        step: "any" },
     ] },
   resonantFollower: {
     planRole: "processor",
@@ -24182,8 +23017,7 @@ const nodeGraphModuleDefinitions = (
         mid: "100",
         min: "1",
         step: "any",
-        unit: "ms",
-        tooltip: "How fast the meter rises (one-pole time constant). Same as Release = plain RMS." },
+        unit: "ms" },
       {
         defaultValue: "300",
         key: "release",
@@ -24194,8 +23028,7 @@ const nodeGraphModuleDefinitions = (
         mid: "100",
         min: "1",
         step: "any",
-        unit: "ms",
-        tooltip: "How fast the meter falls after the level drops." },
+        unit: "ms" },
       {
         defaultValue: "0",
         key: "peakHold",
@@ -24206,8 +23039,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         step: "any",
-        unit: "s",
-        tooltip: "How long the dB outs freeze at a peak. 0 = live reading." },
+        unit: "s" },
       {
         defaultValue: "1",
         key: "amplitude",
@@ -24216,8 +23048,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Env Inverted = 1 - RMS * Amplitude (0..1), for ducking." },
+        step: "any" },
       {
         defaultValue: "-48",
         key: "minDb",
@@ -24227,8 +23058,7 @@ const nodeGraphModuleDefinitions = (
         min: "-48",
         maxDigits: 4,
         step: "any",
-        unit: "dB",
-        tooltip: "Bottom of the waterfall zoom (quiet end). Floor is -48 dB." },
+        unit: "dB" },
       {
         defaultValue: "3",
         key: "maxDb",
@@ -24238,8 +23068,7 @@ const nodeGraphModuleDefinitions = (
         min: "-48",
         maxDigits: 4,
         step: "any",
-        unit: "dB",
-        tooltip: "Top of the waterfall zoom. Range -48...+12 dB FS; above 0 dB leaves headroom so the full-scale line is not cut off." },
+        unit: "dB" },
       {
         defaultValue: "-12",
         key: "thresholdDb",
@@ -24249,8 +23078,7 @@ const nodeGraphModuleDefinitions = (
         min: "-48",
         maxDigits: 4,
         step: "any",
-        unit: "dB",
-        tooltip: "Gate goes high when the level (dBFS) is at or above this." },
+        unit: "dB" },
     ] },
   powerDecay: {
     planRole: "processor",
@@ -24286,8 +23114,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0.001",
         step: "any",
-        unit: "s",
-        tooltip: "Seconds from the Trigger hit to zero. env = height * amplitude * pow(1 - t / decayTime, power)." },
+        unit: "s" },
       {
         defaultValue: "2",
         key: "power",
@@ -24296,8 +23123,7 @@ const nodeGraphModuleDefinitions = (
         maxDigits: 4,
         mid: "2",
         min: "0",
-        step: "any",
-        tooltip: "Curve exponent. 1 = linear. Higher = sharper drop and longer flat tail. 0 = hold, then cut at Decay Time." },
+        step: "any" },
       {
         defaultValue: "1",
         key: "amplitude",
@@ -24306,8 +23132,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Output scale. Out = Trigger height * Amplitude * curve." },
+        step: "any" },
     ] },
   exponentialSkew: {
     planRole: "processor",
@@ -24344,7 +23169,6 @@ const nodeGraphModuleDefinitions = (
         min: "0.001",
         step: "any",
         unit: "s",
-        tooltip: "Seconds from Trigger to 0.001. Shape w = 0 is a straight line height → 0.001.",
       },
       {
         defaultValue: "0",
@@ -24355,7 +23179,6 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-50",
         step: "any",
-        tooltip: "Exp time warp (Marvinh). 0 = linear time. Positive = slow start then drop. Negative = fast start then long tail.",
       },
       {
         defaultValue: "1",
@@ -24366,7 +23189,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Output scale. Out = curve(Trigger height) × Amplitude.",
       },
     ],
   },
@@ -24403,7 +23225,6 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         step: "1",
-        tooltip: "Free follows the live Attack, Decay, Shapes and Amplitude. Latch captures them at each trigger.",
       },
       {
         defaultValue: "0",
@@ -24416,7 +23237,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "any",
         unit: "s",
-        tooltip: "Seconds for the hyperbolic rise up to the Trigger height. 0 = no attack: the decay starts at the trigger height. A hit during a tail rises from the current level.",
       },
       {
         defaultValue: "0",
@@ -24427,7 +23247,6 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-4",
         step: "any",
-        tooltip: "Exp time warp on the attack curve. 0 = linear time.",
       },
       {
         defaultValue: "2",
@@ -24440,7 +23259,6 @@ const nodeGraphModuleDefinitions = (
         min: "0.001",
         step: "any",
         unit: "s",
-        tooltip: "Seconds from Trigger height to 0.001 (hyperbolic amp-shape). Changing it while the envelope runs makes it finish faster or slower from where it is.",
       },
       {
         defaultValue: "0",
@@ -24451,7 +23269,6 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-4",
         step: "any",
-        tooltip: "Exp time warp on the decay curve. 0 = linear time.",
       },
       {
         defaultValue: "1",
@@ -24462,7 +23279,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Output scale. Out = hyperbolic(Trigger height → 0.001) × Amplitude.",
       },
     ],
   },
@@ -24504,7 +23320,6 @@ const nodeGraphModuleDefinitions = (
         min: "0.001",
         step: "any",
         unit: "s",
-        tooltip: "Decay speed right after the Trigger, as seconds to -60 dB.",
       },
       {
         defaultValue: "4",
@@ -24517,7 +23332,6 @@ const nodeGraphModuleDefinitions = (
         min: "0.001",
         step: "any",
         unit: "s",
-        tooltip: "Decay speed the envelope settles into, as seconds to -60 dB. 1000 (max) = hold: it stops falling and stays at the level it reached.",
       },
       {
         defaultValue: "0.1",
@@ -24530,7 +23344,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "any",
         unit: "s",
-        tooltip: "How long the decay speed takes to glide from Start to End (one-pole time constant). 0 = End Decay from the start.",
       },
       {
         defaultValue: "1",
@@ -24541,7 +23354,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Output scale. Out = envelope(Trigger height) × Amplitude.",
       },
     ],
   },
@@ -24579,7 +23391,6 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         step: "1",
-        tooltip: "Free follows the live Attack, Decay, Morphs and Amplitude. Latch captures them at each trigger.",
       },
       {
         defaultValue: "0",
@@ -24592,7 +23403,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         step: "any",
         unit: "s",
-        tooltip: "Seconds for the rise up to the Trigger height (the decay curve run backwards). 0 = no attack: the decay starts at the trigger height. A hit during a tail rises from the current level.",
       },
       {
         defaultValue: "0",
@@ -24604,7 +23414,6 @@ const nodeGraphModuleDefinitions = (
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Trim for the attack side, as a fraction of the remaining room toward +1 (+) or -1 (-), like Skew % in the Step Graph. 0 leaves Morph alone; +1 always reaches +1 and -1 always reaches -1, whatever Morph is.",
       },
       {
         defaultValue: "2",
@@ -24617,7 +23426,6 @@ const nodeGraphModuleDefinitions = (
         min: "0.001",
         step: "any",
         unit: "s",
-        tooltip: "Seconds from Trigger height to 0.001 along RoundShape bottom-left Bi Y. Changing it while the envelope runs makes it finish faster or slower from where it is.",
       },
       {
         defaultValue: "0",
@@ -24629,7 +23437,6 @@ const nodeGraphModuleDefinitions = (
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Trim for the decay side, as a fraction of the remaining room toward +1 (+) or -1 (-), like Skew % in the Step Graph. 0 leaves Morph alone; +1 always reaches +1 and -1 always reaches -1, whatever Morph is.",
       },
       {
         defaultValue: "0.5",
@@ -24641,7 +23448,6 @@ const nodeGraphModuleDefinitions = (
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Shape for both sides, like contour in the Step Graph. 0 = straight ramp; +0.5 = sine circle; +1 = square (jumps at once); negative is the other orientation: -0.5 = slow circle, -1 = slow square (stays put, then jumps at the end). On the decay + is fast down; on the attack + is slow up and - is fast up. Attack / Decay Morph trim each side.",
       },
       {
         defaultValue: "1",
@@ -24652,7 +23458,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Output scale. Out = envelope(Trigger height to 0.001) x Amplitude.",
       },
     ],
   },
@@ -24691,7 +23496,6 @@ const nodeGraphModuleDefinitions = (
         min: "0.001",
         step: "any",
         unit: "s",
-        tooltip: "When the slow exp e^{−x} hits −60 dB (0.001). Mix p blends in a faster exp.",
       },
       {
         defaultValue: "0.75",
@@ -24703,7 +23507,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "(1−p)·e^{−x} + p·e^{−rate·x}. 0 = slow exp only. 1 = fast exp only.",
       },
       {
         defaultValue: "15",
@@ -24714,7 +23517,6 @@ const nodeGraphModuleDefinitions = (
         mid: "15",
         min: "1",
         step: "any",
-        tooltip: "How many times faster the second exponential is. 1 = same as the slow term.",
       },
       {
         defaultValue: "1",
@@ -24725,7 +23527,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Output scale. Out = mix-curve(Trigger height) × Amplitude.",
       },
     ],
   },
@@ -24862,8 +23663,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "On: displays of picture modules (Screen Glass, Place, Chroma Color, Viewport, ...) are processed too, so a chain back into Display Out shows itself on their screens, one frame behind (a hall of mirrors). Off: those screens are left out and keep showing their own picture."
+        step: "1"
       },
     ],
     uniqueInPatch: "block",
@@ -25048,7 +23848,6 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Where the pass starts, 0…1 across the face. Drawing wraps to the left and stops when it returns to this line.",
       },
     ],
     visualInputs: [
@@ -25231,8 +24030,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         max: "1",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Frequency spacing: 0 = linear Hz, 1 = logarithmic. Higher gives bass more room, lower gives treble more room. Changes redraw the whole display at once."
+        step: "any"
       },
       {
         key: "floorDb",
@@ -25243,8 +24041,7 @@ const nodeGraphModuleDefinitions = (
         max: "24",
         unit: "dB",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Levels at or below this dBFS threshold use the darkest gradient color. Raise Floor to remove quiet detail."
+        step: "any"
       },
       {
         key: "ceilingDb",
@@ -25255,8 +24052,7 @@ const nodeGraphModuleDefinitions = (
         max: "24",
         unit: "dB",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Levels at or above this dBFS threshold use the brightest gradient color. Lower Ceiling without lifting levels below Floor."
+        step: "any"
       },
       {
         key: "minFreq",
@@ -25268,8 +24064,7 @@ const nodeGraphModuleDefinitions = (
         max: "24000",
         step: "any",
         maxDigits: 5,
-        unit: "Hz",
-        tooltip: "Lowest frequency at the bottom of the face. Zoom with Max Freq to spend vertical pixels on a band."
+        unit: "Hz"
       },
       {
         key: "maxFreq",
@@ -25281,8 +24076,7 @@ const nodeGraphModuleDefinitions = (
         max: "24000",
         step: "any",
         maxDigits: 5,
-        unit: "Hz",
-        tooltip: "Highest frequency at the top of the face (must stay above Min Freq)."
+        unit: "Hz"
       },
       {
         key: "historySeconds",
@@ -25293,8 +24087,7 @@ const nodeGraphModuleDefinitions = (
         max: "30",
         step: "any",
         maxDigits: 4,
-        unit: "s",
-        tooltip: "Seconds of audio across the face width. Longer = slower waterfall scroll."
+        unit: "s"
       },
     ],
     visualInputs: [
@@ -25333,8 +24126,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         max: "1",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Frequency spacing: 0 = linear Hz, 1 = logarithmic. Higher gives bass more room, lower gives treble more room. Changes redraw the whole display at once."
+        step: "any"
       },
       {
         key: "minFreq",
@@ -25346,8 +24138,7 @@ const nodeGraphModuleDefinitions = (
         max: "24000",
         step: "any",
         maxDigits: 5,
-        unit: "Hz",
-        tooltip: "Lowest frequency at the left edge of the face."
+        unit: "Hz"
       },
       {
         key: "maxFreq",
@@ -25359,8 +24150,7 @@ const nodeGraphModuleDefinitions = (
         max: "24000",
         step: "any",
         maxDigits: 5,
-        unit: "Hz",
-        tooltip: "Highest frequency at the right edge of the face (must stay above Min Freq)."
+        unit: "Hz"
       },
       {
         key: "floorDb",
@@ -25371,8 +24161,7 @@ const nodeGraphModuleDefinitions = (
         max: "24",
         unit: "dB",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Level in dBFS at the bottom of the face (Exact dB scale). Lower it to see quieter detail."
+        step: "any"
       },
       {
         key: "ceilingDb",
@@ -25383,8 +24172,7 @@ const nodeGraphModuleDefinitions = (
         max: "24",
         unit: "dB",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Level in dBFS at the top of the face (Exact dB scale). A full-scale sine reads 0 dBFS. Anything louder than Ceiling is marked with a bright cap at the top edge instead of looking clipped."
+        step: "any"
       },
     ],
     visualInputs: [
@@ -25429,8 +24217,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         max: "1",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Frequency spacing: 0 = linear Hz, 1 = logarithmic. Higher gives bass more room, lower gives treble more room. Changes redraw the whole display at once."
+        step: "any"
       },
       {
         key: "floorDb",
@@ -25441,8 +24228,7 @@ const nodeGraphModuleDefinitions = (
         max: "24",
         unit: "dB",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Levels at or below this dBFS threshold use the darkest gradient color. Raise Floor to remove quiet detail."
+        step: "any"
       },
       {
         key: "ceilingDb",
@@ -25453,8 +24239,7 @@ const nodeGraphModuleDefinitions = (
         max: "24",
         unit: "dB",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Levels at or above this dBFS threshold use the brightest gradient color. Lower Ceiling without lifting levels below Floor."
+        step: "any"
       },
       {
         key: "minFreq",
@@ -25489,8 +24274,7 @@ const nodeGraphModuleDefinitions = (
         max: "60",
         step: "any",
         maxDigits: 4,
-        unit: "Hz",
-        tooltip: "Sweeps per second. 1 = one sweep each second (both halves when mirrored). 0 pauses the head and both picture layers. Moving Head keeps one clean revolution plus optional afterglow measured in turns."
+        unit: "Hz"
       },
       {
         defaultValue: "0.12",
@@ -25537,8 +24321,7 @@ const nodeGraphModuleDefinitions = (
         hidden: true, modulation: false, parameterOutput: false,
         choices: ["Off", "On"], defaultValue: "0",
         min: "0", mid: "0", max: "1", step: "1",
-        displayChoices: true, divideChoicesVisibly: true, linearSmoothing: false,
-        tooltip: "On puts bass at the outer edge and high frequencies at the inner edge. Changes only radial frequency lookup; time direction and stored history are unchanged."
+        displayChoices: true, divideChoicesVisibly: true, linearSmoothing: false
       },
     ],
     visualInputs: [
@@ -25571,8 +24354,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         max: "1",
         step: "any",
-        maxDigits: 4,
-        tooltip: "Glyph field density. Low = bigger characters (fewer cells); high = smaller (more cells). One character per cell. Changing density remaps phosphor — does not wipe trails."
+        maxDigits: 4
       },
       {
         defaultValue: "1",
@@ -25582,8 +24364,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         min: "0",
         step: "any",
-        maxDigits: 4,
-        tooltip: "Rain rate. 0 idle, 1 full fall. Expand min below 0 to rise."
+        maxDigits: 4
       },
       {
         key: "charSpeed",
@@ -25593,8 +24374,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         max: "8",
         step: "any",
-        maxDigits: 4,
-        tooltip: "Glyph flips per bin of travel. 0 = fixed char for the stream; 1 = change every bin; 2 = twice per bin; fractional (e.g. 1.5) free-runs vs bin edges."
+        maxDigits: 4
       },
       {
         key: "spawn",
@@ -25604,8 +24384,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         max: "1",
         step: "any",
-        maxDigits: 4,
-        tooltip: "How often new rain streams appear. 0 = none. 0.5 = original rain. 1 = downpour (overlapping streams fill the plate)."
+        maxDigits: 4
       },
       {
         key: "streamDeath",
@@ -25615,9 +24394,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         max: "1",
         step: "any",
-        maxDigits: 4,
-        tooltip:
-          "Mid-stream die-off. 0 = never die (wrap forever). 0.5 = original rain death. 1 = heavy short streams (still spawn)."
+        maxDigits: 4
       },
       {
         key: "backgroundBrightness",
@@ -25627,8 +24404,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         max: "1",
         step: "any",
-        maxDigits: 4,
-        tooltip: "Background Brightness 0–1: empty cells show this level (present = max(stored, background), as on 2D Phosphor). Not a trail floor; stored light still fades fully."
+        maxDigits: 4
       },
       {
         key: "brightness",
@@ -25638,8 +24414,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         max: "1",
         step: "any",
-        maxDigits: 4,
-        tooltip: "Live tip brightness (new residual deposits = Bright x Burn; hung trails never rescaled) 0–1 (1 = full). Hang is Ghost/Trail."
+        maxDigits: 4
       },
       {
         key: "ghost",
@@ -25649,8 +24424,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.45",
         max: "1",
         step: "any",
-        maxDigits: 4,
-        tooltip: "Extreme analog (super-exp) residual hang 0…1 (not brightness). Long dim trails live here. Trail 0 = Ghost only (this control is the whole hang)."
+        maxDigits: 4
       },
       {
         key: "trail",
@@ -25660,8 +24434,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         max: "1",
         step: "any",
-        maxDigits: 4,
-        tooltip: "Mix from Ghost-only toward linear, then freeze. 0 = Ghost only; 0.5 = half linear / half Ghost; 0.75 = full linear fade; 1 = freeze. Ghost is ignored above 0.75."
+        maxDigits: 4
       },
       {
         key: "burnAmount",
@@ -25671,8 +24444,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         max: "4",
         step: "any",
-        maxDigits: 4,
-        tooltip: "Residual deposit gain vs Bright (default 1). Deposit peak = Bright × this. Live tip stays Bright."
+        maxDigits: 4
       },
       {
         choices: ["Off", "On"],
@@ -25718,8 +24490,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Info: message plate (+ optional In value). Serial: Char+Trigger bins (Text Stream)."
+        step: "1"
       },
       {
         constraint: "gpu",
@@ -25730,8 +24501,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         max: "1",
         step: "any",
-        maxDigits: 4,
-        tooltip: "Glyph field density. Low = bigger characters; high = smaller. One character per cell. Density change remaps phosphor (does not wipe)."
+        maxDigits: 4
       },
       {
         key: "backgroundBrightness",
@@ -25741,8 +24511,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         max: "1",
         step: "any",
-        maxDigits: 4,
-        tooltip: "Background Brightness 0–1: empty cells show this level (present = max(stored, background), as on 2D Phosphor). Not a trail floor; stored light still fades fully."
+        maxDigits: 4
       },
       {
         key: "brightness",
@@ -25752,8 +24521,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         max: "1",
         step: "any",
-        maxDigits: 4,
-        tooltip: "Live glyph brightness (new residual deposits = Bright x Burn; hung trails never rescaled) 0–1 (1 = full). Hang is Ghost/Trail."
+        maxDigits: 4
       },
       {
         key: "ghost",
@@ -25763,8 +24531,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.45",
         max: "1",
         step: "any",
-        maxDigits: 4,
-        tooltip: "Extreme analog (super-exp) residual hang 0…1 (not brightness). Long dim trails live here."
+        maxDigits: 4
       },
       {
         key: "trail",
@@ -25774,8 +24541,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         max: "1",
         step: "any",
-        maxDigits: 4,
-        tooltip: "Mix from Ghost-only toward linear, then freeze. 0 = Ghost only; 0.5 = half linear / half Ghost; 0.75 = full linear fade; 1 = freeze. Ghost is ignored above 0.75."
+        maxDigits: 4
       },
       {
         key: "burnAmount",
@@ -25785,8 +24551,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         max: "4",
         step: "any",
-        maxDigits: 4,
-        tooltip: "Residual deposit gain vs Bright (default 1). Deposit peak = Bright × this. Live tip stays Bright."
+        maxDigits: 4
       },
       {
         choices: ["Off", "On"],
@@ -25844,8 +24609,7 @@ const nodeGraphModuleDefinitions = (
         max: "60",
         step: "any",
         maxDigits: 4,
-        unit: "Hz",
-        tooltip: "Free-run characters per second when Clock is unpatched. Ignored if Clock is wired."
+        unit: "Hz"
       },
       {
         choices: ["Off", "On"],
@@ -25887,8 +24651,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         max: "1",
         step: "any",
-        maxDigits: 4,
-        tooltip: "Glyph field density. Low = bigger characters; high = smaller. One character per cell. Density change remaps phosphor (does not wipe)."
+        maxDigits: 4
       },
       {
         key: "trail",
@@ -25898,8 +24661,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.65",
         max: "1",
         step: "any",
-        maxDigits: 4,
-        tooltip: "How long residual hangs. 0 = no trail (wipe); 1 ≈ freeze. Hang is Ghost/Trail only."
+        maxDigits: 4
       },
       {
         key: "ghost",
@@ -25909,8 +24671,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.35",
         max: "1",
         step: "any",
-        maxDigits: 4,
-        tooltip: "Extreme analog (super-exp) residual hang. Not brightness. Hang is Ghost/Trail only."
+        maxDigits: 4
       },
       {
         key: "backgroundBrightness",
@@ -25920,8 +24681,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0.5",
         max: "1",
         step: "any",
-        maxDigits: 4,
-        tooltip: "Background Brightness 0–1: empty cells show this level (present = max(stored, background), as on 2D Phosphor). Not a trail floor; stored light still fades fully."
+        maxDigits: 4
       },
       {
         key: "brightness",
@@ -25931,8 +24691,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         max: "1",
         step: "any",
-        maxDigits: 4,
-        tooltip: "Live line brightness 0–1 (1 = full). New deposits = Bright × Burn; hung trails are never rescaled. Hang is Ghost/Trail."
+        maxDigits: 4
       },
       {
         key: "burnAmount",
@@ -25942,8 +24701,7 @@ const nodeGraphModuleDefinitions = (
         mid: "1",
         max: "4",
         step: "any",
-        maxDigits: 4,
-        tooltip: "Residual deposit gain vs Bright (default 1). Deposit peak = Bright × this. Live line stays Bright."
+        maxDigits: 4
       },
       {
         choices: ["Off", "On"],
@@ -26238,8 +24996,7 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: true,
         sliderCurve: "custom",
         step: "1",
-        wholeNumber: true,
-        tooltip: "Pixels per line (whole numbers). Line Rate sets how fast lines are drawn." },
+        wholeNumber: true },
       {
         curveAmount: "0.55",
         defaultValue: "54",
@@ -26252,8 +25009,7 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: true,
         sliderCurve: "custom",
         step: "1",
-        wholeNumber: true,
-        tooltip: "Lines per frame (whole numbers). Frame rate = Line Rate / Height." },
+        wholeNumber: true },
       {
         // Lines per second (Hz). Beam speed = Width * Line Rate / engine sampleRate
         // pixels per sample, so a 60 Hz source at Line Rate 60 holds one cycle per line.
@@ -26268,8 +25024,7 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: true,
         sliderCurve: "skew",
         step: "any",
-        unit: "Hz",
-        tooltip: "Lines drawn per second. Frame rate = Line Rate / Height. A source at N x Line Rate Hz shows N still cycles per line. Default 3675 Hz = the old 8 px/sample at Width 96, 44.1 kHz." },
+        unit: "Hz" },
       {
         bipolar: true,
         defaultValue: "1",
@@ -26279,8 +25034,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-4",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Bipolar S-curve on face and R/G/B/📺 outs. 1 = unity. 0 = mid grey. Above 1 opens midtones. Negative photographically inverts (−1 = invert)." },
+        step: "any" },
       {
         bipolar: true,
         defaultValue: "1",
@@ -26290,8 +25044,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-4",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Bipolar gain after contrast on face and R/G/B/📺 outs. 1 = unity. 0 = black. Negative photographically inverts (−1 = invert)." },
+        step: "any" },
       {
         defaultValue: "0",
         key: "hue",
@@ -26303,8 +25056,7 @@ const nodeGraphModuleDefinitions = (
         nonlinearSlider: false,
         step: "any",
         unit: "\u03C6",
-        wraparound: true,
-        tooltip: "Rotate graded RGB hue on the face and on R/G/B/📺 outs. 0 = unchanged. ±1 = full cycle. After contrast/brightness/invert." },
+        wraparound: true },
       {
         defaultValue: "0",
         key: "blur",
@@ -26313,8 +25065,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Screen-only Gaussian soft of the presented raster (not in the R/G/B outs). 0 = hard pixels." },
+        step: "any" },
       {
         defaultValue: "0",
         key: "glow",
@@ -26323,8 +25074,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Screen-only additive bloom of the presented raster (not in the R/G/B outs)." },
+        step: "any" },
       {
         defaultValue: "0",
         key: "invert",
@@ -26333,8 +25083,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "0…1 photographic invert on the face and on R/G/B/📺 outs (flips the graded signal). Contrast −1 / Brightness −1 also invert." },
+        step: "any" },
       {
         choices: ["Bipolar", "Unipolar"],
         defaultValue: "0",
@@ -26348,9 +25097,6 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "0",
         step: "1",
-        tooltip:
-          "Analog R/G/B/📺 outs after grade. Bipolar (default) = −1…+1 (mid grey = 0). "
-          + "Unipolar = 0…1 video (mid grey = 0.5). Face pixels stay 0…1 either way.",
       },
     ],
     visualInputs: [
@@ -26473,8 +25219,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        unit: "s",
-        tooltip: "How fast gain slews to mute when the high-pass detector trips."
+        unit: "s"
       },
       {
         defaultValue: "0.333",
@@ -26485,8 +25230,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        unit: "s",
-        tooltip: "How long to stay muted after the last danger sample."
+        unit: "s"
       },
       {
         defaultValue: "0.375",
@@ -26497,8 +25241,7 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        unit: "s",
-        tooltip: "How slowly gain slews back to 1 after hold."
+        unit: "s"
       },
     ]
   },
@@ -26587,8 +25330,7 @@ const nodeGraphModuleDefinitions = (
         smoothingMode: "internal",
         smoothingSeconds: 0.0333,
         step: "any",
-        unit: "dB",
-        tooltip: "Speaker level (−∞…0 dB, slider −120…0 dB with −18 dB at the middle). 0 dB is unity. Default −3 dB. Type a dB value (or −inf)."
+        unit: "dB"
       },
       {
         defaultValue: "0",
@@ -26598,8 +25340,7 @@ const nodeGraphModuleDefinitions = (
         mid: "0",
         min: "-1",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Stereo balance after Mono is summed in. 0 = unchanged (Mono to both). −1 = left only. +1 = right only."
+        step: "any"
       },
     ]
   },

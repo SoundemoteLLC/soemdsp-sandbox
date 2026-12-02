@@ -502,9 +502,7 @@ function syncNodeGraphFloatingWindowLockHandles(element) {
       : handle.dataset.floatingWindowUnlockedIcon;
     handle.classList.toggle("floating-window-locked", locked);
     handle.setAttribute("aria-pressed", locked ? "true" : "false");
-    handle.title = locked
-      ? "Double-click to unlock this window"
-      : "Double-click to lock this window";
+    ;
   }
 }
 

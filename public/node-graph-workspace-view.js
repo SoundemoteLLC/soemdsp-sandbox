@@ -125,7 +125,7 @@ function syncNodeGraphWorldPositionReadout() {
     `World position X ${nodeGraphWorldPositionLabel(worldX)}, Y ${nodeGraphWorldPositionLabel(worldY)}. ${typeof nodeGraphPatchViewBox === "function" && nodeGraphPatchViewBox() ? "Click to centre the view on the Patch View box." : "Click to recenter view at X 0, Y 0."}`,
   );
   if (typeof nodeGraphApplyTooltip === "function") {
-    nodeGraphApplyTooltip(readout, "workspace.recenterOrigin");
+    ;
   }
 }
 

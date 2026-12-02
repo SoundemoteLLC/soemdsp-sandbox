@@ -51,7 +51,6 @@ registerNodeGraphChromelessModule("videoDelay", {
         min: "0",
         nonlinearSlider: false,
         step: "1",
-        tooltip: "Recapture rate as a divider of Simulation FPS. 1 = every paint. 1/4 = every 4th paint (15 Hz at 60). Cannot go faster than Sim FPS. Between recaptures the last plate holds. Modulated, it steps through the five dividers.",
       },
       {
         defaultValue: "0.94",
@@ -62,7 +61,6 @@ registerNodeGraphChromelessModule("videoDelay", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "How long nested copies last. High = long video delay.",
       },
       {
         defaultValue: "0.7",
@@ -73,7 +71,6 @@ registerNodeGraphChromelessModule("videoDelay", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "How strongly 📺 seeds an empty plate. After that the camera looks at the display.",
       },
       {
         defaultValue: "0.12",
@@ -84,7 +81,6 @@ registerNodeGraphChromelessModule("videoDelay", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "How small each nested copy is (camera pull-back).",
       },
       {
         defaultValue: "0",
@@ -96,7 +92,6 @@ registerNodeGraphChromelessModule("videoDelay", {
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Camera roll. Nested copies spiral.",
       },
       {
         defaultValue: "0",
@@ -108,7 +103,6 @@ registerNodeGraphChromelessModule("videoDelay", {
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Fake camera X. Content walks and feeds back at the new offset. Analog X adds.",
       },
       {
         defaultValue: "0",
@@ -120,7 +114,6 @@ registerNodeGraphChromelessModule("videoDelay", {
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Fake camera Y. Analog Y adds.",
       },
     ],
     visualSink: true,

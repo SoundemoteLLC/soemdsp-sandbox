@@ -718,7 +718,6 @@ function nodeSliderMetadata(slider) {
     mid,
     min,
     step,
-    tooltip: String(slider.dataset.tooltip || "").slice(0, 240),
   };
 }
 

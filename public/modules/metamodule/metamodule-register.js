@@ -77,8 +77,7 @@ registerNodeGraphChromelessModule("metamodule", {
         mid: "0",
         min: "-4",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Shared octave offset into Voice Inc." },
+        step: "1" },
       {
         defaultValue: "0",
         key: "semitones",
@@ -87,8 +86,7 @@ registerNodeGraphChromelessModule("metamodule", {
         mid: "0",
         min: "-12",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Shared semitone offset into Voice Inc." },
+        step: "1" },
       {
         defaultValue: "0",
         key: "cents",
@@ -97,8 +95,7 @@ registerNodeGraphChromelessModule("metamodule", {
         mid: "0",
         min: "-100",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Shared cents offset into Voice Inc." },
+        step: "1" },
       {
         defaultValue: "0",
         key: "frequency",
@@ -107,8 +104,7 @@ registerNodeGraphChromelessModule("metamodule", {
         mid: "0",
         min: "-100",
         nonlinearSlider: false,
-        step: "0.1",
-        tooltip: "Shared Hz offset after octave/semitone/cents (param domain)." },
+        step: "0.1" },
     ] },
   catalog: {
     category: "portal",

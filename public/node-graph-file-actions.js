@@ -323,11 +323,7 @@ function syncNodeGraphCurrentSavedPatchHeader() {
   const name = document.createElement("strong");
   name.textContent = label;
   button.append(eyebrow, name);
-  button.title = filename
-    ? `Current saved patch: ${filename}`
-    : dirtyState === "edited"
-      ? "Current patch has unsaved file changes, but is autosaved in UI settings."
-      : "Init patch";
+  ;
   button.classList.toggle("unsaved", dirtyState !== "saved");
   button.dataset.patchDirtyState = dirtyState;
   const saveBtn = document.getElementById("nodeSettingsSaveScriptButton");
@@ -1194,9 +1190,9 @@ function openNodeGraphPatchSaveMenu() {
     <button type="button" role="menuitem" data-save-as-new>Save as new</button>`;
   const overwriteBtn = menu.querySelector("[data-save-overwrite]");
   if (overwriteBtn && !hasOriginal) {
-    overwriteBtn.title = "Load or save a file first";
+    ;
   } else if (overwriteBtn && restoredFromSession) {
-    overwriteBtn.title = "This tab was restored from a previous session \u2014 Save or Save as new once before overwriting";
+    ;
   }
   overwriteBtn?.addEventListener("click", async (event) => {
     if (!hasOriginal) return;

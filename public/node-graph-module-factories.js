@@ -5,7 +5,7 @@ function nodeGraphPaintRgbaPortLabel(label) {
   label.textContent = "📺";
   label.classList.add("node-io-label-rgba");
   label.setAttribute("aria-label", "TV");
-  label.title = "TV (composite luma of graded RGB)";
+  ;
 }
 
 function createNodeGraphPort(node, type, port, io) {
@@ -32,7 +32,7 @@ function createNodeGraphPort(node, type, port, io) {
   button.setAttribute("aria-label", label);
   const portTip = nodeGraphPortTooltipText(type, port, io);
   if (portTip) {
-    button.dataset.interactionHelp = portTip;
+    ;
   }
   return button;
 }
@@ -204,7 +204,7 @@ function createNodeGraphIoColumn(node, type, ports, io) {
     );
     const portTip = nodeGraphPortTooltipText(type, port, io);
     if (portTip) {
-      row.dataset.interactionHelp = portTip;
+      ;
     }
     const label = document.createElement("span");
     label.className = "node-io-label";
@@ -462,10 +462,10 @@ function createNodeGraphModuleScopeSection(node, type) {
   section.dataset.nodeType = type;
   // Layer A app dimmer: all screen displays produce light (modular view shader punches here).
   section.dataset.lightSource = "screen";
-  section.dataset.tooltipKey = "module.scopeWindow";
+  ;
   section.setAttribute("aria-label", `${nodeGraphNodeDisplayName(node)} scope`);
   if (typeof nodeGraphApplyTooltip === "function") {
-    nodeGraphApplyTooltip(section, "module.scopeWindow");
+    ;
   }
   applyNodeGraphResourceConstraintMarks(section, nodeGraphModuleResourceConstraintsForType(type));
 
@@ -778,7 +778,7 @@ function createNodeGraphParameter(node, type, parameter) {
     normalizeNodeGraphMetadataMaxDigits(metadata?.maxDigits, metadata?.kind),
   );
   input.dataset.unit = metadata?.unit ?? parameter.unit ?? "";
-  input.dataset.tooltip = metadata?.tooltip ?? parameter.tooltip ?? "";
+  ;
   const percentDisplay = typeof nodeGraphParameterIsUnitPercent === "function"
     && nodeGraphParameterIsUnitPercent(parameter, metadata);
   input.displayTransform = typeof parameter.displayTransform === "function"

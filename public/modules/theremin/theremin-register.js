@@ -82,8 +82,7 @@ registerNodeGraphChromelessModule("theremin", {
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Pad X / pitch position (0…1). Center = Frequency; left/right span Range octaves." },
+        step: "any" },
       {
         defaultValue: "0.8",
         key: "yPhase",
@@ -93,8 +92,7 @@ registerNodeGraphChromelessModule("theremin", {
         mid: "0.5",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Pad Y / volume position (0…1). Scaled by Volume." },
+        step: "any" },
       {
         defaultValue: "440",
         key: "frequency",
@@ -105,8 +103,7 @@ registerNodeGraphChromelessModule("theremin", {
         mid: "440",
         min: "0",
         step: "any",
-        unit: "Hz",
-        tooltip: "Center pitch at pad X = 0.5. Pad X sweeps +/- Range octaves around this." },
+        unit: "Hz" },
       {
         defaultValue: "1",
         key: "range",
@@ -115,8 +112,7 @@ registerNodeGraphChromelessModule("theremin", {
         mid: "1",
         min: "0.1",
         step: "any",
-        unit: "oct",
-        tooltip: "Playable pitch span in octaves (full X sweep = +/- Range/2 from center)." },
+        unit: "oct" },
       {
         defaultValue: "0.8",
         key: "volume",
@@ -125,8 +121,7 @@ registerNodeGraphChromelessModule("theremin", {
         mid: "0.8",
         min: "0",
         nonlinearSlider: false,
-        step: "any",
-        tooltip: "Output level scale. Final amplitude = pad Y x Volume." },
+        step: "any" },
       {
         choices: [
           "Analog Saw Sine",
@@ -150,8 +145,7 @@ registerNodeGraphChromelessModule("theremin", {
         mid: "4",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "Softwave / DistortionOscillator timbre (production waveshapes). Parabol Sine is the clean theremin default." },
+        step: "1" },
       {
         key: "morph",
         label: "Morph",
@@ -160,8 +154,7 @@ registerNodeGraphChromelessModule("theremin", {
         mid: "0.5",
         max: "1",
         step: "0.001",
-        smoothingType: "papoulis",
-        tooltip: "Softwave morph / distortion amount (production DistortionOscillator morph)." },
+        smoothingType: "papoulis" },
       {
         defaultValue: "0",
         key: "phase",
@@ -185,8 +178,7 @@ registerNodeGraphChromelessModule("theremin", {
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "On: mouse lift freezes pad X/Y. Off: keeps last aim (classic continuous theremin)." },
+        step: "1" },
       {
         choices: ["Off", "On"],
         defaultValue: "0",
@@ -199,8 +191,7 @@ registerNodeGraphChromelessModule("theremin", {
         mid: "0",
         min: "0",
         nonlinearSlider: false,
-        step: "1",
-        tooltip: "On: mouse lift aims at center pitch / mid volume. Off: holds last pad position." },
+        step: "1" },
     ] },
   catalog: {
     category: "controller",

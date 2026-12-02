@@ -337,10 +337,10 @@ function syncNodeGraphScopeGpuMetricsDisplay() {
       ? nodeGraphSimulationDisplayFps()
       : (typeof nodeGraphSimFpsRate === "function" ? nodeGraphSimFpsRate() : 0);
     if (Number.isFinite(fps) && fps > 0) {
-      fpsInput.title = `Simulation FPS ${setFps}. Measured display ~${Math.round(Math.min(999, fps))} Hz.`;
+      ;
       fpsInput.dataset.measuredHz = String(Math.round(Math.min(999, fps)));
     } else {
-      fpsInput.title = `Simulation FPS ${setFps}. Measured display — waiting for paints.`;
+      ;
       delete fpsInput.dataset.measuredHz;
     }
   }
@@ -354,7 +354,7 @@ function syncNodeGraphScopeGpuMetricsDisplay() {
   }
   root.dataset.scopePoints = String(points);
   root.dataset.scopeVertices = String(vertices);
-  root.title = `Surfaces: ${contexts} canvas/WebGL faces. Stamps: ~${points} phosphor dabs or trace points per draw (½ s average).`;
+  ;
 }
 
 function nodeGraphScopeGpuMetricsVisible(root = document.getElementById("nodeScopeGpuMetrics")) {

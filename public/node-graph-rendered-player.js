@@ -112,7 +112,7 @@ function nodeGraphPaintTransportRecordButton() {
     button.classList.remove("under-construction");
     button.classList.toggle("is-recording", recording);
     button.setAttribute("aria-pressed", recording ? "true" : "false");
-    button.title = recording ? "Stop recording" : "Record main output";
+    ;
   }
 }
 

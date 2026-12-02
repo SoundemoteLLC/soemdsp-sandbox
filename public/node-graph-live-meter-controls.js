@@ -99,29 +99,7 @@ function setNodeGraphGpuAdditiveStatus(details = null) {
   const recipeText = recipes.length === 1 ? ` / ${recipes[0]}` : "";
   status.textContent = `gpu add ${backendText}${recipeText} / q${totalChunks} / u${underruns}`;
   status.className = `pill ${underruns ? "warn" : totalChunks ? "good" : ""}`.trim();
-  status.title = queues
-    .map((queue) => {
-      const nodeId = queue.nodeId || "node";
-      const backend = queue.backend || "unknown";
-      const chunks = nodeGraphFiniteNumber(queue.chunks);
-      const diagnostics = queue.diagnostics || {};
-      const dropped = nodeGraphFiniteNumber(queue.droppedChunks);
-      const heldGain = Number.isFinite(Number(queue.heldGain)) ? Number(queue.heldGain) : 1;
-      const held = nodeGraphFiniteNumber(queue.heldSamples);
-      const recipe = nodeGraphGpuAdditiveRecipeText(queue);
-      const renderMs = Number.isFinite(Number(diagnostics.renderMs))
-        ? ` / render ${Number(diagnostics.renderMs).toFixed(2)}ms`
-        : "";
-      const sequence = nodeGraphFiniteNumber(queue.expectedSequence);
-      const samples = nodeGraphFiniteNumber(queue.samples);
-      const adapter = nodeGraphGpuAdditiveAdapterText(diagnostics.adapter);
-      const adapterText = adapter ? ` / adapter ${adapter}` : "";
-      const diagnosticsText = Object.keys(diagnostics).length
-        ? ` / ${JSON.stringify(diagnostics)}`
-        : "";
-      return `${nodeId}: ${backend}${recipe ? ` / ${recipe}` : ""} / chunks ${chunks} / samples ${samples} / seq ${sequence} / dropped ${dropped} / held ${held} @ ${heldGain.toFixed(3)}${renderMs}${adapterText}${diagnosticsText}`;
-    })
-    .join("\n");
+  ;
 }
 
 function setNodeGraphLiveInputStatus(state, message = "") {
@@ -149,7 +127,7 @@ function setNodeGraphLiveInputStatus(state, message = "") {
   status.textContent = textByState[state] || "input off";
   status.className = `pill ${classByState[state] || ""}`.trim();
   if (message) {
-    status.title = message;
+    ;
   } else {
     status.removeAttribute("title");
   }

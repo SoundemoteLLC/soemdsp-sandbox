@@ -392,7 +392,7 @@ function nodeGraphDisplaySettingsBuildStepperRowHtml(key, formType = null, optio
     title = "Inset shadow vertical offset −1…1 (0 = centered). Positive darkens the top edge.";
   }
   const titleAttr = title
-    ? ` title="${nodeGraphDisplaySettingsEscapeHtml(title)}"`
+    ? ` `
     : "";
   const idAttr = meta.id ? ` id="${nodeGraphDisplaySettingsEscapeHtml(meta.id)}"` : "";
   const ariaLabel = String(options.ariaLabel || label || key).trim();
@@ -493,7 +493,7 @@ function nodeGraphDisplaySettingsBuildHueTitleStepperRowHtml(options = {}) {
     titleTip = "LED amount 0…1 (0 black, 0.5 full Hue, 1 white). Drag title strip to change hue.";
   }
   const tipAttr = titleTip
-    ? ` title="${nodeGraphDisplaySettingsEscapeHtml(titleTip)}"`
+    ? ` `
     : "";
   const idAttr = meta.id ? ` id="${nodeGraphDisplaySettingsEscapeHtml(meta.id)}"` : "";
   const colorMeta = nodeGraphDisplaySettingsColorRowMeta(colorField, formType);
@@ -621,7 +621,7 @@ function nodeGraphDisplaySettingsBuildToggleRowHtml(key) {
     return `<input type="checkbox" hidden data-trace-display-toggle="${key}"${idAttr}>`;
   }
   const titleAttr = meta.title
-    ? ` title="${nodeGraphDisplaySettingsEscapeHtml(meta.title)}"`
+    ? ` `
     : "";
   return `
     <label class="metadata-checkbox-label" data-trace-display-control-row${titleAttr}>
@@ -671,7 +671,7 @@ function nodeGraphDisplaySettingsBuildPackingToggleRowHtml(keys) {
       return (
         `<button type="button" class="app-latch-button node-trace-display-packing-latch"`
         + ` data-latch-button="true" data-latch-mode="action" data-trace-display-action="${opts.action}"`
-        + ` title="${nodeGraphDisplaySettingsEscapeHtml(opts.title || "")}">`
+        + ` >`
         + `<span class="app-latch-button-label">${nodeGraphDisplaySettingsEscapeHtml(opts.label)}</span>`
         + `</button>`
       );
@@ -680,7 +680,7 @@ function nodeGraphDisplaySettingsBuildPackingToggleRowHtml(keys) {
       `<button type="button" class="app-latch-button node-trace-display-packing-latch is-off"`
       + ` data-latch-button="true" data-latch-mode="latch" data-trace-display-toggle="${opts.toggleKey}"`
       + ` aria-pressed="false" data-latch-on="0"`
-      + ` title="${nodeGraphDisplaySettingsEscapeHtml(opts.title || "")}"`
+      + ` `
       + (opts.id ? ` id="${nodeGraphDisplaySettingsEscapeHtml(opts.id)}"` : "")
       + `>`
       + `<span class="app-latch-button-label">${nodeGraphDisplaySettingsEscapeHtml(opts.label)}</span>`
@@ -775,11 +775,11 @@ function nodeGraphDrawButtonsHtml() {
   };
   const buttons = (meta.options || [])
     .map((option) => (
-      `<button type="button" class="node-trace-display-draw-button" data-draw-mode-button="${nodeGraphDisplaySettingsEscapeHtml(option.value)}" title="${nodeGraphDisplaySettingsEscapeHtml(tips[option.value] || option.label)}"><span>${nodeGraphDisplaySettingsEscapeHtml(option.value === "lines" ? "line" : String(option.label).toLowerCase())}</span>${glyphs[option.value] || ""}</button>`
+      `<button type="button" class="node-trace-display-draw-button" data-draw-mode-button="${nodeGraphDisplaySettingsEscapeHtml(option.value)}" ><span>${nodeGraphDisplaySettingsEscapeHtml(option.value === "lines" ? "line" : String(option.label).toLowerCase())}</span>${glyphs[option.value] || ""}</button>`
     ))
     .join("");
   // Build up: a planet (a ring, with a disc in it when on) in the same row. A toggle: one click flips it.
-  const build = '<button type="button" class="node-trace-display-draw-button node-trace-display-build-button" data-build-button aria-pressed="false" title="Build up: on, repeated hits on a pixel add up toward full brightness; off, a pixel never gets brighter than one dab."><span>build</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="none" stroke="currentColor" stroke-width="1.5"/><circle class="build-core" cx="12" cy="12" r="6" fill="currentColor"/></svg></button>';
+  const build = "<button type=\"button\" class=\"node-trace-display-draw-button node-trace-display-build-button\" data-build-button aria-pressed=\"false\" ><span>build</span><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"11\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/><circle class=\"build-core\" cx=\"12\" cy=\"12\" r=\"6\" fill=\"currentColor\"/></svg></button>";
   return `<div class="node-trace-display-draw-row" data-draw-row><div class="node-trace-display-draw-buttons" role="group" aria-label="${nodeGraphDisplaySettingsEscapeHtml(meta.aria || meta.label)}">${build}${buttons}</div></div>`;
 }
 
@@ -854,7 +854,7 @@ function nodeGraphDisplaySettingsBuildSwitchRowHtml(key, options = {}) {
   }
   const esc = nodeGraphDisplaySettingsEscapeHtml;
   const label = options.label || meta.label;
-  const titleAttr = meta.title ? ` title="${esc(meta.title)}"` : "";
+  const titleAttr = meta.title ? ` ` : "";
   const idAttr = meta.id ? ` id="${esc(meta.id)}"` : "";
   const list = meta.options || [];
   const short = options.labels || {};
@@ -1162,7 +1162,7 @@ function nodeGraphStampPreviewHtml(stereo = false, kind = "waterfall", xyz = fal
   const hasRings = nodeGraphDotStageFormType(kind);
   const ringsHtml = `<canvas class="node-trace-display-dot-rings" data-dot-rings width="192" height="192"
           aria-label="Drag a ring to change its setting: outer to inner, size, halo, glow, core (the form shows the ones it has)."
-          title="Drag a ring outward for more, inward for less. Outer to inner: size, halo (dotted), glow (dotted), core (a face shows only the rings it has). The rings stay put, the dot changes."></canvas>`;
+          ></canvas>`;
   const canvas = (side, label) => `
       <div class="node-trace-display-preview-cell">
         ${side ? `<span class="node-trace-display-preview-side-label" data-preview-side-label="${side}">${label}</span>` : ""}
@@ -2575,10 +2575,10 @@ function syncNodeGraphScopeWindowRow(root, settings = {}) {
   }
   const row = field.closest?.("[data-trace-display-control-row]");
   if (row) {
-    row.title = meta.title || "";
+    ;
   }
   field.setAttribute("data-trace-display-field", key);
-  field.title = meta.title || "";
+  ;
   field.setAttribute("aria-label", `${meta.label} amount`);
   for (const btn of row?.querySelectorAll?.("[data-trace-display-step-target]") || []) {
     btn.setAttribute("data-trace-display-step-target", key);
@@ -2626,12 +2626,12 @@ function syncNodeGraphWaterfallHistoryLabel(root, settings = {}) {
   }
   const row = field?.closest?.("[data-trace-display-control-row]");
   if (row) {
-    row.title = title;
+    ;
   }
   if (field) {
     field.dataset.traceDisplayField = key;
     field.setAttribute("data-trace-display-field", key);
-    field.title = title;
+    ;
     field.setAttribute("aria-label", `${label} amount`);
     // Drag requires readOnly when idle. Never yank value while typing.
     const editing = typeof nodeGraphTraceDisplayFieldIsEditing === "function"
@@ -2691,11 +2691,11 @@ function syncNodeGraphStampShapeControls(root, settings = {}) {
     titleSpan.textContent = meta.label;
   }
   if (row && meta.title) {
-    row.title = meta.title;
+    ;
   }
   if (field) {
     if (meta.title) {
-      field.title = meta.title;
+      ;
     }
     field.setAttribute("aria-label", meta.label);
   }

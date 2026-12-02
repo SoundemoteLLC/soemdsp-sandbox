@@ -35,7 +35,7 @@ function nodeGraphPencilButton(text, attrs, hint) {
   button.type = "button";
   button.className = "node-pencil-button";
   button.textContent = text;
-  button.title = hint;
+  ;
   for (const [k, v] of Object.entries(attrs)) button.dataset[k] = v;
   return button;
 }
@@ -103,7 +103,7 @@ function renderNodeGraphPencilPage() {
     input.value = String(pencil[field.key]);
     input.dataset.pencilKey = field.key;
     input.setAttribute("aria-label", `Pencil ${field.label} (${field.unit})`);
-    input.title = field.hint;
+    ;
     const unit = document.createElement("span");
     unit.className = "node-pencil-unit";
     unit.textContent = field.unit;

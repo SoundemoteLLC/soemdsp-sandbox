@@ -11,7 +11,7 @@ function renderNodeGraphSceneScopeControls(nodeId = nodeGraphScopeControlTargetN
   const timeInput = document.getElementById("nodeSceneScopeTime");
   if (timeInput && document.activeElement !== timeInput) {
     timeInput.value = nodeGraphFormatScopeNumber(setting.cycles);
-    timeInput.title = "Scope horizontal window in detected cycles.";
+    ;
   }
   const scopeFields = document.querySelector("#nodeSceneScopeControls .scene-context-scope-fields");
   if (scopeFields) {
@@ -26,7 +26,7 @@ function renderNodeGraphSceneScopeControls(nodeId = nodeGraphScopeControlTargetN
       : Boolean(setting.sync);
     syncButton.textContent = syncOn ? "sync" : "free";
     syncButton.setAttribute("aria-pressed", String(syncOn));
-    syncButton.title = "Auto-trigger sync — same control as Display Settings → Sync";
+    ;
   }
   const oscillatorTraceModeButton = document.getElementById("nodeSceneScopeOscillatorTraceMode");
   if (oscillatorTraceModeButton) {
@@ -34,7 +34,7 @@ function renderNodeGraphSceneScopeControls(nodeId = nodeGraphScopeControlTargetN
     oscillatorTraceModeButton.hidden = !nodeGraphModuleScopeIsOscillatorType(targetNode?.type);
     oscillatorTraceModeButton.textContent = isFrequencyResetMode ? "freq reset" : "window";
     oscillatorTraceModeButton.setAttribute("aria-pressed", String(isFrequencyResetMode));
-    oscillatorTraceModeButton.title = "Oscillator scope redraw mode";
+    ;
   }
   const blinkLightControls = document.getElementById("nodeSceneBlinkLightControls");
   if (blinkLightControls) {

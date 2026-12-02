@@ -48,7 +48,6 @@ registerNodeGraphChromelessModule("brightnessContrast", {
         min: "0",
         nonlinearSlider: false,
         step: "1",
-        tooltip: "Display works on the stored values, the same space as Chroma Color. Linear treats those values as sRGB, converts to linear light, applies Exposure and Contrast, then converts back. Modulated, it switches at the halfway point.",
       },
       {
         bipolar: true,
@@ -63,7 +62,6 @@ registerNodeGraphChromelessModule("brightnessContrast", {
         showSign: true,
         step: "any",
         unit: "st",
-        tooltip: "Brightness in stops. 0 leaves the picture. +1 is one stop brighter (twice as bright), \u22121 is one stop darker (half). The picture is multiplied by 2 to the power of this value. Highlights that go above 1 clip when the frame is stored.",
       },
       {
         bipolar: true,
@@ -77,7 +75,6 @@ registerNodeGraphChromelessModule("brightnessContrast", {
         nonlinearSlider: false,
         showSign: true,
         step: "any",
-        tooltip: "Pushes lights and darks apart around Pivot. 0 leaves the picture. \u22121 is flat at the pivot colour. +1 is four times the difference from the pivot (two stops).",
       },
       {
         defaultValue: "0.5",
@@ -89,7 +86,6 @@ registerNodeGraphChromelessModule("brightnessContrast", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "The grey Contrast is measured from. 0.5 is the middle of the stored range. In Linear space, 0.18 is photographic 18% grey.",
       },
     ],
     visualSink: true,

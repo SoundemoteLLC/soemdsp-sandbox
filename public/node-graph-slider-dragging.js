@@ -1782,7 +1782,7 @@ function beginNodeSliderDrag(event) {
       endNodeSliderDrag({ pointerId: drag.pointerId }, drag);
       beginNodeSliderSurfaceEdit(surface);
       if (typeof nodeGraphTooltipShowTouch === "function") {
-        nodeGraphTooltipShowTouch(surface, event);
+        ;
       }
     });
   }

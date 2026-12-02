@@ -44,7 +44,6 @@ registerNodeGraphChromelessModule("crtRaster", {
         min: "2",
         nonlinearSlider: false,
         step: "1",
-        tooltip: "Picture rows per scanline, a whole number so the lines sit on the pixel grid and never beat against it. 2 is the finest. Modulated, it steps from one whole number to the next.",
       },
       {
         defaultValue: "0.6",
@@ -56,7 +55,6 @@ registerNodeGraphChromelessModule("crtRaster", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "How dark the gaps between the lines are. 0 is no lines, 1 is the full raster. Past 1 it is over-applied: the gaps clip to black and the middle of each line is pushed brighter than the picture.",
       },
       {
         defaultValue: "0.6",
@@ -68,7 +66,6 @@ registerNodeGraphChromelessModule("crtRaster", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "How much the beam widens where the picture is bright, so bright areas fill the gaps and dim ones show them. 0 keeps every line the same width. Past 1 it is over-applied: even dim areas widen, so the lines fill in everywhere except the darkest parts and bright areas bloom past their own line.",
       },
     ],
     visualSink: true,

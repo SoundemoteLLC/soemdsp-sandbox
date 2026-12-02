@@ -43,7 +43,6 @@ registerNodeGraphChromelessModule("place", {
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Slide left or right. 0 is centered. +1 moves the picture one frame to the right.",
       },
       {
         bipolar: true,
@@ -56,7 +55,6 @@ registerNodeGraphChromelessModule("place", {
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Slide down or up. 0 is centered. +1 moves the picture one frame up.",
       },
       {
         bipolar: true,
@@ -70,7 +68,6 @@ registerNodeGraphChromelessModule("place", {
         nonlinearSlider: false,
         step: "any",
         unit: "°",
-        tooltip: "Turn around the center, in degrees. 0 is upright. +180° is a half turn counterclockwise.",
       },
       {
         bipolar: true,
@@ -83,7 +80,6 @@ registerNodeGraphChromelessModule("place", {
         min: "-1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Size around the center. 0 is actual size. +1 is twice as big. −1 is half size.",
       },
     ],
     visualSink: true,

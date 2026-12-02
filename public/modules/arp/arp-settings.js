@@ -206,26 +206,26 @@ function buildNodeGraphArpKeysDisplaySettingsBodyHtml() {
       <label class="node-led-settings-row node-sample-waveform-settings-row node-sample-waveform-tune-row">
         <span>Padding</span>
         <span class="node-sample-waveform-control-widgets">
-          <input id="nodeArpKeysEdgeSpacingInput" type="range" min="0" max="1" step="0.01" title="Inset from the face edge. 0 = flush. 1 = half the short side.">
+          <input id="nodeArpKeysEdgeSpacingInput" type="range" min="0" max="1" step="0.01" >
         </span>
       </label>
       <label class="node-led-settings-row node-sample-waveform-settings-row node-sample-waveform-tune-row">
         <span>Stroke</span>
         <span class="node-sample-waveform-control-widgets">
-          <input id="nodeArpKeysStrokeThicknessInput" type="range" min="0" max="1" step="0.01" title="0 = 1px hairline. 1 = the short side of the face. Follows module size, canvas size, and zoom.">
+          <input id="nodeArpKeysStrokeThicknessInput" type="range" min="0" max="1" step="0.01" >
         </span>
       </label>
       ${corners}
       <label class="node-led-settings-row node-sample-waveform-settings-row node-sample-waveform-tune-row">
         <span>Ghost</span>
         <span class="node-sample-waveform-control-widgets">
-          <input id="nodeArpKeysGhostInput" type="range" min="0" max="1" step="0.01" title="Deposits at full Previously-activated, then super-exp drain. Higher = longer hang. 0 = no ghost pile.">
+          <input id="nodeArpKeysGhostInput" type="range" min="0" max="1" step="0.01" >
         </span>
       </label>
       <label class="node-led-settings-row node-sample-waveform-settings-row node-sample-waveform-tune-row">
         <span>Trail</span>
         <span class="node-sample-waveform-control-widgets">
-          <input id="nodeArpKeysTrailInput" type="range" min="0" max="1" step="0.01" title="Linear recursive drain of the hot leftover. 0 = wipe. 1 = 4 seconds 1→0. Ghost cannot add to this.">
+          <input id="nodeArpKeysTrailInput" type="range" min="0" max="1" step="0.01" >
         </span>
       </label>
       ${(typeof nodeGraphDisplaySettingsColorRows === "function"

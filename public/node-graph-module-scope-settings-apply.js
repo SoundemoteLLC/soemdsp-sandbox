@@ -1253,20 +1253,12 @@ function syncNodeGraphTraceDisplaySettingsClipboardButtons() {
   if (copyBtn) {
     copyBtn.hidden = !family;
     copyBtn.disabled = !family;
-    copyBtn.title = family
-      ? `Copy ${nodeGraphDisplaySettingsClipboardFamilyLabel?.(family) || family} display settings`
-      : "";
+    ;
   }
   if (pasteBtn) {
     pasteBtn.hidden = !family;
     pasteBtn.disabled = !family || !clipFamily || clipFamily !== family;
-    pasteBtn.title = !family
-      ? ""
-      : (!clipFamily
-        ? "Paste display settings"
-        : (clipFamily === family
-          ? `Paste ${nodeGraphDisplaySettingsClipboardFamilyLabel?.(clipFamily) || clipFamily} display settings`
-          : `Clipboard is ${nodeGraphDisplaySettingsClipboardFamilyLabel?.(clipFamily) || clipFamily}`));
+    ;
   }
 }
 

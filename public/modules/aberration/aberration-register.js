@@ -58,7 +58,6 @@ registerNodeGraphChromelessModule("aberration", {
         min: "0",
         nonlinearSlider: false,
         step: "1",
-        tooltip: "RGB: Ch1 red, Ch2 green, Ch3 blue. CMY: Ch1 cyan, Ch2 magenta, Ch3 yellow. No glide; modulated, it switches at the halfway point.",
       },
       {
         choices: ["Additive", "Over"],
@@ -73,7 +72,6 @@ registerNodeGraphChromelessModule("aberration", {
         min: "0",
         nonlinearSlider: false,
         step: "1",
-        tooltip: "Additive sums phosphor light (default). Over composites the plates in order. No custom blend formula. Modulated, it switches at the halfway point.",
       },
       {
         bipolar: true,
@@ -87,7 +85,6 @@ registerNodeGraphChromelessModule("aberration", {
         nonlinearSlider: false,
         step: "any",
         unit: "°",
-        tooltip: "Turns the source's colours around the colour wheel before the split, in degrees. ±360° is one full turn either way.",
       },
       {
         defaultValue: "1",
@@ -99,7 +96,6 @@ registerNodeGraphChromelessModule("aberration", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "How far the three XY pads reach. 1 is the full reach (±12% of the face). Lower it for a subtle fringe: it falls off steeply, so 0.2 reaches about 0.5% and 0.1 about 0.1%.",
       },
       ...nodeGraphAberrationChannelParams("ch1", "Ch1"),
       ...nodeGraphAberrationChannelParams("ch2", "Ch2"),
@@ -129,7 +125,6 @@ function nodeGraphAberrationChannelParams(key, label) {
       min: "-1",
       nonlinearSlider: false,
       step: "any",
-      tooltip: label + " horizontal shift. ±1 is 12% of the face. Positive moves right.",
     },
     {
       bipolar: true,
@@ -142,7 +137,6 @@ function nodeGraphAberrationChannelParams(key, label) {
       min: "-1",
       nonlinearSlider: false,
       step: "any",
-      tooltip: label + " vertical shift. ±1 is 12% of the face. Positive moves up.",
     },
     {
       defaultValue: "1",
@@ -154,7 +148,6 @@ function nodeGraphAberrationChannelParams(key, label) {
       min: "0",
       nonlinearSlider: false,
       step: "any",
-      tooltip: label + " plate level. 0 is off, 1 is full. Read once per simulation frame.",
     },
     {
       defaultValue: "0",
@@ -166,7 +159,6 @@ function nodeGraphAberrationChannelParams(key, label) {
       min: "0",
       nonlinearSlider: false,
       step: "any",
-      tooltip: label + " Gaussian radius. 0 is one texel. 1 is about 6 pixels.",
     },
   ];
 }

@@ -2044,7 +2044,7 @@ function updateNodeGraphMetamoduleBreadcrumb() {
   if (tokenEl) tokenEl.textContent = title;
   readout.classList.add("node-build-number-readout-breadcrumb");
   readout.style.cursor = "pointer";
-  readout.title = "Click Root to leave Metamodule";
+  ;
   readout.onclick = (event) => {
     const t = event.target;
     if (t && (t.matches?.("[data-sandbox-version]") || t.closest?.("[data-sandbox-version]"))) {

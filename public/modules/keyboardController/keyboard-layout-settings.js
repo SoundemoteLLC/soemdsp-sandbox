@@ -296,7 +296,7 @@ function buildNodeGraphKeyboardRangeDisplaySettingsHtml(nodeId) {
         <span class="scene-context-gu-label">${esc(spec.label)}</span>
         <button type="button" data-midi-key-range-step="${spec.action}" data-midi-key-range-dir="-1" aria-label="${esc(spec.downAria)}"${r.down ? "" : " disabled"}>-</button>
         <button type="button" data-midi-key-range-step="${spec.action}" data-midi-key-range-dir="1" aria-label="${esc(spec.upAria)}"${r.up ? "" : " disabled"}>+</button>
-        <span class="scene-context-gu-value" data-midi-key-range-value="${spec.action}" title="${esc(r.title)}" aria-live="polite">${esc(r.value)}</span>
+        <span class="scene-context-gu-value" data-midi-key-range-value="${spec.action}"  aria-live="polite">${esc(r.value)}</span>
       </div>`;
   }).join("");
   return `
@@ -335,7 +335,7 @@ function syncNodeGraphKeyboardRangeDisplaySettings(root = null) {
       const value = section.querySelector(`[data-midi-key-range-value="${spec.action}"]`);
       if (value) {
         if (value.textContent !== r.value) value.textContent = r.value;
-        if (value.getAttribute("title") !== r.title) value.setAttribute("title", r.title);
+        if (value.getAttribute("title") !== r.title) ;
       }
       section.querySelectorAll(`[data-midi-key-range-step="${spec.action}"]`).forEach((button) => {
         const allowed = Number(button.dataset.midiKeyRangeDir) > 0 ? r.up : r.down;

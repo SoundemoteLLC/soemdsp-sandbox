@@ -43,7 +43,6 @@
         divideChoicesVisibly: true,
         linearSmoothing: false,
         nonlinearSlider: false,
-        tooltip: "Saved by name. Reordering the list does not change a patch.",
       };
     }
     const min = Number(item.min);
@@ -59,7 +58,6 @@
       mid: "0",
       step: item.kind === "int" ? "1" : "any",
       nonlinearSlider: false,
-      tooltip: item.key,
     };
   }
 

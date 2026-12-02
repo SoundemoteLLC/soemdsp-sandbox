@@ -41,7 +41,6 @@ registerNodeGraphChromelessModule("screenShake", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "How far the picture jumps. 0 is still, 1 is 8% of the frame. Wire a signal in to shake on a hit.",
       },
       {
         defaultValue: "6.94",
@@ -54,7 +53,6 @@ registerNodeGraphChromelessModule("screenShake", {
         nonlinearSlider: true,
         step: "any",
         unit: "Hz",
-        tooltip: "How fast it jitters, in jumps per second: 0.5 Hz is a slow wobble, 60 Hz a rattle.",
       },
     ],
     visualSink: true,

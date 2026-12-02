@@ -26,7 +26,7 @@ function setNodeGraphLiveEngineTitle(text = "") {
     return;
   }
   if (text) {
-    status.title = text;
+    ;
   } else {
     status.removeAttribute("title");
   }
@@ -47,7 +47,7 @@ function setNodeGraphLivePlanTitle(text = "") {
     return;
   }
   if (text) {
-    status.title = text;
+    ;
   } else {
     status.removeAttribute("title");
   }

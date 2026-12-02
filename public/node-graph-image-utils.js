@@ -236,7 +236,7 @@ function nodeGraphSyncImageAssetRow(root, key, asset, empty = "—") {
   }
   const label = nodeGraphImageAssetLabel(asset, empty);
   el.textContent = label;
-  el.title = label === empty ? "no image" : label;
+  ;
 }
 
 function nodeGraphBindImageAssetClicks(host, onAction) {

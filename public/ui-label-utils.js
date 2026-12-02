@@ -6,11 +6,7 @@ function labelStatusStripValue(element, label, value, ok) {
   element.dataset.statusState = stateName;
   element.setAttribute("role", "status");
   element.setAttribute("aria-label", `${label}: ${valueText}`);
-  element.title = nodeGraphTooltipText("legacyEvidence.labeledState", {
-    label,
-    state: stateName,
-    value: valueText,
-  });
+  ;
 }
 
 function setText(id, value) {
@@ -36,14 +32,7 @@ function setSourceText(id, key, value, expected = "present", ok = true) {
   element.dataset.sourceExpected = expectedText;
   element.dataset.sourceState = ok ? "ok" : "check";
   element.setAttribute("aria-label", `${key}: ${valueText}`);
-  element.title =
-    expected === "none" || expected === "present"
-      ? nodeGraphTooltipText("legacyEvidence.sourceValue", { key, value: valueText })
-      : nodeGraphTooltipText("legacyEvidence.sourceValueExpected", {
-        expected: expectedText,
-        key,
-        value: valueText,
-      });
+  ;
 }
 
 function clearElement(id) {
@@ -69,10 +58,7 @@ function labelPrimaryAudio(path, ok) {
   audio.dataset.audioPath = pathText;
   audio.dataset.audioState = stateName;
   audio.setAttribute("aria-label", `Sample preview: ${displayText}`);
-  audio.title = nodeGraphTooltipText("legacyEvidence.samplePreview", {
-    state: stateName,
-    text: displayText,
-  });
+  ;
 }
 
 function labelPrimaryAudioTitle(path, ok) {
@@ -85,10 +71,7 @@ function labelPrimaryAudioTitle(path, ok) {
   title.dataset.audioTitlePath = pathText;
   title.dataset.audioTitleState = stateName;
   title.setAttribute("aria-label", `Sample preview title: ${displayText}`);
-  title.title = nodeGraphTooltipText("legacyEvidence.samplePreviewTitle", {
-    state: stateName,
-    text: displayText,
-  });
+  ;
 }
 
 function labelWaveformHeaderPill(element, label, value, ok) {
@@ -99,11 +82,7 @@ function labelWaveformHeaderPill(element, label, value, ok) {
   element.dataset.waveformHeaderValue = valueText;
   element.dataset.waveformHeaderState = stateName;
   element.setAttribute("aria-label", `${label}: ${valueText}`);
-  element.title = nodeGraphTooltipText("legacyEvidence.labeledState", {
-    label,
-    state: stateName,
-    value: valueText,
-  });
+  ;
 }
 
 function labelWaveformControlButton(button, label, value, stateName) {
@@ -112,16 +91,12 @@ function labelWaveformControlButton(button, label, value, stateName) {
   button.dataset.waveformControlValue = valueText;
   button.dataset.waveformControlState = stateName;
   button.setAttribute("aria-label", `${label}: ${valueText}`);
-  button.title = nodeGraphTooltipText("legacyEvidence.labeledState", {
-    label,
-    state: stateName,
-    value: valueText,
-  });
+  ;
 }
 
 function labelInspectionCursorPill(element, label, value, stateName) {
   element.setAttribute("aria-label", `${label}: ${value}`);
-  element.title = nodeGraphTooltipText("legacyEvidence.sourceValue", { key: label, value });
+  ;
   element.dataset.inspectionPill = label;
   element.dataset.inspectionValue = value;
   element.dataset.inspectionState = stateName;
@@ -133,10 +108,7 @@ function labelInspectionCursorSurface(cursor, value, stateName) {
   cursor.dataset.inspectionCursorState = stateName;
   cursor.setAttribute("role", "group");
   cursor.setAttribute("aria-label", `inspection cursor: ${value}`);
-  cursor.title = nodeGraphTooltipText("legacyEvidence.inspectionCursor", {
-    state: stateName,
-    value,
-  });
+  ;
 }
 
 Object.assign(window, {

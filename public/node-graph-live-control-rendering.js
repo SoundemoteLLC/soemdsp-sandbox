@@ -101,24 +101,24 @@ function nodeGraphLiveOutputButtonTitle(transportState, outputEnabled) {
   const inputActive = Boolean(nodeGraphMvp.live.inputActive);
   const inputStreaming = Boolean(nodeGraphMvp.live.inputStream);
   if (transportState === "paused") {
-    return nodeGraphTooltipText("audio.liveOutputPaused");
+    return "";
   }
   if ((transportState === "playing" || transportState === "starting") && inputStreaming) {
-    return nodeGraphTooltipText("audio.liveOutputRunning");
+    return "";
   }
   if (outputEnabled && inputActive && transportState !== "playing") {
-    return nodeGraphTooltipText("audio.liveOutputPermissionPending");
+    return "";
   }
   if (outputEnabled && transportState === "starting") {
-    return nodeGraphTooltipText("audio.liveOutputRequested");
+    return "";
   }
   if (transportState === "playing") {
-    return nodeGraphTooltipText("audio.liveOutputRunning");
+    return "";
   }
   if (inputActive) {
-    return nodeGraphTooltipText("audio.liveOutputWithInput");
+    return "";
   }
-  return nodeGraphTooltipText("audio.liveOutputStart");
+  return "";
 }
 
 function syncNodeGraphOutputBypassButton(outputEnabled = Boolean(nodeGraphMvp.live.outputEnabled)) {
@@ -140,7 +140,7 @@ function syncNodeGraphOutputBypassButton(outputEnabled = Boolean(nodeGraphMvp.li
   outputNode.classList.toggle("bypassed", bypassed);
   bypassButton.setAttribute("aria-pressed", pressed);
   bypassButton.textContent = glyph;
-  nodeGraphApplyTooltip(bypassButton, bypassed ? "module.outputOn" : "module.outputOff", {}, { title: false });
+  ;
 }
 
 /** Chrome signature for skipping no-op live-control paints (delete/commit spam). */
@@ -282,12 +282,12 @@ function renderNodeGraphLiveControls(running = Boolean(nodeGraphMvp?.live?.node)
         : null,
     );
     const nextInputTitle = inputStreaming
-      ? nodeGraphTooltipText("audio.liveInputConnected")
+      ? ""
       : inputActive
-        ? nodeGraphTooltipText("audio.liveInputVisible")
-        : nodeGraphTooltipText("audio.liveInputShow");
+        ? ""
+        : "";
     if (inputButton.title !== nextInputTitle) {
-      inputButton.title = nextInputTitle;
+      ;
     }
     // Refresh mic pill text (mic live ↔ mic paused) without rewriting micStatus.
     if (typeof refreshNodeGraphLiveMicStatusDisplay === "function" && nodeGraphMvp.live.micStatus) {
@@ -330,7 +330,7 @@ function renderNodeGraphLiveControls(running = Boolean(nodeGraphMvp?.live?.node)
     );
     const nextOutputTitle = nodeGraphLiveOutputButtonTitle(transportState, outputEnabled);
     if (outputButton.title !== nextOutputTitle) {
-      outputButton.title = nextOutputTitle;
+      ;
     }
   }
   syncNodeGraphOutputBypassButton(outputEnabled);
@@ -423,9 +423,7 @@ function syncNodeGraphTransportPlayButtons({ playing = false, paused = false, st
       tp.setAttribute("aria-label", keepPlaying
         ? "Play locked — keeps playing when unfocused"
         : (isStarting ? "Starting" : "Play"));
-      tp.title = keepPlaying
-        ? "Play locked — keeps playing when the tab is unfocused (Ctrl+click to unlock)"
-        : (isStarting ? "Starting engine…" : "Playing");
+      ;
       tp.setAttribute("aria-pressed", "true");
       tp.classList.add("is-playing");
       if (keepPlaying) tp.classList.add("is-keep-playing");
@@ -434,9 +432,7 @@ function syncNodeGraphTransportPlayButtons({ playing = false, paused = false, st
       tp.setAttribute("aria-label", keepPlaying
         ? "Play locked — keeps playing when unfocused"
         : "Play");
-      tp.title = keepPlaying
-        ? "Play locked — keeps playing when the tab is unfocused (Ctrl+click to unlock)"
-        : "Play";
+      ;
       tp.setAttribute("aria-pressed", "false");
       if (keepPlaying) tp.classList.add("is-keep-playing");
       tp.dataset.transportState = isPaused ? "paused" : "stopped";
@@ -457,7 +453,7 @@ function syncNodeGraphTransportPlayButtons({ playing = false, paused = false, st
         : isPlaying
           ? "playing"
           : "stopped";
-    pause.title = isPaused ? "Paused" : "Pause";
+    ;
     pause.setAttribute("aria-label", isPaused ? "Paused" : "Pause");
     pause.setAttribute("aria-pressed", isPaused ? "true" : "false");
   }
@@ -476,7 +472,7 @@ function syncNodeGraphTransportPlayButtons({ playing = false, paused = false, st
         : isStarting
           ? "starting"
           : "playing";
-    stop.title = isStopped ? "Stopped (engine off)" : "Stop engine (full cold stop)";
+    ;
     stop.setAttribute("aria-label", isStopped ? "Stopped" : "Stop");
   }
 }

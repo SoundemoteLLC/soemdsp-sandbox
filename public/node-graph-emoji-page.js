@@ -632,7 +632,7 @@ function renderNodeGraphEmojiPage() {
       button.className = "node-emoji-glyph";
       button.textContent = glyph;
       const tip = nodeGraphEmojiCopyTooltip(glyph);
-      button.title = tip;
+      ;
       button.dataset.defaultButtonLabel = tip;
       button.setAttribute("aria-label", tip);
       button.addEventListener("click", () => {

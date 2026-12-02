@@ -34,7 +34,7 @@ function ensureNodeGraphDragHandle(node) {
   handle.className = "node-drag-handle";
   handle.type = "button";
   handle.setAttribute("aria-label", `Move ${nodeGraphNodeDisplayName(node.dataset.node)} module`);
-  nodeGraphApplyTooltip(handle, "module.move", {}, { title: false });
+  ;
   handle.innerHTML = "&#x2725;";
   actions.prepend(handle);
 }
@@ -222,7 +222,7 @@ function openNodeModuleDisplaySettings(event) {
   if (typeof setNodeInteractionHelp === "function") {
     setNodeInteractionHelp(
       typeof nodeGraphTooltipText === "function"
-        ? nodeGraphTooltipText("module.displaySettings")
+        ? ""
         : "Display button: click opens this module's display settings. Alt+click shows or hides the display.",
     );
   }

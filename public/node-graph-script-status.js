@@ -116,7 +116,7 @@ function markNodeGraphLiveScriptBlocked() {
   setNodeGraphLivePlanStatus("plan blocked", "warn");
   setNodeGraphLivePlanTitle(message);
   setNodeGraphLiveScheduleStatus(`schedule blocked: ${message}`, "warn");
-  document.getElementById("nodeLiveStatus").title = message;
+  ;
   renderNodeGraphLiveControls(false);
 }
 

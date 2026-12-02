@@ -171,7 +171,7 @@ function createNodeGraphAcidSequencerFace(nodeId) {
   rnd.className = "acid-seq-arrow acid-seq-rnd";
   rnd.textContent = "Rnd";
   rnd.setAttribute("aria-label", "Randomize pattern");
-  rnd.title = "Generate a 303-style pattern (pitch, time, accent, slide, octave)";
+  ;
   bar.append(left, title, rnd, right);
 
   const grid = document.createElement("div");

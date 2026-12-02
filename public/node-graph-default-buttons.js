@@ -58,14 +58,14 @@ function confirmNodeGraphDefaultButtonClick(button, statusCallback, options = {}
   button.dataset.confirmDefaultText = nodeGraphDefaultButtonLabel(button);
   button.dataset.confirmDefaultHtml = nodeGraphDefaultButtonHtml(button);
   button.textContent = options.confirmText || "Confirm Default";
-  button.title = options.confirmText || "Confirm Default";
+  ;
   button.setAttribute("aria-label", options.confirmText || "Confirm Default");
   button.classList.add("confirming-default");
   button.setAttribute("aria-pressed", "true");
   nodeGraphMvp.confirmDefaultButton = button;
   nodeGraphMvp.confirmDefaultButtonTimer = window.setTimeout(() => {
     clearNodeGraphConfirmDefaultButton(button);
-    button.title = button.dataset.defaultButtonLabel || "";
+    ;
   }, 2000);
   statusCallback?.();
   return false;
@@ -85,7 +85,7 @@ function flashNodeGraphDefaultButtonSaved(button, label = "Saved") {
     button.classList.remove("saved-default");
     button.innerHTML = originalHtml || originalText;
     if (button.dataset.defaultButtonLabel) {
-      button.title = button.dataset.defaultButtonLabel;
+      ;
       button.setAttribute("aria-label", button.dataset.defaultButtonLabel);
     }
   }, 1000);

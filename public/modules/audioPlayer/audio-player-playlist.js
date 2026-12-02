@@ -1142,7 +1142,7 @@ function nodeGraphAudioPlayerPlaylistCreateTransport(nodeId) {
     btn.className = "node-music-player-pl-transport-btn";
     btn.dataset.musicPlayerTransport = action;
     btn.textContent = label;
-    btn.title = title;
+    ;
     btn.setAttribute("aria-label", title);
     btn.addEventListener("click", (event) => {
       event.preventDefault();
@@ -1215,7 +1215,7 @@ function nodeGraphAudioPlayerPlaylistSyncTransport(nodeId) {
   if (loopBtn) {
     const loop = transport === 3 ? "one" : transport === 5 ? "all" : pl.loopMode;
     loopBtn.textContent = loop === "one" ? "🔂" : loop === "all" ? "🔁" : "↪️";
-    loopBtn.title = loop === "one" ? "Loop single" : loop === "all" ? "Loop all" : "Loop off";
+    ;
     loopBtn.setAttribute("aria-label", loopBtn.title);
     loopBtn.classList.toggle("is-active", loop !== "off");
   }
@@ -1236,7 +1236,7 @@ function nodeGraphAudioPlayerPlaylistSyncTransport(nodeId) {
     const on = Boolean(pl.shuffle);
     shuffleBtn.classList.toggle("is-active", on);
     shuffleBtn.setAttribute("aria-pressed", on ? "true" : "false");
-    shuffleBtn.title = on ? "Shuffle on" : "Shuffle off";
+    ;
     shuffleBtn.setAttribute("aria-label", shuffleBtn.title);
   }
 }
@@ -1346,7 +1346,7 @@ function nodeGraphAudioPlayerPlaylistCreateNowSong(nodeId) {
   name.className = "node-music-player-pl-name";
   name.dataset.musicPlayerNowSongName = "true";
   name.textContent = "No sample loaded";
-  name.title = "Play current track";
+  ;
   name.setAttribute("aria-label", "Play current track");
   name.addEventListener("dblclick", (event) => {
     event.preventDefault();
@@ -1411,7 +1411,7 @@ function nodeGraphAudioPlayerPlaylistEnsurePageBar(section, nodeId) {
     btn.className = "node-music-player-page-btn";
     btn.dataset.musicPlayerFace = face;
     btn.textContent = label;
-    btn.title = title;
+    ;
     btn.setAttribute("aria-label", title);
     btn.setAttribute("aria-pressed", "false");
     btn.addEventListener("click", (event) => {
@@ -2521,7 +2521,7 @@ function nodeGraphAudioPlayerPlaylistPaintSlots(nodeId, list, { followPlaying = 
       row.dataset.playing = "false";
       row.dataset.queue = "";
       row.dataset.sampleId = "";
-      row.title = "";
+      ;
       const nameEmpty = row.querySelector(".node-music-player-pl-name");
       const numEmpty = row.querySelector(".node-music-player-pl-num");
       if (nameEmpty) nameEmpty.textContent = "";
@@ -2563,9 +2563,7 @@ function nodeGraphAudioPlayerPlaylistPaintSlots(nodeId, list, { followPlaying = 
     if (name) {
       name.textContent = nodeGraphAudioPlayerPlaylistFileName(item);
     }
-    row.title = isPlayNext
-      ? "Play next (click to cancel)"
-      : (item.path || item.name || "Click to play next, double-click to play now");
+    ;
   }
   return slotCount;
 }
@@ -2728,7 +2726,7 @@ function nodeGraphAudioPlayerPlaylistRefreshRamDebug(nodeId) {
         td(String(index + 1).padStart(2, "0")),
         (() => {
           const cell = td(String(item.name || ""), "node-music-player-pl-ram-name");
-          cell.title = String(item.name || "");
+          ;
           return cell;
         })(),
         td(nodeGraphAudioPlayerPlaylistFormatBytes(est.bytes || item.bytes || 0)),

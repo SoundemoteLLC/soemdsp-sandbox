@@ -197,6 +197,6 @@ function setNodeGraphLiveBlockedError(kind, error, options = {}) {
     setNodeGraphLiveScheduleStatus(scheduleText, "warn");
   }
   setNodeGraphLiveStatus("error", "warn");
-  document.getElementById("nodeLiveStatus").title = detail;
+  ;
   renderNodeGraphLiveControls(Boolean(nodeGraphMvp.live.node));
 }

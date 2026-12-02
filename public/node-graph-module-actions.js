@@ -176,9 +176,7 @@ function syncNodeGraphReadyPanelChrome() {
   if (lockBtn) {
     lockBtn.setAttribute("aria-pressed", String(locked));
     lockBtn.setAttribute("aria-label", locked ? "Unlock patch" : "Lock patch");
-    lockBtn.title = locked
-      ? "Unlock patch: select, move, add, and delete again"
-      : "Lock patch: no module select, move, add, or delete";
+    ;
     const label = lockBtn.querySelector(".scene-context-window-button-label");
     if (label) {
       label.textContent = locked ? "🔒" : "🔓";
@@ -333,7 +331,7 @@ function syncNodeGraphReadyWiresButton() {
     label.textContent = action;
   }
   wiresBtn.setAttribute("aria-pressed", String(visible));
-  wiresBtn.title = visible ? "Hide patch wires" : "Show patch wires";
+  ;
   wiresBtn.setAttribute("aria-label", visible ? "Hide patch wires" : "Show patch wires");
 }
 

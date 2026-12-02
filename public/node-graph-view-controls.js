@@ -978,7 +978,7 @@ function renderNodeGraphModularViewModeButtons() {
   const scenePhone = document.getElementById("nodeSceneToggleModularWindowedView");
   scenePhone?.classList.toggle("active", canvasOn);
   scenePhone?.setAttribute("aria-pressed", String(canvasOn));
-  if (scenePhone) scenePhone.title = nodeGraphPerformanceViewButtonTitle();
+  if (scenePhone) ;
   const miniBtn = document.getElementById("nodeSceneToggleMiniPerformView");
   if (miniBtn) {
     const mode = typeof nodeGraphMiniPerformSettings === "function" ? nodeGraphMiniPerformSettings().mode : "off";
@@ -3839,9 +3839,7 @@ function renderNodeGraphMidiToggleButton() {
       scheduleNodeLiveToggleTextFit();
     }
   }
-  button.title = on
-    ? `MIDI input on -- ${nodeGraphMvp.midiKeyboardStatus || "ready"}. Click to stop receiving MIDI.`
-    : "MIDI input off. Click to request Web MIDI access and receive notes from a connected controller.";
+  ;
 }
 
 async function enableNodeGraphKeyboardInput() {
@@ -4597,14 +4595,14 @@ function renderNodeGraphMappingView() {
   for (let key = 0; key < 128; key += 1) {
     const header = document.createElement("div");
     header.className = "node-mapping-col-header";
-    header.title = `${nodeGraphKeyboardPitchLabel(key)} / MIDI ${key}`;
+    ;
     header.textContent = String(key);
     fragment.append(header);
   }
   for (let velocity = 127; velocity >= 0; velocity -= 1) {
     const rowHeader = document.createElement("div");
     rowHeader.className = "node-mapping-row-header";
-    rowHeader.title = `Velocity ${velocity}`;
+    ;
     rowHeader.textContent = String(velocity);
     fragment.append(rowHeader);
     for (let key = 0; key < 128; key += 1) {

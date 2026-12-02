@@ -62,8 +62,7 @@
           mid: "0.5",
           min: "0",
           nonlinearSlider: false,
-          step: "any",
-          tooltip: "Sample position along the face gradient (0…1). Was Position." },
+          step: "any" },
         {
           defaultValue: "1",
           key: "size",
@@ -72,8 +71,7 @@
           mid: "1",
           min: "0",
           nonlinearSlider: false,
-          step: "any",
-          tooltip: "Overall scale. 1 ≈ half the face min side; 2 ≈ full. Width/Height multiply this." },
+          step: "any" },
         {
           defaultValue: "1",
           key: "width",
@@ -82,8 +80,7 @@
           mid: "1",
           min: "0",
           nonlinearSlider: false,
-          step: "any",
-          tooltip: "Horizontal scale vs Size (1 = equal to Size)." },
+          step: "any" },
         {
           defaultValue: "1",
           key: "height",
@@ -92,8 +89,7 @@
           mid: "1",
           min: "0",
           nonlinearSlider: false,
-          step: "any",
-          tooltip: "Vertical scale vs Size (1 = equal to Size)." },
+          step: "any" },
         {
           bipolar: true,
           defaultValue: "0",
@@ -103,8 +99,7 @@
           mid: "0",
           min: "-1",
           nonlinearSlider: false,
-          step: "any",
-          tooltip: "Face placement X (−1…+1, 0 = center). Does not offset audio X/Y." },
+          step: "any" },
         {
           bipolar: true,
           defaultValue: "0",
@@ -114,8 +109,7 @@
           mid: "0",
           min: "-1",
           nonlinearSlider: false,
-          step: "any",
-          tooltip: "Face placement Y (−1…+1, 0 = center, +up). Does not offset audio X/Y." },
+          step: "any" },
         {
           choices: shapeChoices,
           defaultValue: "0",
@@ -128,8 +122,7 @@
           mid: "0",
           min: "0",
           nonlinearSlider: false,
-          step: "1",
-          tooltip: "Silhouette (same vocabulary as Dot stamp shapes)." },
+          step: "1" },
         {
           defaultValue: "0.5",
           key: "shapeParam",
@@ -138,8 +131,7 @@
           mid: "0.5",
           min: "0",
           nonlinearSlider: false,
-          step: "any",
-          tooltip: "Shape parameter 0…1 (Rounding / Sides / Points / … — same as Dot Density Shape param)." },
+          step: "any" },
         {
           defaultValue: "0.35",
           key: "blur",
@@ -148,8 +140,7 @@
           mid: "0.5",
           min: "0",
           nonlinearSlider: false,
-          step: "any",
-          tooltip: "Edge soft 0…1 (same smoothstep skirt as LED Dot / LCD Dot). 0 = hard edge; 1 = soft." },
+          step: "any" },
         {
           defaultValue: "1",
           key: "frequency",
@@ -159,8 +150,7 @@
           mid: "20",
           min: "0",
           step: "any",
-          unit: "Hz",
-          tooltip: "Outline walk rate in Hz. Slider 0…5000 Hz. Negative reverses." },
+          unit: "Hz" },
         {
           defaultValue: "0",
           key: "phase",
@@ -183,8 +173,7 @@
           max: "3",
           mid: "1",
           min: "0",
-          step: "1",
-          tooltip: "Ph = running phasor. T = simulation time. Clock vs CounterClock flips direction." },
+          step: "1" },
         {
           defaultValue: "1",
           key: "amplitude",
@@ -193,8 +182,7 @@
           mid: "1",
           min: "0",
           nonlinearSlider: true,
-          step: "any",
-          tooltip: "X/Y audio scale." },
+          step: "any" },
       ],
       visualInputs: [
         { key: "rgbShape", label: "X/Y", port: "X" },

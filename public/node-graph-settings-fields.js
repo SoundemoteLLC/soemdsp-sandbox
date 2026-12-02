@@ -43,7 +43,7 @@ function createNodeGraphSettingsRangeRow(options = {}) {
     input.id = String(options.id);
   }
   if (options.title) {
-    input.title = String(options.title);
+    ;
   }
   input.setAttribute(
     "aria-label",

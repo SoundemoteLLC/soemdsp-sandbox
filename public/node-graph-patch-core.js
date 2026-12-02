@@ -29,7 +29,7 @@ function syncNodeGraphBypassButtonElement(button, options = {}) {
     button.textContent = glyph;
   }
   if (options.title != null) {
-    button.title = String(options.title);
+    ;
   }
   if (options.ariaLabel != null) {
     button.setAttribute("aria-label", String(options.ariaLabel));
@@ -1643,14 +1643,7 @@ function syncNodeGraphModuleChromeElement(element, patchNode) {
   const bypassButton = element.querySelector(".node-bypass-button");
   if (bypassButton) {
     syncNodeGraphBypassButtonElement(bypassButton, { bypassed });
-    nodeGraphApplyTooltip(
-      bypassButton,
-      patchNode.id === "output"
-        ? (bypassed ? "module.outputOn" : "module.outputOff")
-        : (bypassed ? "module.include" : "module.bypass"),
-      {},
-      { title: false },
-    );
+    ;
   }
   // Hide-unused / Displays / etc. change band heights — refresh stack rows (B-057).
   if (typeof applyNodeGraphModuleLayout === "function") {

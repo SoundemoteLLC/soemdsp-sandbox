@@ -1170,7 +1170,7 @@ function setNodeSliderMetadata(slider, metadata) {
     normalizeNodeGraphMetadataMaxDigits(metadata.maxDigits, metadata.kind),
   );
   slider.dataset.unit = metadata.unit ?? "";
-  slider.dataset.tooltip = metadata.tooltip ?? "";
+  ;
   slider.dataset.choices = formatNodeMetadataChoices(metadata.choices || []);
   // B-079: domain value of choices[0] for range-filtered subset remapping.
   {

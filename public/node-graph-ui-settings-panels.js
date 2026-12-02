@@ -258,7 +258,7 @@ function installNodeUiDevExposeControls() {
     row.classList.add("has-expose");
     const label = document.createElement("label");
     label.className = "node-ui-dev-expose";
-    label.title = "Show this control in the user UI settings panel.";
+    ;
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
     checkbox.id = nodeUiDevExposeCheckboxId(definition.key);

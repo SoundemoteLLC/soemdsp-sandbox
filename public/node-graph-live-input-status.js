@@ -26,7 +26,7 @@ function syncNodeGraphInputModuleLiveState() {
     }
     if ((badge.getAttribute("title") || "") !== title) {
       if (title) {
-        badge.setAttribute("title", title);
+        ;
       } else {
         badge.removeAttribute("title");
       }
@@ -68,7 +68,7 @@ function setNodeGraphLiveMicStatus(state, message = "") {
     return;
   }
   if (message) {
-    status.title = message;
+    ;
   } else {
     status.removeAttribute("title");
   }
@@ -123,7 +123,7 @@ function updateNodeGraphLiveInputTestStatus() {
     status.className = nextClass;
   }
   if (status.title !== title) {
-    status.title = title;
+    ;
   }
 }
 

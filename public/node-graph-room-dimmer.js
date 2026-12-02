@@ -152,9 +152,7 @@
           ? "Room dark; displays stay lit"
           : `Room ${lightPct} percent light; displays stay lit`,
     );
-    btn.title = on
-      ? `Room ${lightPct}% light · drag up brighter, down darker (displays stay lit)`
-      : "Room light · drag up to brighten, down to darken (displays stay lit)";
+    ;
   }
 
   function setDim(value, options = {}) {
@@ -308,7 +306,7 @@ function bindNodeGraphToolbarFillSlider(button, options = {}) {
       readout.textContent = label;
     }
     const tip = String(button.getAttribute("data-toolbar-fill-tip") || button.getAttribute("aria-label") || "").trim();
-    button.title = tip ? `${tip} · ${label} · drag up/down` : `${label} · drag up/down`;
+    ;
   };
 
   button.dataset.toolbarFillSliderBound = "true";

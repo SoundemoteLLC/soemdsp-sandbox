@@ -116,7 +116,7 @@
       btn.id = options.id;
     }
     if (options.title) {
-      btn.title = options.title;
+      ;
     }
     if (options.toggleKey) {
       btn.dataset.traceDisplayToggle = options.toggleKey;
@@ -152,7 +152,7 @@
   function buildHtml(options = {}) {
     const label = escapeHtml(options.label || "");
     const titleAttr = options.title
-      ? ` title="${escapeHtml(options.title)}"`
+      ? ` `
       : "";
     const idAttr = options.id ? ` id="${escapeHtml(options.id)}"` : "";
     const onClass = options.action

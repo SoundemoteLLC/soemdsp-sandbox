@@ -85,11 +85,6 @@ registerNodeGraphChromelessModule("fbmField", {
         min: "0",
         nonlinearSlider: false,
         step: "1",
-        tooltip:
-          "Domain motion (What I See Is What I Hear — face + X/Y/Z share one mapping). "
-          + "Scroll: pan a frozen 2D field. Volume: time walks the 3rd lattice axis → morph in place. "
-          + "X/Y/Z are three fixed spatial probe points on that same field. "
-          + "Modulated, it switches at the halfway point.",
       },
       {
         defaultValue: "20",
@@ -106,9 +101,6 @@ registerNodeGraphChromelessModule("fbmField", {
         smoothingType: "linear",
         step: "any",
         unit: "Hz",
-        tooltip:
-          "Domain rate (Hz): scroll speed or volume Z-walk rate. "
-          + "0 freezes. X/Y/Z are field samples at three fixed points — not white noise.",
       },
       {
         // Each octave is another noise layer per sample (CPU).
@@ -121,7 +113,6 @@ registerNodeGraphChromelessModule("fbmField", {
         min: "1",
         nonlinearSlider: false,
         step: "1",
-        tooltip: "Layer count. More octaves = finer fractal detail (higher CPU). Modulated, it steps from one whole number to the next.",
       },
       {
         defaultValue: "0.5",
@@ -132,7 +123,6 @@ registerNodeGraphChromelessModule("fbmField", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Amplitude falloff per octave.",
       },
       {
         defaultValue: "2",
@@ -143,7 +133,6 @@ registerNodeGraphChromelessModule("fbmField", {
         min: "1",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Frequency multiplier per octave (2 = classic Perlin stack).",
       },
       {
         defaultValue: "0.55",
@@ -154,7 +143,6 @@ registerNodeGraphChromelessModule("fbmField", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Lattice interpolation: 0 blocky → 1 quintic silk.",
       },
       {
         defaultValue: "1",
@@ -164,7 +152,6 @@ registerNodeGraphChromelessModule("fbmField", {
         mid: "1",
         min: "0.1",
         step: "any",
-        tooltip: "Spatial frequency of the noise lattice.",
       },
       {
         defaultValue: "1",
@@ -175,7 +162,6 @@ registerNodeGraphChromelessModule("fbmField", {
         min: "0.1",
         nonlinearSlider: true,
         step: "any",
-        tooltip: "View magnification (and domain span for probes).",
       },
       {
         defaultValue: "1",
@@ -186,10 +172,6 @@ registerNodeGraphChromelessModule("fbmField", {
         min: "0",
         nonlinearSlider: true,
         step: "any",
-        tooltip:
-          "Dynamics around mid/zero — same law on face and X/Y/Z. "
-          + "1 = unity. >1 expands (more black/white, hotter CV swings). "
-          + "<1 compresses toward mid-gray / quieter field. Clamps at ±1 after expand.",
       },
       {
         defaultValue: "1",
@@ -199,9 +181,6 @@ registerNodeGraphChromelessModule("fbmField", {
         mid: "0.5",
         min: "0",
         step: "0.01",
-        tooltip:
-          "Overall gain after contrast. Face: scales mono toward black (0 = black plate). "
-          + "X/Y/Z: scales bipolar CV toward silence. 1 = full.",
       },
       {
         defaultValue: "0",
@@ -214,7 +193,6 @@ registerNodeGraphChromelessModule("fbmField", {
         kind: "phase",
         unit: "\u03C6",
         wraparound: true,
-        tooltip: "View rotation of the field (cycles).",
       },
       {
         defaultValue: "1",
@@ -225,7 +203,6 @@ registerNodeGraphChromelessModule("fbmField", {
         min: "0",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Output scale for X/Y/Z.",
       },
       {
         bipolar: true,
@@ -238,7 +215,6 @@ registerNodeGraphChromelessModule("fbmField", {
         min: "-4",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Field / probe origin X.",
       },
       {
         bipolar: true,
@@ -251,7 +227,6 @@ registerNodeGraphChromelessModule("fbmField", {
         min: "-4",
         nonlinearSlider: false,
         step: "any",
-        tooltip: "Field / probe origin Y.",
       },
       {
         defaultValue: "1",
@@ -264,7 +239,6 @@ registerNodeGraphChromelessModule("fbmField", {
         mid: "1",
         min: "0",
         step: "1",
-        tooltip: "Lattice seed. Modulated, it steps from one whole seed to the next.",
       },
     ],
   },

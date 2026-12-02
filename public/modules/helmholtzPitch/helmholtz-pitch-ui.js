@@ -260,7 +260,7 @@ function nodeGraphPitchDetectorCycleDisplayMode(face) {
       "aria-label",
       `Display mode ${nodeGraphPitchDisplayModeLabel(next)}. Click to cycle Hz, M, 8ve.`,
     );
-    unit.title = "Click to cycle: Hz (frequency) → M (MIDI number) → 8ve (note name + cents)";
+    ;
   }
   // Cents on 8ve page (internal mode "name") only; Fid always visible.
   const centsEl = face.querySelector?.("[data-pitch-value='cents']");
@@ -306,7 +306,7 @@ function createNodeGraphPitchDetectorBody(nodeId, nodeType = "helmholtzPitch") {
   hz.type = "button";
   hz.className = "node-pitch-detector-hz";
   hz.textContent = "Hz";
-  hz.title = "Click to cycle: Hz (frequency) → M (MIDI number) → 8ve (note name + cents)";
+  ;
   hz.setAttribute("aria-label", "Display mode Hz. Click to cycle Hz, M, 8ve.");
   hz.addEventListener("click", (event) => {
     event.preventDefault();
@@ -322,7 +322,7 @@ function createNodeGraphPitchDetectorBody(nodeId, nodeType = "helmholtzPitch") {
   centsVal.className = "node-pitch-detector-cents";
   centsVal.dataset.pitchValue = "cents";
   centsVal.textContent = "\u00A0\u00A0\u00A0";
-  centsVal.title = "Cents off equal temperament (8ve / note-name page)";
+  ;
   centsVal.hidden = true;
 
   const fidKey = document.createElement("span");

@@ -586,14 +586,6 @@ function nodeGraphParameterDefinitionMetadata(parameter) {
     smoothingSeconds: normalizeNodeGraphMetadataSmoothingSeconds(parameter.smoothingSeconds),
     smoothingType,
     step: Number.isFinite(step) && step > 0 ? step : 0,
-    tooltip: String(parameter.tooltip || "").slice(
-      0,
-      typeof NODE_GRAPH_METADATA_TOOLTIP_MAX_CHARS === "number"
-        ? NODE_GRAPH_METADATA_TOOLTIP_MAX_CHARS
-        : 2000,
-    ),
-    // MOD always clamps to min…max (except "use real mod values"); no per-param opt-out.
-    // Resource params use constraint cpu|gpu|ram; wraparound always wraps.
     hardClamp: Boolean(parameter.hardClamp),
     // Absolute limits past the (spawn) slider range for resource-clamped params.
     hardMax: parameter.hardMax,
@@ -998,12 +990,6 @@ function normalizeNodeGraphPatchParameterMetadata(type, key, metadata = {}) {
       return normalizeNodeGraphMetadataSmoothingType(fallback.smoothingType || "onePole");
     })(),
     step: Number.isFinite(step) && step > 0 ? step : 0,
-    tooltip: String(Object.hasOwn(source, "tooltip") ? source.tooltip ?? "" : fallback.tooltip || "").slice(
-      0,
-      typeof NODE_GRAPH_METADATA_TOOLTIP_MAX_CHARS === "number"
-        ? NODE_GRAPH_METADATA_TOOLTIP_MAX_CHARS
-        : 2000,
-    ),
     hardClamp: Object.hasOwn(source, "hardClamp")
       ? Boolean(source.hardClamp)
       : Boolean(fallback.hardClamp),

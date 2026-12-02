@@ -49,7 +49,7 @@ function createNodeGraphBugButtonFace(node, type) {
   control.type = "button";
   control.className = "node-bug-button-control";
   control.setAttribute("aria-label", `${nodeGraphNodeDisplayName(node)} interaction button`);
-  control.title = "Pointer button: down/up spikes, held/hover gates, bipolar X/Y. Edit the character in module settings.";
+  ;
 
   const glyph = document.createElement("span");
   glyph.className = "node-bug-button-emoji";
