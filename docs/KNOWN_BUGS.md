@@ -10,6 +10,14 @@ Reported 2026-12-01 by DISPLAY-IO-2 (not by the owner). A Display chain that can
 
 ## Fixed
 
+### Disabling any module stops the audio engine — FIXED
+
+- **Reported:** 2026-12-02, by the owner
+- **Fixed:** 2026-12-02, `03f77bae`. Root cause: `nodeGraphLiveConnectionUpdatePayload` sent `reachableNodes: []` (the live plan has no reachable list), and the worklet read an empty list as "nothing is reachable", so the native graph compiled 0 nodes and stayed silent until a full `setPlan`. Introduced by `f3837918` (Compile only reachable nodes into the native audio graph). The payload now leaves the lists out when the plan has none, and `storeNativeGraphReachableFromPlan` treats an empty list as no list. Shared path, so it covers every module's enable / disable toggle.
+- **Verification:** `scripts/test_bypass_keeps_audio.mjs` (headless Chrome: Display In -> Subpixel -> Screen Glass -> Display Out next to Hypersaw2 on Output; disabling and re-enabling each display module keeps the output peak around 0.33 with no "nodes=0" / "graph not compiled" status). The same test fails on the commit before the fix.
+- **Symptoms:** With the engine playing, disabling Subpixel (or any other module) with its enable toggle makes the audio stop. Re-enabling the module does not bring the sound back. The plan pill shows "native graph: graph not compiled". Repro patch: `patches/bugs/audio engine stopping.json`.
+- **Notes:** A bypass toggle keeps the plan shape, so the host sends a `setConnections` update instead of a full `setPlan`. Area: `nodeGraphLiveConnectionUpdatePayload` in `public/node-graph-live-runtime.js`, `storeNativeGraphReachableFromPlan` in `public/node-live-audio-worklet-native-graph.js`.
+
 ### Subpixel glow collapses when Gap is large — FIXED
 
 - **Reported:** 2026-12-02, by the owner
