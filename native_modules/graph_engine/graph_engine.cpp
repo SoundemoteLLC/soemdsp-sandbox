@@ -2019,15 +2019,16 @@ extern "C" void soemdsp_henon_map_sample(
 extern "C" double soemdsp_henon_map_x(int handle);
 extern "C" double soemdsp_henon_map_y(int handle);
 
-extern "C" int soemdsp_chua_attractor_create();
-extern "C" void soemdsp_chua_attractor_destroy(int handle);
-extern "C" void soemdsp_chua_attractor_sample(
-  int handle, double reset, double speed, double alpha, double beta,
-  double m0, double m1, double sampleRate
+extern "C" int soemdsp_strange_attractor_create();
+extern "C" void soemdsp_strange_attractor_destroy(int handle);
+extern "C" void soemdsp_strange_attractor_sample(
+  int handle, double reset, double algorithm, double speed,
+  double a, double b, double c, double d, double e, double f, double g,
+  double rotateX, double rotateY, double rotateZ, double sampleRate
 );
-extern "C" double soemdsp_chua_attractor_x(int handle);
-extern "C" double soemdsp_chua_attractor_y(int handle);
-extern "C" double soemdsp_chua_attractor_z(int handle);
+extern "C" double soemdsp_strange_attractor_x(int handle);
+extern "C" double soemdsp_strange_attractor_y(int handle);
+extern "C" double soemdsp_strange_attractor_z(int handle);
 
 extern "C" int soemdsp_chaosfly_create();
 extern "C" void soemdsp_chaosfly_destroy(int handle);
@@ -2658,7 +2659,7 @@ static const int kTypePll = 77;
 static const int kTypeLorenzAttractor = 78;
 static const int kTypeLogisticMap = 79;
 static const int kTypeHenonMap = 80;
-static const int kTypeChuaAttractor = 81;
+static const int kTypeStrangeAttractor = 81;
 static const int kTypeRayBouncer = 82;
 static const int kTypeChordMemory = 83;
 static const int kTypeChordSequencer = 84;
@@ -3835,8 +3836,8 @@ static void destroy_native_kind_handle(int kind, int handle) {
     soemdsp_logistic_map_destroy(handle);
   } else if (kind == kTypeHenonMap) {
     soemdsp_henon_map_destroy(handle);
-  } else if (kind == kTypeChuaAttractor) {
-    soemdsp_chua_attractor_destroy(handle);
+  } else if (kind == kTypeStrangeAttractor) {
+    soemdsp_strange_attractor_destroy(handle);
   } else if (kind == kTypeChaosfly) {
     soemdsp_chaosfly_destroy(handle);
   } else if (kind == kTypeRayBouncer) {
@@ -4312,7 +4313,7 @@ static void init_node_defaults(Node& n, int typeId) {
       : (typeId == kTypeHarmonicSeries) ? 100.0
       : (typeId == kTypePll) ? 110.0 // VCO center Hz
       : (typeId == kTypeSoemReverb) ? 1000.0 // bandFrequency
-      : (typeId == kTypeLorenzAttractor || typeId == kTypeChuaAttractor) ? 1.0 // speed
+      : (typeId == kTypeLorenzAttractor || typeId == kTypeStrangeAttractor) ? 1.0 // speed
       : (typeId == kTypeChaosfly) ? 55.0 // master frequency Hz
       : (typeId == kTypeLogisticMap || typeId == kTypeHenonMap
           || typeId == kTypeRayBouncer) ? 8.0 // rate/frequency
@@ -4451,7 +4452,7 @@ static void init_node_defaults(Node& n, int typeId) {
       : (typeId == kTypeLorenzAttractor) ? 10.0 // sigma
       : (typeId == kTypeLogisticMap) ? 3.9 // r
       : (typeId == kTypeHenonMap) ? 1.4 // a
-      : (typeId == kTypeChuaAttractor) ? 15.6 // alpha
+      : (typeId == kTypeStrangeAttractor) ? 10.0 // A: Lorenz sigma
       : (typeId == kTypeTuringMachine) ? 0.25 // probability
       : (typeId == kTypeDegreeTuring) ? 0.18 // probability
       : (typeId == kTypeDegreePhrase) ? 0.08 // mutate
@@ -4484,6 +4485,7 @@ static void init_node_defaults(Node& n, int typeId) {
   );
   init_control(
     n.resonance,
+    (typeId == kTypeStrangeAttractor) ? 0.0 : // E (unused by Lorenz) (Strange Attractor)
     (typeId == kTypeFretQuantizer) ? 0.0 : // Up Feel
     (typeId == kTypeSpectralResonator) ? 0.0 : // Vocoder blend; body-only remains default
     (typeId == kTypePurr) ? 2.5 : // Softness (Purr)
@@ -4516,6 +4518,7 @@ static void init_node_defaults(Node& n, int typeId) {
   );
   init_control(
     n.mode,
+    (typeId == kTypeStrangeAttractor) ? 0.0 : // Algorithm: Lorenz (Strange Attractor)
     (typeId == kTypeFretQuantizer) ? 1.0 : // Fret Mod Source: Fretted
     (typeId == kTypeCombPluck || typeId == kTypeModeResonator) ? 0.0 : // Retrigger Stack (Comb Pluck / Mode Ping)
     (typeId == kTypeRobinOscillator) ? 0.0 // freqUpdate: On cycle
@@ -4693,7 +4696,7 @@ static void init_node_defaults(Node& n, int typeId) {
       : (typeId == kTypeSoemReverb) ? 2.0 // bandStages
       : (typeId == kTypeLorenzAttractor) ? 1.0 // scale
       : (typeId == kTypeHenonMap) ? 0.1 // seedX
-      : (typeId == kTypeChuaAttractor) ? -1.143 // m0
+      : (typeId == kTypeStrangeAttractor) ? 2.6666666666666665 // C: Lorenz beta
       : (typeId == kTypeRayBouncer) ? 1.5 // aspect
       : (typeId == kTypeFractalBrownianNoise) ? 1.0 // scale
       : (typeId == kTypeFbmField) ? 1.0 // scale
@@ -4780,7 +4783,7 @@ static void init_node_defaults(Node& n, int typeId) {
       : (typeId == kTypeSoemReverb) ? 2.0 // lpfStages
       : (typeId == kTypeLorenzAttractor) ? 2.6666666666666665 // beta
       : (typeId == kTypeHenonMap) ? 0.3 // b
-      : (typeId == kTypeChuaAttractor) ? 28.0 // beta
+      : (typeId == kTypeStrangeAttractor) ? 28.0 // B: Lorenz rho
       : (typeId == kTypeRayBouncer) ? 1.0 // size
       : (typeId == kTypeRandomWalk) ? 0.25 // jitter
       : (typeId == kTypeGravityWalker) ? 0.15 // leap
@@ -4857,7 +4860,7 @@ static void init_node_defaults(Node& n, int typeId) {
       : (typeId == kTypeSidechain) ? 0.35 // Mix (env 0)
       : (typeId == kTypeLorenzAttractor) ? 0.4 // zDepth
       : (typeId == kTypeHenonMap) ? 0.1 // seedY
-      : (typeId == kTypeChuaAttractor) ? -0.714 // m1
+      : (typeId == kTypeStrangeAttractor) ? 0.0 // D (unused by Lorenz)
       : (typeId == kTypeRayBouncer) ? 0.0 // rotate deg
       : (typeId == kTypePulseExplosion) ? 0.3 // timeSpread
       : (typeId == kTypeAdditivePan) ? 1.0 // AutoPan orbit skew
@@ -4967,6 +4970,7 @@ static void init_node_defaults(Node& n, int typeId) {
   );
   init_control(
     n.feedback,
+    (typeId == kTypeStrangeAttractor) ? 0.0 : // F (unused by Lorenz) (Strange Attractor)
     (typeId == kTypeVocoder) ? 0.75 : // filter-bank octave bandwidth
     (typeId == kTypePulseTrain) ? 0.0 : // Curve polarity + (0) / - (1)
     (typeId == kTypeDsfMorphingOsc) ? 0.0 : // Odd/Even (0 all, 1 odd only)
@@ -4990,6 +4994,7 @@ static void init_node_defaults(Node& n, int typeId) {
   );
   init_control(
     n.level,
+    (typeId == kTypeStrangeAttractor) ? 0.0 : // G (unused by Lorenz) (Strange Attractor)
     (typeId == kTypeResonantCompressor) ? 8.0 : // Sensitivity (Resonant Compressor)
     (typeId == kTypeModalSnare) ? 0.3 : // click (Modal Snare)
     (typeId == kTypeElectroSnare) ? 0.4 : // Click (Electro Snare)
@@ -5219,6 +5224,7 @@ static void init_node_defaults(Node& n, int typeId) {
   );
   init_control(
     n.inHigh,
+    (typeId == kTypeStrangeAttractor) ? 0.0 : // Rotate Y (Strange Attractor)
     (typeId == kTypePulseTrain) ? 0.2 : // ampEnd (Pulse Train)
     (typeId == kTypePulseExplosion) ? 0.0 // y0
       : (typeId == kTypeAdditiveFrequencySkew) ? 1.0 // highStretch
@@ -6558,7 +6564,7 @@ static int create_native_for_type(int typeId, float sampleRate) {
   if (typeId == kTypeLorenzAttractor) return soemdsp_lorenz_attractor_create();
   if (typeId == kTypeLogisticMap) return soemdsp_logistic_map_create();
   if (typeId == kTypeHenonMap) return soemdsp_henon_map_create();
-  if (typeId == kTypeChuaAttractor) return soemdsp_chua_attractor_create();
+  if (typeId == kTypeStrangeAttractor) return soemdsp_strange_attractor_create();
   if (typeId == kTypeChaosfly) return soemdsp_chaosfly_create();
   if (typeId == kTypeRayBouncer) return soemdsp_ray_bouncer_create();
   if (typeId == kTypeChordMemory) return soemdsp_chord_memory_create();
@@ -14356,29 +14362,36 @@ static void process_henon_map(Circuit& g, Node& node, int frames) {
   }
 }
 
-// Chua: Reset live. frequency=speed, shape=alpha, width=beta, center=m0, mix=m1.
-// X→Mono, Y→Left, Z→Right.
-static void process_chua_attractor(Circuit& g, Node& node, int frames) {
+// Strange Attractor: Reset live. mode=algorithm, frequency=speed,
+// shape/width/center/mix/resonance/feedback/level = coefficient sliders A..G,
+// inLow/inHigh/outLow = Rotate X/Y/Z (cycles). X→Mono, Y→Left, Z→Right.
+static void process_strange_attractor(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   const bool hasReset = mix_live_port(g, node, kPortReset, frames, g.mixReset);
-  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;
-  const bool takeSamplePath = node_has_active_chase(node);
+  const double sr = g.sampleRate < 1.0f ? 44100.0 : (double)g.sampleRate;  // SAFETY: sample-rate guard (div-by-zero)
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
-    soemdsp_chua_attractor_sample(
+    soemdsp_strange_attractor_sample(
       node.nativeHandle,
       hasReset ? g.mixReset[f] : 0.0,
+      control_effective(node.mode),
       control_audio(g, node.frequency, f),
       control_audio(g, node.shape, f),
       control_audio(g, node.width, f),
       control_audio(g, node.center, f),
       control_audio(g, node.mix, f),
+      control_audio(g, node.resonance, f),
+      control_audio(g, node.feedback, f),
+      control_audio(g, node.level, f),
+      control_audio(g, node.inLow, f),
+      control_audio(g, node.inHigh, f),
+      control_audio(g, node.outLow, f),
       sr
     );
     const double amp = control_audio(g, node.amplitude, f);
-    node.buf[kPortMono][f] = soemdsp_chua_attractor_x(node.nativeHandle) * amp;
-    node.buf[kPortLeft][f] = soemdsp_chua_attractor_y(node.nativeHandle) * amp;
-    node.buf[kPortRight][f] = soemdsp_chua_attractor_z(node.nativeHandle) * amp;
+    node.buf[kPortMono][f] = soemdsp_strange_attractor_x(node.nativeHandle) * amp;
+    node.buf[kPortLeft][f] = soemdsp_strange_attractor_y(node.nativeHandle) * amp;
+    node.buf[kPortRight][f] = soemdsp_strange_attractor_z(node.nativeHandle) * amp;
   }
 }
 
@@ -19424,7 +19437,7 @@ static bool type_needs_native(int typeId) {
     || typeId == kTypeLorenzAttractor
     || typeId == kTypeLogisticMap
     || typeId == kTypeHenonMap
-    || typeId == kTypeChuaAttractor
+    || typeId == kTypeStrangeAttractor
     || typeId == kTypeChaosfly
     || typeId == kTypeRayBouncer
     || typeId == kTypeChordMemory
@@ -21990,8 +22003,8 @@ static void dispatch_process_node(Circuit& g, Node& node, int frames) {
       process_henon_map(g, node, frames);
       return;
     }
-    if (node.typeId == kTypeChuaAttractor) {
-      process_chua_attractor(g, node, frames);
+    if (node.typeId == kTypeStrangeAttractor) {
+      process_strange_attractor(g, node, frames);
       return;
     }
     if (node.typeId == kTypeChaosfly) {

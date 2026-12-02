@@ -358,9 +358,9 @@ NodeLiveAudioProcessor.prototype.destroyRadarNativeState = function destroyRadar
     }
 };
 
-NodeLiveAudioProcessor.prototype.destroyChuaAttractorNativeState = function destroyChuaAttractorNativeState(state) {
-    if (state?.nativeHandle && this.nativeChuaAttractor?.soemdsp_chua_attractor_destroy) {
-      this.nativeChuaAttractor.soemdsp_chua_attractor_destroy(state.nativeHandle);
+NodeLiveAudioProcessor.prototype.destroyStrangeAttractorNativeState = function destroyStrangeAttractorNativeState(state) {
+    if (state?.nativeHandle && this.nativeStrangeAttractor?.soemdsp_strange_attractor_destroy) {
+      this.nativeStrangeAttractor.soemdsp_strange_attractor_destroy(state.nativeHandle);
       state.nativeHandle = 0;
     }
 };

@@ -872,22 +872,22 @@ NodeLiveAudioProcessor.prototype.applyNativeModuleExports = function applyNative
         });
         return;
       }
-      if (name === "chua_attractor" || targetType === "chuaAttractor") {
-        for (const state of this.chuaAttractorStates.values()) {
-          this.destroyChuaAttractorNativeState(state);
+      if (name === "strange_attractor" || targetType === "strangeAttractor") {
+        for (const state of this.strangeAttractorStates.values()) {
+          this.destroyStrangeAttractorNativeState(state);
         }
-        this.nativeChuaAttractor = exports;
-        this.nativeChuaAttractorReady = Boolean(
-          this.nativeChuaAttractor?.soemdsp_chua_attractor_create &&
-          this.nativeChuaAttractor?.soemdsp_chua_attractor_sample &&
-          this.nativeChuaAttractor?.soemdsp_chua_attractor_x &&
-          this.nativeChuaAttractor?.soemdsp_chua_attractor_y &&
-          this.nativeChuaAttractor?.soemdsp_chua_attractor_z,
+        this.nativeStrangeAttractor = exports;
+        this.nativeStrangeAttractorReady = Boolean(
+          this.nativeStrangeAttractor?.soemdsp_strange_attractor_create &&
+          this.nativeStrangeAttractor?.soemdsp_strange_attractor_sample &&
+          this.nativeStrangeAttractor?.soemdsp_strange_attractor_x &&
+          this.nativeStrangeAttractor?.soemdsp_strange_attractor_y &&
+          this.nativeStrangeAttractor?.soemdsp_strange_attractor_z,
         );
         this.port.postMessage({
           type: "nativeModuleStatus",
-          name: "chua_attractor",
-          status: this.nativeChuaAttractorReady ? "ready" : "missing exports",
+          name: "strange_attractor",
+          status: this.nativeStrangeAttractorReady ? "ready" : "missing exports",
         });
         return;
       }

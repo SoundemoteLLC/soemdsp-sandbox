@@ -297,7 +297,7 @@ var nodeGraphMvp = {
     cookbookFilter: 0,
     vcvrackSuperloveFilter: 0,
     chordMemory: 0,
-    chuaAttractor: 0,
+    strangeAttractor: 0,
     henonMap: 0,
     rayBouncer: 0,
     turingMachine: 0,
