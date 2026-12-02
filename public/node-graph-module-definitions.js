@@ -3583,13 +3583,13 @@ const nodeGraphModuleDefinitions = (
   // because `osc` is already the Open Sound Control module.
   // Face: cheap 1D one-cycle + phase dot (RoundShape family, not phosphor).
   basicShape: {
-    // Hand-written face (node-graph-module-face.js): Wave, Motion, Freq | Phase, Morph | Amp, Bi / Uni.
+    // Hand-written face (node-graph-module-face.js): Bi / Uni, Wave, Motion, Freq | Phase, Morph | Amp.
     face: [
+      { kind: "choices", param: "polarity", labels: ["Bi", "Uni"], h: 26 },
       { kind: "cells", params: [["waveform", "Wave"]], horizontal: true, h: 30 },
       { kind: "cells", params: [["motion", "Motion"]], horizontal: true, h: 30 },
       { kind: "cells", params: [["frequency", "Freq"], ["phase", "Phase"]], h: 40 },
       { kind: "cells", params: [["morph", "Morph"], ["amplitude", "Amp"]], h: 40 },
-      { kind: "choices", param: "polarity", labels: ["Bi", "Uni"], h: 26 },
     ],
     planRole: "source",
     layout: "basicShape",
