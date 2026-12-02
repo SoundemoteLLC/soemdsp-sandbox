@@ -101,7 +101,7 @@ static double raisedCosineEase(double x, double x1, double x2) {
   double span = x2 - x1;
   if (span > -1e-12 && span < 1e-12) return 0.5;
   double p = (x - x1) / span;
-  p = clamp(p, 0.0, 1.0);
+  p = clamp(p, 0.0, 1.0);  // SAFETY: ease domain 0..1 (internal, not a knob)
   return 1.0 - (0.5 + 0.5 * dsp_sin((p - 0.5) * kPi));
 }
 
@@ -110,7 +110,7 @@ static double pulseDensity(double t, double startTime, double centerTime, double
   double ease = (t < centerTime)
     ? raisedCosineEase(t, centerTime, startTime)
     : raisedCosineEase(t, centerTime, endTime);
-  return clamp(rational_curve01(ease, skew), 0.0, 1.0);
+  return clamp(rational_curve01(ease, skew), 0.0, 1.0);  // SAFETY: curve output is a 0..1 density (internal, not a knob)
 }
 
 static inline unsigned int burstRngState(double seed) {
@@ -152,7 +152,7 @@ static int buildSchedule(
   int safeCount, double spread, double x0, double y0
 ) {
   int count = 0;
-  const double safeSpread = spread < 0.0 ? 0.0 : spread;
+  const double safeSpread = spread;
   for (int i = 0; i < safeCount; i++) {
     double chosenTime = safeCenter;
     for (int attempt = 0; attempt < kMaxRejectionAttempts; attempt++) {
@@ -180,9 +180,9 @@ static int gPreviewCount = 0;
 
 static void windowParams(double startTime, double centerTime, double endTime,
   double* safeStart, double* safeCenter, double* safeEnd) {
-  *safeStart = startTime < 0.0 ? 0.0 : startTime;
+  *safeStart = startTime;
   *safeEnd = endTime > *safeStart ? endTime : *safeStart + 0.001;
-  *safeCenter = clamp(centerTime, *safeStart, *safeEnd);
+  *safeCenter = clamp(centerTime, *safeStart, *safeEnd);  // SAFETY: the window must stay ordered (start < center < end) so the density curve has a non-zero span
   if (*safeCenter <= *safeStart) *safeCenter = *safeStart + 1e-6;
   if (*safeCenter >= *safeEnd) *safeCenter = *safeEnd - 1e-6;
 }
@@ -247,14 +247,14 @@ extern "C" double soemdsp_pulse_explosion_sample(
   const double safeRate = sampleRate < 1.0 ? 44100.0 : sampleRate;
   double safeStart, safeCenter, safeEnd;
   windowParams(startTime, centerTime, endTime, &safeStart, &safeCenter, &safeEnd);
-  const double skew = -0.99 + 1.98 * clamp(timeSpread, 0.0, 1.0);
-  const int safeCount = numberOfPulses < 1 ? 1 : (numberOfPulses > kMaxPulses ? kMaxPulses : numberOfPulses);
-  const double safeHold = hold < 0.0 ? 0.0 : hold;
+  const double skew = -0.99 + 1.98 * timeSpread;
+  const int safeCount = numberOfPulses < 1 ? 1 : (numberOfPulses > kMaxPulses ? kMaxPulses : numberOfPulses);  // SAFETY: pulse schedule buffer bounds (kMaxPulses)
+  const double safeHold = hold;
   const double holdSamples = safeHold * safeRate;
   const double trig = trigger;
 
   if (unipolar_trigger_hit(trig, &s.lastTrigger)) {
-    const double vel = clamp(trig < 0.0 ? -trig : trig, 0.0, 1.0);
+    const double vel = clamp(trig < 0.0 ? -trig : trig, 0.0, 1.0);  // SAFETY: trigger velocity is a normalized 0..1 height
     s.pulseCount = 0;
     s.nextPulseIndex = 0;
     s.elapsed = 0.0;
@@ -271,7 +271,7 @@ extern "C" double soemdsp_pulse_explosion_sample(
     while (s.nextPulseIndex < s.pulseCount && s.elapsed >= s.pulses[s.nextPulseIndex].time) {
       s.sparkX = s.pulses[s.nextPulseIndex].x;
       s.sparkY = s.pulses[s.nextPulseIndex].y;
-      s.holdRemaining = holdSamples < 1.0 ? 1.0 : holdSamples;
+      s.holdRemaining = holdSamples < 1.0 ? 1.0 : holdSamples;  // SAFETY: a spark is held for at least one sample
       s.nextPulseIndex++;
     }
     if (s.holdRemaining > 0.0) {
@@ -312,8 +312,8 @@ extern "C" int soemdsp_pulse_explosion_preview(
 ) {
   double safeStart, safeCenter, safeEnd;
   windowParams(startTime, centerTime, endTime, &safeStart, &safeCenter, &safeEnd);
-  const double skew = -0.99 + 1.98 * clamp(timeSpread, 0.0, 1.0);
-  const int safeCount = numberOfPulses < 1 ? 1 : (numberOfPulses > kMaxPulses ? kMaxPulses : numberOfPulses);
+  const double skew = -0.99 + 1.98 * timeSpread;
+  const int safeCount = numberOfPulses < 1 ? 1 : (numberOfPulses > kMaxPulses ? kMaxPulses : numberOfPulses);  // SAFETY: pulse schedule buffer bounds (kMaxPulses)
   unsigned int rng = burstRngState(seed);
   gPreviewCount = buildSchedule(gPreview, &rng, safeStart, safeCenter, safeEnd, skew, safeCount, spread, x0, y0);
   return gPreviewCount;
