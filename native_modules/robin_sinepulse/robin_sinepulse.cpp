@@ -194,26 +194,26 @@ static double tri_saw(double pos01, double m) {
 
 // Morph 0..1 → tri_saw m 0..1 (triangle → rising saw). Rational 0.60.
 static double tri_saw_param_map(double raw) {
-  return rational_curve01(clamp(raw, 0.0, 1.0), 0.60);
+  return rational_curve01(clamp(raw, 0.0, 1.0), 0.60);  // SAFETY: rational curve domain 0..1 (internal, fed by Wave Shape)
 }
 
 // Diroxe hyperbolic tent. k→0 linear tent; large k rounds toward sine.
 // k is floored so the peak rounding is at least ~2 samples at `freq`.
 static double tent_k(double morph, double freq, double sr) {
-  const double m = clamp(morph, 0.0, 1.0);
+  const double m = morph;
   const double lnSharp = -13.815510557964274; // ln(1e-6)
   double k = dsp_exp(m * lnSharp);
   const double fs = sr > 1.0 ? sr : 44100.0;
-  const double f = freq > 1.0 ? freq : 1.0;
+  const double f = freq > 1.0 ? freq : 1.0;  // SAFETY: div-by-zero (Frequency floor for the tent sharpness)
   const double twoOverN = 2.0 * f / fs;
   const double kMin = twoOverN * twoOverN;
-  if (k < kMin) k = kMin;
+  if (k < kMin) k = kMin;  // SAFETY: Nyquist: the tent peak rounding is at least ~2 samples (anti-alias)
   return k;
 }
 
 static double hyperbolic_tent(double pos, double k) {
   const double u = wrap01(pos);
-  const double kk = k > 0.0 ? k : 0.0;
+  const double kk = k > 0.0 ? k : 0.0;  // SAFETY: sqrt domain
   const double r = __builtin_sqrt(0.25 + kk);
   const double g = 4.0 * (r + __builtin_sqrt(kk));
   const double half = u < 0.5;
@@ -224,7 +224,7 @@ static double hyperbolic_tent(double pos, double k) {
 }
 
 static double wave_value(int wave, double pos, double waveShape, double freq, double sr) {
-  const double m = clamp(waveShape, 0.0, 1.0);
+  const double m = waveShape;
   if (wave == kWaveTriSine) return hyperbolic_tent(pos, tent_k(m, freq, sr));
   const double tri = tri_saw(pos, tri_saw_param_map(m));
   if (wave == kWaveSawSine) return dsp_sin_turns_lut(0.25 * tri);
@@ -287,7 +287,7 @@ static bool aa_quiet(State& s) {
 static double wave_integral(int wave, double x, double m, double k) {
   const double kPi = 3.141592653589793;
   if (wave == kWaveTriSine) {
-    const double kk = k > 0.0 ? k : 0.0;
+    const double kk = k > 0.0 ? k : 0.0;  // SAFETY: sqrt domain
     const double r = __builtin_sqrt(0.25 + kk);
     const double g = 4.0 * (r + __builtin_sqrt(kk));
     // F(b) = integral of (r - sqrt(b^2 + k)) db. ln(b + S) = ln(k / (S - b)) for
@@ -300,7 +300,7 @@ static double wave_integral(int wave, double x, double m, double k) {
     };
     const double f0 = F(-0.5);
     const double half = 0.5 * g * (F(0.5) - f0);  // Y(0.5); dx = 2 du
-    if (x < 0.5) return 0.5 * g * (F(2.0 * x - 0.5) - f0);
+    if (x < 0.5) return 0.5 * g * (F(2.0 * x - 0.5) - f0);  // SAFETY: piecewise branch of the tent integral (not a limit)
     return half - 0.5 * g * (F(2.0 * x - 1.5) - f0);
   }
   const double r2 = 0.25 * (m + 1.0);
@@ -323,7 +323,7 @@ static double wave_integral(int wave, double x, double m, double k) {
 // to difference is the wave at its middle.
 static double wave_box(int wave, double x0, double d, double waveShape, double freq, double sr) {
   if (!(d > 1.0e-9)) return wave_value(wave, x0 + 0.5 * d, waveShape, freq, sr);
-  const double ms = clamp(waveShape, 0.0, 1.0);
+  const double ms = waveShape;
   const double m = tri_saw_param_map(ms);
   const double k = (wave == kWaveTriSine) ? tent_k(ms, freq, sr) : 0.0;
   return (wave_integral(wave, wrap01(x0 + d), m, k) - wave_integral(wave, wrap01(x0), m, k)) / d;
@@ -342,8 +342,8 @@ static double sweep_unit(double freq, double fHi, double fLo) {
   const double lo = maxd(fLo, kUnitFloorHz);
   if (!(fHi > lo) || !(freq > lo)) return 0.0;
   double u = dsp_ln(freq / lo) / dsp_ln(fHi / lo);
-  if (u < 0.0) u = 0.0;
-  if (u > 1.0) u = 1.0;
+  if (u < 0.0) u = 0.0;  // SAFETY: sweep position is a 0..1 jack
+  if (u > 1.0) u = 1.0;  // SAFETY: sweep position is a 0..1 jack
   return u;
 }
 
@@ -351,8 +351,8 @@ static double sweep_unit(double freq, double fHi, double fLo) {
 // (fade 1 -> 0 over Fade Time, or hard cut). `fadeSlots` is how many stolen
 // copies may keep fading (fast retriggers). Decay does not scale Fade Time.
 static int start_voice(State& s, int fadeSlots, double fadeSamples) {
-  if (fadeSlots < 1) fadeSlots = 1;
-  if (fadeSlots > kMaxVoices) fadeSlots = kMaxVoices;
+  if (fadeSlots < 1) fadeSlots = 1;  // SAFETY: voice slot index
+  if (fadeSlots > kMaxVoices) fadeSlots = kMaxVoices;  // SAFETY: voice slot index (equals the Voices max)
   for (int i = 0; i < kSlots; i++) {
     Voice& o = s.v[i];
     if (!o.on || o.fading) continue;
@@ -481,16 +481,16 @@ extern "C" double soemdsp_robin_sinepulse_sample(
   if (dynamic_trigger_hit(trig, &s.lastTrigger)) {
     // Voices is fade-stack depth (1..8), not how many kicks ring together.
     int fadeSlots = (int)(safe(voices) + 0.5);
-    fadeSlots = fadeSlots < 1 ? 1 : (fadeSlots > kMaxVoices ? kMaxVoices : fadeSlots);
+    fadeSlots = fadeSlots < 1 ? 1 : (fadeSlots > kMaxVoices ? kMaxVoices : fadeSlots);  // SAFETY: voice slot index (equals the Voices range)
     const double fadeSamples = safe(fadeMs) * 0.001 * sr * kOs;  // voices run at kOs x; <= 0: hard cut
     const int slot = start_voice(s, fadeSlots, fadeSamples);
     Voice& v = s.v[slot];
     init_voice(v);
     // rsSweepKicker::noteOn latching, no key / velocity tracking.
     const double nyquist = 0.5 * sr;
-    v.fHi = maxd(mind(safe(highFreq), nyquist), kRefFreq);
-    v.fLo = clamp(safe(lowFreq), 0.0, nyquist);
-    v.sweepTime = maxd(safe(sweepTime), kMinSweepTime);
+    v.fHi = maxd(mind(safe(highFreq), nyquist), kRefFreq);  // SAFETY: Nyquist; floor at the 50 Hz reference frequency
+    v.fLo = clamp(safe(lowFreq), 0.0, nyquist);  // SAFETY: Nyquist
+    v.sweepTime = maxd(safe(sweepTime), kMinSweepTime);  // SAFETY: div-by-zero (minimum sweep time)
     v.instFreq = v.fHi;
     v.instPhase = 0.0;  // Robin's hard-reset noteOn
     s.velocity = dynamic_trigger_velocity();
@@ -509,11 +509,11 @@ extern "C" double soemdsp_robin_sinepulse_sample(
 
   const bool latch = safe(recalculateOnTrigger) >= 0.5;
   int w = (int)(safe(wave) + 0.5);
-  w = w < kWaveSawSine ? kWaveSawSine : (w > kWaveSawTri ? kWaveSawTri : w);
+  w = w < kWaveSawSine ? kWaveSawSine : (w > kWaveSawTri ? kWaveSawTri : w);  // SAFETY: Wave choice index
   const double ph = clean_control(phase);
-  const double ws = clamp(clean_control(waveShape), 0.0, 1.0);
-  const double ch = clamp(safe(chirp), -1.0, 1.0);
-  const double sh = clamp(safe(chirpShape), -1.0, 1.0);
+  const double ws = clean_control(waveShape);
+  const double ch = safe(chirp);
+  const double sh = safe(chirpShape);
   const double liveDecay = safe(decay);
 
   // Voices at kOs x the host rate, through the anti-alias lowpass; every
@@ -542,7 +542,7 @@ extern "C" double soemdsp_robin_sinepulse_sample(
   }
 
   if (!s.swept) {
-    s.freqOut = clamp(safe(lowFreq), 0.0, 0.5 * sr);
+    s.freqOut = clamp(safe(lowFreq), 0.0, 0.5 * sr);  // SAFETY: Nyquist
     s.unitOut = 0.0;
   } else {
     s.freqOut = s.lastFreq;
@@ -596,8 +596,8 @@ static double preview_sweep_land_time(const Voice& v) {
   const double fLand = v.fLo + kRefFreq;
   if (!(v.fHi > fLand)) return 0.0;
   double tHi = v.sweepTime * 8.0;
-  if (tHi < 0.05) tHi = 0.05;
-  if (tHi > 2.0) tHi = 2.0;
+  if (tHi < 0.05) tHi = 0.05;  // SAFETY: display window (face preview only)
+  if (tHi > 2.0) tHi = 2.0;  // SAFETY: display window (face preview only)
   if (inst_freq(v, tHi) > fLand) return tHi;
   double lo = 0.0, hi = tHi;
   for (int i = 0; i < 24; i++) {
@@ -617,10 +617,10 @@ static double preview_window_sec(const Voice& v, double decay) {
   double fBody = v.fLo > kUnitFloorHz ? v.fLo : inst_freq(v, t > 0.0 ? t : v.sweepTime);
   if (!(fBody > kUnitFloorHz)) fBody = kUnitFloorHz;
   const double tFloor = 3.0 / fBody;
-  if (t < tFloor) t = tFloor;
+  if (t < tFloor) t = tFloor;  // SAFETY: display window (face preview only)
   t *= 1.12;
-  if (t < 0.008) t = 0.008;
-  if (t > 2.0) t = 2.0;
+  if (t < 0.008) t = 0.008;  // SAFETY: display window (face preview only)
+  if (t > 2.0) t = 2.0;  // SAFETY: display window (face preview only)
   return t;
 }
 
@@ -634,22 +634,22 @@ extern "C" int soemdsp_robin_sinepulse_preview(
   const double nyquist = 0.5 * sr;
   Voice v;
   init_voice(v);
-  v.fHi = maxd(mind(safe(highFreq), nyquist), kRefFreq);
-  v.fLo = clamp(safe(lowFreq), 0.0, nyquist);
-  v.sweepTime = maxd(safe(sweepTime), kMinSweepTime);
+  v.fHi = maxd(mind(safe(highFreq), nyquist), kRefFreq);  // SAFETY: Nyquist; floor at the 50 Hz reference frequency
+  v.fLo = clamp(safe(lowFreq), 0.0, nyquist);  // SAFETY: Nyquist
+  v.sweepTime = maxd(safe(sweepTime), kMinSweepTime);  // SAFETY: div-by-zero (minimum sweep time)
   v.instFreq = v.fHi;
   v.instPhase = 0.0;
   v.env = 1.0;
   v.on = true;
-  const double ch = clamp(safe(chirp), -1.0, 1.0);
-  const double sh = clamp(safe(chirpShape), -1.0, 1.0);
+  const double ch = safe(chirp);
+  const double sh = safe(chirpShape);
   update_coeffs(v, ch, sh);
   const double dec = safe(decay);
   gPreviewWindow = preview_window_sec(v, dec);
-  int cols = columns < 2 ? 2 : (columns > kPreviewMaxCols ? kPreviewMaxCols : columns);
+  int cols = columns < 2 ? 2 : (columns > kPreviewMaxCols ? kPreviewMaxCols : columns);  // SAFETY: buffer bounds (face preview)
   int nSamples = (int)(gPreviewWindow * sr + 0.5);
-  if (nSamples < cols) nSamples = cols;
-  if (nSamples > kPreviewMaxSamples) nSamples = kPreviewMaxSamples;
+  if (nSamples < cols) nSamples = cols;  // SAFETY: buffer bounds (face preview)
+  if (nSamples > kPreviewMaxSamples) nSamples = kPreviewMaxSamples;  // SAFETY: buffer bounds (face preview)
   for (int i = 0; i < cols; i++) {
     gPreviewMin[i] = 1.0e9f;
     gPreviewMax[i] = -1.0e9f;
@@ -657,14 +657,14 @@ extern "C" int soemdsp_robin_sinepulse_preview(
   int w = (int)(safe(wave) + 0.5);
   w = w < kWaveSawSine ? kWaveSawSine : (w > kWaveSawTri ? kWaveSawTri : w);
   const double ph = clean_control(phase);
-  const double ws = clamp(clean_control(waveShape), 0.0, 1.0);
+  const double ws = clean_control(waveShape);
   const double amp = clean_control(amplitude);
   int prevCol = -1;
   float prevY = 0.0f;
   for (int n = 0; n < nSamples; n++) {
     const double y = amp * run_voice(v, w, ph, ws, ch, sh, dec, sr, sr, false, true);
     int col = (int)((double)n * (double)cols / (double)nSamples);
-    if (col >= cols) col = cols - 1;
+    if (col >= cols) col = cols - 1;  // SAFETY: buffer bounds (face preview)
     const float f = (float)y;
     if (col != prevCol && prevCol >= 0) {
       gPreviewMin[col] = prevY;
@@ -716,19 +716,19 @@ extern "C" double soemdsp_robin_sinepulse_preview_field(
   const double nyquist = 0.5 * sr;
   Voice v;
   init_voice(v);
-  v.fHi = maxd(mind(safe(highFreq), nyquist), kRefFreq);
-  v.fLo = clamp(safe(lowFreq), 0.0, nyquist);
-  v.sweepTime = maxd(safe(sweepTime), kMinSweepTime);
+  v.fHi = maxd(mind(safe(highFreq), nyquist), kRefFreq);  // SAFETY: Nyquist; floor at the 50 Hz reference frequency
+  v.fLo = clamp(safe(lowFreq), 0.0, nyquist);  // SAFETY: Nyquist
+  v.sweepTime = maxd(safe(sweepTime), kMinSweepTime);  // SAFETY: div-by-zero (minimum sweep time)
   v.instFreq = v.fHi;
-  const double ch = clamp(safe(chirp), -1.0, 1.0);
-  const double sh = clamp(safe(chirpShape), -1.0, 1.0);
+  const double ch = safe(chirp);
+  const double sh = safe(chirpShape);
   update_coeffs(v, ch, sh);
   const double dec = safe(decay);
-  const double amp = maxd(safe(amplitude), 0.0);
+  const double amp = maxd(safe(amplitude), 0.0);  // SAFETY: display window only (the audio gain is not clamped)
   double win = 0.008;
   if (dec > 0.0) {
-    win = dec * (dsp_ln(maxd(amp, 1.0e-6) / 1.0e-6) / kLn1000) * 1.12;
-    if (win < 0.008) win = 0.008;
+    win = dec * (dsp_ln(maxd(amp, 1.0e-6) / 1.0e-6) / kLn1000) * 1.12;  // SAFETY: ln domain (display window only)
+    if (win < 0.008) win = 0.008;  // SAFETY: display window (face preview only)
   }
   gFieldPack[0] = v.a;
   gFieldPack[1] = v.b;
