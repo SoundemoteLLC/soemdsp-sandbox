@@ -129,8 +129,7 @@ struct Core {
     const double spread = s.spread;
     const double nyquist = 0.5 * rate, binHz = rate / size;
     const double width = s.width;
-    // SAFETY: derived depth (Depth + Env) must stay 0..1 so the per-bin gain 1 - d p cannot go negative; Depth itself is limited only by its definition.
-    const double depth0 = clampd(s.depth + envAmount, 0, 1);
+    const double depth0 = s.depth + envAmount;
     double* g = gain[ch];
     for (int k = 0; k < bins; ++k) { g[k] = 1; shoulder[k] = 1; }
     for (int i = 0; i < kSlots; ++i) {
@@ -145,10 +144,8 @@ struct Core {
       const double hz = law(qw, pitch);
       // SAFETY: u is the internal index fraction, kept 0..1 (not a knob).
       const double x = clampd(u, 0, 1) * 2 - 1;         // -1 low .. +1 high notch
-      // SAFETY: derived tilt weight is a 0..1 attenuation of depth, not a knob limit.
-      const double tilt = clampd(1 - s.tiltCurve * dsp_ln(hz > 1 ? hz / 632.0 : 1 / 632.0) / (5 * 0.6931471805599453), 0, 1);
-      // SAFETY: derived per-notch depth weight is 0..1 so the notch gain cannot go negative.
-      const double d = depth0 * clampd(1 + s.depthCurve * x, 0, 1) * tilt * w;
+      const double tilt = 1 - s.tiltCurve * dsp_ln(hz > 1 ? hz / 632.0 : 1 / 632.0) / (5 * 0.6931471805599453);
+      const double d = depth0 * (1 + s.depthCurve * x) * tilt * w;
       if (ch == 0) { notchHz[i] = hz; notchWeight[i] = d; }
       if (!(hz > 0) || hz >= nyquist || !(d > 0)) continue;
       const double wi = width * dsp_exp2(1.5 * s.widthCurve * x);
@@ -172,7 +169,7 @@ struct Core {
     }
     const double v = s.invert, av = v < 0 ? -v : v;
     for (int k = 0; k < bins; ++k) {
-      const double pass = g[k] < 0 ? 0 : g[k];  // SAFETY: a notch gain never goes negative
+      const double pass = g[k];
       double out = v < 0 ? 1 + av * (pass - 1) : 1 - v * pass;
       out *= 1 + av * (shoulder[k] - 1);
       g[k] = out;
