@@ -59,8 +59,6 @@ static const char kMetadataJson[] =
 
 static double clamp_band_db(double g) {
   g = safe(g);
-  if (g < -kBandDbClamp) g = -kBandDbClamp;
-  if (g > kBandDbClamp) g = kBandDbClamp;
   return g;
 }
 
@@ -90,7 +88,7 @@ static void design_peak(PeakBand* b, double freqHz, double gainDb, double q, dou
   }
   const double A = db_to_amp(gainDb * 0.5); // 10^(dB/40)
   double w0 = kTwoPi * (freqHz / sr);
-  if (w0 < 1.0e-6) w0 = 1.0e-6;
+  if (w0 < 1.0e-6) w0 = 1.0e-6;  // SAFETY: div-by-zero (angle floor)
   if (w0 > kPi * 0.999) w0 = kPi * 0.999;
   double sn = 0.0, cs = 0.0;
   dsp_sin_cos(w0, &sn, &cs);
@@ -198,7 +196,7 @@ extern "C" void soemdsp_graphic_eq_set_band(int handle, int index, double gainDb
 extern "C" void soemdsp_graphic_eq_set_bands(int handle, const double* gainsDb, int count) {
   if (handle < 1 || handle > kMaxInstances) return;
   if (!gainsDb) return;
-  const int n = count < kBandCount ? count : kBandCount;
+  const int n = count < kBandCount ? count : kBandCount;  // SAFETY: the band count indexes the band array
   if (n < 0) return;
   State& s = gPool[handle - 1];
   for (int i = 0; i < n; i += 1) {
@@ -230,14 +228,11 @@ extern "C" double soemdsp_graphic_eq_sample(
   double sr = safe(sampleRate);
   if (!(sr > 1.0)) sr = 44100.0;
   double wet = safe(mix);
-  if (wet < 0.0) wet = 0.0;
-  if (wet > 1.0) wet = 1.0;
   double amp = safe(amplitude);
   if (!(amp * 0.0 == 0.0)) amp = 1.0;
 
   double q = safe(qIn);
   if (!(q > 0.05)) q = kDefaultQ;
-  if (q > 24.0) q = 24.0;
   const bool srChanged = dsp_fabs(sr - s.sampleRate) > 1.0e-6;
   const bool qChanged = dsp_fabs(q - s.q) > 1.0e-3;
   if (srChanged) {
