@@ -11,7 +11,9 @@
 // Blur: a spectral diffuser inside the resynthesis (not a time-domain allpass). The knob scales a per-bin
 // random phase-drift step and a one-pole temporal smear of each bin's power across neighbouring STFT frames
 // (DC gain 1, so energy is preserved over time; no compressor). It adds a soft white wash underneath the tail.
-// 0 is off. Split: a smoothed, hysteretic tonal/noisy
+// 0 is off. Shimmer: each hop, a share of the energy store is redistributed across bins by Interval
+// (semitones → frequency ratio), so the tail climbs or falls as it decays. Fractional bins split energy;
+// a broadband scale stops the shift from raising total store energy. Split: a smoothed, hysteretic tonal/noisy
 // classifier; tonal energy is resynthesised phase-continuously (tracked instantaneous frequency, no Spread) and noisy
 // energy keeps Spread + random phase; the last decision is held once input goes quiet, so a harmonic keeps ringing in
 // the tail. 0 is all-noisy (the current behaviour). The cost does not grow with Decay: the state is a fixed set of per-bin arrays.
@@ -43,11 +45,13 @@ constexpr int gainSteps = 16;
 inline double erb_number(double f) { return 21.4 * soemdsp_maths::dsp_ln(0.00437 * f + 1.0) / ln10; }
 
 struct Settings {
-  double decay = 4, damping = .6, dampHz = 2500, preDelayMs = 0, buildMs = 60, width = 1, spread = 1, blur = 0, split = 0, rate = 48000;
+  double decay = 4, damping = .6, dampHz = 2500, preDelayMs = 0, buildMs = 60, width = 1, spread = 1, blur = 0, split = 0,
+         shimmer = 0, interval = 12, rate = 48000;
   bool hold = false;
   bool operator==(const Settings& o) const {
     return decay == o.decay && damping == o.damping && dampHz == o.dampHz && preDelayMs == o.preDelayMs && buildMs == o.buildMs
-      && width == o.width && spread == o.spread && blur == o.blur && split == o.split && rate == o.rate && hold == o.hold;
+      && width == o.width && spread == o.spread && blur == o.blur && split == o.split
+      && shimmer == o.shimmer && interval == o.interval && rate == o.rate && hold == o.hold;
   }
 };
 
@@ -84,6 +88,7 @@ struct Core {
   float offset[maxBins];     // the right channel's phase offset from the left per bin (turns, +-0.5), fixed
   float smeared[2][maxBins]; // resynthesis: energy after the Spread smear (the store itself is unsmeared)
   float noisy[2][maxBins];   // Split: the noisy share of the store, smeared into smeared[]
+  float shimmerScratch[maxBins]; // Shimmer: pitch-shifted energy for one channel
   float phaseBase[maxBins];  // the shared random phase of this frame, in turns
   float diffPow[2][maxBins], diffTonal[2][maxBins]; // Blur: one-pole temporal smear of resynthesis power
   float diffDrift[maxBins];  // Blur: per-bin random phase walk (turns)
@@ -99,8 +104,8 @@ struct Core {
   bool tonalOn[maxBins];
   float coherentGain[gainSteps + 1];
   int size, overlap, position, hop, cursor, written, samples, preFrames, camCount, smearRadius, silentIn;
-  float inject, buildCoef, outScale, width, averaging, tonalLevelGain, tonalSmoothCoef, inputEnvFall, diffCoef, diffStep;
-  bool holding, fault, splitOn, diffOn;
+  float inject, buildCoef, outScale, width, averaging, tonalLevelGain, tonalSmoothCoef, inputEnvFall, diffCoef, diffStep, shimmerAmt, shimmerRatio;
+  bool holding, fault, splitOn, diffOn, shimmerOn;
   Settings applied;
   bool dirty;
   unsigned int rng;
@@ -122,6 +127,7 @@ struct Core {
     }
     smearRadius = 0;
     diffOn = false; diffCoef = 1; diffStep = 0;
+    shimmerOn = false; shimmerAmt = 0; shimmerRatio = 1;
     build_coherent_gain();
     // The pre-delay ring is not cleared: `written` keeps frames that were never written out of reach.
   }
@@ -264,6 +270,26 @@ struct Core {
     }
   }
 
+  // Redistribute each bin's energy to frequency * ratio (linear split across fractional bins).
+  // DC and Nyquist stay put. Energy past the top falls away (octave-up absorption); a later
+  // broadband scale refuses any gain above the input total so feedback cannot explode.
+  void pitchShiftEnergy(const float* src, float* dst, int count, float ratio) {
+    for (int k = 0; k < count; ++k) dst[k] = 0;
+    if (!(ratio > 0) || !__builtin_isfinite(ratio)) return;
+    dst[0] = src[0];
+    if (count > 1) dst[count - 1] = src[count - 1];
+    for (int k = 1; k < count - 1; ++k) {
+      const float e = src[k];
+      if (e <= 0) continue;
+      const double dest = (double)k * (double)ratio;
+      if (dest <= 0.0 || dest >= (double)(count - 1)) continue;
+      const int i = (int)dest;
+      const float t = (float)(dest - (double)i);
+      dst[i] += e * (1.0f - t);
+      if (i + 1 < count) dst[i + 1] += e * t;
+    }
+  }
+
   // Temporal smear of a per-bin power row. DC gain is 1, so a pulse's energy is spread
   // across neighbouring frames rather than gained or compressed. Blur 0 is a copy.
   void temporalSmear(float* pow, float* hist, int count) {
@@ -309,6 +335,10 @@ struct Core {
     tonalSmoothCoef = (float)(1.0 - soemdsp_maths::dsp_exp(-hopSeconds / 0.2)); // ~200 ms, so Split does not flip on a steady saw
     inputEnvFall = (float)(1.0 - soemdsp_maths::dsp_exp(-hopSeconds / 0.15)); // peak-held input envelope, ~150 ms fall
     splitOn = s.split > 1e-6;
+    shimmerAmt = (float)s.shimmer;
+    shimmerOn = shimmerAmt > 0;
+    shimmerRatio = (float)soemdsp_maths::dsp_exp2(s.interval / 12.0);
+    if (!(shimmerRatio > 0) || !__builtin_isfinite(shimmerRatio)) shimmerRatio = 1.0f; // SAFETY: non-finite pitch ratio
     // Rebuild the Spread kernel only when the width or the frequency map changed. The tail store is not touched.
     if (dirty || applied.spread != s.spread || applied.rate != s.rate) prepareSmear(s);
     // Blur: the knob is the smear time constant in milliseconds (X ms = tau X ms).
@@ -445,6 +475,24 @@ struct Core {
       tonalAmt[k] = split * tonalBlend[k];
     }
     if (splitOn) for (int c = 0; c < 2; ++c) for (int k = 0; k < count; ++k) { prevIn[c][k] = inPhase[c][k]; prevPow[c][k] = pre[c][slot + k]; }
+    // Shimmer: pitch-shift a share of the energy store each hop (continuous at 0).
+    if (shimmerOn) {
+      const float sh = shimmerAmt;
+      const float keepDry = 1.0f - sh;
+      for (int c = 0; c < 2; ++c) {
+        pitchShiftEnergy(energy[c], shimmerScratch, count, shimmerRatio);
+        float eIn = 0, eOut = 0;
+        for (int k = 0; k < count; ++k) { eIn += energy[c][k]; eOut += shimmerScratch[k]; }
+        float scale = 1.0f;
+        if (eOut > eIn && eOut > 1e-30f) scale = eIn / eOut; // SAFETY: shimmer must not raise total store energy
+        for (int k = 0; k < count; ++k) {
+          float x = keepDry * energy[c][k] + sh * scale * shimmerScratch[k];
+          if (x < 1e-30f) x = 0; // SAFETY: denormal store energy snaps to 0
+          if (!__builtin_isfinite(x)) return false;
+          energy[c][k] = x;
+        }
+      }
+    }
     // Pass 3: smear the noisy share (or the whole store when Split is 0), then resynthesise.
     if (!splitOn) {
       for (int c = 0; c < 2; ++c) { smearBand(energy[c], smeared[c], count); temporalSmear(smeared[c], diffPow[c], count); }

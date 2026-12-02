@@ -1,6 +1,6 @@
 # Spectral Reverb
 
-Module Browser: Spectral. Native `spectral_reverb` version 11, graph type 298
+Module Browser: Spectral. Native `spectral_reverb` version 12, graph type 298
 (`spectralReverb`). A long, diffuse tail with no feedback delay network.
 
 ## How it works
@@ -69,6 +69,10 @@ ring at the window length (autocorrelation about 0.008).
   per-bin random phase-drift step (8 turns/s at 100 ms, scaled with the time).
   The energy store, decay times and damping tilt are unchanged. The earlier
   8-stage 11-140 ms allpass (then called Diffusion) is gone: it rang metallic.
+- Shimmer / Interval: each hop, Shimmer blends a pitch-shifted copy of the
+  energy store (bins moved by 2^(Interval/12), energy split across fractional
+  bins). The tail climbs or falls as it decays. A broadband scale keeps the
+  shift from raising total store energy. 0 is off (continuous).
 - Split: per bin, a consistency measure (phase-advance vs the expected
   instantaneous frequency, averaged over about 12 windows) is gated by a local
   spectral peak and by amplitude stability, then smoothed over about 200 ms with
@@ -129,10 +133,12 @@ input. Latency is the FFT Size (one window), reported for delay compensation.
 | Spread | 0 .. 4 ERB | 1 ERB | FWHM of the Gaussian smear in critical bands; 0 is unsmeared (the limit of a tiny width) |
 | Blur | 0 .. 1000 ms | 0 ms | smear time constant of the soft white wash under the tail (X ms = tau X ms); 0 = off (the default). Nonlinear slider so small times stay usable. |
 | Split | 0 .. 100% | 0% | tonal/noisy split (held through the tail); 0 = all bands smeared + random phase |
+| Shimmer | 0 .. 100% | 0% | share of the energy store pitch-shifted by Interval each hop; 0 = off (continuous) |
+| Interval | -24 .. +24 st | +12 st | shimmer pitch shift in semitones (fractions OK); +12 = up an octave per hop |
 | Mix | 0 .. 100% | 40% | dry delayed by FFT Size |
 
 Face: FFT Size / Overlap row, Hold button, then Build / Decay / Damping, Damping
-Frequency / Pre-Delay, Spread / Blur / Split, and Width / Mix (at most four
+Frequency / Pre-Delay, Spread / Blur / Split, and Width / Mix / Shimmer / Interval (at most four
 on a row). Tips live in the docked tips panel from each param's description.
 Display: the shared WebGL spectral style face (Mini Waterfall default).
 
@@ -183,3 +189,4 @@ while dragging (a real Diffusion 0	o on crossing clears stale delay lines once).
 Smoothed knob moves no longer drop out.
 Version 9 replaces the time-domain allpass diffuser with a spectral one (temporal smear of each bin's power plus a random phase-drift step); the default is 0 so the pre-diffusion character is back. The allpass chain and its delay buffers are gone.
 Version 10 sets Decay's parameter minimum to 0 (hop_keep SAFETY floor 1e-18 s, so 0 is the continuous limit of a vanishing decay). Wet loudness is evened across Decay by one broadband output gain (not per-bin, so timbre and damping stay untouched). Diffusion is renamed Blur: a soft white wash underneath the tail (no legacy alias). The time-domain allpass remains gone. Version 11 makes Blur a 0-1000 ms time-constant control (X ms = tau X ms, default 0, nonlinear slider); there is no migration from the old 0-1 percentage.
+Version 12 adds Shimmer and Interval: each hop a share of the energy store is redistributed by the Interval ratio (semitones), so the wash climbs or falls as it decays. Default shimmer 0, interval +12. Broadband scale refuses store-energy gain.

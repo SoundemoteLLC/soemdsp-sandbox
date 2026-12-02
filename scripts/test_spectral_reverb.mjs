@@ -7,15 +7,18 @@ const wasm = process.argv[2] || new URL('../native_modules/spectral_reverb/spect
 const x = (await WebAssembly.instantiate(fs.readFileSync(wasm), {})).instance.exports;
 const call = (k, ...a) => x['soemdsp_spectral_reverb_' + k](...a);
 const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(x.memory.buffer, call('metadata_json'), call('metadata_json_size'))));
-assert.deepEqual(meta.parameters.map(p => p.key), ['fftSize', 'hopMode', 'hold', 'decaySeconds', 'damping', 'dampingHz', 'preDelayMs', 'buildMs', 'width', 'spread', 'blur', 'split', 'mix']);
+assert.deepEqual(meta.parameters.map(p => p.key), ['fftSize', 'hopMode', 'hold', 'decaySeconds', 'damping', 'dampingHz', 'preDelayMs', 'buildMs', 'width', 'spread', 'blur', 'split', 'shimmer', 'interval', 'mix']);
 assert.ok(meta.parameters.every(p => p.tooltip && p.tooltip.length > 40), 'every parameter has a tips-panel description');
 assert.equal(meta.parameters.find(p => p.key === 'preDelayMs').defaultValue, '0');
-assert.equal(call('version'), 11);
+assert.equal(call('version'), 12);
 assert.equal(meta.parameters.find(p => p.key === 'blur').defaultValue, '0');
 assert.equal(meta.parameters.find(p => p.key === 'blur').unit, 'ms');
 assert.equal(meta.parameters.find(p => p.key === 'blur').min, '0');
 assert.equal(meta.parameters.find(p => p.key === 'blur').max, '1000');
 assert.equal(meta.parameters.find(p => p.key === 'blur').mid, '100');
+assert.equal(meta.parameters.find(p => p.key === 'shimmer').defaultValue, '0');
+assert.equal(meta.parameters.find(p => p.key === 'interval').defaultValue, '12');
+assert.equal(meta.parameters.find(p => p.key === 'interval').unit, 'st');
 assert.ok(!meta.parameters.some(p => p.key === 'diffusion'));
 assert.equal(meta.parameters.find(p => p.key === 'decaySeconds').min, '0');
 assert.equal(meta.parameters.find(p => p.key === 'split').defaultValue, '0');
@@ -23,10 +26,10 @@ assert.equal(meta.parameters.find(p => p.key === 'spread').defaultValue, '1');
 assert.equal(meta.parameters.find(p => p.key === 'spread').unit, 'ERB');
 assert.ok(!meta.parameters.some(p => p.key === 'motionHz'));
 const sr = 48000;
-const defaults = {size: 2048, decay: 4, damping: .6, dampHz: 2500, pre: 0, build: 60, width: 1, spread: 1, blur: 0, split: 0, hold: 0};
+const defaults = {size: 2048, decay: 4, damping: .6, dampHz: 2500, pre: 0, build: 60, width: 1, spread: 1, blur: 0, split: 0, shimmer: 0, interval: 12, hold: 0};
 function setup(h, o) {
   const p = {...defaults, ...o};
-  assert.equal(call('configure', h, p.size, p.decay, p.damping, p.dampHz, p.pre, p.build, p.width, p.spread, p.blur, p.split, p.hold, sr), 0);
+  assert.equal(call('configure', h, p.size, p.decay, p.damping, p.dampHz, p.pre, p.build, p.width, p.spread, p.blur, p.split, p.shimmer, p.interval, p.hold, sr), 0);
   if (p.overlap) assert.equal(call('set_overlap', h, p.overlap), 0);
   return p;
 }
@@ -589,9 +592,74 @@ report.saw = {};
   }
 }
 
+
+// 10j. Shimmer builds an octave ladder under a sustained tone; no blow-up; getters follow configure.
+{
+  const h = call('create');
+  function bandPower(buf, loHz, hiHz) {
+    const N = Math.min(2048, buf.length);
+    let sum = 0;
+    for (let k = 1; k < N / 2; k++) {
+      const f = k * sr / N;
+      if (f < loHz || f > hiHz) continue;
+      let re = 0, im = 0;
+      for (let n = 0; n < N; n++) {
+        const a = 2 * Math.PI * k * n / N;
+        re += buf[n] * Math.cos(a);
+        im -= buf[n] * Math.sin(a);
+      }
+      sum += re * re + im * im;
+    }
+    return sum;
+  }
+  function sustainBands(shimmer, interval) {
+    setup(h, {decay: 4, damping: 0, pre: 0, build: 0, spread: 0, blur: 0, split: 0, shimmer, interval, width: 0});
+    settle(h);
+    const drive = Math.floor(1.2 * sr);
+    for (let i = 0; i < drive; i++) {
+      const x = 0.35 * Math.sin(2 * Math.PI * 220 * i / sr);
+      call('sample', h, x, x, 1);
+    }
+    const buf = [];
+    for (let i = 0; i < 2048; i++) {
+      const x = 0.35 * Math.sin(2 * Math.PI * 220 * (drive + i) / sr);
+      buf.push(call('sample', h, x, x, 1));
+    }
+    let peak = 0;
+    for (const y of buf) { const a = Math.abs(y); if (a > peak) peak = a; }
+    return {
+      fund: bandPower(buf, 180, 260),
+      oct: bandPower(buf, 400, 520),
+      oct2: bandPower(buf, 820, 1000),
+      peak,
+    };
+  }
+  assert.equal(call('shimmer', h), 0);
+  setup(h, {shimmer: 0.7, interval: 12});
+  settle(h);
+  assert.ok(Math.abs(call('shimmer', h) - 0.7) < 1e-9);
+  assert.ok(Math.abs(call('interval', h) - 12) < 1e-9);
+  const off = sustainBands(0, 12);
+  const up = sustainBands(0.85, 12);
+  const down = sustainBands(0.85, -12);
+  report.shimmer = {
+    off: {fund: round(off.fund, 4), oct: round(off.oct, 4), oct2: round(off.oct2, 4), peak: round(off.peak, 5)},
+    up: {fund: round(up.fund, 4), oct: round(up.oct, 4), oct2: round(up.oct2, 4), peak: round(up.peak, 5)},
+    down: {fund: round(down.fund, 4), oct: round(down.oct, 4), oct2: round(down.oct2, 4), peak: round(down.peak, 5)},
+  };
+  const offOct = off.oct / (off.fund + 1e-30);
+  const upOct = up.oct / (up.fund + 1e-30);
+  assert.ok(up.oct > off.oct * 10, `shimmer +12 should build absolute energy near 440 Hz (${up.oct} vs ${off.oct})`);
+  assert.ok(up.oct2 > off.oct2 * 10, `shimmer +12 should also feed ~880 Hz (${up.oct2} vs ${off.oct2})`);
+  assert.ok(up.fund < off.fund * 0.05, `shimmer +12 should drain the 220 Hz store into the ladder (${up.fund} vs ${off.fund})`);
+  assert.ok(down.oct < up.oct * 0.05, `shimmer -12 should not build the rising ladder (${down.oct} vs up ${up.oct})`);
+  assert.ok(up.peak < 8 && down.peak < 8 && off.peak < 8, `shimmer must not blow up (peaks ${off.peak} / ${up.peak} / ${down.peak})`);
+  call('destroy', h);
+}
+
 // 10f. Smoothed per-sample sweeps of every knob over a sustained signal must not drop out or produce NaN.
 {
-  const mid = {decay: 4, damping: .6, dampHz: 2500, pre: 0, build: 60, width: 1, spread: 1, blur: 100, split: 0, hold: 0};
+  const mid = {decay: 4, damping: .6, dampHz: 2500, pre: 0, build: 60, width: 1, spread: 1, blur: 100, split: 0, shimmer: 0, interval: 12, hold: 0};
   const sweeps = [
     ['decay', 0, 60],
     ['damping', 0, 1],
@@ -602,6 +670,8 @@ report.saw = {};
     ['spread', 0, 4],
     ['blur', 0, 1000],
     ['split', 0, 1],
+    ['shimmer', 0, 1],
+    ['interval', -24, 24],
     ['hold', 0, 1],
   ];
   setup(h, mid);
@@ -630,7 +700,7 @@ report.saw = {};
   let t = 0;
   function apply(p) {
     const hold = p.hold >= 0.5 ? 1 : 0;
-    assert.equal(call('configure', h, 2048, p.decay, p.damping, p.dampHz, p.pre, p.build, p.width, p.spread, p.blur, p.split, hold, sr), 0);
+    assert.equal(call('configure', h, 2048, p.decay, p.damping, p.dampHz, p.pre, p.build, p.width, p.spread, p.blur, p.split, p.shimmer, p.interval, hold, sr), 0);
   }
   function run(n, paramAt) {
     let silent = 0, worst = 0, block = 0, blockE = 0, nan = 0;

@@ -8840,7 +8840,7 @@ const nodeGraphModuleDefinitions = (
       { kind: "cells", params: [["buildMs", "Build"], ["decaySeconds", "Decay"], ["damping", "Damping"]], h: 40 },
       { kind: "cells", params: [["dampingHz", "Damping Frequency"], ["preDelayMs", "Pre-Delay"]], h: 40 },
       { kind: "cells", params: [["spread", "Spread"], ["blur", "Blur"], ["split", "Split"]], h: 40 },
-      { kind: "cells", params: [["width", "Width"], ["mix", "Mix"]], h: 40 },
+      { kind: "cells", params: [["width", "Width"], ["mix", "Mix"], ["shimmer", "Shimmer"], ["interval", "Interval"]], h: 40 },
     ],
     parameters: [
       ...NODE_GRAPH_SPECTRAL_CHAIN_FFT.spectralReverb,
@@ -8971,7 +8971,29 @@ const nodeGraphModuleDefinitions = (
         "unit": "%",
         "tooltip": "How much of each band is treated as a tone vs noise. 0 (the default) is the current behaviour: every band is smeared and given a random phase. At 100%, stable harmonics (a consistent instantaneous frequency, smoothed over many frames with hysteresis so a held saw does not flip) are resynthesised as steady sinusoids with no Spread, while noisy energy still gets Spread and a random phase. Once a band is classified, that decision is held after the input stops, so a harmonic keeps ringing with a continuous phase in the tail. In between, the two are blended."
       },
-
+      {
+        "key": "shimmer",
+        "label": "Shimmer",
+        "defaultValue": "0",
+        "min": "0",
+        "mid": "0.35",
+        "max": "1",
+        "step": "any",
+        "unit": "%",
+        "tooltip": "How much of the tail energy is pitch-shifted by Interval each hop. 0 (the default) leaves the spectrum alone. Raise it and the wash climbs (or falls) as it decays; the blend is continuous, including at 0. A broadband scale keeps the store from growing."
+      },
+      {
+        "key": "interval",
+        "label": "Interval",
+        "defaultValue": "12",
+        "min": "-24",
+        "mid": "12",
+        "max": "24",
+        "step": "any",
+        "unit": "st",
+        "showSign": true,
+        "tooltip": "Pitch shift of the shimmered energy, in semitones. +12 (the default) is up an octave each hop; negative values descend. Fractions are fine. Energy is split across fractional bins."
+      },
       {
         "key": "mix",
         "label": "Mix",
@@ -19608,9 +19630,10 @@ const nodeGraphModuleDefinitions = (
     ]
   },
   delayEffect: {
-    // Hand-written face (node-graph-module-face.js): Time | Fdbk | Mix, mod style, Mod | Rate | Var, interp, Out, seed.
+    // Face: Time | Fdbk | Mix, Shimmer | Interval, mod style, Mod | Rate | Var, interp, Out, seed.
     face: [
       { kind: "cells", params: [["time", "Time"], ["feedback", "Fdbk"], ["mix", "Mix"]], h: 52 },
+      { kind: "cells", params: [["shimmer", "Shimmer"], ["interval", "Interval"]], h: 52 },
       { kind: "choices", param: "modStyle", labels: ["Parabol", "Walk", "FBM"], h: 26 },
       { kind: "cells", params: [["modAmount", "Mod"], ["modRate", "Rate"], ["modVariation", "Var"]], h: 52 },
       { kind: "choices", param: "interpolation", labels: ["Linear", "Hermite"], h: 26 },
@@ -19695,6 +19718,31 @@ const nodeGraphModuleDefinitions = (
         step: "1",
         tooltip:
           "Delay-line fractional read. Linear only for now (Hermite parked — CPU experiment)."
+      },
+      {
+        defaultValue: "0",
+        key: "shimmer",
+        label: "Shimmer",
+        max: "1",
+        mid: "0.35",
+        min: "0",
+        nonlinearSlider: false,
+        step: "any",
+        unit: "%",
+        tooltip: "How much of the feedback is pitch-shifted by Interval. 0 (the default) leaves the echoes alone. Raise it and each repeat climbs (or falls) by Interval; the blend is continuous, including at 0."
+      },
+      {
+        defaultValue: "12",
+        key: "interval",
+        label: "Interval",
+        max: "24",
+        mid: "12",
+        min: "-24",
+        nonlinearSlider: false,
+        showSign: true,
+        step: "any",
+        unit: "st",
+        tooltip: "Pitch shift of the shimmered feedback, in semitones. +12 (the default) is up an octave each echo; negative values descend. Fractions are fine."
       },
       {
         defaultValue: "1",

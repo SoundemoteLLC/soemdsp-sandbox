@@ -22,6 +22,8 @@ const char metadata[] = R"json({"module":"spectral_reverb","targetType":"spectra
 {"key":"spread","label":"Spread","defaultValue":"1","min":"0","mid":"1","max":"4","step":"any","unit":"ERB","nonlinearSlider":false,"tooltip":"How wide each band of the tail is smeared, in ERBs (one ERB is about one critical band). 0 keeps each bin's energy in place (a tiny amount above 0 sounds the same): a held tone has a little grain from the random phase each frame, but noise is a smooth wash with no metallic repeat at the FFT Size. 1 (the default) spreads each band by about one critical band, so a tone decays as a soft hiss instead of a slow warble. Higher values, up to 4, make a wider, more diffuse wash. The energy store and the decay times stay the same; only the resynthesis is smeared, and the smear preserves energy. Every frame uses a new random phase; Width still sets Left/Right decorrelation."},
 {"key":"blur","label":"Blur","kind":"time","defaultValue":"0","min":"0","mid":"100","max":"1000","step":"any","unit":"ms","nonlinearSlider":true,"tooltip":"Time constant of a soft white wash under the tail, in milliseconds: each band's energy is smeared across neighbouring STFT frames over about this time, and each bin gets a random phase-drift step. 0 (the default) is off. The slider is skewed so small times stay usable. Decay times stay the same."},
 {"key":"split","label":"Split","defaultValue":"0","min":"0","mid":"0.5","max":"1","step":"any","unit":"%","tooltip":"How much of each band is treated as a tone vs noise. 0 (the default) is the current behaviour: every band is smeared and given a random phase. At 100%, stable harmonics (a consistent instantaneous frequency, smoothed over many frames with hysteresis so a held saw does not flip) are resynthesised as steady sinusoids with no Spread, while noisy energy still gets Spread and a random phase. Once a band is classified, that decision is held after the input stops, so a harmonic keeps ringing with a continuous phase in the tail. In between, the two are blended."},
+{"key":"shimmer","label":"Shimmer","defaultValue":"0","min":"0","mid":"0.35","max":"1","step":"any","unit":"%","tooltip":"How much of the tail energy is pitch-shifted by Interval each hop. 0 (the default) leaves the spectrum alone. Raise it and the wash climbs (or falls) as it decays; the blend is continuous, including at 0. A broadband scale keeps the store from growing."},
+{"key":"interval","label":"Interval","defaultValue":"12","min":"-24","mid":"12","max":"24","step":"any","unit":"st","showSign":true,"tooltip":"Pitch shift of the shimmered energy, in semitones. +12 (the default) is up an octave each hop; negative values descend. Fractions are fine. Energy is split across fractional bins."},
 {"key":"mix","label":"Mix","defaultValue":"0.4","min":"0","mid":"0.5","max":"1","step":"any","unit":"%","tooltip":"Dry / wet. The dry signal is delayed by FFT Size to line up with the tail. 100% is the tail alone."}
 ]})json";
 }
@@ -37,9 +39,10 @@ extern "C" void soemdsp_spectral_reverb_destroy(int h) { if (auto* s = get(h)) {
 extern "C" void soemdsp_spectral_reverb_reset(int h) { if (auto* s = get(h)) s->reset(); }
 // Parameter ranges live in the parameter definitions (APP_POLICY §25). Here only real safety guards.
 extern "C" int soemdsp_spectral_reverb_configure(int h, int size, double decay, double damping, double dampHz, double preDelayMs,
-                                                 double buildMs, double width, double spread, double blur, double split, int hold, double rate) {
+                                                 double buildMs, double width, double spread, double blur, double split,
+                                                 double shimmer, double interval, int hold, double rate) {
   auto* s = get(h); if (!s) return -1;
-  const double values[] = {decay, damping, dampHz, preDelayMs, buildMs, width, spread, blur, split, rate};
+  const double values[] = {decay, damping, dampHz, preDelayMs, buildMs, width, spread, blur, split, shimmer, interval, rate};
   // SAFETY: a non-finite parameter would poison the store and trip the NaN reset (silence)
   for (double v : values) if (!__builtin_isfinite(v)) { s->error = 1; return -2; }
   using namespace soemdsp_spectral_reverb;
@@ -57,6 +60,8 @@ extern "C" int soemdsp_spectral_reverb_configure(int h, int size, double decay, 
   next.spread = spread;
   next.blur = blur;
   next.split = split;
+  next.shimmer = shimmer;
+  next.interval = interval;
   next.hold = hold != 0;
   next.rate = rate;
   s->settings = next;
@@ -99,11 +104,13 @@ extern "C" double soemdsp_spectral_reverb_bin_decay_seconds(int h, int bin) {
 extern "C" double soemdsp_spectral_reverb_spread(int h) { auto* s = get(h); return s ? s->settings.spread : 0; }
 extern "C" double soemdsp_spectral_reverb_blur(int h) { auto* s = get(h); return s ? s->settings.blur : 0; }
 extern "C" double soemdsp_spectral_reverb_split(int h) { auto* s = get(h); return s ? s->settings.split : 0; }
+extern "C" double soemdsp_spectral_reverb_shimmer(int h) { auto* s = get(h); return s ? s->settings.shimmer : 0; }
+extern "C" double soemdsp_spectral_reverb_interval(int h) { auto* s = get(h); return s ? s->settings.interval : 0; }
 extern "C" double soemdsp_spectral_reverb_pre_delay_ms(int h) {
   auto* s = get(h); if (!s) return 0;
   const auto& c = s->cores[s->current];
   return c.dirty ? 0 : (c.preFrames - c.overlap / 2) * (double)(c.size / c.overlap) * 1000.0 / s->settings.rate;
 }
-extern "C" int soemdsp_spectral_reverb_version() { return 11; } // 11: Blur is 0-1000 ms (the smear time constant; X ms = tau X ms, default 0). was 10: Decay min is 0 (hop_keep floors at 1e-18 s); wet level is flattened across Decay by one broadband output gain; Diffusion is renamed Blur. was 9: Diffusion is a spectral temporal smear + phase drift (default 0); the metallic time-domain allpass is gone. was 8: parameter changes apply once per STFT hop and never clear the tail or diffusion buffers (smoothing no longer drops out). was 7: Spread is continuous at 0 (source-normalised Cam Gaussian; 0 is the identity limit, no bypass path). was 6: Split holds the tonal decision through the tail; Diffusion is a longer, wet-scaled allpass (8 stages, up to ~140 ms). was 5: Diffusion (Schroeder allpass on the wet tail) and Split (smoothed tonal/noisy harmonic split). was 4: Motion removed; Spread (ERB) smears energy then random-phase resynthesis. was 3: no tone detector, every bin evolves continuously and Motion drifts it; 2 added Motion to configure
+extern "C" int soemdsp_spectral_reverb_version() { return 12; } // 12: Shimmer + Interval (spectral energy pitch-shift each hop; default shimmer 0, interval +12 st). was 11: Blur is 0-1000 ms (the smear time constant; X ms = tau X ms, default 0). was 10: Decay min is 0 (hop_keep floors at 1e-18 s); wet level is flattened across Decay by one broadband output gain; Diffusion is renamed Blur. was 9: Diffusion is a spectral temporal smear + phase drift (default 0); the metallic time-domain allpass is gone. was 8: parameter changes apply once per STFT hop and never clear the tail or diffusion buffers (smoothing no longer drops out). was 7: Spread is continuous at 0 (source-normalised Cam Gaussian; 0 is the identity limit, no bypass path). was 6: Split holds the tonal decision through the tail; Diffusion is a longer, wet-scaled allpass (8 stages, up to ~140 ms). was 5: Diffusion (Schroeder allpass on the wet tail) and Split (smoothed tonal/noisy harmonic split). was 4: Motion removed; Spread (ERB) smears energy then random-phase resynthesis. was 3: no tone detector, every bin evolves continuously and Motion drifts it; 2 added Motion to configure
 extern "C" const char* soemdsp_spectral_reverb_metadata_json() { return metadata; }
 extern "C" int soemdsp_spectral_reverb_metadata_json_size() { return sizeof(metadata) - 1; }

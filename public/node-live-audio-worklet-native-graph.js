@@ -744,11 +744,19 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphParamId = function mapNativeGraph
     const ids={fftSize:22,hopMode:21,baseDelayMs:55,spreadMs:31,pivotHz:10,curve:13,feedback:50,mix:40,feedbackTiltDb:30,crossfeed:1};
     if (Object.prototype.hasOwnProperty.call(ids,k)) return ids[k];
   }
+  if (t === "delayEffect") {
+    const ids = { time: P.NATIVE_GRAPH_PARAM_TIME_NUMERATOR, feedback: P.NATIVE_GRAPH_PARAM_FEEDBACK, mix: P.NATIVE_GRAPH_PARAM_MIX,
+      outLevel: P.NATIVE_GRAPH_PARAM_LEVEL, modAmount: P.NATIVE_GRAPH_PARAM_LFO_AMPLITUDE, modRate: P.NATIVE_GRAPH_PARAM_LFO_RATE,
+      modVariation: P.NATIVE_GRAPH_PARAM_LFO_VARIATION, seed: P.NATIVE_GRAPH_PARAM_SEED,
+      shimmer: P.NATIVE_GRAPH_PARAM_CENTER, interval: P.NATIVE_GRAPH_PARAM_SHAPE };
+    if (Object.prototype.hasOwnProperty.call(ids, k)) return ids[k];
+  }
   if (t === "spectralReverb") {
     const ids = { fftSize: P.NATIVE_GRAPH_PARAM_STAGES, hopMode: P.NATIVE_GRAPH_PARAM_MODE, hold: P.NATIVE_GRAPH_PARAM_WAVEFORM,
       decaySeconds: P.NATIVE_GRAPH_PARAM_TIME_NUMERATOR, damping: P.NATIVE_GRAPH_PARAM_FEEDBACK, dampingHz: P.NATIVE_GRAPH_PARAM_FREQUENCY,
       preDelayMs: P.NATIVE_GRAPH_PARAM_OFFSET_MS, buildMs: P.NATIVE_GRAPH_PARAM_WIDTH, width: P.NATIVE_GRAPH_PARAM_PAN,
-      spread: P.NATIVE_GRAPH_PARAM_LFO_RATE, blur: P.NATIVE_GRAPH_PARAM_DIFFUSION_AMOUNT, split: P.NATIVE_GRAPH_PARAM_RECYCLE, mix: P.NATIVE_GRAPH_PARAM_MIX };
+      spread: P.NATIVE_GRAPH_PARAM_LFO_RATE, blur: P.NATIVE_GRAPH_PARAM_DIFFUSION_AMOUNT, split: P.NATIVE_GRAPH_PARAM_RECYCLE,
+      shimmer: P.NATIVE_GRAPH_PARAM_CENTER, interval: P.NATIVE_GRAPH_PARAM_SHAPE, mix: P.NATIVE_GRAPH_PARAM_MIX };
     if (Object.prototype.hasOwnProperty.call(ids, k)) return ids[k];
   }
   if (t === "earlyReflectionConvolution") {
@@ -6486,7 +6494,7 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       push("fftSize", P.NATIVE_GRAPH_PARAM_STAGES, disc("fftSize", 2048));
       push("hopMode", P.NATIVE_GRAPH_PARAM_MODE, disc("hopMode", 4));
       push("hold", P.NATIVE_GRAPH_PARAM_WAVEFORM, disc("hold", 0));
-      for (const [key, value] of Object.entries({ decaySeconds: 4, damping: .6, dampingHz: 2500, preDelayMs: 0, buildMs: 60, width: 1, spread: 1, blur: 0, split: 0, mix: .4 })) {
+      for (const [key, value] of Object.entries({ decaySeconds: 4, damping: .6, dampingHz: 2500, preDelayMs: 0, buildMs: 60, width: 1, spread: 1, blur: 0, split: 0, shimmer: 0, interval: 12, mix: .4 })) {
         push(key, this.mapNativeGraphParamId(type, key), cont(key, value));
       }
       continue;
@@ -7828,6 +7836,8 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       push("modAmount", P.NATIVE_GRAPH_PARAM_LFO_AMPLITUDE, cont("modAmount", 0.02));
       push("modRate", P.NATIVE_GRAPH_PARAM_LFO_RATE, cont("modRate", 0.1));
       push("modVariation", P.NATIVE_GRAPH_PARAM_LFO_VARIATION, cont("modVariation", 0));
+      push("shimmer", P.NATIVE_GRAPH_PARAM_CENTER, cont("shimmer", 0));
+      push("interval", P.NATIVE_GRAPH_PARAM_SHAPE, cont("interval", 12));
       push("seed", P.NATIVE_GRAPH_PARAM_SEED, disc("seed", 0));
       continue;
     }
