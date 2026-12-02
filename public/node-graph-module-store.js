@@ -2787,12 +2787,12 @@ const nodeGraphModuleStoreCatalog = Object.freeze({
   },
   displayIn: {
     category: "rgba",
-    description: "Display In: every module display (scopes, plots, shader previews) as one picture on 📺, one frame behind. Wire it through effects into Display Out; straight In to Out changes nothing.",
+    description: "Display In: the start of a chain every module display (scopes, plots, shader previews) runs on its own pixels. Wire it through effects into Display Out; straight In to Out changes nothing. Its 📺 out shows the last selected display.",
     notes: ["display", "display in", "displays", "screen space", "feedback", "picture"],
   },
   displayOut: {
     category: "rgba",
-    description: "Display Out: its 📺 in replaces what every module display shows, each display its own part. Plates, cables and knobs stay as they are. Hold R to peek at the raw displays.",
+    description: "Display Out: every module display shows the chain from Display In run on its own pixels, so effects stay locked to each display when you pan or zoom. Plates, cables and knobs stay as they are. Hold R to peek at the raw displays.",
     notes: ["display", "display out", "displays", "screen space", "feedback", "picture"],
   },
   image: {

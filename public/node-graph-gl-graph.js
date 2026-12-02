@@ -4503,9 +4503,6 @@ function nodeGraphGlGraphDrawStackGroupContents(batch, group, ctx) {
       if (picture) {
         picture.pin = pin;
         picture.nodeId = face.id;
-        // Display Out with Mask Off lets the processed picture spill over this face's own plate (zoom-1 world px).
-        const ownPlate = frameCamera ? group.plates.find((p) => p.id === face.id) : null;
-        picture.plate = ownPlate ? { x: ownPlate.x, y: ownPlate.y, w: ownPlate.w, h: ownPlate.h } : null;
         picture.holes = nodeGraphGlGraphJackHoles(
           chromeById?.get(face.id)?.jacks || [],
           group.plates.find((p) => p.id === face.id) || null,

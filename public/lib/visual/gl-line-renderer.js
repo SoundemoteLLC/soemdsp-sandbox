@@ -490,11 +490,6 @@ uniform int uHoleCount;
 uniform highp vec4 uHoles[16];
 // One screen pixel in world units: the width of the hole's anti-aliased edge.
 uniform highp float uHoleAA;
-// Display Out (node-graph-screen-fx.js): a display face samples the processed module-display layer instead of its own
-// texture. uFxRect maps the quad's uv (top-left 0,0; past 0..1 where Mask Off spills over the plate) into that layer.
-uniform sampler2D uFx;
-uniform float uFxOn;
-uniform highp vec4 uFxRect;
 varying vec2 vUv;
 varying vec4 vTint;
 varying highp vec2 vWorld;
@@ -510,7 +505,7 @@ void main() {
     keepPx = min(keepPx, 1.0 - cov);
   }
   if (keepPx <= 0.0) discard;
-  vec4 c = uFxOn > 0.5 ? texture2D(uFx, mix(uFxRect.xy, uFxRect.zw, vUv)) : texture2D(tex, vUv);
+  vec4 c = texture2D(tex, vUv);
   if (mode > 2.5) {
     // Premultiplied colour emoji x tint alpha.
     gl_FragColor = c * vTint.a;
@@ -1220,9 +1215,6 @@ void main() {
         imgHoleCount: gl.getUniformLocation(imgProgram, "uHoleCount"),
         imgHoles: gl.getUniformLocation(imgProgram, "uHoles"),
         imgHoleAA: gl.getUniformLocation(imgProgram, "uHoleAA"),
-        imgFx: gl.getUniformLocation(imgProgram, "uFx"),
-        imgFxOn: gl.getUniformLocation(imgProgram, "uFxOn"),
-        imgFxRect: gl.getUniformLocation(imgProgram, "uFxRect"),
         imgCamPixel: gl.getUniformLocation(imgProgram, "uPixel"),
         imgCamCam: gl.getUniformLocation(imgProgram, "uCam"),
         imgCamVp: gl.getUniformLocation(imgProgram, "uVp"),
@@ -3345,13 +3337,6 @@ void main() {
     // Jack holes are per picture (drawImages sets them); every other textured draw has none.
     if (s.imgHoleCount) gl.uniform1i(s.imgHoleCount, 0);
     if (s.imgSnap) gl.uniform1f(s.imgSnap, 0);
-    // Only display faces under Display Out sample the processed layer (drawImages). Unit 1 is left empty otherwise, so
-    // a texture another pass left there can never form a feedback loop with this draw's target.
-    if (s.imgFxOn) gl.uniform1f(s.imgFxOn, 0);
-    if (s.imgFx) gl.uniform1i(s.imgFx, 1);
-    gl.activeTexture(gl.TEXTURE1);
-    gl.bindTexture(gl.TEXTURE_2D, null);
-    gl.activeTexture(gl.TEXTURE0);
   }
 
   function nodeGraphGlLinesSnapImageQuad(batch, im) {
@@ -3402,10 +3387,13 @@ void main() {
       // A face with no texture yet (new or resized, not painted) shows
       // nothing: it has no bitmap to upload.
       if (isFace && !face) continue;
+      // Display Out (DISPLAY-IO-2): a display face samples its own lane, the display's processed picture at the face's own
+      // size (node-graph-display-lanes.js), instead of its raw texture. Lane pictures are bottom-up: v is flipped below.
+      const fx = face && !im.tint && displayFx ? displayFx(batch, im, face) : null;
       if (src.glSnapshot) {
         gl.bindTexture(gl.TEXTURE_2D, src.texture);
       } else if (face) {
-        gl.bindTexture(gl.TEXTURE_2D, face.texture);
+        gl.bindTexture(gl.TEXTURE_2D, fx ? fx.texture : face.texture);
       } else {
         let cached = im.cache ? s.texCache.get(src) : null;
         const sw = src.naturalWidth || src.width || 0;
@@ -3458,25 +3446,9 @@ void main() {
         if (s.imgHoleAA) gl.uniform1f(s.imgHoleAA, 1 / Math.max(0.0001, (cam.zoom > 0 ? cam.zoom : 1) * (batch.scale > 0 ? batch.scale : 1)));
       }
       const snapped = nodeGraphGlLinesSnapImageQuad(batch, im);
-      let x0 = snapped.x0; let x1 = snapped.x1; let y0 = snapped.y0; let y1 = snapped.y1;
-      // Display Out: this face shows its own rect of the processed module-display layer (node-graph-screen-fx.js).
-      const fx = face && !im.tint && displayFx ? displayFx(batch, im, face, snapped) : null;
-      let u0 = 0; let v0 = 0; let u1 = 1; let v1 = 1;
-      if (fx) {
-        gl.activeTexture(gl.TEXTURE1);
-        gl.bindTexture(gl.TEXTURE_2D, fx.texture);
-        gl.activeTexture(gl.TEXTURE0);
-        gl.uniform1f(s.imgFxOn, 1);
-        gl.uniform4f(s.imgFxRect, fx.rect[0], fx.rect[1], fx.rect[2], fx.rect[3]);
-        if (fx.spill) {
-          // Mask Off: the quad grows to the face's plate; uv runs past 0..1 so the layer stays in place.
-          const fw = Math.max(1e-6, x1 - x0);
-          const fh = Math.max(1e-6, y1 - y0);
-          u0 = (fx.spill.x0 - x0) / fw; u1 = (fx.spill.x1 - x0) / fw;
-          v0 = (fx.spill.y0 - y0) / fh; v1 = (fx.spill.y1 - y0) / fh;
-          x0 = fx.spill.x0; x1 = fx.spill.x1; y0 = fx.spill.y0; y1 = fx.spill.y1;
-        }
-      }
+      const x0 = snapped.x0; const x1 = snapped.x1; const y0 = snapped.y0; const y1 = snapped.y1;
+      const u0 = 0; const u1 = 1;
+      const v0 = fx ? 1 : 0; const v1 = fx ? 0 : 1;
       if (im.tint) {
         const t = im.tint;
         const q = scratch(s, "quadScratch", 48);
@@ -3499,12 +3471,6 @@ void main() {
           gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, alphaDst);
         }
         drawTextured(s, w, h, quad, 0);
-      }
-      if (fx) {
-        gl.uniform1f(s.imgFxOn, 0);
-        gl.activeTexture(gl.TEXTURE1);
-        gl.bindTexture(gl.TEXTURE_2D, null);
-        gl.activeTexture(gl.TEXTURE0);
       }
       if (blend === "lighten") gl.blendEquation(gl.FUNC_ADD);
       if (src.glSnapshot && src.texture && !src.keep) {

@@ -277,6 +277,7 @@ function nodeGraphDisplayLaneRun(kit, lane, entry, stages, options) {
   lane.src = entry.texture;
   lane.seenGen = entry.gen;
   lane.epoch = L.epoch;
+  lane.runs += 1;
   L.stats.laneRuns += 1;
   return true;
 }
@@ -390,7 +391,7 @@ function nodeGraphDisplayLanesRun(kit, nodes) {
         lane = null;
       }
       if (!lane) {
-        lane = { key, w: entry.w, h: entry.h, src: null, seenGen: -1, epoch: -1, input: null, stages: new Map(), out: null };
+        lane = { key, w: entry.w, h: entry.h, src: null, seenGen: -1, epoch: -1, input: null, stages: new Map(), out: null, runs: 0 };
         L.lanes.set(key, lane);
       }
       if (!nodeGraphDisplayLaneNeedsRun(lane, entry, L.epoch)) {
@@ -418,6 +419,22 @@ function nodeGraphDisplayLanesRun(kit, nodes) {
   L.stats.frames += 1;
   L.stats.lastMs = ms;
   L.stats.totalMs += ms;
+}
+
+/** Probe only (scripts/test_display_io_lanes_browser.mjs): summary of a lane's input or output pixels (bottom-up rows). */
+function nodeGraphDisplayLanePixels(key, which = "out") {
+  const lane = nodeGraphDisplayLaneState.lanes.get(key);
+  const gl = typeof nodeGraphPictureDevice === "function" ? nodeGraphPictureDevice()?.gl : null;
+  const texture = which === "input" ? lane?.input?.texture : lane?.out;
+  if (!gl || !texture) return null;
+  const fbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+  const data = new Uint8Array(lane.w * lane.h * 4);
+  gl.readPixels(0, 0, lane.w, lane.h, gl.RGBA, gl.UNSIGNED_BYTE, data);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.deleteFramebuffer(fbo);
+  return { w: lane.w, h: lane.h, data };
 }
 
 if (typeof module === "object" && module?.exports) {

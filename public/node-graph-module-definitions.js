@@ -24539,7 +24539,8 @@ const nodeGraphModuleDefinitions = (
     uniqueInPatch: "block",
     visualSink: true
   },
-  // Last frame of the module-display layer (every display tile, nothing else) on 📺 (node-graph-screen-fx.js).
+  // Start of the Display chain: each module display runs Display In -> effects -> Display Out on its own pixels
+  // (node-graph-display-lanes.js). Its 📺 out is the preview display (the last selected display module).
   displayIn: {
     face: [
       { kind: "choices", param: "includePictureModules", labels: ["Pictures Off", "Pictures On"], h: 26 },
@@ -24562,38 +24563,19 @@ const nodeGraphModuleDefinitions = (
         min: "0",
         nonlinearSlider: false,
         step: "1",
-        tooltip: "On: displays of picture modules (Screen Glass, Place, Chroma Color, Viewport, ...) are in the layer too, so a chain back into Display Out shows itself on their screens, one frame behind (a hall of mirrors). Off: those screens are left out and keep showing their own picture."
+        tooltip: "On: displays of picture modules (Screen Glass, Place, Chroma Color, Viewport, ...) are processed too, so a chain back into Display Out shows itself on their screens, one frame behind (a hall of mirrors). Off: those screens are left out and keep showing their own picture."
       },
     ],
     uniqueInPatch: "block",
     visualSink: true
   },
-  // Its 📺 in replaces the module-display layer: each display tile shows its own rect of it (node-graph-screen-fx.js).
+  // End of the Display chain: every module display shows the chain run on its own pixels (node-graph-display-lanes.js).
   displayOut: {
-    face: [
-      { kind: "choices", param: "maskToTiles", labels: ["Mask Off", "Mask On"], h: 26 },
-    ],
     planRole: "monitor",
     inputs: ["rgba"],
     inputLabels: { rgba: "📺" },
     outputs: [],
-    parameters: [
-      {
-        choices: ["Off", "On"],
-        defaultValue: "1",
-        displayChoices: true,
-        divideChoicesVisibly: true,
-        key: "maskToTiles",
-        label: "Mask to Tiles",
-        linearSmoothing: false,
-        max: "1",
-        mid: "0",
-        min: "0",
-        nonlinearSlider: false,
-        step: "1",
-        tooltip: "On: each display shows only the processed picture inside its own screen, never a neighbour's pixels or the plate around it. Off: the processed picture also spills over the display's own module plate. Hold R to see the raw displays."
-      },
-    ],
+    parameters: [],
     uniqueInPatch: "block",
     visualSink: true
   },
