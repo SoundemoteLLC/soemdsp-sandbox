@@ -32,7 +32,7 @@ static double waveEllipse(double phaseCycles, double ellipseC) {
   double sinX = dsp_sin(phaseCycles * kTwoPi);
   double cosX = dsp_cos(phaseCycles * kTwoPi);
   double sqrtVal = sqrt_newton(cosX * cosX + (ellipseC * sinX) * (ellipseC * sinX));
-  if (sqrtVal < 1e-12) sqrtVal = 1e-12;
+  if (sqrtVal < 1e-12) sqrtVal = 1e-12;  // SAFETY: div-by-zero
   return cosX / sqrtVal;
 }
 
@@ -61,7 +61,7 @@ static double ladderTapStep(double y[5], double input, double a, int mode, int s
 
 static inline double ladderCoefficient(double cutoffHz, double sampleRate) {
   double rawWc = kTwoPi * cutoffHz / sampleRate;
-  double wc = clamp(rawWc, 1e-9, kPi * 0.98);
+  double wc = clamp(rawWc, 1e-9, kPi * 0.98);  // SAFETY: the one-pole coefficient angle stays inside 0..pi (Nyquist, stability)
   double s = dsp_sin_0_pi(wc);
   double c = dsp_cos_0_pi(wc);
   double t = dsp_tan_neg_halfquarter(0.25 * (wc - kPi));
@@ -112,12 +112,12 @@ extern "C" double soemdsp_chaotic_phase_locking_filter_sample(
   ChaoticState& s = gPool[handle - 1];
 
   const double safeRate = sampleRate < 1.0 ? 44100.0 : sampleRate;
-  const double freqNorm = clamp(frequency, 0.0, 1.0);
-  const double reso = clamp(resonance, 0.0, 1.0);
-  const double chaos = clamp(chaosAmount, 0.0, 1.0);
+  const double freqNorm = frequency;
+  const double reso = resonance;
+  const double chaos = chaosAmount;
   const double phase = (phaseBias == phaseBias) ? phaseBias : 0.0;
 
-  const double cutoffHz = clamp(midi_to_hz(map01(freqNorm, -12.0, 135.0)), 0.0, 0.5 * safeRate);
+  const double cutoffHz = clamp(midi_to_hz(map01(freqNorm, -12.0, 135.0)), 0.0, 0.5 * safeRate);  // SAFETY: Nyquist: the cutoff stays between 0 and half the sample rate
   const double mod = evalExponentialGraph2(reso, 0.1, 20.0, -0.85);
   const double shape = 1.0 - chaos;
 
