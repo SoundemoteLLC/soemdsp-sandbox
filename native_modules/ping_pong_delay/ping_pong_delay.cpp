@@ -154,14 +154,14 @@ static double lfo_run(
       : 0.0;
     double randomMix = 1.0 - whiteNoiseMix;
     double step = noise > 0.0 ? stepSize : -stepSize;
-    const double nextWalk = clamp11((*walkOut) + step);  // SAFETY: the LFO walk is a bipolar -1..1 signal (not a knob)
+    const double nextWalk = reflect11((*walkOut) + step);  // SAFETY: walk reflects within -1..1 (Argi rule)
     *walkOut = nextWalk;
     double mixed = nextWalk * randomMix + noise * whiteNoiseMix;
     double w = mind(kTwoPi / rate, kTauOver44100) * hz;
     double a1 = dsp_exp(-w);
     const double nextLpf = (1.0 - a1) * mixed + a1 * (*walkLpf);
     *walkLpf = nextLpf;
-    return clamp11(nextLpf);  // SAFETY: the LFO is a bipolar -1..1 signal (not a knob)
+    return nextLpf;  // the walk is within -1..1 by reflection and the one-pole is a convex mix, so this stays within -1..1 with no clip
   }
   if (style == LfoFbm) {
     double t = (*fbmTime) + hz / rate;
@@ -634,8 +634,8 @@ static void process_one(PingPongDelayState& s, double inputL, double inputR) {
   const double delaySecL = ping_pong_delay_seconds(s.baseSeconds, offsetSec, lfoAmpSec, lfoL);
   const double delaySecR = ping_pong_delay_seconds(s.baseSeconds, offsetSec, lfoAmpSec, lfoR);
   // Gold outs: raw bipolar LFO (−1…+1), before Amp depth.
-  s.lastModL = clamp11(lfoL);  // SAFETY: the Mod out port is a bipolar -1..1 signal (raw LFO before Amp depth)
-  s.lastModR = clamp11(lfoR);  // SAFETY: the Mod out port is a bipolar -1..1 signal (raw LFO before Amp depth)
+  s.lastModL = lfoL;  // raw LFO (within -1..1 by design) before Amp depth; nothing clamps it
+  s.lastModR = lfoR;
 
   // Grow failed / cold create: honest silence (no % 0).
   if (!s.bufferL || !s.bufferR || s.bufferSize < 2) {
