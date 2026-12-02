@@ -108,7 +108,7 @@ static double render_chan(State& s, Chan& ch, int color, double fEff, double pit
     ? tpt_svf_tick(ch.svf, k, in * r)
     : tpt_svf_tick(ch.svf, k, ch.noise.audio * (r * softpop_filter_gain(color) * s.sqrtQ * s.widthGain * softpop_tilt_warp(s.tilt, fc, color, sr)));
   ch.instHz = fInst < 0.0 ? -fc : fc;
-  ch.out = safety_limit(x * amp_mod_gain(ampMod, ch.noise.na) * amp);
+  ch.out = x * amp_mod_gain(ampMod, ch.noise.na) * amp;
   return ch.out;
 }
 

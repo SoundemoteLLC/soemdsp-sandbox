@@ -397,7 +397,7 @@ static double render_chan(State& s, Chan& ch, int src, double morph, int color, 
   }
   const double env = amp_mod_gain(ampMod, ch.noise.na) * amp;
   ch.env = env < 0.0 ? -env : env;
-  ch.out = safety_limit(x * env);
+  ch.out = x * env;
   return ch.out;
 }
 

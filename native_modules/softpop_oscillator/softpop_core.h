@@ -99,15 +99,6 @@ static inline double color_sample(NoiseColorChannel& n, NoiseColorExt& ext, int 
   return noise_color_sample(n, 1, 0.0, 1.0, 0.0);
 }
 
-// Identity up to |y| = 4, then a smooth rational knee to 8. Safety only.
-static inline double safety_limit(double y) {
-  const double ay = y < 0.0 ? -y : y;
-  if (ay <= 4.0) return y;
-  const double u = (ay - 4.0) * 0.25;
-  const double lim = 4.0 + 4.0 * u / (1.0 + u);
-  return y < 0.0 ? -lim : lim;
-}
-
 static inline double amp_mod_gain(double ampMod, double na) {
   return sqrt_pos(1.0 - ampMod) + sqrt_pos(ampMod) * na;
 }

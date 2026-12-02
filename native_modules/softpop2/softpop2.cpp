@@ -76,7 +76,7 @@ static void update_band(State& s, double width, int color, double sr) {
   s.lastWidth = width;
   s.lastColor = color;
   s.lastSr = sr;
-  s.q = width_to_q(clamp(width, 0.0, 1.0));
+  s.q = width_to_q(width);
   s.sqrtQ = sqrt_pos(s.q);
   s.widthGain = softpop_width_gain(color, s.q);
   softpop_tilt_prepare(s.tilt, sr);
@@ -151,26 +151,26 @@ extern "C" double soemdsp_softpop2_sample(
     reseed(s);
   }
   const int c = color_index(color);
-  double xf = clamp(safe(crossfade), 0.0, 1.0);
-  double ao = clamp(safe(ampOver), 0.0, 1.0);
-  double bw = clamp(safe(bandwidthOver), 0.0, 1.0);
-  double po = clamp(safe(pitchOver), 0.0, 1.0);
+  double xf = safe(crossfade);
+  double ao = safe(ampOver);
+  double bw = safe(bandwidthOver);
+  double po = safe(pitchOver);
   const double amp = safe(amplitude);
   update_band(s, xf * bw, c, sr);
 
   double f = safe(freqHz);
   const double nyq = 0.5 * sr;
-  if (f > nyq) f = nyq;
-  if (f < -nyq) f = -nyq;
+  if (f > nyq) f = nyq;  // SAFETY: Nyquist
+  if (f < -nyq) f = -nyq;  // SAFETY: Nyquist
   double fc = f < 0.0 ? -f : f;
-  if (fc < 1.0) fc = 1.0;
+  if (fc < 1.0) fc = 1.0;  // SAFETY: div-by-zero (noise band corner floor)
   const double fcMax = 0.49 * sr;
-  if (fc > fcMax) fc = fcMax;
+  if (fc > fcMax) fc = fcMax;  // SAFETY: Nyquist: the noise band corner stays below 0.49 of the sample rate
 
   const double cents = po * xf * kPitchModCents;
   double fSine = noise_step(s.pitch, kColorWhite, f, cents);
-  if (fSine > nyq) fSine = nyq;
-  if (fSine < -nyq) fSine = -nyq;
+  if (fSine > nyq) fSine = nyq;  // SAFETY: Nyquist
+  if (fSine < -nyq) fSine = -nyq;  // SAFETY: Nyquist
   const double ph = s.phase;
   const double inc = fSine / sr;
   const double next = ph + inc;
@@ -178,8 +178,8 @@ extern "C" double soemdsp_softpop2_sample(
   const double sine = dsp_sin_turns(ph);
   // R: same Frequency, its own Pitch Mod stream and phasor (identical to L at Pitch Mod 0).
   double fSineR = noise_step(s.pitchR, kColorWhite, f, cents);
-  if (fSineR > nyq) fSineR = nyq;
-  if (fSineR < -nyq) fSineR = -nyq;
+  if (fSineR > nyq) fSineR = nyq;  // SAFETY: Nyquist
+  if (fSineR < -nyq) fSineR = -nyq;  // SAFETY: Nyquist
   const double phR = s.phaseR;
   const double nextR = phR + fSineR / sr;
   s.phaseR = nextR - dsp_floor(nextR);
@@ -191,13 +191,13 @@ extern "C" double soemdsp_softpop2_sample(
   const double sw = dsp_sin(kPIz2 * xf);
   const double fade = 1.0 - ao * xf;
   const double env = amp * fade * fade;
-  s.ch[0].out = safety_limit((cw * sine + sw * nL) * env);
-  s.ch[1].out = safety_limit((cw * sineR + sw * nR) * env);
+  s.ch[0].out = (cw * sine + sw * nL) * env;
+  s.ch[1].out = (cw * sineR + sw * nR) * env;
 
   const double envAbs = env < 0.0 ? -env : env;
   const double dispHz = s.disp.armed > 0.0 && cents != 0.0
     ? f * dsp_exp(s.pitch.np * cents * (kLn2 / 1200.0)) : f;
-  display_note(s.disp, 1, f, 0.0, cents, sr, dispHz, envAbs < 1.0 ? envAbs : 1.0);
+  display_note(s.disp, 1, f, 0.0, cents, sr, dispHz, envAbs < 1.0 ? envAbs : 1.0);  // SAFETY: display level only (the face shows 0..1; the audio is not clamped)
   return s.ch[0].out;
 }
 
