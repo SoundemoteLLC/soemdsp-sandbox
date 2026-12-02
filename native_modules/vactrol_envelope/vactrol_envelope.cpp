@@ -174,13 +174,13 @@ static double vactrol_coefficient(double seconds, double sampleRate) {
 
 static inline double vactrol_span_scale(double span, double level, double exponent) {
   if (!(span > 1.0)) return 1.0;
-  return pow_pos(span, exponent * (clamp(level, 0.0, 1.0) - kReleaseRefLevel));  // SAFETY: derived level stays in the 0..1 light domain for the span exponent
+  return pow_pos(span, exponent * (level - kReleaseRefLevel));
 }
 
 static void vactrol_shape_outputs(VactrolState& s, double curve, double fltCurve) {
-  const double raw01 = clamp(s.raw, 0.0, 1.0);  // SAFETY: the envelope output is a normalized 0..1 signal
-  s.out = clamp(pow_pos(raw01, curve), 0.0, 1.0);  // SAFETY: the envelope output is a normalized 0..1 signal
-  s.tone = clamp(pow_pos(raw01, fltCurve), 0.0, 1.0);  // SAFETY: the envelope output is a normalized 0..1 signal
+  const double raw01 = s.raw;
+  s.out = pow_pos(raw01, curve);
+  s.tone = pow_pos(raw01, fltCurve);
 }
 
 static double vactrol_step(
@@ -291,7 +291,7 @@ extern "C" double soemdsp_vactrol_envelope_sample(
   const double safeCurve = s.shotCurve > 0.001 ? s.shotCurve : 0.001;  // SAFETY: the curve exponent must be positive (equals the Curve min)
   const double safeFltCurve = s.shotFltCurve > 0.001 ? s.shotFltCurve : 0.001;  // SAFETY: the curve exponent must be positive (equals the Filter Curve min)
   const double bright = s.shotMemoryBright;
-  const double target = clamp(safeLight * (1.0 + bright * s.m), 0.0, 1.0);  // SAFETY: the light target is a normalized 0..1 signal
+  const double target = safeLight * (1.0 + bright * s.m);
   return vactrol_step(
     s,
     target,
