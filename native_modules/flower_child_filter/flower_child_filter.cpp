@@ -68,7 +68,7 @@ static inline double jmapGeneral(double v, double srcMin, double srcMax, double 
 // rsOnePoleFilter LOWPASS_IIT (matched-Z-transform one-pole): a1=exp(-w),
 // b0=1-a1, y[n]=b0*x[n]+a1*y[n-1]. Exact, per soemdsp/filter/OnePoleFilter.hpp.
 static inline double onePoleIitCoefficient(double cutoffHz, double sampleRate) {
-  double w = clamp(kTwoPi * cutoffHz / sampleRate, 1e-9, kPi * 0.98);
+  double w = clamp(kTwoPi * cutoffHz / sampleRate, 1e-9, kPi * 0.98);  // SAFETY: filter coefficient stays stable (0 < w < pi)
   return dsp_exp_narrow(-w);
 }
 
@@ -142,7 +142,7 @@ static inline double waveEllipse(double phase, double ellipseC) {
   double sinX = dsp_sin(phase * kTwoPi);
   double cosX = dsp_cos(phase * kTwoPi);
   double sqrtVal = sqrt_newton(cosX * cosX + (ellipseC * sinX) * (ellipseC * sinX));
-  if (sqrtVal < 1e-12) sqrtVal = 1e-12;
+  if (sqrtVal < 1e-12) sqrtVal = 1e-12;  // SAFETY: div-by-zero
   return cosX / sqrtVal;
 }
 
@@ -167,7 +167,7 @@ struct OnePoleStage {
 
 static inline double onePoleCoefficient(double cutoffHz, double sampleRate) {
   double rawWc = kTwoPi * cutoffHz / sampleRate;
-  double wc = clamp(rawWc, 1e-9, kPi * 0.98);
+  double wc = clamp(rawWc, 1e-9, kPi * 0.98);  // SAFETY: filter coefficient stays stable (0 < wc < pi)
   double s = dsp_sin_0_pi(wc);
   double c = dsp_cos_0_pi(wc);
   double t = dsp_tan_neg_halfquarter(0.25 * (wc - kPi));
@@ -241,7 +241,7 @@ extern "C" void soemdsp_flower_child_filter_destroy(int handle) {
 extern "C" void soemdsp_flower_child_filter_set_seed(int handle, double seed, int lane) {
   if (handle < 1 || handle > kMaxInstances) return;
   gPool[handle - 1].rngState = seed_to_rng_state(
-    seed_mix(seed_param_u32(seed), kSeedNoise, (unsigned int)(lane < 0 ? 0 : lane))
+    seed_mix(seed_param_u32(seed), kSeedNoise, (unsigned int)(lane < 0 ? 0 : lane))  // SAFETY: lane is an index
   );
 }
 
@@ -258,9 +258,9 @@ extern "C" double soemdsp_flower_child_filter_sample(
   FlowerChildState& s = gPool[handle - 1];
 
   const double safeRate = sampleRate < 1.0 ? 44100.0 : sampleRate;
-  const double freqNorm = clamp(frequency, 0.0, 1.0);
-  const double reso = clamp(resonance, 0.0, 1.0);
-  const double chaos = clamp(chaosAmount, 0.0, 1.0);
+  const double freqNorm = frequency;
+  const double reso = resonance;
+  const double chaos = chaosAmount;
 
   if (mode == 2) {
     // Hard
