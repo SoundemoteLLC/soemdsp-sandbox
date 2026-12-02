@@ -748,7 +748,7 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphParamId = function mapNativeGraph
     const ids = { fftSize: P.NATIVE_GRAPH_PARAM_STAGES, hopMode: P.NATIVE_GRAPH_PARAM_MODE, hold: P.NATIVE_GRAPH_PARAM_WAVEFORM,
       decaySeconds: P.NATIVE_GRAPH_PARAM_TIME_NUMERATOR, damping: P.NATIVE_GRAPH_PARAM_FEEDBACK, dampingHz: P.NATIVE_GRAPH_PARAM_FREQUENCY,
       preDelayMs: P.NATIVE_GRAPH_PARAM_OFFSET_MS, buildMs: P.NATIVE_GRAPH_PARAM_WIDTH, width: P.NATIVE_GRAPH_PARAM_PAN,
-      spread: P.NATIVE_GRAPH_PARAM_LFO_RATE, diffusion: P.NATIVE_GRAPH_PARAM_DIFFUSION_AMOUNT, split: P.NATIVE_GRAPH_PARAM_RECYCLE, mix: P.NATIVE_GRAPH_PARAM_MIX };
+      spread: P.NATIVE_GRAPH_PARAM_LFO_RATE, blur: P.NATIVE_GRAPH_PARAM_DIFFUSION_AMOUNT, split: P.NATIVE_GRAPH_PARAM_RECYCLE, mix: P.NATIVE_GRAPH_PARAM_MIX };
     if (Object.prototype.hasOwnProperty.call(ids, k)) return ids[k];
   }
   if (t === "earlyReflectionConvolution") {
@@ -2425,12 +2425,12 @@ NodeLiveAudioProcessor.prototype.applyNativeGraphDelayCompensation = function ap
   native.soemdsp_graph_set_delay_compensation(handle, this.delayCompensation === false ? 0 : 1);
 };
 
-/** Push the patch's trigger law (Command Center Trigger switch; default Unipolar) into the native graph: 1 Unipolar, 2 Rising only, 3 Bipolar. */
+/** Push the patch's trigger law (Command Center Trigger switch; default Unipolar) into the native graph: 1 Unipolar, 2 Rising only, 3 Bipolar, 4 Absolute. */
 NodeLiveAudioProcessor.prototype.applyNativeGraphTriggerLaw = function applyNativeGraphTriggerLaw() {
   const native = this.nativeGraph;
   const handle = this.nativeGraphHandle;
   if (!native?.soemdsp_graph_set_trigger_law || !handle) return;
-  native.soemdsp_graph_set_trigger_law(handle, this.triggerLaw === "risingOnly" ? 2 : (this.triggerLaw === "bipolar" ? 3 : 1));
+  native.soemdsp_graph_set_trigger_law(handle, this.triggerLaw === "risingOnly" ? 2 : (this.triggerLaw === "bipolar" ? 3 : (this.triggerLaw === "absolute" ? 4 : 1)));
 };
 
 /** Push project Speed Limit (Hz) into the native graph (Robin voice ceiling, etc.). */
@@ -6484,7 +6484,7 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       push("fftSize", P.NATIVE_GRAPH_PARAM_STAGES, disc("fftSize", 2048));
       push("hopMode", P.NATIVE_GRAPH_PARAM_MODE, disc("hopMode", 4));
       push("hold", P.NATIVE_GRAPH_PARAM_WAVEFORM, disc("hold", 0));
-      for (const [key, value] of Object.entries({ decaySeconds: 4, damping: .6, dampingHz: 2500, preDelayMs: 0, buildMs: 60, width: 1, spread: 1, diffusion: .6, split: 0, mix: .4 })) {
+      for (const [key, value] of Object.entries({ decaySeconds: 4, damping: .6, dampingHz: 2500, preDelayMs: 0, buildMs: 60, width: 1, spread: 1, blur: 0, split: 0, mix: .4 })) {
         push(key, this.mapNativeGraphParamId(type, key), cont(key, value));
       }
       continue;

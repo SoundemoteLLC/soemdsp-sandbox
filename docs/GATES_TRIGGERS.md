@@ -35,11 +35,11 @@ Nominal bus: **0 rest, +1 full on.** Height **is** velocity. Negative is allowed
 
 ---
 
-## 3. Detector (one detector, three laws)
+## 3. Detector (one detector, four laws)
 
 There is one trigger detector in the app, the **dynamic trigger** (`dynamic_trigger_hit`). Every Trigger, Clock, Retrigger, Advance, Latch, Clear and Reset inlet detects its hits with it. No module has its own threshold, hysteresis or edge rule.
 
-The law it runs is a **per-patch setting**: Command Center **Trig** switch, next to PDC (**Uni** / **Rise** / **Bi**), saved as `patch.audio.triggerLaw` = `"unipolar"` | `"risingOnly"` | `"bipolar"`. A missing or unknown value is Unipolar, and new patches always start Unipolar (the last choice is not remembered). Plan and decisions: [handoffs/ready/TRIGGER-LAW-SWITCH-1.md](./handoffs/ready/TRIGGER-LAW-SWITCH-1.md) (Argi, 2026-12-02).
+The law it runs is a **per-patch setting**: Command Center **Trig** switch, next to PDC (**Uni** / **Rise** / **Bi** / **Abs**; tooltips and aria labels say Unipolar, Rising only, Bipolar, Absolute), saved as `patch.audio.triggerLaw` = `"unipolar"` | `"risingOnly"` | `"bipolar"` | `"absolute"`. A missing or unknown value is Unipolar, and new patches always start Unipolar (the last choice is not remembered). Plan and decisions: [handoffs/ready/TRIGGER-LAW-SWITCH-1.md](./handoffs/ready/TRIGGER-LAW-SWITCH-1.md) (Argi, 2026-12-02).
 
 C++ (`soemdsp::math`, `trigger.h`), `x` = now, `p` = last:
 
@@ -47,7 +47,7 @@ C++ (`soemdsp::math`, `trigger.h`), `x` = now, `p` = last:
 on  = x > 0;                                    // gate_on(x), the held part of a Gate (same in every law)
 hit = dynamic_trigger_hit(x, &p);               // runs the patch's law
 v   = dynamic_trigger_velocity();               // size of the hit, always >= 0
-h   = dynamic_trigger_height(x);                // sign(x) * v, clamped to -1..1 (oscillator Reset)
+h   = dynamic_trigger_height(x);                // sign(x) * v, -1..1; Absolute: |v|, 0..1 (oscillator Reset)
 ```
 
 | Law | Hit | Velocity |
@@ -55,27 +55,29 @@ h   = dynamic_trigger_height(x);                // sign(x) * v, clamped to -1..1
 | **Unipolar** (1, default; Argi 2026-12-01) | `\|x\| > \|p\|`, or `p <= 0 < x` | `\|x\| - \|p\|`, or `x` on the upward crossing |
 | **Rising only** (2) | `p <= 0 < x`, or `p > 0 && x > p` | `x` on the upward crossing, else `x - p` |
 | **Bipolar** (3) | `p <= 0 < x`, `p >= 0 > x`, `p > 0 && x > p`, or `p < 0 && x < p` | `\|x\|` on either crossing, else `\|x - p\|` |
+| **Absolute** (4; Argi 2026-12-02) | same as Unipolar | same as Unipolar (height is |v|, 0..1) |
 
 Worked examples (height of the hit; "—" = no hit):
 
-| `p -> x` | Unipolar | Rising only | Bipolar |
-|---|---|---|---|
-| `0.1 -> 0.2` | +0.1 | +0.1 | +0.1 |
-| `-0.1 -> -0.2` | -0.1 (long way) | — | -0.1 (long way) |
-| `-0.2 -> 0.5` | +0.5 | +0.5 | +0.5 |
-| `0.5 -> -0.5` | — | — | -0.5 |
-| `-1 -> +1` (square up) | +1 | +1 | +1 |
-| `+1 -> -1` (square down) | — | — | -1 |
-| `0 -> -1` | -1 (long-way hard reset) | — | -1 (long-way hard reset) |
-| `0.5 -> 0.2`, `-0.2 -> -0.1`, `-1 -> -0.5` | — | — | — |
-| BLEP fall `0.3 -> -0.9` | -0.6 | — | -0.9 |
-| BLEP fall `-0.9 -> -1` | -0.1 | — | -0.1 |
+| `p -> x` | Unipolar | Rising only | Bipolar | Absolute |
+|---|---|---|---|---|
+| `0.1 -> 0.2` | +0.1 | +0.1 | +0.1 | +0.1 |
+| `-0.1 -> -0.2` | -0.1 (long way) | — | -0.1 (long way) | +0.1 (short way) |
+| `-0.2 -> 0.5` | +0.5 | +0.5 | +0.5 | +0.5 |
+| `0.5 -> -0.5` | — | — | -0.5 | — |
+| `-1 -> +1` (square up) | +1 | +1 | +1 | +1 |
+| `+1 -> -1` (square down) | — | — | -1 | — |
+| `0 -> -1` | -1 (long-way hard reset) | — | -1 (long-way hard reset) | +1 (short-way hard reset) |
+| `0.5 -> 0.2`, `-0.2 -> -0.1`, `-1 -> -0.5` | — | — | — | — |
+| BLEP fall `0.3 -> -0.9` | -0.6 | — | -0.9 | +0.6 |
+| BLEP fall `-0.9 -> -1` | -0.1 | — | -0.1 | +0.1 |
 
 - **0..1 gates, clocks and triggers hit the same under every law** (same hits, velocities and heights). The laws only differ once a signal goes below zero.
 - Unipolar: **every sample where |x| grows is a hit**, and its velocity is how much it grew. A ramp 0, 0.01, 0.2, 0.8 hits on every sample at 0.01, 0.19, 0.6. A bipolar -1 / +1 square fires once per cycle on its rising edge.
 - Rising only: only the positive part counts. Falling or downward moves never fire, so there are no negative heights and no long-way resets; an antialiased -1..1 square fires only on its rising BLEP ([TRIGGER_RISING_ONLY_PLAN.md](./TRIGGER_RISING_ONLY_PLAN.md)).
 - Bipolar: Rising only mirrored. A rise above zero fires up, a fall below zero (including the downward crossing) fires down with a negative height. A -1..1 square fires twice per cycle, and the falling BLEP of an antialiased square fires again.
-- Velocity is always >= 0 (envelopes and drums read it as a level). The height carries the side.
+- Absolute: Unipolar's hits and velocity, but the height is always positive (`|v|`, 0..1). A reset always takes the short way; `0 -> -1` is a full short-way reset, and `0.5 -> -0.5` still does not fire. The Command Center button is labelled **Abs**; its tooltip and aria label say Absolute.
+- Velocity is always >= 0 (envelopes and drums read it as a level). The height carries the side, except under Absolute, where it is always positive.
 - Hits are the **edge sample**; nothing waits to see if the cable stays high. No Schmitt trigger, no 0.5 level.
 - An unplugged inlet reads 0, so the next cable-in can hit.
 - Scope Sync / Reset (`public/lib/visual/scope-sync.js`) is a display trigger and stays a plain upward zero crossing in every law.
@@ -84,9 +86,9 @@ Worked examples (height of the hit; "—" = no hit):
 
 Gate, Trigger and **Reset** inlets (and Clock / Advance / Retrigger / Latch / Clear) all use `dynamic_trigger_hit`; held Gate follow uses `gate_on`. A Gate rises as a hit (an envelope attacks on it) and falls when `current <= 0`.
 
-**Plumbing:** the law lives in one slot in `trigger.h` (`dynamic_trigger_law_mode`, an inline variable, so the combined wasm has one copy shared by graph_engine and every module). graph_engine stores the patch's law on the circuit (`soemdsp_graph_set_trigger_law(handle, 1|2|3)`) and publishes it once per block; each module wasm also exports `soemdsp_trigger_set_law(mode)` for standalone use. The worklet gets `triggerLaw` on setPlan / setConnections and a `setTriggerLaw` message when the switch changes. The JS twin is `nodeGraphDynamicTriggerHit` (`node-graph-shared-dsp-helpers.js`), reading `globalThis.nodeGraphTriggerLaw`. Test: `node scripts/test_trigger_laws.mjs`.
+**Plumbing:** the law lives in one slot in `trigger.h` (`dynamic_trigger_law_mode`, an inline variable, so the combined wasm has one copy shared by graph_engine and every module). graph_engine stores the patch's law on the circuit (`soemdsp_graph_set_trigger_law(handle, 1|2|3|4)`) and publishes it once per block; each module wasm also exports `soemdsp_trigger_set_law(mode)` for standalone use. The worklet gets `triggerLaw` on setPlan / setConnections and a `setTriggerLaw` message when the switch changes. The JS twin is `nodeGraphDynamicTriggerHit` (`node-graph-shared-dsp-helpers.js`), reading `globalThis.nodeGraphTriggerLaw`. Test: `node scripts/test_trigger_laws.mjs`.
 
-History: 2026-10-01 (`f2357e10`) used a Planck-silence law; 2026-10-20 the first sample > 0 after <= 0 (velocity = that sample); 2026-11 the absolute-rise experiment; 2026-12-01 the absolute-rise law became the unipolar trigger; 2026-12-02 the detector became `dynamic_trigger_*` with the per-patch Unipolar / Rising only / Bipolar switch.
+History: 2026-10-01 (`f2357e10`) used a Planck-silence law; 2026-10-20 the first sample > 0 after <= 0 (velocity = that sample); 2026-11 the absolute-rise experiment; 2026-12-01 the absolute-rise law became the unipolar trigger; 2026-12-02 the detector became `dynamic_trigger_*` with the per-patch Unipolar / Rising only / Bipolar / Absolute switch.
 
 ---
 
@@ -154,7 +156,7 @@ if (dynamic_trigger_hit(resetIn, &lastReset)) { /* zero phasors / rewind */ }
 
 - White round, stamp **↺**, port key `Reset`.
 - **Action, not velocity.** The hit sample fires once; held Reset does not retrigger until a sample <= 0.
-- `0 → −1` resets under Unipolar and Bipolar (height −1; an oscillator Reset goes the long way), not under Rising only (§3).
+- `0 → −1` resets under Unipolar and Bipolar (height −1; an oscillator Reset goes the long way), under Absolute (height +1; the short way), and not under Rising only (§3).
 - No thru-sum unless the module has Reset in **and** Reset out; then `clamp(internal + in, -1, +1)` like Gate/Trigger.
 - Unplugged Reset is 0 (`lastReset = 0`) so the next cable-in can hit.
 - **Oscillator Reset is different on purpose** (`resetTrigger: true` oscillators): it uses the hit's height. A hit of height `h` moves the phase `|h|` of the way to the cycle start (`h < 0` the long way), via `dynamic_trigger_height` + `partial_reset_phase`. **PolyBLEP** also takes back-to-back rising hits (up to 4 samples, heights summing to at most 1) as one driver edge, so an antialiased edge split 70/30 over two samples adds up to one reset at the edge's sub-sample time, and with Antialiasing On it band-limits its own jump on each hit sample. See `SYNC_RESET_SUBSAMPLE_PLAN.md`.

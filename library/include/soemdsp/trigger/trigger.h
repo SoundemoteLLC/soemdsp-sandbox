@@ -68,12 +68,17 @@ static inline bool rising_edge_bool(bool high, bool* wasHigh) {
 //     hit      = p <= 0 < x, p >= 0 > x, p > 0 and x > p, or p < 0 and x < p
 //     velocity = |x| on either crossing, else |x - p|
 //     0.5 -> -0.5 hits 0.5 (height -0.5); a -1..1 square fires twice per cycle.
+//   Absolute (4): Unipolar's hits and velocity; height is always |velocity|
+//     (0..1), so a reset always takes the short way, never the long way.
+//     -0.1 -> -0.2 hits 0.1 (height +0.1, short way); 0 -> -1 hits +1;
+//     0.5 -> -0.5 does not hit (same as Unipolar).
 //
 // Velocity is always >= 0 (the size of the hit: envelopes and drums read it as a
-// level). Height (dynamic_trigger_height) carries the side: sign(x) * velocity.
-// A negative height resets phase the long way around (partial_reset_phase).
+// level). Height (dynamic_trigger_height) is sign(x) * velocity except under
+// Absolute, where it is |velocity|. A negative height resets phase the long
+// way around (partial_reset_phase); Absolute never produces one.
 //
-// 0..1 gates, clocks and triggers hit identically under all three laws.
+// 0..1 gates, clocks and triggers hit identically under all four laws.
 //
 // gate_on is the held part of a Gate (follow inputs): x > 0. It does not
 // follow the law.
@@ -81,7 +86,7 @@ static inline bool gate_on(double x) {
   return soemdsp::debug::safe(x) > 0.0;
 }
 
-enum class TriggerLaw : int { Unipolar = 1, RisingOnly = 2, Bipolar = 3 };
+enum class TriggerLaw : int { Unipolar = 1, RisingOnly = 2, Bipolar = 3, Absolute = 4 };
 
 // The active law: one slot for the whole linked program (an inline variable has
 // one definition across translation units, so in the combined wasm every module
@@ -89,9 +94,11 @@ enum class TriggerLaw : int { Unipolar = 1, RisingOnly = 2, Bipolar = 3 };
 // once when the patch setting changes and once per graph block, never per sample.
 inline int dynamic_trigger_law_mode = static_cast<int>(TriggerLaw::Unipolar);
 
-// Any value other than 2 (Rising only) or 3 (Bipolar) selects Unipolar.
+// Any value other than 2 (Rising only), 3 (Bipolar) or 4 (Absolute) selects Unipolar.
 static inline void set_dynamic_trigger_law(int mode) {
-  dynamic_trigger_law_mode = (mode == static_cast<int>(TriggerLaw::RisingOnly) || mode == static_cast<int>(TriggerLaw::Bipolar))
+  dynamic_trigger_law_mode = (mode == static_cast<int>(TriggerLaw::RisingOnly)
+      || mode == static_cast<int>(TriggerLaw::Bipolar)
+      || mode == static_cast<int>(TriggerLaw::Absolute))
     ? mode
     : static_cast<int>(TriggerLaw::Unipolar);
 }
@@ -133,7 +140,8 @@ static inline bool dynamic_trigger_hit(double now, double* prev) {
       v = crossUp ? x : (crossDown ? -x : (posRise ? x - p : (negFall ? p - x : 0.0)));
       break;
     }
-    default: {  // Unipolar
+    case static_cast<int>(TriggerLaw::Absolute):
+    default: {  // Unipolar (and Absolute: same hits and velocity)
       const double ax = x < 0.0 ? -x : x;
       const double ap = p < 0.0 ? -p : p;
       hit = crossUp || ax > ap;
@@ -146,12 +154,27 @@ static inline bool dynamic_trigger_hit(double now, double* prev) {
   return hit;
 }
 
+// Absolute height of the dynamic_trigger_hit just reported: |velocity|, 0..1.
+// A 0 -> -1 gate is +1 (full short-way reset). Called from dynamic_trigger_height
+// when the law is Absolute.
+static inline double dynamic_trigger_absolute() {
+  double h = dynamic_trigger_velocity_slot();
+  if (h < 0.0) h = -h;
+  if (!(h > 0.0)) return 0.0;
+  if (h > 1.0) h = 1.0;  // SAFETY: a reset moves at most 100% of the way (a hit can rise by more than 1)
+  return h;
+}
+
 // Trigger-height partial reset (oscillator Reset trigger inputs).
 // Signed height of the dynamic_trigger_hit just reported for `now`:
-// sign(now) * velocity, clamped to -1..1. A 0 -> 1 gate is 1 (full reset),
-// 0 -> 0.5 is 0.5, 0 -> -1 is -1 (Unipolar, Bipolar). Rising only only hits
-// with now > 0, so its heights are 0..1.
+// sign(now) * velocity, clamped to -1..1, except under Absolute, where it is
+// |velocity| (0..1, dynamic_trigger_absolute). A 0 -> 1 gate is 1 (full reset),
+// 0 -> 0.5 is 0.5, 0 -> -1 is -1 (Unipolar, Bipolar) or +1 (Absolute).
+// Rising only only hits with now > 0, so its heights are 0..1.
 static inline double dynamic_trigger_height(double now) {
+  if (dynamic_trigger_law_mode == static_cast<int>(TriggerLaw::Absolute)) {
+    return dynamic_trigger_absolute();
+  }
   const double x = soemdsp::debug::safe(now);
   double h = dynamic_trigger_velocity_slot();
   if (x < 0.0) h = -h;
@@ -227,6 +250,7 @@ using soemdsp::math::dynamic_trigger_law;
 using soemdsp::math::dynamic_trigger_hit;
 using soemdsp::math::dynamic_trigger_velocity;
 using soemdsp::math::dynamic_trigger_height;
+using soemdsp::math::dynamic_trigger_absolute;
 using soemdsp::math::partial_reset_phase;
 }  // namespace soemdsp_maths
 

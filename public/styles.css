@@ -22483,9 +22483,9 @@ button#nodeScenePasteModuleSettings.settings-paste-mismatch {
   grid-template-columns: 18% minmax(3.2em, 28%) minmax(0, 1fr);
 }
 
-/* Trigger law switch (next to PDC): label + Unipolar / Rising only / Bipolar, the PDC toggle style; the chosen one is pressed. */
+/* Trigger law switch (next to PDC): label + Unipolar / Rising only / Bipolar / Absolute, the PDC toggle style; the chosen one is pressed. */
 #nodeSceneTriggerLawControl.scene-context-trigger-law-control {
-  grid-template-columns: 18% repeat(3, minmax(0, 1fr));
+  grid-template-columns: 18% repeat(4, minmax(0, 1fr));
 }
 
 #nodeSceneDelayCompensationTotal {
