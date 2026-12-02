@@ -508,13 +508,11 @@ double soemdsp_velvet_noise_sample(
   if (!(gain == gain)) gain = 0.0;
 
   int shape = (shapeIn == shapeIn) ? (int)(shapeIn + 0.5) : 0;
-  if (shape < 0) shape = 0;
-  if (shape >= kShapeCount) shape = kShapeCount - 1;
+  if (shape < 0) shape = 0;  // SAFETY: Shape is a choice index
+  if (shape >= kShapeCount) shape = kShapeCount - 1;  // SAFETY: Shape is a choice index
   const bool bipolar = signIn == signIn && signIn >= 0.5;
 
   double spread = (stereoSpread == stereoSpread) ? stereoSpread : 1.0;
-  if (spread < 0.0) spread = 0.0;
-  if (spread > 1.0) spread = 1.0;
 
   s.trigPos = 0.0;
   s.trigNeg = 0.0;
