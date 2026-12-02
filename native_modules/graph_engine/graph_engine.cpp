@@ -15911,10 +15911,9 @@ static void process_phosphillator(Circuit& g, Node& node, int frames) {
 // re-anchors on f change (no phase jump); Free accumulates its own phase.
 // Gate -1+1→Mono, Gate 0-1→Left, Trigger→Right, f→Saw, f adj→Ramp.
 
-// Project tempo: the host / patch tempo, or 120 BPM when there is no entry
-// (hostTempoBpm 0 means "not set", not 0 BPM).
+// Project tempo is used as supplied; zero BPM freezes beat progression.
 static inline double circuit_tempo_bpm(const Circuit& g) {
-  return g.hostTempoBpm > 1.0 ? g.hostTempoBpm : 120.0;
+  return g.hostTempoBpm;
 }
 
 // Host BPM (graph 305): the project tempo and beat, never a phasor of its own.
@@ -15922,7 +15921,7 @@ static inline double circuit_tempo_bpm(const Circuit& g) {
 // tempo change never jumps it, every Host BPM stays in sync with the project
 // and with each other, and changing the division just moves to wherever the
 // new grid is at that beat. Outs (raw numbers):
-//   Mono BPM (tempo; 120 when the project has no tempo entry)
+//   Mono BPM (the supplied project tempo)
 //   Saw  ƒ = BPM / 60 / cycleBeats (Hz)    Ramp pitch = MIDI note of ƒ
 //   Right Beat gate (high the first half of each division)
 //   Square Phase 0..1 within the division
@@ -19239,7 +19238,7 @@ extern "C" void soemdsp_graph_set_host_playing(int handle, int playing) {
 extern "C" void soemdsp_graph_set_host_transport(int handle, double tempoBpm, double positionSamples, int lockPosition) {
   Circuit* g = get(handle);
   if (!g) return;
-  g->hostTempoBpm = tempoBpm > 1.0 ? tempoBpm : 0.0;
+  g->hostTempoBpm = tempoBpm;
   // Locate: beat position from the sample position at this tempo (a plugin
   // that knows the host's real beat position sends it after this).
   if (lockPosition) {
