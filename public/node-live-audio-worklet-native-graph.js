@@ -8275,6 +8275,7 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       push("voices", P.NATIVE_GRAPH_PARAM_STAGES, cont("voices", 7));
       push("phaseAlgorithm", P.NATIVE_GRAPH_PARAM_SHAPE, disc("phaseAlgorithm", 0));
       push("phaseMultiply", P.NATIVE_GRAPH_PARAM_ATT_OFFSET, cont("phaseMultiply", 0));
+      push("phaseMode", P.NATIVE_GRAPH_PARAM_TIMING_MODE, disc("phaseMode", 0));
       push("darkness", P.NATIVE_GRAPH_PARAM_LEVEL, cont("darkness", 1));
       push("darknessStages", P.NATIVE_GRAPH_PARAM_FEEDBACK, disc("darknessStages", 3));
       push("darknessShape", P.NATIVE_GRAPH_PARAM_SATURATE, disc("darknessShape", 0));

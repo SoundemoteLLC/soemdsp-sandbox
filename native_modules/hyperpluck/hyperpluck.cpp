@@ -6,8 +6,11 @@
 //
 // PolyBLEP unison bank. Detune is Hz offset (ƒ + Δf), not cents. Algorithm
 // layouts map into ±Detune/2 Hz. Circular phase layout (Linear / Exponential /
-// Random) scaled by Phase Multiply. Reset zeros every phasor and restarts
-// Random from the module Seed (seed_mix; no slot index). Fractional voices like Hypersaw. Hard voice cap 128; UI ≤32.
+// Random) scaled by Phase Multiply. Reset (unipolar trigger) zeros every phasor
+// and restarts Random from the module Seed (seed_mix; no slot index). Hidden
+// Phase: Free (default, current) keeps that layout after a hit; Reset puts every
+// voice at the same playback phase on each hit, then they free-run again.
+// Fractional voices like Hypersaw. Hard voice cap 128; UI <=32.
 
 #include <soemdsp/soemdsp.hpp>
 #include "../shared/dark_velvet_pulse.h"
@@ -725,7 +728,8 @@ extern "C" void soemdsp_hyperpluck_process_block(
   double darkness,
   double darknessStages,
   double darknessShape,
-  int frameCount
+  int frameCount,
+  double phaseMode
 ) {
   if (handle < 1 || handle > kMaxInstances) return;
   HyperpluckState& s = gPool[handle - 1];
@@ -753,6 +757,7 @@ extern "C" void soemdsp_hyperpluck_process_block(
   if (phaseAlgo < 0) phaseAlgo = 0;
   if (phaseAlgo >= kPhaseAlgoCount) phaseAlgo = kPhaseAlgoCount - 1;
   double multiply = (phaseMultiply == phaseMultiply) ? phaseMultiply : 0.0;
+  const bool phaseResetMode = phaseMode >= 0.5;
   int voiceCount = 1;
   double lastFrac = 0.0;
   resolveVoices(voicesExact, &voiceCount, &lastFrac);
@@ -794,6 +799,14 @@ extern "C" void soemdsp_hyperpluck_process_block(
     }
     s.layoutAlgo = phaseAlgo;
     s.layoutCount = voiceCount;
+  }
+  // Phase = Reset: after a trigger, cancel the layout offsets so every voice
+  // starts at the same playback phase (all back in phase). Free (default)
+  // leaves phase=0 and the existing layout, which is the previous behavior.
+  if (didReset && phaseResetMode) {
+    for (int i = 0; i < voiceCount; i++) {
+      s.voices[i].phase = wrap01(-s.voices[i].phaseLayout * multiply);
+    }
   }
   const int safeFrameCount = frameCount < 1 ? 1 : (frameCount > kMaxBlockFrames ? kMaxBlockFrames : frameCount);
   for (int frame = 0; frame < safeFrameCount; frame += 1) {
@@ -922,7 +935,7 @@ extern "C" void soemdsp_hyperpluck_sample(
 ) {
   soemdsp_hyperpluck_process_block(
     handle, frequencyHz, sampleRate, detuneHz, voicesExact, level,
-    stereoMode, detuneAlgorithm, waveform, maxVoiceHz, resetGate, 0.0, 0.0, 0.5, 1.0, 3.0, 0.0, 1
+    stereoMode, detuneAlgorithm, waveform, maxVoiceHz, resetGate, 0.0, 0.0, 0.5, 1.0, 3.0, 0.0, 1, 0.0
   );
 }
 
@@ -987,5 +1000,5 @@ extern "C" double soemdsp_hyperpluck_voice_amp(int handle, int index) {
 }
 
 extern "C" int soemdsp_hyperpluck_version() {
-  return 8; // Window: continuous-center Gaussian, slewed sigma, no kernel crossfade
+  return 9; // Hidden Phase Free/Reset; Reset trigger symbol is definition-only
 }

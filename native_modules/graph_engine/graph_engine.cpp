@@ -280,7 +280,7 @@ extern "C" void soemdsp_hyperpluck_process_block(
   int handle, double frequencyHz, double sampleRate, double detuneHz,
   double voicesExact, double level, double stereoMode, double detuneAlgorithm,
   double waveform, double maxVoiceHz, double resetGate, double phaseAlgorithm,
-  double phaseMultiply, double morph, double darkness, double darknessStages, double darknessShape, int frameCount
+  double phaseMultiply, double morph, double darkness, double darknessStages, double darknessShape, int frameCount, double phaseMode
 );
 extern "C" int soemdsp_hyperpluck_block_output_left_ptr(int handle);
 extern "C" int soemdsp_hyperpluck_block_output_right_ptr(int handle);
@@ -5032,7 +5032,7 @@ static void init_node_defaults(Node& n, int typeId) {
   );
   init_control(
     n.timingMode,
-    (typeId == kTypePolyBlep || typeId == kTypeSinc || typeId == kTypeAdditiveOut || typeId == kTypeSpectralOsc) ? 0.0 : // Cycle Free run (PolyBLEP, Sinc, Additive Out, Spectral Osc)
+    (typeId == kTypePolyBlep || typeId == kTypeSinc || typeId == kTypeAdditiveOut || typeId == kTypeSpectralOsc || typeId == kTypeHyperpluck) ? 0.0 : // Cycle/Phase Free (PolyBLEP, Sinc, Additive Out, Spectral Osc, Hyperpluck)
     (typeId == kTypeElectroSnare || typeId == kTypeModalSnare || typeId == kTypeElectroHat || typeId == kTypeElectroTom || typeId == kTypeElectroKick || typeId == kTypeElectroClap || typeId == kTypeRobinSinepulse) ? 0.0 : // Recalculate On Trigger Off (drums)
     (typeId == kTypeVibratoGenerator) ? 2.0 // releaseShape Exp
       : (typeId == kTypeHypersaw2) ? 0.0 // vibratoSpeedTiltSource Freq
@@ -18163,6 +18163,7 @@ static void process_hyperpluck(Circuit& g, Node& node, int frames) {
     const double darkness = control_audio(g, node.level, frameIndexForHz);
     const double darknessStages = control_effective(node.feedback);
     const double darknessShape = control_effective(node.saturate);
+    const double phaseMode = control_effective(node.timingMode);
     double freq = resolve_osc_hz(
       g, frameIndexForHz, liveF, livePitch, node.frequency, referenceVoltage, srD
     );
@@ -18172,7 +18173,7 @@ static void process_hyperpluck(Circuit& g, Node& node, int frames) {
     if (maxHz > nyq) maxHz = nyq;
     soemdsp_hyperpluck_process_block(
       node.nativeHandle, freq, srD, detune, voicesExact, amp, stereoMode,
-      detuneAlgorithm, waveform, maxHz, resetGate, phaseAlgorithm, phaseMultiply, morph, darkness, darknessStages, darknessShape, nFrames
+      detuneAlgorithm, waveform, maxHz, resetGate, phaseAlgorithm, phaseMultiply, morph, darkness, darknessStages, darknessShape, nFrames, phaseMode
     );
   };
 

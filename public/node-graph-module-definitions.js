@@ -6133,6 +6133,8 @@ const nodeGraphModuleDefinitions = (
     displaySignals: [
       { key: "Left", kind: "scalar" },
     ],
+    // Reset is a trigger (unipolar_trigger_hit). Port id stays "Reset".
+    resetTrigger: true,
     inputs: ["Reset", "f"],
     inputLabels: { f: "ƒ" },
     inputAliases: { "ƒ": "f" },
@@ -6237,6 +6239,23 @@ const nodeGraphModuleDefinitions = (
         max: "4",
         step: "any",
         tooltip: "Scales the phase layout. 0 = all voices aligned. 1 = algorithm as written. 2 = twice the offsets, wrapped. Envelope this to open dispersion after attack.",
+      },
+      {
+        choices: ["Free", "Reset"],
+        defaultValue: "0",
+        displayChoices: true,
+        divideChoicesVisibly: true,
+        // Hidden on spawn; the parameter's Show toggle brings it back.
+        hidden: true,
+        key: "phaseMode",
+        label: "Phase",
+        linearSmoothing: false,
+        smoothingType: "none",
+        max: "1",
+        mid: "0",
+        min: "0",
+        nonlinearSlider: false,
+        step: "1",
       },
       {
         key: "darkness",
