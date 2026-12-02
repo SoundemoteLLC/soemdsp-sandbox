@@ -4,6 +4,12 @@ This is the shared list of bugs Argi has reported, kept here for every bot and h
 
 ## Open
 
+### A module overlapping another module sends its clicks to the one underneath (Inv over Keyboard presses a key)
+
+- **Reported:** 2026-12-01, by the owner
+- **Symptoms:** When a module (for example Inv) overlaps another (for example Keyboard), clicking the part of Inv that covers the keyboard presses a key instead of selecting or using Inv. Z order does not seem to apply to selection or clicks.
+- **Notes:** Expected: the module drawn on top wins every click, drag, selection and display interaction, and selecting a module raises it to match what is drawn.
+
 ### Un-showing one display from the canvas in the Command Center clears the whole canvas
 
 - **Reported:** 2026-12-01, by the owner
