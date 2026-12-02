@@ -81,8 +81,8 @@ static inline double pow_pos_d(double base, double e) { return dsp_exp(e * dsp_l
 
 static inline int color_index(double color) {
   int c = (int)(safe(color) + 0.5);
-  if (c < kColorWhite) c = kColorWhite;
-  if (c > kColorViolet) c = kColorViolet;
+  if (c < kColorWhite) c = kColorWhite;  // SAFETY: color choice index
+  if (c > kColorViolet) c = kColorViolet;  // SAFETY: color choice index
   return c;
 }
 
@@ -199,8 +199,8 @@ static inline void display_note(Display& d, int model, double fEff, double q, do
   if (!(a >= kDisplayLoHz) || !(a <= kDisplayHiHz)) return;
   static const double kInvSpan = 1.0 / 6.907755278982137;  // 1 / ln(1000)
   int i = (int)(dsp_ln(a / kDisplayLoHz) * kInvSpan * (double)kDisplayBins);
-  if (i < 0) i = 0;
-  if (i >= kDisplayBins) i = kDisplayBins - 1;
+  if (i < 0) i = 0;  // SAFETY: display bin index
+  if (i >= kDisplayBins) i = kDisplayBins - 1;  // SAFETY: display bin index
   d.bins[i] += weight;
 }
 

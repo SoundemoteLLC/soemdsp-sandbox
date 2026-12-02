@@ -127,7 +127,7 @@ static double robin_mean_cycle_samples(double inc) {
   if (!(a > 1.0e-15)) return 1.0e9;
   double mean = 1.0 / a;
   if (!(mean == mean) || mean > 1.0e9) return 1.0e9;
-  if (mean < 2.0) return 2.0;
+  if (mean < 2.0) return 2.0;  // SAFETY: Nyquist: a cycle is at least 2 samples long
   return mean;
 }
 
@@ -168,7 +168,7 @@ static void robin_place_phase(Robin& v, double phaseInto) {
 // Reset / start phase (prime, partial Reset): land on a whole sample of the
 // current cycle (math/robin_dither.h reset rule) so the next wrap stays on the grid.
 static void robin_reset_grid(Robin& v, double target) {
-  const double steps = v.lenNow >= 1.0 ? v.lenNow : 1.0;
+  const double steps = v.lenNow >= 1.0 ? v.lenNow : 1.0;  // SAFETY: a cycle is at least 1 sample (div-by-zero)
   if (v.phaseSlope < -1.0e-15) {
     const double count = robin_grid_count(1.0 - target, steps);
     v.sampleCount = count;
@@ -257,7 +257,7 @@ static double robin_step(Robin& v, unsigned int& rng, double inc, double startPh
 // here from the cycles/sample increment (2 pi |inc|).
 static inline double ellipse_c_min(double absInc) {
   const double w = 6.283185307179586 * absInc;
-  return w < 1.0 ? w : 1.0;
+  return w < 1.0 ? w : 1.0;  // SAFETY: Nyquist: ellipsoid sharpness floor omega <= 1 (ellipseCMin)
 }
 
 struct Chan {
@@ -317,11 +317,11 @@ static void update_morph(State& s, double morph) {
   s.lastMorph = morph;
   const double m = morph;
   {
-    const double mc = m > 0.0 ? (m < 1.0 ? m : 1.0) : 0.0;
+    const double mc = m;
     const double cs = dsp_cos(1.5707963267948966 * mc);
-    s.sqShape = 1.0 - __builtin_sqrt(cs > 0.0 ? cs : 0.0);
+    s.sqShape = 1.0 - __builtin_sqrt(cs > 0.0 ? cs : 0.0);  // SAFETY: sqrt domain
   }
-  s.ellB = m > 0.0 ? __builtin_sqrt(m < 1.0 ? m : 1.0) : 0.0;
+  s.ellB = m > 0.0 ? __builtin_sqrt(m) : 0.0;  // SAFETY: sqrt domain
 }
 
 // Ellipsoid Sym (soundemote.dev stEllipsoidSymY), B already floored.
@@ -344,8 +344,8 @@ static double render_chan(State& s, Chan& ch, int src, double morph, int color, 
   const double fInst = noise_step(ch.noise, color, fEff, pitchCents);
   const double nyq = 0.5 * sr;
   double f = fInst;
-  if (f > nyq) f = nyq;
-  if (f < -nyq) f = -nyq;
+  if (f > nyq) f = nyq;  // SAFETY: Nyquist
+  if (f < -nyq) f = -nyq;  // SAFETY: Nyquist
   const double ph = ch.phase;
   const double inc = f / sr;
   const double next = ph + inc;
@@ -358,7 +358,7 @@ static double render_chan(State& s, Chan& ch, int src, double morph, int color, 
     // clamp), as a MIDI note at A4 = 440 (graph pitch cable law). Through-
     // zero / negative Hz report |f|; |f| below 1e-9 Hz reports 1e-9 Hz.
     const double af = f < 0.0 ? -f : f;
-    ch.pitch = 69.0 + 12.0 * (dsp_ln((af > 1.0e-9 ? af : 1.0e-9) / 440.0) * 1.4426950408889634);
+    ch.pitch = 69.0 + 12.0 * (dsp_ln((af > 1.0e-9 ? af : 1.0e-9) / 440.0) * 1.4426950408889634);  // SAFETY: ln domain (|f| below 1e-9 Hz)
   }
 
   const bool dither = src == kSrcDitherSine;
@@ -390,7 +390,7 @@ static double render_chan(State& s, Chan& ch, int src, double morph, int color, 
       break;
     case kSrcSoftTri: {
       const double bMin = ellipse_c_min(inc < 0.0 ? -inc : inc);
-      x = ellipsoid_sym(ph, s.ellB > bMin ? s.ellB : bMin);
+      x = ellipsoid_sym(ph, s.ellB > bMin ? s.ellB : bMin);  // SAFETY: Nyquist: sharpness floor so the ellipsoid does not alias (ellipseCMin)
       break;
     }
     default: x = dsp_sin_turns(ph); break;
