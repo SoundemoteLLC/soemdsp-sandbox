@@ -50,3 +50,4 @@ CMakeUserPresets.json
 /mp_probe.png
 *~
 scripts/out/
+patches/bugs/
