@@ -167,20 +167,20 @@ static double vactrol_coefficient(double seconds, double sampleRate) {
   if (!(seconds > 0.0)) {
     return 1.0;
   }
-  double samples = seconds * (sampleRate < 1.0 ? 1.0 : sampleRate);
-  if (samples < 1.0) samples = 1.0;
+  double samples = seconds * (sampleRate < 1.0 ? 1.0 : sampleRate);  // SAFETY: sample-rate guard (div-by-zero)
+  if (samples < 1.0) samples = 1.0;  // SAFETY: a smoothing time is at least one sample (coefficient stays in 0..1)
   return 1.0 - dsp_exp_squaring(-1.0 / samples);
 }
 
 static inline double vactrol_span_scale(double span, double level, double exponent) {
   if (!(span > 1.0)) return 1.0;
-  return pow_pos(span, exponent * (clamp(level, 0.0, 1.0) - kReleaseRefLevel));
+  return pow_pos(span, exponent * (clamp(level, 0.0, 1.0) - kReleaseRefLevel));  // SAFETY: derived level stays in the 0..1 light domain for the span exponent
 }
 
 static void vactrol_shape_outputs(VactrolState& s, double curve, double fltCurve) {
-  const double raw01 = clamp(s.raw, 0.0, 1.0);
-  s.out = clamp(pow_pos(raw01, curve), 0.0, 1.0);
-  s.tone = clamp(pow_pos(raw01, fltCurve), 0.0, 1.0);
+  const double raw01 = clamp(s.raw, 0.0, 1.0);  // SAFETY: the envelope output is a normalized 0..1 signal
+  s.out = clamp(pow_pos(raw01, curve), 0.0, 1.0);  // SAFETY: the envelope output is a normalized 0..1 signal
+  s.tone = clamp(pow_pos(raw01, fltCurve), 0.0, 1.0);  // SAFETY: the envelope output is a normalized 0..1 signal
 }
 
 static double vactrol_step(
@@ -202,15 +202,15 @@ static double vactrol_step(
     k = vactrol_coefficient(attack / scaleAtk, sampleRate);
   } else {
     const double scale = vactrol_span_scale(releaseSpan, s.raw, 1.0);
-    const double depth = memoryDepth > 0.0 ? memoryDepth : 0.0;
+    const double depth = memoryDepth;
     const double releaseEff = release * (1.0 + depth * s.m);
     k = vactrol_coefficient(releaseEff / scale, sampleRate);
   }
   s.raw = safe(s.raw + (target - s.raw) * k);
   if (target < kSnapFloor && s.raw < kSnapFloor) s.raw = 0.0;
   const double tauM = s.raw > s.m
-    ? (memoryCharge > 0.0 ? memoryCharge : 0.0)
-    : (memoryDischarge > 0.0 ? memoryDischarge : 0.0);
+    ? memoryCharge
+    : memoryDischarge;
   const double km = vactrol_coefficient(tauM, sampleRate);
   s.m = safe(s.m + (s.raw - s.m) * km);
   vactrol_shape_outputs(s, curve, fltCurve);
@@ -284,24 +284,24 @@ extern "C" double soemdsp_vactrol_envelope_sample(
     s.hasShot = true;
   }
 
-  const double rate = sampleRate < 1.0 ? 1.0 : sampleRate;
+  const double rate = sampleRate < 1.0 ? 1.0 : sampleRate;  // SAFETY: sample-rate guard (div-by-zero)
   const double safeLight = safe(light);
-  const double safeAttack = s.shotAttack > 0.0 ? s.shotAttack : 0.0;
-  const double safeRelease = s.shotRelease > 0.0 ? s.shotRelease : 0.0;
-  const double safeCurve = s.shotCurve > 0.001 ? s.shotCurve : 0.001;
-  const double safeFltCurve = s.shotFltCurve > 0.001 ? s.shotFltCurve : 0.001;
-  const double bright = s.shotMemoryBright > 0.0 ? s.shotMemoryBright : 0.0;
-  const double target = clamp(safeLight * (1.0 + bright * s.m), 0.0, 1.0);
+  const double safeAttack = s.shotAttack;
+  const double safeRelease = s.shotRelease;
+  const double safeCurve = s.shotCurve > 0.001 ? s.shotCurve : 0.001;  // SAFETY: the curve exponent must be positive (equals the Curve min)
+  const double safeFltCurve = s.shotFltCurve > 0.001 ? s.shotFltCurve : 0.001;  // SAFETY: the curve exponent must be positive (equals the Filter Curve min)
+  const double bright = s.shotMemoryBright;
+  const double target = clamp(safeLight * (1.0 + bright * s.m), 0.0, 1.0);  // SAFETY: the light target is a normalized 0..1 signal
   return vactrol_step(
     s,
     target,
     safeAttack,
     safeRelease,
     safeCurve,
-    s.shotMemoryDepth > 0.0 ? s.shotMemoryDepth : 0.0,
-    s.shotMemoryCharge > 0.0 ? s.shotMemoryCharge : 0.0,
-    s.shotMemoryDischarge > 0.0 ? s.shotMemoryDischarge : 0.0,
-    s.shotReleaseSpan > 0.0 ? s.shotReleaseSpan : 0.0,
+    s.shotMemoryDepth,
+    s.shotMemoryCharge,
+    s.shotMemoryDischarge,
+    s.shotReleaseSpan,
     safeFltCurve,
     rate
   );
