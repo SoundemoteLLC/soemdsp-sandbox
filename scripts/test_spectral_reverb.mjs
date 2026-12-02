@@ -251,7 +251,42 @@ report.spread = {};
   assert.ok(s3.tone.medianHz > s1.tone.medianHz, `Spread 3 is faster still (${s1.tone.medianHz} -> ${s3.tone.medianHz})`);
 }
 
-// 11. CPU (% of one core at 48 kHz) and memory.
+// 11. Silence short-circuit: a zero window plus a zero energy store skips STFT
+// frame(); output stays bit-identical (exact 0 after the store snaps off), and
+// a later input starts a new tail.
+{
+  setup(h, {size: 2048, overlap: 8, decay: 0.2}); settle(h); call('reset', h);
+  const quiet = render(h, 2048 * 8, () => [0, 0], 1);
+  for (let i = 0; i < quiet[0].length; ++i) {
+    assert.equal(quiet[0][i], 0);
+    assert.equal(quiet[1][i], 0);
+  }
+  const burstN = 2048;
+  const drive = (i) => i < burstN ? [0.4, -0.3] : [0, 0];
+  call('reset', h);
+  const [aL, aR] = render(h, burstN + sr, drive, 1);
+  call('reset', h);
+  const [bL, bR] = render(h, burstN + sr, drive, 1);
+  for (let i = 0; i < aL.length; ++i) {
+    assert.equal(aL[i], bL[i]);
+    assert.equal(aR[i], bR[i]);
+  }
+  call('reset', h);
+  const [l1, r1] = render(h, burstN + sr * 8, drive, 1);
+  let first = -1;
+  for (let i = 0; i < l1.length; ++i) if (l1[i] !== 0 || r1[i] !== 0) { first = i; break; }
+  assert.ok(first >= 0, 'a burst produces a wet tail');
+  for (let i = l1.length - 4096; i < l1.length; ++i) {
+    assert.equal(l1[i], 0, `left sample ${i} after the store has snapped`);
+    assert.equal(r1[i], 0, `right sample ${i} after the store has snapped`);
+  }
+  const [l2, r2] = render(h, 2048 + sr, drive, 1);
+  let first2 = -1;
+  for (let i = 0; i < l2.length; ++i) if (l2[i] !== 0 || r2[i] !== 0) { first2 = i; break; }
+  assert.ok(first2 >= 0, 'input returning after silence starts a new tail');
+}
+
+// 12. CPU (% of one core at 48 kHz) and memory.
 report.cpuPercentOneCore = {};
 for (const [size, overlap] of [[2048, 4], [4096, 4], [2048, 8], [16384, 4], [512, 16]]) {
   setup(h, {size, overlap}); settle(h);

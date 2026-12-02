@@ -69,7 +69,7 @@ struct Core {
   float smearK[maxCam];      // unnormalised Gaussian taps, index = |delta cam|
   int scatterI[maxBins];     // bin k -> cam index + fraction (scatter and gather share this map)
   float scatterT[maxBins];
-  int size, overlap, position, hop, cursor, written, samples, preFrames, camCount, smearRadius;
+  int size, overlap, position, hop, cursor, written, samples, preFrames, camCount, smearRadius, silentIn;
   float inject, buildCoef, outScale, width;
   bool smearOn, holding, fault;
   Settings applied;
@@ -79,7 +79,7 @@ struct Core {
   soemdsp::spectral::ChainLink link;
 
   void reset(int n) {
-    size = n; position = hop = cursor = written = samples = preFrames = 0; right = 0; fault = false; dirty = true; holding = false;
+    size = n; position = hop = cursor = written = samples = preFrames = silentIn = 0; right = 0; fault = false; dirty = true; holding = false;
     rng = 0x9e3779b9u ^ (unsigned int)n;
     ++link.epoch;
     soemdsp::spectral::hann_window(window, n, maximum);
@@ -91,6 +91,26 @@ struct Core {
     // The pre-delay ring is not cleared: `written` keeps frames that were never written out of reach.
   }
   int frameCapacity() const { return preStorage / (size / 2 + 1); }
+  // Skip STFT frame() when the input window and the tail stores are already
+  // all zero. OLA still drains in tick(). Resume on the first non-zero input.
+  bool storesSilent() const {
+    // Same 1e-30 floor frame() already snaps energy to. A leftover swell/pre
+    // denormal would not produce audible (or even exact non-zero) output.
+    const int count = size / 2 + 1;
+    auto gone = [](float x) { return x < 1e-30f; };
+    for (int c = 0; c < 2; ++c)
+      for (int k = 0; k < count; ++k)
+        if (!gone(energy[c][k]) || !gone(swell[c][k]) || !gone(holdAcc[c][k])) return false;
+    if (written <= 0) return true;
+    const int frames = frameCapacity();
+    const int used = written + 1;
+    for (int c = 0; c < 2; ++c)
+      for (int f = 0; f < used && f < frames; ++f) {
+        const float* row = pre[c] + f * count;
+        for (int k = 0; k < count; ++k) if (!gone(row[k])) return false;
+      }
+    return true;
+  }
   float random01() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return (float)(rng >> 8) * (1.0f / 16777216.0f); }
 
   void prepareSmear(const Settings& s) {
@@ -248,7 +268,13 @@ struct Core {
   double tick(double l, double r, const Settings& s) {
     const double out = ola[0][position]; right = ola[1][position]; ola[0][position] = ola[1][position] = 0;
     input[0][position] = (float)l; input[1][position] = (float)r;
-    if (++hop == size / overlap) { hop = 0; if (!frame(s)) { reset(size); fault = true; return 0; } }
+    if (l == 0.0 && r == 0.0) { if (silentIn < 1000000000) ++silentIn; } else silentIn = 0;
+    if (++hop == size / overlap) {
+      hop = 0;
+      // Bit-identical on silence: skipping frame() of a zero window with a zero
+      // store does not write into OLA. A later non-zero sample resumes frame().
+      if (!(silentIn >= size && storesSilent()) && !frame(s)) { reset(size); fault = true; return 0; }
+    }
     if (samples < 1000000000) ++samples;
     position = (position + 1) % size; return out;
   }
