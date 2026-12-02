@@ -109,8 +109,8 @@ static double sizzle_gate(double freqHz, double startHz, double fullHz) {
   double b = fullHz;
   if (!(a == a) || a <= 0.0) a = kDitherStartHz;
   if (!(b == b) || b <= 0.0) b = kDitherFullHz;
-  if (a < 1.0) a = 1.0;
-  if (b < 1.0) b = 1.0;
+  if (a < 1.0) a = 1.0;  // SAFETY: div-by-zero (corner frequency floor)
+  if (b < 1.0) b = 1.0;  // SAFETY: div-by-zero (corner frequency floor)
   if (b < a) {
     const double t = a;
     a = b;
@@ -170,10 +170,8 @@ static double naive_pulse(double t, double morph) {
 static double naive_center_square(double t, double morph) {
   double w = morph;
   if (!(w == w)) w = 0.5;
-  if (w < 0.0) w = 0.0;
-  if (w > 1.0) w = 1.0;
   if (w <= 0.0) return -1.0;
-  if (w >= 1.0) return 1.0;
+  if (w >= 1.0) return 1.0;  // SAFETY: Morph 1 is the constant +1 edge of the width range
   const double shift = 0.5 * (1.0 - w);
   const double t0 = wrap01_phase(t - shift);
   return (t0 < w) ? 1.0 : -1.0;
@@ -193,9 +191,9 @@ static double one_pole_lp(double& y, double x, double freqHz, double rate) {
   const double maxW = kTAU * 0.45;
   double f = freqHz;
   if (!(f == f) || f < 0.0) f = 0.0;
-  if (f > 20000.0) f = 20000.0;
+  if (f > 20000.0) f = 20000.0;  // SAFETY: Nyquist: cutoff stays inside the audio band (design constant, equals the Frequency max)
   double w = f * kTAU / rate;
-  if (w > maxW) w = maxW;
+  if (w > maxW) w = maxW;  // SAFETY: Nyquist: one-pole coefficient stays below 0.45 of the sample rate
   const double a1 = dsp_exp_squaring(-w);
   const double b0 = 1.0 - a1;
   y = b0 * x + a1 * y;
@@ -206,15 +204,15 @@ static double one_pole_mag_at_f0(double fcHz, double f0Hz, double rate) {
   const double maxW = kTAU * 0.45;
   double fc = fcHz;
   if (!(fc == fc) || fc < 0.0) fc = 0.0;
-  if (fc > 20000.0) fc = 20000.0;
+  if (fc > 20000.0) fc = 20000.0;  // SAFETY: Nyquist: cutoff stays inside the audio band (design constant, equals the Frequency max)
   double w = fc * kTAU / rate;
-  if (w > maxW) w = maxW;
+  if (w > maxW) w = maxW;  // SAFETY: Nyquist: one-pole coefficient stays below 0.45 of the sample rate
   const double a1 = dsp_exp_squaring(-w);
   const double b0 = 1.0 - a1;
   double f0 = f0Hz < 0.0 ? -f0Hz : f0Hz;
   if (!(f0 > 1.0e-12)) f0 = 1.0e-12;
   double w0 = f0 * kTAU / rate;
-  if (w0 > maxW) w0 = maxW;
+  if (w0 > maxW) w0 = maxW;  // SAFETY: Nyquist
   const double c = dsp_cos(w0);
   const double den2 = 1.0 - 2.0 * a1 * c + a1 * a1;
   const double den = den2 > 0.0 ? (double)__builtin_sqrt((float)den2) : 0.0;
@@ -225,7 +223,6 @@ static double one_pole_mag_at_f0(double fcHz, double f0Hz, double rate) {
 static double morph_to_ratio(double morph) {
   double m = morph;
   if (!(m == m) || m < 0.0) m = 0.0;
-  if (m > 1.0) m = 1.0;
   const double logDark = dsp_ln(kRDark);
   const double logOpen = dsp_ln(kROpen);
   return dsp_exp(logDark + m * (logOpen - logDark));
@@ -233,15 +230,15 @@ static double morph_to_ratio(double morph) {
 
 static int clamp_poles(double poles) {
   int n = (int)(poles + (poles >= 0.0 ? 0.5 : -0.5));
-  if (n < 1) n = 1;
-  if (n > kMaxPoles) n = kMaxPoles;
+  if (n < 1) n = 1;  // SAFETY: Poles indexes the filter state
+  if (n > kMaxPoles) n = kMaxPoles;  // SAFETY: Poles indexes the filter state (equals the Poles max)
   return n;
 }
 
 static int clamp_wave(double waveform) {
   int w = (int)(waveform + (waveform >= 0.0 ? 0.5 : -0.5));
-  if (w < 0) w = 0;
-  if (w > 7) w = 7;
+  if (w < 0) w = 0;  // SAFETY: waveform index
+  if (w > 7) w = 7;  // SAFETY: waveform index
   return w;
 }
 
@@ -386,15 +383,14 @@ static double process_one(
 
   double amt = amount;
   if (!(amt == amt) || amt < 0.0) amt = 0.0;
-  if (amt > 1.0) amt = 1.0;
   const double gate = (ditherOn && absInc > 1.0e-15) ? (sizzle_gate(f, startHz, fullHz) * amt) : 0.0;
   double f0 = f < 0.0 ? -f : f;
   if (!(f0 > 1.0e-9)) f0 = 1.0e-9;
   if (gate > 1.0e-6) {
     const double ny = rate * 0.45;
     double hi = kNoiseHiRatio * f0;
-    if (hi < f0) hi = f0;
-    if (hi > ny) hi = ny;
+    if (hi < f0) hi = f0;  // SAFETY: the noise band is at least f0 wide
+    if (hi > ny) hi = ny;  // SAFETY: Nyquist
     const double n = noise_band(s, f0, hi, rate);
     y = y * (1.0 - gate) + n * gate;
   } else {
@@ -403,12 +399,11 @@ static double process_one(
 
   double m = morph;
   if (!(m == m) || m < 0.0) m = 0.0;
-  if (m > 1.0) m = 1.0;
 
   double fc = morph_to_ratio(m) * f0;
   const double ny = rate * 0.45;
-  if (fc < 1.0) fc = 1.0;
-  if (fc > ny) fc = ny;
+  if (fc < 1.0) fc = 1.0;  // SAFETY: div-by-zero (cutoff floor)
+  if (fc > ny) fc = ny;  // SAFETY: Nyquist
   for (int i = 0; i < nPoles; i++) {
     y = one_pole_lp(s.lpY[i], y, fc, rate);
   }
@@ -420,7 +415,6 @@ static double process_one(
   for (int i = 0; i < nPoles; i++) magN *= mag1;
   if (magN > 1.0e-12) {
     double makeup = 1.0 / magN;
-    if (makeup > 8.0) makeup = 8.0;
     y *= makeup;
   }
 
