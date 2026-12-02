@@ -10,6 +10,38 @@ Reported 2026-12-01 by DISPLAY-IO-2 (not by the owner). A Display chain that can
 
 ## Fixed
 
+### Engine start fails with "error" (nodeGraphTriggerLaw is not a function) — FIXED
+
+- **Reported:** 2026-12-02, by the owner (the Engine panel showed `error` with the plan row replaced by a PORTAL_DEBUG line)
+- **Fixed:** 2026-12-02, `301f14fd`. Root cause: the Trigger law reader `nodeGraphTriggerLaw()` (`public/node-graph-live-runtime.js`) has the same name as the number slot `globalThis.nodeGraphTriggerLaw` that the plan publishes for the JS twin. A global function and that slot are one property, so publishing the law replaced the function, and the next call (`syncNodeGraphTriggerLawControl`) threw. The first plan was blocked ("plan blocked: nodeGraphTriggerLaw is not a function"), the start was rolled back and the status ended on `error`. The reader is now `nodeGraphPatchTriggerLaw()`; the slot keeps its name (the JS twin, the test and the docs read it).
+- **Verification:** `scripts/test_display_chain_live_and_engine_start.mjs` (headless Chrome: Play with Display In / Screen Glass / Display Out in the patch reaches "running" with no plan block; it showed the error before the fix).
+- **Symptoms:** Pressing Play leaves the Engine status on `error`, the engine idle and the schedule stopped. The real reason sits only in the status tooltip, because the plan row was overwritten (next entry).
+- **Notes:** Introduced with the Trigger law switch (TRIGGER-LAW-SWITCH-1). It blocked every patch, not just Display chains.
+
+### The PORTAL_DEBUG report is console only: the debug button does not get it, and it overwrites the plan status — FIXED
+
+- **Reported:** 2026-12-02, by the owner
+- **Fixed:** 2026-12-02, `301f14fd`. The worklet posts a PORTAL_DEBUG report on every compile. The main thread only called `console.log` and set the plan status to "PORTAL_DEBUG is in the console — copy that", which hid the real plan result ("plan blocked: <reason>"). Now each new report is written to the bug panel log with `SE.NOTE` (so the panel's Copy button carries it with no console) and is kept in `globalThis.nodeGraphPortalDebug`. The plan status is no longer touched.
+- **Verification:** `scripts/test_display_chain_live_and_engine_start.mjs` (the report is in `SE.entries()` after Play and the plan pill never shows it).
+- **Symptoms:** The Engine panel plan row read "PORTAL_DEBUG is in the console — copy that", and the debug (bug) button's log did not contain the report.
+- **Notes:** The report is a normal compile report, not an error. It is only logged when its text changed since the last one.
+
+### Screen Glass (and every Display chain picture module) goes black while the transport is stopped — FIXED
+
+- **Reported:** 2026-12-02, by the owner (Display In -> Screen Glass -> Display Out, Screen Glass face black)
+- **Fixed:** 2026-12-02, `301f14fd`. Regression from DISPLAY-IO-2: the picture modules keep stepping with the engine stopped only while `nodeGraphScreenFxState.active` (the Viewport In / Out chain) is on. With only Display In / Out in the patch that flag is off, so a stopped transport counted as "paused", the face never ran its step and stayed black. New shared flag `nodeGraphScreenFxState.live` (`active` or Display In / Out in the patch, `public/node-graph-screen-fx.js`) replaces `.active` in all 15 picture modules' display and ui files.
+- **Verification:** `scripts/test_display_chain_live_and_engine_start.mjs` (stopped transport: the Screen Glass lane input and output are the source display's colour, not black) and `scripts/test_display_io_lanes_browser.mjs` (still passes).
+- **Symptoms:** Screen Glass face fully black with controls set and the chain wired, transport stopped.
+- **Notes:** With no plain display module in the patch there is no preview source, so Display In has nothing to hand on and the chain modules' own faces stay black (by design, Decision 1 of DISPLAY-IO-2); the status for that is not shown anywhere yet (see the Open entry on chain status).
+
+### Garbled characters (mojibake) in the source — FIXED
+
+- **Reported:** 2026-12-02, by the owner (the PORTAL_DEBUG status line showed garbage characters where the dash should be)
+- **Fixed:** 2026-12-02, `301f14fd`. Double-encoded UTF-8 (text that was saved as UTF-8, read as Windows-1252 and saved again, sometimes twice) repaired back to the intended characters in `public/node-graph-live-runtime.js` (58 lines, including the vm debug placeholder and the secure-context message), `public/modules/metamodule/metamodule-core.js` (23), `public/modules/spectrogram/spectrogram-gradient-editor.js` (53, including the user-visible gradient hints) and `public/node-graph-jack-chrome.js` (17; one of them was the 📺 port-key compare, which could never match). The repair decodes each garbled run back to bytes and re-reads them as UTF-8, so only garbled runs changed.
+- **Verification:** Re-scan of the four files finds no garbled runs; `node --check` on each; the engine-start test above.
+- **Symptoms:** The PORTAL_DEBUG line in the Engine panel read "... console", then three garbage characters instead of the dash, then "copy that"; and similar garbage in a few hints and comments.
+- **Notes:** Still garbled, not touched: comments in `public/modules/fbmField/fbm-field-gl.js` and `public/modules/metamodule/metamodule-register.js`, C++ comments in `native_modules/*` and `library/include/soemdsp/math/scalar_helpers.h`, a few docs (`docs/APP_POLICY.md`, `docs/LOFI_PITCH_SHIFT_PLAN.md`, `docs/SPECTRAL_DISPLAY_UPGRADE_PLAN.md`), and tooltips inside saved patches under `patches/`. Engine C++ is mid-edit by other agents, so it was left.
+
 ### Clock Rate typing above max does not raise the parameter max — FIXED
 
 - **Reported:** 2026-12-02, by the owner
