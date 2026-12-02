@@ -7,18 +7,20 @@ const wasm = process.argv[2] || new URL('../native_modules/spectral_reverb/spect
 const x = (await WebAssembly.instantiate(fs.readFileSync(wasm), {})).instance.exports;
 const call = (k, ...a) => x['soemdsp_spectral_reverb_' + k](...a);
 const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(x.memory.buffer, call('metadata_json'), call('metadata_json_size'))));
-assert.deepEqual(meta.parameters.map(p => p.key), ['fftSize', 'hopMode', 'hold', 'decaySeconds', 'damping', 'dampingHz', 'preDelayMs', 'buildMs', 'width', 'spread', 'mix']);
+assert.deepEqual(meta.parameters.map(p => p.key), ['fftSize', 'hopMode', 'hold', 'decaySeconds', 'damping', 'dampingHz', 'preDelayMs', 'buildMs', 'width', 'spread', 'diffusion', 'split', 'mix']);
 assert.ok(meta.parameters.every(p => p.tooltip && p.tooltip.length > 40), 'every parameter has a tips-panel description');
 assert.equal(meta.parameters.find(p => p.key === 'preDelayMs').defaultValue, '0');
-assert.equal(call('version'), 4);
+assert.equal(call('version'), 5);
+assert.equal(meta.parameters.find(p => p.key === 'diffusion').defaultValue, '0.6');
+assert.equal(meta.parameters.find(p => p.key === 'split').defaultValue, '0');
 assert.equal(meta.parameters.find(p => p.key === 'spread').defaultValue, '1');
 assert.equal(meta.parameters.find(p => p.key === 'spread').unit, 'ERB');
 assert.ok(!meta.parameters.some(p => p.key === 'motionHz'));
 const sr = 48000;
-const defaults = {size: 2048, decay: 4, damping: .6, dampHz: 2500, pre: 0, build: 60, width: 1, spread: 1, hold: 0};
+const defaults = {size: 2048, decay: 4, damping: .6, dampHz: 2500, pre: 0, build: 60, width: 1, spread: 1, diffusion: 0, split: 0, hold: 0};
 function setup(h, o) {
   const p = {...defaults, ...o};
-  assert.equal(call('configure', h, p.size, p.decay, p.damping, p.dampHz, p.pre, p.build, p.width, p.spread, p.hold, sr), 0);
+  assert.equal(call('configure', h, p.size, p.decay, p.damping, p.dampHz, p.pre, p.build, p.width, p.spread, p.diffusion, p.split, p.hold, sr), 0);
   if (p.overlap) assert.equal(call('set_overlap', h, p.overlap), 0);
   return p;
 }
@@ -286,6 +288,49 @@ report.spread = {};
   assert.ok(first2 >= 0, 'input returning after silence starts a new tail');
 }
 
+// 10c. Warble fixes on a band-limited 110 Hz saw (Spread 1, Decay 4 s). Baseline is Diffusion 0 and Split 0.
+// A is Diffusion at its default (0.6). B is Split 100%. A+B is both. Envelope modulation of the wet saw, plus noise ringing.
+function saw110(i) {
+  const f = 110; let y = 0;
+  for (let n = 1; n * f < sr * 0.45; ++n) y += Math.sin(2 * Math.PI * n * f * i / sr) / n;
+  return y * .3;
+}
+function wetCustom(o, gen) {
+  setup(h, {decay: 4, damping: 0, pre: 0, build: 0, spread: 1, diffusion: 0, split: 0, ...o}); settle(h); call('reset', h);
+  const warm = sr * 6, n = 1 << 18, out = new Float64Array(n);
+  let wet = 0, dry = 0;
+  for (let i = 0; i < warm + n; ++i) { const v = gen(i), y = call('sample', h, v, v, 1); if (i >= warm) { out[i - warm] = y; wet += y * y; dry += v * v; } }
+  // For a saw, the full-band Hilbert envelope tracks the waveform (110 Hz), not a harmonic's warble.
+  // Measure the 8th harmonic (880 Hz) in a tight band; noise stays 700-1400 Hz.
+  const lo = o.noise ? 700 : 820, hi = o.noise ? 1400 : 940;
+  const m = modulation(envelope(out, lo, hi));
+  const ringing = o.noise ? peakCorrelation(out, Math.round(sr * .002), Math.round(sr * .3)) : 0;
+  const q = [];
+  for (let i = 0; i < 4; ++i) { const a = Math.floor(out.length * i / 4), b = Math.floor(out.length * (i + 1) / 4); q.push(modulation(envelope(out.subarray(a, b), lo, hi)).index); }
+  return {...m, levelDb: 10 * Math.log10(wet / dry), ringing, quarterIndex: q};
+}
+report.saw = {};
+{
+  const packs = [
+    ['baseline', {diffusion: 0, split: 0}],
+    ['A', {diffusion: .6, split: 0}],
+    ['B', {diffusion: 0, split: 1}],
+    ['AB', {diffusion: .6, split: 1}],
+  ];
+  for (const [name, o] of packs) {
+    const saw = wetCustom(o, saw110), nz = wetCustom({...o, noise: true}, () => noise() * .3);
+    report.saw[name] = {
+      tone: {index: round(saw.index), medianHz: round(saw.median, 1), levelDb: round(saw.levelDb, 1), quarters: saw.quarterIndex.map(v => round(v, 3))},
+      noise: {index: round(nz.index), medianHz: round(nz.median, 0), ringing: round(nz.ringing), levelDb: round(nz.levelDb, 1)},
+    };
+    assert.ok(nz.ringing < .15, `${name}: noise is not metallic (${nz.ringing})`);
+  }
+  const b = report.saw.baseline, A = report.saw.A, B = report.saw.B;
+  assert.ok(b.tone.index > .25, `baseline saw warbles (${b.tone.index})`);
+  const q = B.tone.quarters, qMax = Math.max(...q), qMin = Math.min(...q.filter(v => v > 0), qMax);
+  assert.ok(qMax < .7 && qMax / Math.max(qMin, 1e-6) < 3, `Split does not flip on a steady saw (quarters ${q})`);
+}
+
 // 12. CPU (% of one core at 48 kHz) and memory.
 report.cpuPercentOneCore = {};
 for (const [size, overlap] of [[2048, 4], [4096, 4], [2048, 8], [16384, 4], [512, 16]]) {
@@ -294,6 +339,13 @@ for (const [size, overlap] of [[2048, 4], [4096, 4], [2048, 8], [16384, 4], [512
   for (let i = 0; i < n; ++i) { s += call('sample', h, noise() * .1, noise() * .1, .5); call('right', h); }
   const sec = (performance.now() - t0) / 1000;
   report.cpuPercentOneCore[`${size}/${overlap}x`] = +(sec / 4 * 100).toFixed(2);
+}
+report.cpuPercentWarbleFixes = {};
+for (const [name, o] of [['baseline', {diffusion: 0, split: 0}], ['A', {diffusion: .6, split: 0}], ['B', {diffusion: 0, split: 1}], ['AB', {diffusion: .6, split: 1}]]) {
+  setup(h, {size: 2048, overlap: 4, ...o}); settle(h);
+  const n = sr * 4; let s = 0; const t0 = performance.now();
+  for (let i = 0; i < n; ++i) { s += call('sample', h, noise() * .1, noise() * .1, .5); call('right', h); }
+  report.cpuPercentWarbleFixes[name] = +((performance.now() - t0) / 1000 / 4 * 100).toFixed(2);
 }
 report.stateBytes = call('state_bytes');
 report.stateMB = +(call('state_bytes') / 1048576).toFixed(2);

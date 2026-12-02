@@ -20,6 +20,8 @@ const char metadata[] = R"json({"module":"spectral_reverb","targetType":"spectra
 {"key":"buildMs","label":"Build","kind":"time","defaultValue":"60","min":"0","mid":"200","max":"2000","step":"any","unit":"ms","nonlinearSlider":true,"tooltip":"Swell time of the tail. The input's energy flows into the tail over about this time instead of at once, so long Build values fade the reverb in behind the sound (a bloom). It keeps the total energy, only spreads it in time. 0 is an instant onset."},
 {"key":"width","label":"Width","kind":"decimal","defaultValue":"1","min":"0","mid":"0.5","max":"1","step":"any","unit":"%","tooltip":"Stereo width of the tail. 100% gives Left and Right independent phases (fully decorrelated, wide even from a mono source); 0 gives both the same phases (a centred tail). Each side keeps its own energy, so a hard-panned source still rings on its side."},
 {"key":"spread","label":"Spread","defaultValue":"1","min":"0","mid":"1","max":"4","step":"any","unit":"ERB","nonlinearSlider":false,"tooltip":"How wide each band of the tail is smeared, in ERBs (one ERB is about one critical band). 0 keeps each bin's energy in place: a held tone has a little grain from the random phase each frame, but noise is a smooth wash with no metallic repeat at the FFT Size. 1 (the default) spreads each band by about one critical band, so a tone decays as a soft hiss instead of a slow warble. Higher values, up to 4, make a wider, more diffuse wash. The energy store and the decay times stay the same; only the resynthesis is smeared, and the smear preserves energy. Every frame uses a new random phase; Width still sets Left/Right decorrelation."},
+{"key":"diffusion","label":"Diffusion","defaultValue":"0.6","min":"0","mid":"0.6","max":"1","step":"any","unit":"%","tooltip":"A short allpass diffuser on the wet tail only, before Mix. 0 is off. Higher values lengthen the delays (about 5-40 ms at 100%) and raise the allpass gain, which thickens and decorrelates the wash without changing the decay times. Left and Right use different delay sets when Width is up. A held pitched sound may still warble (an allpass cannot flatten a harmonic's envelope); raise Split to lock harmonics."},
+{"key":"split","label":"Split","defaultValue":"0","min":"0","mid":"0.5","max":"1","step":"any","unit":"%","tooltip":"How much of each band is treated as a tone vs noise. 0 (the default) is the current behaviour: every band is smeared and given a random phase. At 100%, stable harmonics (a consistent instantaneous frequency, smoothed over many frames with hysteresis so a held saw does not flip) are resynthesised as steady sinusoids with no Spread, while noisy energy still gets Spread and a random phase. In between, the two are blended."},
 {"key":"mix","label":"Mix","defaultValue":"0.4","min":"0","mid":"0.5","max":"1","step":"any","unit":"%","tooltip":"Dry / wet. The dry signal is delayed by FFT Size to line up with the tail. 100% is the tail alone."}
 ]})json";
 }
@@ -35,11 +37,11 @@ extern "C" void soemdsp_spectral_reverb_destroy(int h) { if (auto* s = get(h)) {
 extern "C" void soemdsp_spectral_reverb_reset(int h) { if (auto* s = get(h)) s->reset(); }
 // The ranges live in the parameter definitions. Here only safety guards: a size that is not an FFT Size choice or a rate outside
 // 8 .. 192 kHz is refused (error flag); Decay and Damping Frequency stay above zero, Damping and Width in 0 .. 1 (the decay
-// formula needs it), Pre-Delay, Build and Spread not negative; the pre-delay history caps Pre-Delay at what it holds.
+// formula needs it), Pre-Delay, Build and Spread not negative, Diffusion and Split in 0 .. 1; the pre-delay history caps Pre-Delay at what it holds.
 extern "C" int soemdsp_spectral_reverb_configure(int h, int size, double decay, double damping, double dampHz, double preDelayMs,
-                                                 double buildMs, double width, double spread, int hold, double rate) {
+                                                 double buildMs, double width, double spread, double diffusion, double split, int hold, double rate) {
   auto* s = get(h); if (!s) return -1;
-  const double values[] = {decay, damping, dampHz, preDelayMs, buildMs, width, spread, rate};
+  const double values[] = {decay, damping, dampHz, preDelayMs, buildMs, width, spread, diffusion, split, rate};
   for (double v : values) if (!__builtin_isfinite(v)) { s->error = 1; return -2; }
   using namespace soemdsp_spectral_reverb;
   if (!valid_size(size) || rate < 8000 || rate > 192000) { s->error = 1; return -2; }
@@ -53,6 +55,8 @@ extern "C" int soemdsp_spectral_reverb_configure(int h, int size, double decay, 
   next.buildMs = buildMs > 0 ? buildMs : 0;
   next.width = soemdsp::math::clamp01(width);
   next.spread = spread > 0 ? spread : 0;
+  next.diffusion = soemdsp::math::clamp01(diffusion);
+  next.split = soemdsp::math::clamp01(split);
   next.hold = hold != 0;
   next.rate = rate;
   s->settings = next;
@@ -92,11 +96,13 @@ extern "C" double soemdsp_spectral_reverb_bin_decay_seconds(int h, int bin) {
   return s->settings.decay * soemdsp_spectral_reverb::damping_multiplier((double)bin * s->settings.rate / c.size, s->settings.damping, s->settings.dampHz);
 }
 extern "C" double soemdsp_spectral_reverb_spread(int h) { auto* s = get(h); return s ? s->settings.spread : 0; }
+extern "C" double soemdsp_spectral_reverb_diffusion(int h) { auto* s = get(h); return s ? s->settings.diffusion : 0; }
+extern "C" double soemdsp_spectral_reverb_split(int h) { auto* s = get(h); return s ? s->settings.split : 0; }
 extern "C" double soemdsp_spectral_reverb_pre_delay_ms(int h) {
   auto* s = get(h); if (!s) return 0;
   const auto& c = s->cores[s->current];
   return c.dirty ? 0 : (c.preFrames - c.overlap / 2) * (double)(c.size / c.overlap) * 1000.0 / s->settings.rate;
 }
-extern "C" int soemdsp_spectral_reverb_version() { return 4; } // 4: Motion removed; Spread (ERB) smears energy then random-phase resynthesis. was 3: no tone detector, every bin evolves continuously and Motion drifts it; 2 added Motion to configure
+extern "C" int soemdsp_spectral_reverb_version() { return 5; } // 5: Diffusion (Schroeder allpass on the wet tail) and Split (smoothed tonal/noisy harmonic split). was 4: Motion removed; Spread (ERB) smears energy then random-phase resynthesis. was 3: no tone detector, every bin evolves continuously and Motion drifts it; 2 added Motion to configure
 extern "C" const char* soemdsp_spectral_reverb_metadata_json() { return metadata; }
 extern "C" int soemdsp_spectral_reverb_metadata_json_size() { return sizeof(metadata) - 1; }

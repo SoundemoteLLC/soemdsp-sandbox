@@ -61,7 +61,7 @@ $modules = @(
     "soemdsp_spectral_reverb_create", "soemdsp_spectral_reverb_set_overlap", "soemdsp_spectral_reverb_overlap", "soemdsp_spectral_reverb_chain_out", "soemdsp_spectral_reverb_chain_buffers", "soemdsp_spectral_reverb_chain_sample", "soemdsp_spectral_reverb_destroy", "soemdsp_spectral_reverb_reset",
     "soemdsp_spectral_reverb_configure", "soemdsp_spectral_reverb_sample", "soemdsp_spectral_reverb_right", "soemdsp_spectral_reverb_error",
     "soemdsp_spectral_reverb_fft_size", "soemdsp_spectral_reverb_display_in", "soemdsp_spectral_reverb_busy", "soemdsp_spectral_reverb_latency", "soemdsp_spectral_reverb_latency_for_handle",
-    "soemdsp_spectral_reverb_state_bytes", "soemdsp_spectral_reverb_bin_decay_seconds", "soemdsp_spectral_reverb_pre_delay_ms", "soemdsp_spectral_reverb_spread",
+    "soemdsp_spectral_reverb_state_bytes", "soemdsp_spectral_reverb_bin_decay_seconds", "soemdsp_spectral_reverb_pre_delay_ms", "soemdsp_spectral_reverb_spread", "soemdsp_spectral_reverb_diffusion", "soemdsp_spectral_reverb_split",
     "soemdsp_spectral_reverb_version", "soemdsp_spectral_reverb_metadata_json", "soemdsp_spectral_reverb_metadata_json_size"
   ) }
   @{ Name = "early_reflection_convolution"; Simd = $false; Exports = @(

@@ -8840,7 +8840,8 @@ const nodeGraphModuleDefinitions = (
       { kind: "cells", params: [["decaySeconds", "Decay"], ["damping", "Damping"]], h: 40 },
       { kind: "cells", params: [["dampingHz", "Damping Frequency"], ["preDelayMs", "Pre-Delay"]], h: 40 },
       { kind: "cells", params: [["buildMs", "Build"], ["width", "Width"]], h: 40 },
-      { kind: "cells", params: [["spread", "Spread"], ["mix", "Mix"]], h: 40 },
+      { kind: "cells", params: [["spread", "Spread"], ["diffusion", "Diffusion"]], h: 40 },
+      { kind: "cells", params: [["split", "Split"], ["mix", "Mix"]], h: 40 },
     ],
     parameters: [
       ...NODE_GRAPH_SPECTRAL_CHAIN_FFT.spectralReverb,
@@ -8947,6 +8948,29 @@ const nodeGraphModuleDefinitions = (
         "nonlinearSlider": false,
         "tooltip": "How wide each band of the tail is smeared, in ERBs (one ERB is about one critical band). 0 keeps each bin's energy in place: a held tone has a little grain from the random phase each frame, but noise is a smooth wash with no metallic repeat at the FFT Size. 1 (the default) spreads each band by about one critical band, so a tone decays as a soft hiss instead of a slow warble. Higher values, up to 4, make a wider, more diffuse wash. The energy store and the decay times stay the same; only the resynthesis is smeared, and the smear preserves energy. Every frame uses a new random phase; Width still sets Left/Right decorrelation."
       },
+      {
+        "key": "diffusion",
+        "label": "Diffusion",
+        "defaultValue": "0.6",
+        "min": "0",
+        "mid": "0.6",
+        "max": "1",
+        "step": "any",
+        "unit": "%",
+        "tooltip": "A short allpass diffuser on the wet tail only, before Mix. 0 is off. Higher values lengthen the delays (about 5-40 ms at 100%) and raise the allpass gain, which thickens and decorrelates the wash without changing the decay times. Left and Right use different delay sets when Width is up. A held pitched sound may still warble (an allpass cannot flatten a harmonic's envelope); raise Split to lock harmonics."
+      },
+      {
+        "key": "split",
+        "label": "Split",
+        "defaultValue": "0",
+        "min": "0",
+        "mid": "0.5",
+        "max": "1",
+        "step": "any",
+        "unit": "%",
+        "tooltip": "How much of each band is treated as a tone vs noise. 0 (the default) is the current behaviour: every band is smeared and given a random phase. At 100%, stable harmonics (a consistent instantaneous frequency, smoothed over many frames with hysteresis so a held saw does not flip) are resynthesised as steady sinusoids with no Spread, while noisy energy still gets Spread and a random phase. In between, the two are blended."
+      },
+
       {
         "key": "mix",
         "label": "Mix",
