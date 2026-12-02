@@ -10,6 +10,14 @@ Reported 2026-12-01 by DISPLAY-IO-2 (not by the owner). A Display chain that can
 
 ## Fixed
 
+### Trigger law options wrap under the Trig label — FIXED
+
+- **Reported:** 2026-12-02, by the owner
+- **Fixed:** 2026-12-02, `c3985d3a`. The Trigger law row still used a four-column grid after Half was added, so Half wrapped under the "Trig" label. The row now uses five equal option columns, one control-row height, and no wrapping. The "Trig" label is the app-wide trigger jack glyph (`NODE_GRAPH_TRIGGER_GLYPH`, U+238D) from `public/node-graph-port-geometry.js`. The param keys and values (unipolar, risingOnly, bipolar, absolute, half) are unchanged. The options still use the shared Command Center PDC toggle switch.
+- **Verification:** `scripts/test_trigger_law_row.mjs` (headless Chrome: Command Center at the 380px default width; the glyph and all five options share one 31px row; none sit under the label; clicking each option sets `patch.audio.triggerLaw`). Screenshots: `%TEMP%\trig-row\trig-row.png` and `trig-row-panel.png`.
+- **Symptoms:** In the Command Center, the Trigger law row shows the title "Trig" followed by Uni, Rise, Bi and Abs on one line, and Half wraps onto a second line under the title. The row looks messy.
+- **Notes:** Area: `#nodeSceneTriggerLawControl` in `public/index.html`, `public/perform.html`, and `public/styles.css`.
+
 ### Command Center pages other than Display are stuck behind the Canvas — FIXED
 
 - **Reported:** 2026-12-02, by the owner
