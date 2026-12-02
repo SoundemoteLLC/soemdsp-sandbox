@@ -9488,20 +9488,23 @@ const nodeGraphModuleDefinitions = (
         "kind": "choice",
         "choices": [
           "Harmonic",
-          "Inharmonic"
+          "Inharmonic",
+          "Octave"
         ],
         "choiceKeys": [
           "harmonic",
-          "inharmonic"
+          "inharmonic",
+          "octave"
         ],
         "choiceIds": [
           0,
-          1
+          1,
+          2
         ],
         "defaultValue": "0",
         "min": "0",
         "mid": "0",
-        "max": "1",
+        "max": "2",
         "step": "1",
         "linearSmoothing": false,
         "smoothingType": "none",

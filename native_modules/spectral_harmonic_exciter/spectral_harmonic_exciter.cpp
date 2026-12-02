@@ -16,16 +16,19 @@
 //     scale: a full-scale sine on both channels reads -3 dB), whose 3-point parabolic frequency (k + delta) sits in Focus Lo..Hi.
 //     The loudest kMaxPeaks = 48 are kept.
 //   F patched (flags bit0): one source at F Hz, no search; Threshold ignored; nothing when F <= 0 or outside Focus.
-// Partials: Count C, N = ceil(C) partials at k = 2 .. N+1 (k = 1 is the source itself). Harmonic k f; Inharmonic f k^(1+e), where
-// Stretch is e itself (0 = exactly harmonic, -1 packs onto the source, +2 is k^3). Dropped at or above Nyquist, at or below the
-// source, or near 0 Hz (no fold-back). The newest one
-// (k = N+1) fades by C - (N - 1) (Pulse Train's fadeOf; 0 < C < 1 fades in k = 2; C = 0 adds nothing).
-// Level = Drive x Tilt taper (k / 2)^-p, p = 1.25 - 1.75 Tilt (curved: Tilt -1 = 1/k^3 mellow, +1 = gently rising) x Odd/Even
-// (-1 fades even k, +1 fades odd k, 0 both full) x the source's own amplitude, per channel.
+// Partials: Count C, N = ceil(C) partials. Harmonic / Inharmonic at k = 2 .. N+1 (k = 1 is the source itself): Harmonic k f,
+// Inharmonic f k^(1+e). Octave at n = 1 .. N: f (2^(1+e))^n (2x, 4x, 8x, ... when e = 0). Stretch is e itself (0 = the pure law,
+// -1 packs onto the source, +2 is a wide stretch). Odd/Even is ignored in Octave (every octave partial is even). Dropped at or
+// above Nyquist, at or below the source, or near 0 Hz (no fold-back). The newest one
+// fades by C - (N - 1) (Pulse Train's fadeOf; 0 < C < 1 fades in the first added partial; C = 0 adds nothing).
+// Level = Drive x Tilt taper (k / 2)^-p, p = 1.25 - 1.75 Tilt (curved: Tilt -1 = 1/k^3 mellow, +1 = gently rising; in Octave, k is
+// the partial index 2, 3, ... so Tilt and Count still apply per slot) x Odd/Even (-1 fades even k, +1 fades odd k, 0 both full;
+// skipped in Octave) x the source's own amplitude, per channel.
 // Each partial is written as the analytic Hann-windowed sinusoid on the 4 bins of its main lobe (|bin - k f N / sr| < 2), so an
 // interpolated frequency is not snapped to the grid; partials landing on the same bins add (complex).
-// Phase: Locked = the source's phase (at the window centre) times k (Inharmonic: times the integer k plus a detune phase that
-// advances (f_k - k f) hop / sr per frame on the partial's bin); Free = each partial's bin keeps its own phase advancing f_k hop / sr.
+// Phase: Locked = the source's phase (at the window centre) times the integer multiplier (k, or 2^n in Octave), plus a detune
+// phase that advances (f_k - mul f) hop / sr per frame when Stretch takes the partial off that integer (Inharmonic and Octave);
+// Free = each partial's bin keeps its own phase advancing f_k hop / sr.
 #include <soemdsp/soemdsp.hpp>
 #include <soemdsp/math/exp_log.h>
 #include <soemdsp/math/analog_filter_trig.h>
@@ -59,7 +62,7 @@ inline double hann_kernel(double x, double s) {
 inline double hann_kernel(double x) { return hann_kernel(x, dsp_sin_turns(0.5 * x)); }
 
 struct Settings {
-  int mode = 0;            // 0 Harmonic, 1 Inharmonic
+  int mode = 0;            // 0 Harmonic, 1 Inharmonic, 2 Octave
   int phaseFree = 0;       // 0 Locked, 1 Free
   double stretch = 0.2, drive = 0.3, tilt = 0, oddEven = 0, count = 4;
   double focusLo = 0, focusHi = 20000, thresholdDb = -60;
@@ -156,38 +159,41 @@ struct Core {
     const double p = 1.25 - 1.75 * tilt;
     const double gEven = oe < 0 ? 1 + oe : 1, gOdd = oe > 0 ? 1 - oe : 1;
     const double drive = __builtin_isfinite(s.drive) ? s.drive : 0;
-    const bool inharm = s.mode == 1, free = s.phaseFree != 0;
+    const bool inharm = s.mode == 1, octave = s.mode == 2, free = s.phaseFree != 0;
     const bool record = pass == 1 && c == 0;
     if (record) partialCount = 0;
     for (int q = 0; q < srcCount; ++q) {
       const double f = srcHz[q];
-      if (inharm && !(1 + e > 0)) continue;  // k^(1+e) would sit at or below the source
-      double pr = srcRe[c][q], pi = srcIm[c][q];  // window-centre phasor ^ k, k = 1
+      if ((inharm || octave) && !(1 + e > 0)) continue;  // stretched law would sit at or below the source
+      double pr = srcRe[c][q], pi = srcIm[c][q];  // window-centre phasor; Harmonic/Inharmonic raise to k, Octave squares to 2^n
       const double ur = pr, ui = pi;
       for (int j = 0; j < n; ++j) {
-        const int k = j + 2;
-        { const double t = pr * ur - pi * ui; pi = pr * ui + pi * ur; pr = t; }  // phasor ^ k
-        const double ratio = inharm ? dsp_exp((1 + e) * dsp_ln((double)k)) : k;
+        const int k = j + 2, nOct = j + 1;
+        if (octave) { const double t = pr * pr - pi * pi; pi = 2 * pr * pi; pr = t; }  // phasor ^ (2^n)
+        else { const double t = pr * ur - pi * ui; pi = pr * ui + pi * ur; pr = t; }  // phasor ^ k
+        const double mul = octave ? dsp_exp2((double)nOct) : k;  // integer multiplier: k, or 2^n in Octave
+        const double ratio = octave ? dsp_exp2((1 + e) * nOct) : inharm ? dsp_exp((1 + e) * dsp_ln((double)k)) : k;
         const double fk = f * ratio;
         if (!__builtin_isfinite(fk) || !(fk > f) || fk < 1e-6) continue;
         if (fk >= nyq) break;
         const double kt = fk * perBin;
         const int b0 = (int)dsp_floor(kt) - 1;
         if (b0 < 1 || b0 + 3 > bins - 2) { if (b0 + 3 > bins - 2) break; continue; }
-        double g = drive * dsp_exp(-p * dsp_ln(0.5 * k)) * ((k & 1) ? gOdd : gEven);
+        double g = drive * dsp_exp(-p * dsp_ln(0.5 * k));
+        if (!octave) g *= (k & 1) ? gOdd : gEven;  // Odd/Even is skipped in Octave: every octave partial is even
         if (j == n - 1) g *= fade;
         if (!(g > 0)) continue;
         const int bc = (int)dsp_floor(kt + 0.5);
         if (pass == 0) {
           if (stamp[bc] != frameNo) {
             stamp[bc] = frameNo;
-            acc[bc] = frac(acc[bc] + (free ? fk : fk - k * f) * hopSec);
+            acc[bc] = frac(acc[bc] + (free ? fk : fk - mul * f) * hopSec);
           }
           continue;
         }
         double cr, ci;
         if (free) dsp_sin_cos_turns(acc[bc], &ci, &cr);
-        else if (inharm) {
+        else if (inharm || octave) {
           double sd, cd; dsp_sin_cos_turns(acc[bc], &sd, &cd);
           cr = pr * cd - pi * sd; ci = pr * sd + pi * cd;
         } else { cr = pr; ci = pi; }
@@ -405,12 +411,13 @@ extern "C" void soemdsp_spectral_harmonic_exciter_set_harmonics(int h, double dr
   p->s.drive = __builtin_isfinite(drive) ? drive : 0; p->s.tilt = __builtin_isfinite(tilt) ? tilt : 0;
   p->s.oddEven = __builtin_isfinite(oddEven) ? oddEven : 0; p->s.count = __builtin_isfinite(count) ? count : 0;
 }
-// Spacing 0 Harmonic / 1 Inharmonic, Stretch is the Inharmonic exponent e (0 = harmonic), Phase 0 Locked / 1 Free,
-// Focus Lo / Hi (Hz), Threshold (dB, peak mode only). Ranges live in the parameter definition, not here.
+// Spacing 0 Harmonic / 1 Inharmonic / 2 Octave (existing 0 and 1 keep their meaning). Stretch is the exponent e (0 = the pure law),
+// Phase 0 Locked / 1 Free, Focus Lo / Hi (Hz), Threshold (dB, peak mode only). Ranges live in the parameter definition, not here.
 extern "C" void soemdsp_spectral_harmonic_exciter_set_source(int h, double spacing, double stretch, double phase, double focusLo, double focusHi,
   double thresholdDb) {
   auto* p = get(h); if (!p) return;
-  p->s.mode = __builtin_isfinite(spacing) && spacing >= 0.5 ? 1 : 0;
+  p->s.mode = 0;
+  if (__builtin_isfinite(spacing)) { const int m = (int)dsp_floor(spacing + 0.5); if (m == 1 || m == 2) p->s.mode = m; }
   p->s.stretch = __builtin_isfinite(stretch) ? stretch : 0;
   p->s.phaseFree = __builtin_isfinite(phase) && phase >= 0.5 ? 1 : 0;
   p->s.focusLo = __builtin_isfinite(focusLo) ? focusLo : 0;

@@ -85,6 +85,42 @@ const rms = (buf, from) => { let e = 0; for (let i = from; i < buf.length; i++) 
   m.done();
 }
 
+// 3b. Octave spacing: f*(2^(1+e))^n for n=1,2,... ; Stretch 0 = exact octaves; Odd/Even ignored; Count fade; Nyquist drop.
+{
+  const m = make({ count: 4, spacing: 2, stretch: 0, thr: 0 });
+  const orel = (ps, e) => Math.max(...ps.map((p, j) => Math.abs(p.hz / (300 * Math.pow(2, (1 + e) * (j + 1))) - 1)));
+  run(m, sine(300), 3 * SIZE, 300, 1);
+  const oct = m.partials();
+  check(oct.length === 4 && orel(oct, 0) < 1e-9 && oct.every((p, j) => Math.abs(p.hz - 300 * (2 ** (j + 1))) < 1e-6),
+    `Octave Stretch 0: f0 x 2,4,8,16 (${oct.map((p) => p.hz.toFixed(0)).join(" ")})`);
+  m.apply({ stretch: 0.2 }); run(m, sine(300), SIZE, 300, 1);
+  check(m.partials().length === 4 && orel(m.partials(), 0.2) < 1e-5, `Octave +0.2: f0 x (2^1.2)^n (rel err ${orel(m.partials(), 0.2).toExponential(1)})`);
+  m.apply({ stretch: -1 }); run(m, sine(300), SIZE, 300, 1);
+  check(m.partials().length === 0, "Octave Stretch -1 packs every partial onto the source, so all are dropped");
+  const at = (q) => { m.apply(q); run(m, sine(300), 2 * SIZE, 300, 1); return m.partials(); };
+  const c3 = at({ spacing: 2, stretch: 0, count: 3, oddEven: 0, tilt: 0, drive: 1 });
+  const c25 = at({ count: 2.5 });
+  check(c25.length === 3 && Math.abs(c25[2].db - (c3[2].db + 20 * Math.log10(0.5))) < 1e-6 && Math.abs(c25[1].db - c3[1].db) < 1e-9,
+    `Octave Count 2.5: newest octave partial at -6.02 dB, the others unchanged`);
+  const ev = at({ count: 3, oddEven: 1 }), od = at({ oddEven: -1 }), fl = at({ oddEven: 0 });
+  check(ev.length === 3 && od.length === 3 && ev.every((p, i) => Math.abs(p.hz - fl[i].hz) < 1e-9 && Math.abs(p.db - fl[i].db) < 1e-9)
+    && od.every((p, i) => Math.abs(p.db - fl[i].db) < 1e-9), "Octave ignores Odd/Even (even-only and odd-only match the centre)");
+  m.apply({ count: 8, stretch: 0, oddEven: 0 }); run(m, sine(2000), 3 * SIZE, 2000, 1);
+  const ny = m.partials().map((p) => p.hz);
+  check(ny.length === 3 && ny[0] === 4000 && ny[2] === 16000, `Octave F 2 kHz: 4, 8, 16 kHz below Nyquist (${ny.join(" ")})`);
+  m.apply({ spacing: 1, stretch: 0, count: 3 }); run(m, sine(300), SIZE, 300, 1);
+  check(m.partials().every((p, j) => Math.abs(p.hz / ((j + 2) * 300) - 1) < 1e-6), "stored Spacing 1 is still Inharmonic (k x f0)");
+  m.apply({ spacing: 0 }); run(m, sine(300), SIZE, 300, 1);
+  check(m.partials().every((p, j) => Math.abs(p.hz - (j + 2) * 300) < 1e-9), "stored Spacing 0 is still Harmonic (k x f0)");
+  m.done();
+}
+{ // Locked Octave, stretched: one continuous sine at f*(2^(1+e))
+  const e = 0.2, m = make({ count: 1, spacing: 2, stretch: e });
+  const r = run(m, sine(447.3), 12 * SIZE), fk = 447.3 * Math.pow(2, 1 + e), from = 4 * SIZE;
+  check(amp(r.h, fk, from) / (rms(r.h, from) * Math.SQRT2) > 0.97, `Locked Octave Stretch +0.2: partial at ${fk.toFixed(1)} Hz is one continuous sine (purity ${(amp(r.h, fk, from) / (rms(r.h, from) * Math.SQRT2)).toFixed(3)})`);
+  m.done();
+}
+
 // 4. Nyquist drop.
 {
   const m = make({ count: 8 });
@@ -276,6 +312,8 @@ for (const [size, overlap] of [[2048, 4], [16384, 16]]) {
     { drive: 0.3, tilt: 0, oddEven: 0, count: 4, spacing: 1, stretch: -1, phase: 0, lo: 0, hi: 20000, thr: -60 },
     { drive: 2, tilt: -1, oddEven: 1, count: 32, spacing: 1, stretch: 2, phase: 0, lo: 20000, hi: 20000, thr: -120 },
     { drive: 0, tilt: 1, oddEven: -1, count: 32, spacing: 1, stretch: 2, phase: 1, lo: 0, hi: 20000, thr: -120 },
+    { drive: 2, tilt: 0, oddEven: 1, count: 8, spacing: 2, stretch: 0, phase: 0, lo: 0, hi: 20000, thr: -60 },
+    { drive: 0.3, tilt: 1, oddEven: -1, count: 32, spacing: 2, stretch: 2, phase: 1, lo: 0, hi: 20000, thr: -120 },
   ];
   const mixes = [0, 0.5, 1];
   let ok = true, any = 0;
@@ -289,7 +327,7 @@ for (const [size, overlap] of [[2048, 4], [16384, 16]]) {
     }
     m.done();
   }
-  check(ok && any > 0, "definition min, mid and max (Drive, Tilt, Odd/Even, Count, Stretch -1..2, Focus, Threshold, Mix 0/0.5/1) stay finite");
+  check(ok && any > 0, "definition min, mid and max (including Spacing Octave) stay finite");
 }
 console.log(failures ? `${failures} FAILED` : "All Spectral Harmonic Exciter tests passed.");
 process.exit(failures ? 1 : 0);

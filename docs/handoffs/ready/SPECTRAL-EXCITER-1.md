@@ -58,7 +58,8 @@ For each source (each kept peak, or the one f0):
 - Count C is how many harmonics are added, starting at k = 2. k = 1 is the source itself and is not added; the input already has it. N = ceil(C) added partials, at k = 2, 3, ..., N+1.
 - Frequency, matching the Notcher's first two spacing laws with q = k - 1 (so 1 + q = k):
   - **Harmonic:** `k * f`
-  - **Inharmonic (the Stretch option):** `f * k^(1 + e)`, where Stretch is e itself (Argi, 2026-12-02, t422u): 0 is exactly harmonic, no 0.05 floor. The knob range is -1 .. +2 (mid 0, mid-skew so the centre is harmonic), so `k^(1+e)` runs from packed onto the source through a gentle stretch to `k^3`. The earlier Notcher-matching law `e = +-(0.05 + 0.75 |Stretch|)` was too limited. Stretch is a mode (Harmonic / Inharmonic) plus this Stretch knob, used in Inharmonic. The Notcher's Octave and Frequency spacing modes are notch-placement laws and are not used here.
+  - **Inharmonic (the Stretch option):** `f * k^(1 + e)`, where Stretch is e itself (Argi, 2026-12-02, t422u): 0 is exactly harmonic, no 0.05 floor. The knob range is -1 .. +2 (mid 0, mid-skew so the centre is harmonic), so `k^(1+e)` runs from packed onto the source through a gentle stretch to `k^3`. The earlier Notcher-matching law `e = +-(0.05 + 0.75 |Stretch|)` was too limited. Stretch is a Spacing choice plus this Stretch knob, used in Inharmonic and in Octave. The Notcher's Frequency spacing (and its Base / PerOctave octave placement) are notch-placement laws and are not used here.
+  - **Octave (t427u, 2026-12-02):** partial n at `f * (2^(1+e))^n` for n = 1, 2, ... (2x, 4x, 8x, ... when Stretch is 0). Stretch applies to the octave ratio, so e = 0 is exact octaves and other values stretch or squeeze them. This is a deliberate departure from the Notcher, which ignores Stretch in Octave and uses Base / PerOctave instead. Odd/Even is ignored, because every octave partial is an even harmonic of the source. Tilt and Count apply per octave partial. Locked phase uses the integer multiplier `2^n`, plus a detune phase when Stretch is off zero, so it stays continuous.
 - Any partial with `f_k >= Nyquist` is dropped (Argi: yes). No fold-back. Partials at or below the source, or near 0 Hz, are also dropped (so a Stretch of -1, which would put every partial on the source, adds nothing).
 - **Count fade**, Pulse Train / Notcher style: the newest added harmonic (k = N+1) fades by `fadeOf(C, N) = C - (N - 1)`, which is 1 at integer C. C = 0 is silent; 0 < C < 1 fades in the first added harmonic (k = 2), the same as Pulse Train when C < 1. Cite `fadeOf` in `pulse_train.cpp` and the Notcher's `if (i == n - 1 && fracCount > 0) w *= fracCount`.
 - **Drive:** level of the added harmonics.
@@ -82,8 +83,8 @@ Knobs (Argi: the list is fine). Focus is the frequency range from the sketch, wr
 - Focus Lo, Focus Hi (default 0 .. Nyquist)
 - Threshold
 - Mix (0 = delayed dry, 1 = added harmonics only, 0.5 = equal blend)
-- Spacing: Harmonic / Inharmonic
-- Stretch (the Inharmonic exponent e, -1 .. +2, 0 = harmonic)
+- Spacing: Harmonic / Inharmonic / Octave (persisted by key; 0 and 1 keep their meaning)
+- Stretch (the exponent e, -1 .. +2, 0 = the pure law; used in Inharmonic and Octave)
 - Phase: Locked / Free
 - FFT Size and Overlap, from the shared spectral-chain FFT row
 
@@ -126,7 +127,8 @@ Commit only touched files, staged by path (`git add -- <path>`, then `git commit
 
 From t62u and the Frequency-input follow-up.
 
-1. **Stretch option.** Yes. Harmonic / Inharmonic. The exponent is Stretch itself (§5); widened to -1..+2 with 0 = harmonic (t422u, 2026-12-02), not the Notcher's 0.05-floor law.
+1. **Stretch option.** Yes. Harmonic / Inharmonic / Octave. The exponent is Stretch itself (§5); widened to -1..+2 with 0 = the pure law (t422u, 2026-12-02), not the Notcher's 0.05-floor law. In Octave, Stretch changes the octave ratio (t427u).
+10. **Octave spacing (t427u, 2026-12-02).** Third Spacing choice. Partials at f*(2^(1+e))^n. Stretch applies; Odd/Even is ignored.
 9. **Mix (t422u, 2026-12-02).** Mix 1 is the added harmonics alone (same as the Harmonics output), Mix 0 is the delayed dry, Mix 0.5 is an equal blend. Linear crossfade of dry and harmonics. The chain publishes the same blend.
 2. **Peak-finder cost.** The scan is O(bins), cheaper than the FFT; cost scales with peaks times Count, so keep the loudest 48. Recorded in §4.1.
 3. **Display.** Yes: added partials drawn over the input spectrum (§6).
