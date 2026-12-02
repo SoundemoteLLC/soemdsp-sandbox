@@ -36,18 +36,18 @@ static const char kMetadataJson[] =
 
 static const int kMaxInstances = 128;
 static double smoothstep01(double value) {
-  double t = clamp(value, 0.0, 1.0);
+  double t = clamp(value, 0.0, 1.0);  // SAFETY: smoothstep domain 0..1 (internal fade progress)
   return t * t * (3.0 - 2.0 * t);
 }
 
 static double nyquist_fade_amplitude(double frequency, double sampleRate) {
-  const double rate = maxd(1.0, sampleRate);
+  const double rate = maxd(1.0, sampleRate);  // SAFETY: sample-rate guard (div-by-zero)
   const double nyquist = rate * 0.5;
-  const double freq = maxd(0.0, frequency < 0.0 ? -frequency : frequency);
-  const double fadeStart = mind(20000.0, nyquist * 0.9);
+  const double freq = maxd(0.0, frequency < 0.0 ? -frequency : frequency);  // SAFETY: magnitude of the frequency (abs), never negative
+  const double fadeStart = mind(20000.0, nyquist * 0.9);  // SAFETY: Nyquist: the anti-alias fade starts at 20 kHz or 0.9 Nyquist (design constant)
   if (freq <= fadeStart) return 1.0;
   if (freq >= nyquist) return 0.0;
-  const double progress = (freq - fadeStart) / maxd(1.0, nyquist - fadeStart);
+  const double progress = (freq - fadeStart) / maxd(1.0, nyquist - fadeStart);  // SAFETY: div-by-zero (fade span)
   return 1.0 - smoothstep01(progress);
 }
 
@@ -63,8 +63,8 @@ struct SineWavetableState {
 static SineWavetableState gPool[kMaxInstances];
 
 static inline int clamp_method(int method) {
-  if (method < 0) return 0;
-  if (method > 3) return 3;
+  if (method < 0) return 0;  // SAFETY: method choice index
+  if (method > 3) return 3;  // SAFETY: method choice index
   return method;
 }
 
@@ -112,7 +112,7 @@ extern "C" void soemdsp_sine_wavetable_sample(
   if (handle < 1 || handle > kMaxInstances) return;
   SineWavetableState& s = gPool[handle - 1];
 
-  const double rate = sampleRate < 1.0 ? 1.0 : sampleRate;
+  const double rate = sampleRate < 1.0 ? 1.0 : sampleRate;  // SAFETY: sample-rate guard (div-by-zero)
   const double safeFrequency = safe(frequency);
   // Signed level: negative amplitude inverts the output at that size. The param definition is the only limit (HP-22).
   const double level = soemdsp_signed_gain(safe(amplitude), 0.0) * nyquist_fade_amplitude(safeFrequency, rate);
