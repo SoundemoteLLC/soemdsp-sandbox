@@ -498,7 +498,7 @@ double glottalWave(FormantFilterState& s, double period, double oq, double sr) {
   // closing peak sits near kGlottalGain at any sample rate. A pulse train
   // has a high crest factor: peaks near 2.5 give the bank the saw's level,
   // so the guard is +-3 (never reached by the measured wave).
-  return clamp(s.glotLp * (kGlottalGain / a), -3.0, 3.0);  // SAFETY: glottal guard, never reached by the measured wave; Argi to confirm the +-3 bound
+  return s.glotLp * (kGlottalGain / a);
 }
 
 struct Voiced {
@@ -551,7 +551,7 @@ Voiced voicedSource(
     const double period = 1.0 / inc;
     // Saw and pulse both tick (same phase) so switching Wave never jumps.
     const double halfW = kPi / period;
-    const double sawOut = clamp(s.saw.update(period) * (soemdsp_blit::sinApprox(halfW) / halfW) * kSawGain, -1.0, 1.0);  // SAFETY: saw output guard (BLIT overshoot); Argi to confirm the +-1 bound
+    const double sawOut = s.saw.update(period) * (soemdsp_blit::sinApprox(halfW) / halfW) * kSawGain;
     const double pulseOut = blitPulse(s, period, w);
     const double glotOut = glottalWave(s, period, w, sr);
     const int wv = waveIndex(wave, 3);
