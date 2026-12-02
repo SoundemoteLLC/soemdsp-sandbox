@@ -1097,6 +1097,23 @@ function nodeGraphLayoutCanvasSelectionIds() {
   return ordered.map((id) => String(id || "").trim()).filter(Boolean);
 }
 
+/**
+ * The modules the Show in Canvas / Show module boxes act on. While a Canvas is open they act on the one display whose
+ * Display Settings is open (right-click a tile): that window edits one display, and the selection can hold every tile
+ * (a patch-view selection carries into the Canvas), so acting on the selection un-showed every display and emptied the
+ * Canvas. With the Canvas off they keep acting on the whole selection (group pin from the patch view).
+ */
+function nodeGraphLayoutCanvasPinTargetIds() {
+  const ids = nodeGraphLayoutCanvasSelectionIds();
+  if (nodeGraphLayoutCanvasMode() === "off") {
+    return ids;
+  }
+  const target = typeof nodeGraphTraceDisplaySettingsTargetNodeId === "function"
+    ? String(nodeGraphTraceDisplaySettingsTargetNodeId() || "").trim()
+    : "";
+  return target && ids.includes(target) ? [target] : ids;
+}
+
 // Performance view pins: Show display (the module's display) and Show module
 // (the whole module). One pin per module; the flag picks what the tile shows.
 const NODE_GRAPH_LAYOUT_CANVAS_PIN_INPUTS = Object.freeze({
@@ -1110,7 +1127,7 @@ function nodeGraphLayoutCanvasPinShows(nodeId, wholeModule) {
 }
 
 function syncNodeGraphLayoutCanvasSettingsControl() {
-  const ids = nodeGraphLayoutCanvasSelectionIds();
+  const ids = nodeGraphLayoutCanvasPinTargetIds();
   for (const [inputId, wholeModule] of Object.entries(NODE_GRAPH_LAYOUT_CANVAS_PIN_INPUTS)) {
     const input = document.getElementById(inputId);
     if (!(input instanceof HTMLInputElement)) {
@@ -1310,7 +1327,7 @@ function bindNodeGraphLayoutCanvasPinInput(input, wholeModule) {
     // Not a display-settings field. Do not let the popover change listener
     // treat this as a full-form edit (B-085).
     event.stopPropagation();
-    const ids = nodeGraphLayoutCanvasSelectionIds();
+    const ids = nodeGraphLayoutCanvasPinTargetIds();
     if (!ids.length) {
       input.checked = false;
       return;
@@ -1323,6 +1340,10 @@ function bindNodeGraphLayoutCanvasPinInput(input, wholeModule) {
         wholeModule,
       });
     });
+    // The last display left an open Canvas: close it (the stage would keep the removed tile).
+    if (!pinned && nodeGraphLayoutCanvasMode() !== "off" && !nodeGraphLayoutCanvasPinnedNodeIds().length) {
+      nodeGraphLayoutCanvasClose({ silent: true });
+    }
     syncNodeGraphLayoutCanvasSettingsControl();
     if (typeof markNodeGraphPatchDirty === "function") {
       markNodeGraphPatchDirty();

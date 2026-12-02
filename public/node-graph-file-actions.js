@@ -118,7 +118,10 @@ function scheduleNodeGraphWorkingPatchFileAutosave(text, options = {}) {
 }
 
 function nodeGraphAutosaveSuppressed() {
-  return window.soemdspPerformPage === true || nodeGraphMvp?.layoutCanvasActive === true;
+  // The perform page never autosaves. An open Canvas in perform mode does not either; arranging (edit mode) is an
+  // edit of the patch's layout, so it saves like any other edit (the arrangement was lost on a refresh before).
+  return window.soemdspPerformPage === true
+    || (nodeGraphMvp?.layoutCanvasActive === true && nodeGraphMvp.layoutCanvasMode !== "edit");
 }
 
 function saveNodeGraphWorkingPatchToUserSettings(options = {}) {
@@ -158,7 +161,8 @@ function saveNodeGraphWorkingPatchToUserSettings(options = {}) {
 
 /** Flush working-patch autosave on tab close / refresh (sync localStorage). */
 function flushNodeGraphWorkingPatchToUserSettingsOnUnload() {
-  if (nodeGraphAutosaveSuppressed()) {
+  // A refresh keeps what was done in the Canvas too (only the perform page never saves).
+  if (window.soemdspPerformPage === true) {
     return;
   }
   try {
