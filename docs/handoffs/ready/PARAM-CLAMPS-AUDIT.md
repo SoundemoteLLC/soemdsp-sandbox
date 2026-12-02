@@ -6071,3 +6071,41 @@ Whole tree now: 1864 unmarked lines (after soem_reverb, below). Not reached: sof
 Left for Argi's call: robin_supersaw jitter-walk limits (lines ~370, ~383, same family as hypersaw2); fbm_field Scale floor kept off (no division by Scale); filter_morph_oscillator cutoff cap at 20 kHz (marked, equals the Frequency max); dispersion `spreadOct < 0` rejects the sample (returns 0 with error) rather than clamping.
 
 soem_reverb (batch 3, late): commit f022ef27, 53 -> 1 unmarked (LFO Amp, LFO Frequency and LFO Variation clamps removed; the flexible random-walk limit left for Argi). Old/new wasm comparison over 2.2M samples was bit-identical in range.
+
+## Cleared (batch 4, 2026-12-02)
+
+Argi's random-walk ruling (pt84u): a random walk stays within -1..+1 by design, so hitting the rails by clipping (clamp11) is an invalid walk. Amplitude / depth scales the walk afterward and is never clamped. Every walk that clipped now reflects (x > 1 becomes 2 - x, x < -1 becomes -2 - x, repeated for big steps) through the shared `reflect11` in `library/include/soemdsp/math/scalar_helpers.h` (in-range values pass through bit-exactly, non-finite returns 0). Each carries `// SAFETY: walk reflects within -1..1 (Argi rule)`. Built in a clean temp worktree because `trigger.h` is dirty (another worker, Absolute trigger mode).
+
+| Walk | Commit | Change |
+|---|---|---|
+| random_walk (Method 2 and 3) | 1ea51d28 (also adds `reflect11`) | clamp11 -> reflect11; Level multiplies after, unclamped |
+| wow_and_flutter flutter walk | 4e34a5fe | clamp11 -> reflect11; Flutter Amp and Level multiply after |
+| ping_pong_delay LFO walk | 795bd927 | clamp11 -> reflect11; the redundant clamp11 on the LFO return and on Mod out removed (the LFO is within -1..1 by construction; Amp depth is applied only in the delay time) |
+| hypersaw2 jitter walk | 5ed867cb | clamp11 -> reflect11; Distance scales after |
+| robin_supersaw pitch-jitter walk | 386c2ba9 | the walk and its one-pole now live in -1..1 units and reflect at the rails; Depth (cents) multiplies afterward (the old code clipped the walk and the filter output at +-Depth in cents) |
+| soem_reverb LFO walk | 06eb6dc4 | clamp11 -> reflect11 |
+
+Same walk class, not changed (Argi to confirm): brown noise is a clipped bipolar walk too (`noise_colors.h:75` clamp11, shared by noise_generator / formant_filter noise / softpop2, and the SIMD `pmin/pmax` at `noise_generator.cpp:141`). softpop_core's variance constant (0.343276) is calibrated to the clipped walk.
+
+Then down the "likely param clamp" list (amplitudes, levels and gains never clamped; uncertain lines left):
+
+| Module | Commit | Unmarked before -> after | Notes |
+|---|---|---|---|
+| formant_filter | 305d92e3 | 27 -> 2 | the +-1 limiters on the BLIT Square / Sub Square and the +-8 output limiter removed (Square at 55 Hz peaks above 1 now, Level 4 output no longer pinned at 8); marked bounds; left: body cutoff 60 Hz floor (371), plosive height cap from trigger velocity (789) |
+| robin_sinepulse_allpass | c8b34ff5 | 9 -> 0 | Mix 0..1 clamp removed (out() identical inside 0..1); Q / frequency design clamps marked |
+| spectral_blur | 045d7447 | 11 -> 0 | comments only: existing lowercase `safety:` notes converted to `// SAFETY:`; no wasm change (HEAD wasm was already stale versus HEAD source) |
+| blit_trigger | f3d8f2ca | 14 -> 4 | Exaggerate, Sharpness, Rotate and Loop Shift knob clamps removed; left: Spacing 1..1e6 (227), Gate 1e-6..64 (235), Length 0..4096 (236), Rate x Spacing cap 64 per host sample (243) |
+| fractal_brownian_noise | e28bfa19 | 13 -> 0 | Persistence 0..0.99, Scale floor and Frequency floor removed (output is normalised, so Persistence >= 1 is fine); seed / octave / rate / block bounds marked |
+| ladder_filter | 2896e075 | 8 -> 0 | Resonance 0..1 clamp removed; the rest marked |
+| yellowjacket_filter | 03cb1a90 | 7 -> 1 | Frequency, Resonance, Chaos clamps and the input x4 +-7 clamp removed; left: the per-sample-rate maxPitch cap (140) |
+| human_filter | 136a8e28 | 3 -> 2 | input +-2 clamp removed; left: per-sample-rate maxPitch cap (192) and chaosMax cap (206) |
+| sidechain | 1b81601f | 10 -> 3 | Mix and Ducked Mix clamps removed; left: Envelope input 0..1 (163), Ratio 1..100 (183, 184) |
+| graphic_eq | 350d893b | 6 -> 0 | band +-24 dB clamp (the band knobs are +-12 dB), Mix 0..1 and Q 24 cap removed |
+| flower_child_envelope_follower | ac109397 | 5 -> 0 | the 0..1 clamps on the input level, state and output removed |
+| chaotic_phase_locking_filter | 4ced3209 | 6 -> 0 | Frequency, Resonance, Chaos clamps removed; the rest marked |
+| vcvrack_superlove_filter (header) | e9b3bbc2 | 9 -> 0 | `SuperLoveFilter.hpp` is not included by the module .cpp (dead header), so no wasm change |
+| velvet_noise | 8fab9046 | 14 -> 0 | Lobes clamps removed (the kernel reach is still bounded by the ring size); the rest marked |
+
+Whole tree now: 1731 unmarked lines (was 1861 at the start of batch 4).
+
+Left for Argi's call (new this batch): the brown-noise walk above; yellowjacket / human_filter per-sample-rate maxPitch and chaosMax caps (they cap the top of the Frequency / Chaos knobs); blit_trigger Rate x Spacing cap at 64; sidechain Envelope 0..1 and Ratio 1..100; pluck_envelope_fb Attack 0..1 clamp (161-162), `fold_unit_mod` min/max clamp (96, 99) and the 0..1 envelope clamps (226, 231); graphic_eq Q lower fallback.
