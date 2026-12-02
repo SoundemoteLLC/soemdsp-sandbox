@@ -10,6 +10,14 @@ Reported 2026-12-01 by DISPLAY-IO-2 (not by the owner). A Display chain that can
 
 ## Fixed
 
+### Command Center pages other than Display are stuck behind the Canvas — FIXED
+
+- **Reported:** 2026-12-02, by the owner
+- **Fixed:** 2026-12-02, `534e422a`. The Canvas stage sits at z-index 200000. Only Display Settings (`#nodeTraceDisplaySettingsPopover`) was raised to 200080, so Visibility and the other Command Center pages opened behind the stage. All `.node-unified-window` pages and the Command Center dock now share that higher stack. Show in Canvas still acts on one display while arranging, autosave while arranging is unchanged, and hiding the last display still closes the Canvas.
+- **Verification:** `scripts/test_command_center_pages_in_canvas.mjs` (headless Chrome: arrange mode, right-click a tile, then every Command Center nav page is visible, has z-index above the stage, and receives clicks; the same holds for Visibility in Canvas perform mode; Show in Canvas still targets the one open display).
+- **Symptoms:** While a Canvas is open, the Command Center can show Display Settings, but clicking any other page (Visibility and the rest of the nav) does not bring that page forward.
+- **Notes:** Area: `public/styles.css` (`body.node-layout-canvas-active`). The Mini Canvas corner preview still hides while the full Canvas is open, by design, and says it will show when the Canvas closes; the Mini Canvas Command Center page itself is usable.
+
 ### Disabling any module stops the audio engine — FIXED
 
 - **Reported:** 2026-12-02, by the owner
