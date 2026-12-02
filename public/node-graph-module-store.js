@@ -1168,7 +1168,7 @@ const nodeGraphModuleStoreCatalog = Object.freeze({
   },
   spectralHarmonicExciter: {
     category: "spectral", label: "Spectral Harmonic Exciter",
-    description: "STFT exciter: finds the strongest spectral peaks (or follows the ƒ jack) and adds partials at 2x, 3x, 4x ... of each, Harmonic or stretched, Locked or Free phase, with Drive, Tilt, Odd/Even and a Focus range. Only harmonics of what is playing, no intermodulation. Harmonics output carries the added partials alone.",
+    description: "STFT exciter: finds the strongest spectral peaks (or follows the ƒ jack) and adds partials at 2x, 3x, 4x ... of each, Harmonic or stretched, Locked or Free phase, with Drive, Tilt, Odd/Even and a Focus range. Only harmonics of what is playing, no intermodulation. Harmonics L and Harmonics R carry the added partials alone.",
     notes: ["STFT", "spectral", "exciter", "harmonics", "enhancer", "native"],
   },
   spectralNotcher: {

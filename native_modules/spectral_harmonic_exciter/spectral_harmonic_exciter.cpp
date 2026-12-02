@@ -9,7 +9,7 @@
 // 512..16384 (default 2048), Overlap 1x..16x (default 4x), latency = FFT Size (dry delayed to match), a Size / Overlap edit warms a
 // second core and crossfades for 50 ms, shared FFT scratch, spectral-chain member / publisher. Mix 0 is the delayed dry, Mix 1 is
 // the added partials alone, Mix 0.5 is an equal blend (dry + Mix * (harmonics - dry)); the chain publishes that same blend. A second
-// overlap-add carries the added partials alone (the Harmonics output, same latency, ignores Mix).
+// overlap-add carries the added partials alone on Harmonics L and Harmonics R (same latency, ignore Mix).
 //
 // Sources, per frame:
 //   F unpatched: peaks. A bin louder than both neighbours (L + R power), above Threshold (dB on the Notcher's bin_power_lr_sum
@@ -145,7 +145,7 @@ struct Core {
   }
 
   // pass 0: advance the per-bin phase accumulators (once per frame); 1: add the partials of channel c into (r, i);
-  // 2: the same into a cleared frame (Harmonics output). Pass 1 on channel 0 also records the display list.
+  // 2: the same into a cleared frame (Harmonics L / R). Pass 1 on channel 0 also records the display list.
   void partials(int pass, int c, float* r, float* i) {
     // Count's only cap is the internal slot bound kMaxCount (the parameter max matches it).
     double count = __builtin_isfinite(s.count) && s.count > 0 ? s.count : 0;
@@ -278,7 +278,7 @@ struct Core {
     input[0][position] = (float)left; input[1][position] = (float)r; ++samples;
     if (++hop == size / overlap) { hop = 0; frame(); }
     position = (position + 1) % size;
-    // Mix 0 = delayed dry, Mix 1 = added partials only, Mix 0.5 = equal blend. Harmonics output ignores Mix.
+    // Mix 0 = delayed dry, Mix 1 = added partials only, Mix 0.5 = equal blend. Harmonics L / R ignore Mix.
     right = dry[1] + m * (harmR - dry[1]);
     return dry[0] + m * (harmL - dry[0]);
   }
@@ -365,7 +365,7 @@ struct State {
     double y = chain_member_sample(cores, slotEpoch, slotSize, slotOverlap, out, inA, chA, inB, chB, f, __builtin_isfinite(mix) ? mix : 0, bypass, right,
       [&before](Core& c, int n, int ov) { const bool other = &c != &before; c.overlap = ov; c.reset(n); if (other) c.follow(before); },
       [this](Core& c, bool frameNow) { feed(c); return c.chainTick(frameNow); });
-    // Harmonics output: the same per-stream crossfade on the head's samples.
+    // Harmonics L / R: the same per-stream crossfade on the head's samples.
     const int a = inA.a[f] & 1; const double g = inA.fade[f];
     harmL = inA.stream[a].size ? cores[a].harmL : 0; harmR = inA.stream[a].size ? cores[a].harmR : 0;
     if (g > 0 && inA.stream[1 - a].size) { harmL += g * (cores[1 - a].harmL - harmL); harmR += g * (cores[1 - a].harmR - harmR); }
@@ -378,7 +378,7 @@ struct State {
 State* pool[kCapacity]{};
 State* get(int h) { return h > 0 && h <= kCapacity ? pool[h - 1] : nullptr; }
 
-const char metadata[] = R"json({"module":"spectral_harmonic_exciter","targetType":"spectralHarmonicExciter","label":"Spectral Harmonic Exciter","kind":"effect","inputs":["In","Left","Right","f"],"outputs":["Mono","Left","Right","Harmonics","Harmonics L","Harmonics R"]})json";
+const char metadata[] = R"json({"module":"spectral_harmonic_exciter","targetType":"spectralHarmonicExciter","label":"Spectral Harmonic Exciter","kind":"effect","inputs":["In","Left","Right","f"],"outputs":["Mono","Left","Right","Harmonics L","Harmonics R"]})json";
 }  // namespace
 
 extern "C" int soemdsp_spectral_harmonic_exciter_create() {

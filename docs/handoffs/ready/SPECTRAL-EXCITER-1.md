@@ -6,7 +6,7 @@ Related: `docs/handoffs/ready/SPECTRAL-NOTCHER-1.md`, `docs/SPECTRAL_CABLE_PLAN.
 
 ## 1. What it is
 
-A stereo STFT effect that finds the strong spectral peaks and adds new partials at 2x, 3x, 4x, ... of each peak (or, when an F jack is patched, of that one frequency). Unlike a waveshaper, it only adds harmonics related to what is already playing, with no intermodulation smear. Dry is delayed to match the FFT Size so Mix stays aligned: Mix 0 is that dry, Mix 1 is the added harmonics alone, Mix 0.5 is an equal blend. There is also a harmonics-only output (same as Mix 1, ignores Mix).
+A stereo STFT effect that finds the strong spectral peaks and adds new partials at 2x, 3x, 4x, ... of each peak (or, when an F jack is patched, of that one frequency). Unlike a waveshaper, it only adds harmonics related to what is already playing, with no intermodulation smear. Dry is delayed to match the FFT Size so Mix stays aligned: Mix 0 is that dry, Mix 1 is the added harmonics alone, Mix 0.5 is an equal blend. Harmonics L and Harmonics R carry those added partials alone (same as Mix 1 per channel, ignore Mix).
 
 ## 2. What the Notcher already gives us (the design leans on this)
 
@@ -94,7 +94,7 @@ Jacks:
 - Audio In / Left / Right and Mono, same shape as the Notcher, including spectral-chain behaviour on those jacks
 - F (ƒ) in Hz
 - Mix output (0 = dry delayed, 1 = harmonics only, 0.5 = equal linear blend of dry and harmonics). A spectral-chain publisher / member publishes that same blend.
-- Harmonics (the added partials as (L+R)/2), plus Harmonics L and Harmonics R for the per-channel partials. Same latency, ignore Mix, silent when bypassed (t432u). Stereo applies to these jacks and to the Mix L/R outputs.
+- Harmonics L and Harmonics R, the per-channel added partials. Same latency, ignore Mix, silent when bypassed (t434u: the mono Harmonics jack was removed). Stereo applies to these jacks and to the Mix L/R outputs.
 
 No Pitch (♯/♭) jack. No load-time aliases (APP_POLICY §1).
 
@@ -120,7 +120,7 @@ A rough, unmeasured order of magnitude only: a 2048-point stereo FFT already dom
 
 Sandy builds this in her worktree, once this plan is the one to follow.
 
-Test only this module (a small native/script test like `scripts/test_spectral_notcher.mjs`): the peak cap, Nyquist drop, Count fade at integer and fractional values, F-patched skips the finder and uses `k * f0` (and the Inharmonic law when Stretch is on, including Stretch 0 = harmonic and the wide -1..+2 range), unpatched F uses per-peak, Locked vs Free both run, Mix 0 / 0.5 / 1 (dry, equal blend, harmonics only) with dry aligned at FFT Size latency, Harmonics jack ignores Mix, Harmonics L/R match the per-channel partials and differ on stereo input, Stereo 0 keeps mono input identical on L/R while Stereo > 0 stereoizes it, a chain member adds no extra delay and publishes the Mix blend, and values across the definition's full range stay finite. No full-patch or all-module sweeps. No Playwright. Argi does his own listening in the app.
+Test only this module (a small native/script test like `scripts/test_spectral_notcher.mjs`): the peak cap, Nyquist drop, Count fade at integer and fractional values, F-patched skips the finder and uses `k * f0` (and the Inharmonic law when Stretch is on, including Stretch 0 = harmonic and the wide -1..+2 range), unpatched F uses per-peak, Locked vs Free both run, Mix 0 / 0.5 / 1 (dry, equal blend, harmonics only) with dry aligned at FFT Size latency, Harmonics L/R ignore Mix, match the per-channel partials and differ on stereo input, Stereo 0 keeps mono input identical on L/R while Stereo > 0 stereoizes it, a chain member adds no extra delay and publishes the Mix blend, and values across the definition's full range stay finite. No full-patch or all-module sweeps. No Playwright. Argi does his own listening in the app.
 
 Commit only touched files, staged by path (`git add -- <path>`, then `git commit -m "..." -- <path>`). Wait and retry if `index.lock` is busy. No stash, reset, force, branch switch or amend. **No push until Argi says push.** Do not edit `patches/bugs/`. No REAPER.
 
@@ -130,7 +130,7 @@ From t62u and the Frequency-input follow-up.
 
 1. **Stretch option.** Yes. Harmonic / Inharmonic / Octave. The exponent is Stretch itself (§5); widened to -1..+2 with 0 = the pure law (t422u, 2026-12-02), not the Notcher's 0.05-floor law. In Octave, Stretch changes the octave ratio (t427u).
 10. **Octave spacing (t427u, 2026-12-02).** Third Spacing choice. Partials at f*(2^(1+e))^n. Stretch applies; Odd/Even is ignored.
-9. **Mix (t422u, 2026-12-02).** Mix 1 is the added harmonics alone (same as the Harmonics output), Mix 0 is the delayed dry, Mix 0.5 is an equal blend. Linear crossfade of dry and harmonics. The chain publishes the same blend.
+9. **Mix (t422u, 2026-12-02).** Mix 1 is the added harmonics alone (same as Harmonics L / R per channel), Mix 0 is the delayed dry, Mix 0.5 is an equal blend. Linear crossfade of dry and harmonics. The chain publishes the same blend.
 2. **Peak-finder cost.** The scan is O(bins), cheaper than the FFT; cost scales with peaks times Count, so keep the loudest 48. Recorded in §4.1.
 3. **Display.** Yes: added partials drawn over the input spectrum (§6).
 4. **Phase switch.** Yes: Locked and Free, so he can hear both (§5).

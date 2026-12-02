@@ -17440,13 +17440,13 @@ static void process_spectral_notcher(Circuit& g, Node& node, int frames) {
 }
 
 // Spectral Harmonic Exciter: stereo STFT, partials at k x each peak (or x the ƒ jack, Hz, which skips the peak search). Mono / Left /
-// Right are the Mix output. Harmonics (kPortSaw) is (L+R)/2 of the added partials; Harmonics L / R (kPortRamp / kPortSquare) are the
-// per-channel partials. All three ignore Mix, go silent when bypassed, and are never frame cables (spec_out_channel).
+// Right are the Mix output. Harmonics L / R (kPortSaw / kPortRamp) are the per-channel added partials. They ignore Mix, go silent
+// when bypassed, and are never frame cables (spec_out_channel).
 static void process_spectral_harmonic_exciter(Circuit& g, Node& node, int frames) {
   if (node.nativeHandle <= 0) return;
   using namespace soemdsp::routing;
   const StereoRoute route = stereo_route(probe_stereo_route_wiring(g, node));
-  if (node.bypassed) for (int f = 0; f < frames; ++f) node.buf[kPortSaw][f] = node.buf[kPortRamp][f] = node.buf[kPortSquare][f] = 0.0;
+  if (node.bypassed) for (int f = 0; f < frames; ++f) node.buf[kPortSaw][f] = node.buf[kPortRamp][f] = 0.0;
   const SpecEntry se = spec_entry(g, node);
   if (se.skip) return;
   const SpecChainIn& in = se.in; const int base = se.base; const bool member = se.member, bypassedHead = se.bypassedHead;
@@ -17475,9 +17475,8 @@ static void process_spectral_harmonic_exciter(Circuit& g, Node& node, int frames
     node.buf[kPortMono][f] = stereo_route_out(route.outMono, y, y, yr);
     node.buf[kPortLeft][f] = stereo_route_out(route.outLeft, y, y, yr);
     node.buf[kPortRight][f] = stereo_route_out(route.outRight, y, y, yr);
-    node.buf[kPortSaw][f] = node.bypassed ? 0.0 : 0.5 * (hl + hr);
-    node.buf[kPortRamp][f] = node.bypassed ? 0.0 : hl;
-    node.buf[kPortSquare][f] = node.bypassed ? 0.0 : hr;
+    node.buf[kPortSaw][f] = node.bypassed ? 0.0 : hl;
+    node.buf[kPortRamp][f] = node.bypassed ? 0.0 : hr;
   }
 }
 

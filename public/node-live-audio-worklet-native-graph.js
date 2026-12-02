@@ -1095,9 +1095,8 @@ NodeLiveAudioProcessor.prototype.mapNativeGraphSrcPortId = function mapNativeGra
   }
   if (t === "spectralGate" && p === "ready") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_PHASE01;
   if (t === "spectralHarmonicExciter") {
-    if (p === "harmonics") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_SAW;
-    if (p === "harmonics l" || p === "harmonicsl" || p === "harmonics left") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_RAMP;
-    if (p === "harmonics r" || p === "harmonicsr" || p === "harmonics right") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_SQUARE;
+    if (p === "harmonics l" || p === "harmonicsl" || p === "harmonics left") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_SAW;
+    if (p === "harmonics r" || p === "harmonicsr" || p === "harmonics right") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_RAMP;
   }
   if (t === "spectralFreeze" && p === "held") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_PHASE01;
   if (t === "earlyReflectionConvolution" && p === "ready") return NodeLiveAudioProcessor.NATIVE_GRAPH_PORT_PHASE01;

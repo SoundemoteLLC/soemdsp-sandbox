@@ -1,7 +1,7 @@
 // Spectral Harmonic Exciter (docs/handoffs/ready/SPECTRAL-EXCITER-1.md): 48-peak cap, Nyquist drop, Count fade
 // (integer + fractional), F patched = k·f0 with no peak search (and the Inharmonic law), per-peak when F is free,
 // Locked and Free phase, latency = FFT Size and Mix alignment, a chain member adds no delay, graph routing / param
-// ids and the Harmonics port. Runs the real combined wasm headless.   node scripts/test_spectral_harmonic_exciter.mjs
+// ids and the Harmonics L/R ports. Runs the real combined wasm headless.   node scripts/test_spectral_harmonic_exciter.mjs
 import fs from "node:fs";
 const x = (await WebAssembly.instantiate(fs.readFileSync(new URL("../native_modules/combined/soemdsp_combined.wasm", import.meta.url)),
   { env: { emo_process_block() {} } })).instance.exports;
@@ -82,7 +82,7 @@ const rms = (buf, from) => { let e = 0; for (let i = from; i < buf.length; i++) 
   const pInh = m.partials();
   check(pInh.length === 4 && pInh.every((p) => Math.abs(p.hz - 300) < 1e-6), `Inharmonic Stretch -1: all ${pInh.length} partials land on the source (${pInh.map((p) => p.hz.toFixed(2)).join(" ")} Hz)`);
   const aInh = amp(rInh.h, 300, 4 * SIZE);
-  check(Number.isFinite(aInh) && aInh > 0.05, `Inharmonic Stretch -1 adds energy at the source frequency (${(20 * Math.log10(aInh / 0.3)).toFixed(2)} dB re source on the Harmonics jack)`);
+  check(Number.isFinite(aInh) && aInh > 0.05, `Inharmonic Stretch -1 adds energy at the source frequency (${(20 * Math.log10(aInh / 0.3)).toFixed(2)} dB re source on Harmonics L)`);
   m.apply({ spacing: 0 }); run(m, (i) => sine(300)(i), SIZE, 0, 1);
   check(m.sources().length === 0 && m.partials().length === 0, "F patched at 0 Hz adds nothing");
   m.done();
@@ -102,7 +102,7 @@ const rms = (buf, from) => { let e = 0; for (let i = from; i < buf.length; i++) 
   const pOct = m.partials();
   check(pOct.length === 4 && pOct.every((p) => Math.abs(p.hz - 300) < 1e-6), `Octave Stretch -1: all ${pOct.length} partials land on the source (${pOct.map((p) => p.hz.toFixed(2)).join(" ")} Hz)`);
   const aOct = amp(rOct.h, 300, 4 * SIZE);
-  check(Number.isFinite(aOct) && aOct > 0.05, `Octave Stretch -1 adds energy at the source frequency (${(20 * Math.log10(aOct / 0.3)).toFixed(2)} dB re source on the Harmonics jack)`);
+  check(Number.isFinite(aOct) && aOct > 0.05, `Octave Stretch -1 adds energy at the source frequency (${(20 * Math.log10(aOct / 0.3)).toFixed(2)} dB re source on Harmonics L)`);
   const at = (q) => { m.apply(q); run(m, sine(300), 2 * SIZE, 300, 1); return m.partials(); };
   const c3 = at({ spacing: 2, stretch: 0, count: 3, oddEven: 0, tilt: 0, drive: 1 });
   const c25 = at({ count: 2.5 });
@@ -158,13 +158,13 @@ const rms = (buf, from) => { let e = 0; for (let i = from; i < buf.length; i++) 
   m.done();
 }
 
-// 6. Locked and Free: Harmonics output is a clean partial at the source level (Drive 1, k = 2 has gain 1), no source in it.
+// 6. Locked and Free: the added partials are a clean tone at the source level (Drive 1, k = 2 has gain 1), no source in them.
 for (const [phase, nm] of [[0, "Locked"], [1, "Free"]]) for (const f of [440, 447.3]) {
   const m = make({ count: 1, phase });
   const r = run(m, sine(f), 12 * SIZE);
   const from = 4 * SIZE, a2 = amp(r.h, 2 * f, from), a1 = amp(r.h, f, from), tot = rms(r.h, from) * Math.SQRT2;
   check(Math.abs(20 * Math.log10(a2 / 0.3)) < 1 && a1 < 0.003 && a2 / tot > 0.97,
-    `${nm} @ ${f} Hz: Harmonics = ${(2 * f).toFixed(1)} Hz at ${(20 * Math.log10(a2 / 0.3)).toFixed(2)} dB re source, purity ${(a2 / tot).toFixed(3)}, source left ${a1.toExponential(1)}`);
+    `${nm} @ ${f} Hz: added partials = ${(2 * f).toFixed(1)} Hz at ${(20 * Math.log10(a2 / 0.3)).toFixed(2)} dB re source, purity ${(a2 / tot).toFixed(3)}, source left ${a1.toExponential(1)}`);
   check(Math.abs(amp(r.y, 2 * f, from) - a2) < 0.002 && amp(r.y, f, from) < 0.01, `${nm} @ ${f} Hz: Mix 1 = harmonics only (no source)`);
   m.done();
 }
@@ -175,7 +175,7 @@ for (const [phase, nm] of [[0, "Locked"], [1, "Free"]]) for (const f of [440, 44
   m.done();
 }
 
-// 7. Latency = FFT Size; Mix 0 = delayed dry, Mix 1 = harmonics only, Mix 0.5 = equal blend; Harmonics jack ignores Mix.
+// 7. Latency = FFT Size; Mix 0 = delayed dry, Mix 1 = harmonics only, Mix 0.5 = equal blend; Harmonics L/R ignore Mix.
 for (const size of [512, 2048, 8192]) {
   const m = make({ size, drive: 0 });
   m.tick(0, 0, 0);
@@ -188,7 +188,7 @@ for (const size of [512, 2048, 8192]) {
     const y0 = m.tick(sig(i), sig(i), 0);
     if (i >= 2 * size) { e0 = Math.max(e0, Math.abs(y0 - hist[i - size])); eh = Math.max(eh, Math.abs(m.harm())); }
   }
-  check(e0 < 1e-5 && eh === 0, `FFT ${size}: Mix 0 = input delayed ${size} samples (max err ${e0.toExponential(1)}), Harmonics silent at Drive 0`);
+  check(e0 < 1e-5 && eh === 0, `FFT ${size}: Mix 0 = input delayed ${size} samples (max err ${e0.toExponential(1)}), Harmonics L silent at Drive 0`);
   m.done();
 }
 {
@@ -212,9 +212,9 @@ for (const size of [512, 2048, 8192]) {
     sameH = Math.max(sameH, Math.abs(h0[i] - h1[i]), Math.abs(h5[i] - h1[i]));
   }
   check(dry < 1e-5, `Mix 0 with Drive 1 = delayed dry (max err ${dry.toExponential(1)})`);
-  check(Math.abs(amp(y1, 2 * f, from) - amp(h1, 2 * f, from)) < 0.002 && amp(y1, f, from) < 0.01, "Mix 1 = harmonics only (matches the Harmonics jack, no source)");
+  check(Math.abs(amp(y1, 2 * f, from) - amp(h1, 2 * f, from)) < 0.002 && amp(y1, f, from) < 0.01, "Mix 1 = harmonics only (matches Harmonics L, no source)");
   check(blend < 1e-6, `Mix 0.5 = equal blend of delayed dry and harmonics (max err ${blend.toExponential(1)})`);
-  check(sameH < 1e-12, "Harmonics jack ignores Mix (identical at Mix 0, 0.5 and 1)");
+  check(sameH < 1e-12, "Harmonics L ignores Mix (identical at Mix 0, 0.5 and 1)");
   m.done(); m5.done(); m1.done();
 }
 
@@ -267,7 +267,7 @@ const exIds = (drive, count, mix, stereo = 0) => [[11, 2048], [32, 4], [21, 0], 
   ref.done(); x.soemdsp_graph_destroy(g);
 }
 
-// 9. Graph: type 299 alone, param ids, stereo routing, Harmonics on its own port (Saw slot) = the native module.
+// 9. Graph: type 299 alone, param ids, stereo routing, Harmonics L/R on Saw/Ramp = the native module.
 {
   const g = x.soemdsp_graph_create(), ref = make({ drive: 1.3, count: 2.5, tilt: 0.1, oddEven: -0.2 });
   x.soemdsp_graph_set_sample_rate(g, SR);
@@ -277,23 +277,21 @@ const exIds = (drive, count, mix, stereo = 0) => [[11, 2048], [32, 4], [21, 0], 
   x.soemdsp_graph_snap_controls(g);
   check(x.soemdsp_graph_compile(g) === 0 && x.soemdsp_graph_type_uses_pool(299) === 1, "graph compiles with a pooled Spectral Harmonic Exciter (type 299)");
   const buf = (id, p) => new Float64Array(x.memory.buffer, x.soemdsp_graph_node_port_ptr(g, id, p), N);
-  let worst = 0, worstH = 0, worstHL = 0, worstHR = 0, energyH = 0, energyLR = 0;
+  let worst = 0, worstHL = 0, worstHR = 0, energyLR = 0;
   for (let b = 0; b < 200; b++) {
     const L = buf(1, 1), R = buf(1, 2);
     for (let i = 0; i < N; i++) { L[i] = sig(b * N + i); R[i] = 0.7 * sig(b * N + i + 7); }
     const l = L.slice(), r = R.slice();
     x.soemdsp_graph_process_block(g, N);
-    const ol = buf(2, 1).slice(), or = buf(2, 2).slice(), oh = buf(2, 3).slice(), ohL = buf(2, 4).slice(), ohR = buf(2, 5).slice();
+    const ol = buf(2, 1).slice(), or = buf(2, 2).slice(), ohL = buf(2, 3).slice(), ohR = buf(2, 4).slice();
     for (let i = 0; i < N; i++) {
-      const el = ref.tick(l[i], r[i], 1), er = ref.right(), ehl = ref.harm(), ehr = ref.harmR(), eh = 0.5 * (ehl + ehr);
+      const el = ref.tick(l[i], r[i], 1), er = ref.right(), ehl = ref.harm(), ehr = ref.harmR();
       worst = Math.max(worst, Math.abs(ol[i] - el), Math.abs(or[i] - er));
-      worstH = Math.max(worstH, Math.abs(oh[i] - eh)); energyH += oh[i] * oh[i];
       worstHL = Math.max(worstHL, Math.abs(ohL[i] - ehl)); worstHR = Math.max(worstHR, Math.abs(ohR[i] - ehr));
       energyLR += (ohL[i] - ohR[i]) * (ohL[i] - ohR[i]);
     }
   }
   check(worst < 1e-9, `graph Left/Right = native module with the same params (max diff ${worst.toExponential(2)})`);
-  check(worstH < 1e-9 && energyH > 0.1, `graph Harmonics port = native partials (L+R)/2 (max diff ${worstH.toExponential(2)})`);
   check(worstHL < 1e-9 && worstHR < 1e-9 && energyLR > 0.01, `graph Harmonics L/R = native per-channel partials and differ on stereo input (max diff ${Math.max(worstHL, worstHR).toExponential(2)})`);
   const t0 = performance.now();
   for (let b = 0; b < 375; b++) x.soemdsp_graph_process_block(g, N);
@@ -343,7 +341,7 @@ const exIds = (drive, count, mix, stereo = 0) => [[11, 2048], [32, 4], [21, 0], 
     for (let i = 0; i < N; i++) { L[i] = sig(b * N + i); R[i] = sig(b * N + i); }
     const l = L.slice();
     x.soemdsp_graph_process_block(g, N);
-    const ohL = buf(2, 4).slice(), ohR = buf(2, 5).slice(), ol = buf(2, 1).slice(), or = buf(2, 2).slice();
+    const ohL = buf(2, 3).slice(), ohR = buf(2, 4).slice(), ol = buf(2, 1).slice(), or = buf(2, 2).slice();
     for (let i = 0; i < N; i++) {
       const el = ref.tick(l[i], l[i], 1), er = ref.right(), ehl = ref.harm(), ehr = ref.harmR();
       worst = Math.max(worst, Math.abs(ol[i] - el), Math.abs(or[i] - er), Math.abs(ohL[i] - ehl), Math.abs(ohR[i] - ehr));
