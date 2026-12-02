@@ -205,7 +205,7 @@ extern "C" double soemdsp_human_filter_sample(
 
   const double gainDb = (chaos < chaosMax ? chaos : chaosMax) * 14.9;
 
-  double inputSignal = clamp(input, -2.0, 2.0);
+  double inputSignal = input;
   inputSignal = svfBellStep(&s.fbFilter, s.osc2Value + s.osc1ModSelf + inputSignal + s.lastOutValue, gainDb, safeRate, frequencyHz);
 
   const double fm1 = -2.2784975504539248 * inputSignal;
