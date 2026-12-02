@@ -6251,6 +6251,18 @@ const nodeGraphModuleDefinitions = (
         step: "any",
         unit: "smp",
       },
+      {
+        key: "darknessStages",
+        label: "Stages",
+        defaultValue: "3",
+        linearSmoothing: false,
+        max: "6",
+        mid: "3",
+        min: "1",
+        nonlinearSlider: false,
+        smoothingType: "none",
+        step: "1",
+      },
       { key: "amplitude", label: "Amplitude", defaultValue: "1", min: "0", mid: "1", max: "1", step: "0.01" },
       { defaultValue: "0", key: "seed", kind: "seed", label: "Seed", linearSmoothing: false, max: "16777215", maxDigits: 0, mid: "0", min: "0", nonlinearSlider: false, smoothingType: "none", step: "1", tooltip: "Random phase layout seed. Same Seed = same layout." },
     ]

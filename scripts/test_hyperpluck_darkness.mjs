@@ -1,5 +1,6 @@
-// Darkness 1 is bit-identical to the pre-Darkness Hyperpluck bank.
-// Also reports spectral centroid over time for Darkness 1 vs 16 vs 64 (3 cascaded boxcars, 32-voice exponential).
+// Darkness 1 is bit-identical to the pre-Darkness Hyperpluck bank,
+// regardless of Stages. Also reports spectral centroid for Darkness 16
+// at Stages 1, 2, 3, and 6 (32-voice exponential, detune 5 Hz).
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,8 +13,8 @@ const mod = await WebAssembly.compile(fs.readFileSync(wasmPath));
 const x = (await WebAssembly.instantiate(mod, {})).exports;
 if (typeof x.soemdsp_hyperpluck_version === "function") {
   const ver = x.soemdsp_hyperpluck_version();
-  if (ver < 5) {
-    throw new Error(`expected hyperpluck version >= 5, got ${ver}`);
+  if (ver < 6) {
+    throw new Error(`expected hyperpluck version >= 6, got ${ver}`);
   }
 }
 
@@ -43,6 +44,7 @@ function render(opts) {
     opts.phaseMultiply ?? 0,
     opts.morph ?? 0.5,
     opts.darkness ?? 1,
+    opts.darknessStages ?? 3,
     frames
   );
   const ptrL = x.soemdsp_hyperpluck_block_output_left_ptr(h) >> 3;
@@ -56,30 +58,32 @@ function render(opts) {
   return { L, R, M };
 }
 
-// --- bit-identity at Darkness 1 ---
+// --- bit-identity at Darkness 1, for every stage count ---
 const FRAMES = 2048;
-const got = render({ frames: FRAMES, darkness: 1 });
 const golden = fs.readFileSync(goldenPath);
 const expect = new Float64Array(golden.buffer, golden.byteOffset, golden.byteLength / 8);
-const gotAll = new Float64Array(FRAMES * 3);
-gotAll.set(got.L, 0);
-gotAll.set(got.R, FRAMES);
-gotAll.set(got.M, FRAMES * 2);
-if (expect.length !== gotAll.length) {
-  throw new Error(`golden length ${expect.length} != got ${gotAll.length}`);
-}
-let mismatches = 0;
-let first = -1;
-for (let i = 0; i < expect.length; i++) {
-  if (expect[i] !== gotAll[i]) {
-    if (first < 0) first = i;
-    mismatches += 1;
+for (const stages of [1, 2, 3, 6]) {
+  const got = render({ frames: FRAMES, darkness: 1, darknessStages: stages });
+  const gotAll = new Float64Array(FRAMES * 3);
+  gotAll.set(got.L, 0);
+  gotAll.set(got.R, FRAMES);
+  gotAll.set(got.M, FRAMES * 2);
+  if (expect.length !== gotAll.length) {
+    throw new Error(`golden length ${expect.length} != got ${gotAll.length}`);
   }
+  let mismatches = 0;
+  let first = -1;
+  for (let i = 0; i < expect.length; i++) {
+    if (expect[i] !== gotAll[i]) {
+      if (first < 0) first = i;
+      mismatches += 1;
+    }
+  }
+  if (mismatches) {
+    throw new Error(`Darkness 1 / Stages ${stages} is not bit-identical: ${mismatches} samples differ, first at ${first} expect=${expect[first]} got=${gotAll[first]}`);
+  }
+  console.log(`PASS Darkness 1 / Stages ${stages} is bit-identical to the pre-Darkness golden (2048 frames, L/R/Mono).`);
 }
-if (mismatches) {
-  throw new Error(`Darkness 1 is not bit-identical: ${mismatches} samples differ, first at ${first} expect=${expect[first]} got=${gotAll[first]}`);
-}
-console.log("PASS Darkness 1 is bit-identical to the pre-Darkness golden (2048 frames, L/R/Mono).");
 
 // --- centroid over 4 s, 32 voices, exponential ---
 function hann(n) {
@@ -182,7 +186,7 @@ function summarize(name, signal) {
   return rec;
 }
 
-function renderLong(darkness, voices, detuneHz) {
+function renderLong(darkness, voices, detuneHz, darknessStages = 3) {
   const maxBlock = x.soemdsp_hyperpluck_max_block_frames();
   const total = SR * 4;
   const L = new Float64Array(total);
@@ -192,7 +196,7 @@ function renderLong(darkness, voices, detuneHz) {
   while (written < total) {
     const n = Math.min(maxBlock, total - written);
     x.soemdsp_hyperpluck_process_block(
-      h, 100, SR, detuneHz, voices, 1, 0, 6, 1, 20000, 0, 0, 0, 0.5, darkness, n
+      h, 100, SR, detuneHz, voices, 1, 0, 6, 1, 20000, 0, 0, 0, 0.5, darkness, darknessStages, n
     );
     const ptrL = x.soemdsp_hyperpluck_block_output_left_ptr(h) >> 3;
     const heap = heapF64();
@@ -203,12 +207,9 @@ function renderLong(darkness, voices, detuneHz) {
   return L;
 }
 
-console.log("\nSpectral centroid, 32 voices, exponential, 100 Hz saw, 4 s, 48 kHz:");
-for (const detune of [5, 20]) {
-  console.log(`=== Detune ${detune} Hz ===`);
-  for (const d of [1, 16, 64]) {
-    summarize(`exp, Darkness ${d}`, renderLong(d, 32, detune));
-  }
+console.log("\nSpectral centroid, 32 voices, exponential, 100 Hz saw, detune 5 Hz, Darkness 16, 4 s, 48 kHz:");
+for (const stages of [1, 2, 3, 6]) {
+  summarize(`exp, Darkness 16, Stages ${stages}`, renderLong(16, 32, 5, stages));
 }
 
 console.log("\nAll Hyperpluck Darkness checks passed.");
