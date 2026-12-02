@@ -6049,3 +6049,23 @@ Cleared by marking or removing (full-tree unmarked lines, before -> after):
 Whole tree now: 2111 unmarked lines.
 
 Left for Argi's call (marked or unmarked, still clamping a signal range): the random-walk style bipolar limits (random_walk, ping_pong_delay LFO walk and Mod out, hypersaw2 jitter walk, wow_and_flutter flutter walk), the notcher envelope level 0..1 map, dsf_oscillator rotate-gain stability cap (derived), velvet_reverb kMaxWarpContour (caps a warp contour shape, not a level), hypersaw2 `clamp_pos_scale` 1e-6..64 distance scale (lines 326-327, unmarked), softpop_core `kModClamp` +-4 sigma on pitch/amp mod noise (lines 153, 156, unmarked), softwave waveform 5 internal 0..1 mix.
+
+## Cleared (batch 3, 2026-12-02)
+
+Built against the dynamic_trigger_* API (a056a8d0, c40bf9b2); no trigger.h edits. Amplitude, level and gain are never clamped (APP_POLICY 25.8).
+
+| Module | Commit | Unmarked before -> after | Notes |
+|---|---|---|---|
+| spectral_osc | 4f078acf | 22 -> 1 | Shape A / B and Gibbs 0..1 clamps removed (NaN guard kept); in-range output bit-identical |
+| filter_morph_oscillator | a31d1995 | 22 -> 0 | makeup gain cap (8x) removed, Morph / Amount / Width clamps removed |
+| softpop2, softpop_oscillator, softpop_filter | b2a69c02 | 11 -> 0 (softpop2) | the shared `safety_limit` (soft limiter, identity to +-4, knee to +-8) removed from all three; Softpop 2 knob clamps removed |
+| logistic_map | 2af37bf9 | 4 -> 0 | the 0..1 state clamp removed (R max is 4, so in-range output is bit-identical) |
+| dispersion | 2cc1fd76 | 6 -> 0 | Contour and Mix clamps removed; allpass coefficient clamps kept (sqrt domain) |
+| spectral_delay | d905fab8 | 7 -> 3 | Curve, Crossfeed, Mix clamps removed |
+| fbm_field | ff9c2f40 | 37 -> 0 | Seed, Octaves, Persistence, Lacunarity, Scale, Smoothness, Contrast, Brightness clamps removed; audio contrast clip (+-1) removed, face pixels stay 0..1 |
+| robin_supersaw | 56c664bc | 48 -> 2 | +-1.5 output limit removed; Morph and Portamento Style clamps removed; the two jitter-walk limits left alone (Argi to confirm) |
+| robin_sinepulse | fe0a2b4f | 44 -> 0 | Wave Shape, Chirp, Chirp Shape clamps removed |
+
+Whole tree now: 1916 unmarked lines. Not reached: soem_reverb (53 hits), softpop_oscillator/softpop_filter remaining 3 each, spectral_delay remaining 3.
+
+Left for Argi's call: robin_supersaw jitter-walk limits (lines ~370, ~383, same family as hypersaw2); fbm_field Scale floor kept off (no division by Scale); filter_morph_oscillator cutoff cap at 20 kHz (marked, equals the Frequency max); dispersion `spreadOct < 0` rejects the sample (returns 0 with error) rather than clamping.
