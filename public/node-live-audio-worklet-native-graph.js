@@ -2669,12 +2669,41 @@ NodeLiveAudioProcessor.prototype.nativeGraphWireKey = function nativeGraphWireKe
   return `${parts.conns.join("|")}#${parts.mods.join("|")}`;
 };
 
+// Reachable native nodes only. Missing lists (older tests / hosts) keep all nodes.
+NodeLiveAudioProcessor.prototype.storeNativeGraphReachableFromPlan = function storeNativeGraphReachableFromPlan(plan) {
+  const reachable = Array.isArray(plan?.reachableNodes)
+    ? plan.reachableNodes.map((id) => String(id || "")).filter(Boolean)
+    : null;
+  const inactive = Array.isArray(plan?.inactiveNodes)
+    ? plan.inactiveNodes.map((id) => String(id || "")).filter(Boolean)
+    : null;
+  if (reachable) {
+    this._nativeGraphReachableIds = new Set(reachable);
+    return;
+  }
+  if (inactive) {
+    const skip = new Set(inactive);
+    this._nativeGraphReachableIds = new Set();
+    for (const id of this.nodes.keys()) {
+      if (!skip.has(String(id))) this._nativeGraphReachableIds.add(String(id));
+    }
+    return;
+  }
+  this._nativeGraphReachableIds = null;
+};
+
+NodeLiveAudioProcessor.prototype.nativeGraphNodeIsReachable = function nativeGraphNodeIsReachable(id) {
+  if (!(this._nativeGraphReachableIds instanceof Set)) return true;
+  return this._nativeGraphReachableIds.has(String(id || ""));
+};
+
 NodeLiveAudioProcessor.prototype.nativeGraphKeyParts = function nativeGraphKeyParts() {
   const audioTypes = NodeLiveAudioProcessor.NATIVE_GRAPH_TYPE_IDS;
   const nodes = [];
   for (const [id, node] of this.nodes) {
     const type = String(node?.type || "");
     if (!Object.prototype.hasOwnProperty.call(audioTypes, type)) continue;
+    if (!this.nativeGraphNodeIsReachable(id)) continue;
     nodes.push(`${id}\0${type}`);
   }
   nodes.sort();
@@ -2715,6 +2744,7 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphBypass = function syncNativeGrap
   for (const [id, node] of this.nodes) {
     const type = String(node?.type || "");
     if (!Object.prototype.hasOwnProperty.call(audioTypes, type)) continue;
+    if (!this.nativeGraphNodeIsReachable(id)) continue;
     const hash = this.fnv1aHash32(id);
     try {
       native.soemdsp_graph_set_bypassed(
@@ -3321,6 +3351,7 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphFromPlanSurgical =
     for (const [id, node] of this.nodes) {
       const type = String(node?.type || "");
       if (type === "namedPortalIn" || type === "namedPortalOut") continue;
+      if (!this.nativeGraphNodeIsReachable(id)) continue;
       const typeId = this.mapNativeGraphTypeId(type);
       if (!typeId || !Object.prototype.hasOwnProperty.call(audioTypes, type)) continue;
       desired.set(id, { type, typeId, hash: this.fnv1aHash32(id), params: node.params || {} });
@@ -3803,6 +3834,7 @@ NodeLiveAudioProcessor.prototype.installNativeMetaVoiceBusFeeders =
 
     for (const [metaId, metaNode] of this.nodes) {
       if (String(metaNode?.type || "") !== "metamodule") continue;
+      if (!this.nativeGraphNodeIsReachable(metaId)) continue;
       const playmode = typeof nodeGraphMetamodulePlaymode === "function"
         ? nodeGraphMetamodulePlaymode(metaNode)
         : Math.round(Number(metaNode?.metamodule?.playmode) || 4);
@@ -10767,6 +10799,8 @@ NodeLiveAudioProcessor.prototype.compileNativeGraphFromPlan = function compileNa
     for (const [id, node] of this.nodes) {
       const type = String(node?.type || "");
       if (type === "namedPortalIn" || type === "namedPortalOut") continue;
+      // Leftovers stay on the canvas (this.nodes) but must not run on the audio thread.
+      if (!this.nativeGraphNodeIsReachable(id)) continue;
       if (!Object.prototype.hasOwnProperty.call(audioTypes, type)) {
         if (type) skipped.push(type);
         continue;

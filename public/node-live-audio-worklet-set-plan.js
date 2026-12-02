@@ -184,6 +184,7 @@ NodeLiveAudioProcessor.prototype._setPlanImpl = function _setPlanImpl(plan, mess
       },
     ]).filter(([id]) => id));
     this.order = Array.isArray(plan?.order) ? [...plan.order] : [...ids];
+    this.storeNativeGraphReachableFromPlan?.(plan);
     this.outputNode = plan?.outputNode || "output";
     this.scopeCaptureNodeIds = Array.isArray(plan?.scopeCaptureNodeIds)
       ? plan.scopeCaptureNodeIds.map((nodeId) => String(nodeId || "")).filter(Boolean)

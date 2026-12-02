@@ -469,8 +469,19 @@ function compileNodeGraphExecutionPlan(patch = nodeGraphMvp.patch) {
     }
   }
   for (const node of graph.nodes) {
+    // Visual sinks (scopes, spectral faces, displays) seed reachability only
+    // when a declared signal input is wired, same as monitorSink. An unwired
+    // Spectral Reverb must not run a full STFT just because planFreeRun /
+    // visualSink is set on its face. Wiring an input later recompiles and
+    // starts it. A scope fed by connected audio still seeds and pulls upstream.
     if (nodeGraphVisualSinkActiveInPlan(node, { bypassedNodes })) {
-      markReachable(node.id);
+      const sinkPorts = nodeGraphModuleDefinitions[node.type]?.inputs || ["In"];
+      const hasSinkInput = sinkPorts.some(
+        (port) => (graph.inputConnections.get(nodeGraphInputKey(node.id, port)) || []).length > 0,
+      );
+      if (hasSinkInput) {
+        markReachable(node.id);
+      }
     }
     // Interactive CV / controller faces (NODE_GRAPH_LIVE_CONTROLLER_ALWAYS_REACHABLE_TYPES):
     // always evaluate while Live even with no path to Output — smoothing,

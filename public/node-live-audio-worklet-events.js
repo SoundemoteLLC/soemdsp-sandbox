@@ -276,6 +276,7 @@ NodeLiveAudioProcessor.prototype.setConnections = function setConnections(plan, 
         current.bypassed = bypassed.has(id);
       }
     }
+    this.storeNativeGraphReachableFromPlan?.(plan);
     const ids = new Set([...this.nodes.keys()]);
     this.inputConnections = this.buildInputConnectionMap(plan?.connections, ids);
     this._planConnections = Array.isArray(plan?.connections) ? plan.connections.slice() : [];
