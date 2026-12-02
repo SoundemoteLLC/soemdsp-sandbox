@@ -97,7 +97,7 @@ static void nextGaussianPairSimd(NoiseColorChannel& chanL, NoiseColorChannel& ch
 }
 
 static void nextShapedBipolarPairSimd(NoiseColorChannel& chanL, NoiseColorChannel& chanR, double shape, double& outL, double& outR) {
-  const double t = clamp(shape, 0.0, 1.0);
+  const double t = shape;
   if (t <= 1.0e-12) {
     nextBipolarPairSimd(chanL, chanR, outL, outR);
     return;
@@ -222,8 +222,8 @@ static void channelSamplePairSimd(NoiseColorChannel& chanL, NoiseColorExt& extL,
 // latency -- unlike Sabrina, which was deliberately kept native-only.
 static void noiseProcessBlockScalar(NoiseGenState& s, int mode, double mean, double deviation, double shape, double level, int frameCount) {
   for (int frame = 0; frame < frameCount; frame += 1) {
-    const double l = clamp11(noise_color_sample_ext(s.left, s.leftExt, mode, mean, deviation, shape)) * level;
-    const double r = clamp11(noise_color_sample_ext(s.right, s.rightExt, mode, mean, deviation, shape)) * level;
+    const double l = clamp11(noise_color_sample_ext(s.left, s.leftExt, mode, mean, deviation, shape)) * level;  // SAFETY: output guard keeps the generator inside the +-1 signal range (Gaussian is unbounded); not a knob limit, Argi to confirm
+    const double r = clamp11(noise_color_sample_ext(s.right, s.rightExt, mode, mean, deviation, shape)) * level;  // SAFETY: output guard keeps the generator inside the +-1 signal range (Gaussian is unbounded); not a knob limit, Argi to confirm
     s.blockOutLeft[frame] = l;
     s.blockOutRight[frame] = r;
   }
@@ -235,8 +235,8 @@ static void noiseProcessBlockSimd(NoiseGenState& s, int mode, double mean, doubl
   for (int frame = 0; frame < frameCount; frame += 1) {
     double l, r;
     channelSamplePairSimd(s.left, s.leftExt, s.right, s.rightExt, mode, mean, deviation, shape, l, r);
-    l = clamp11(l) * level;
-    r = clamp11(r) * level;
+    l = clamp11(l) * level;  // SAFETY: output guard keeps the generator inside the +-1 signal range (Gaussian is unbounded); not a knob limit, Argi to confirm
+    r = clamp11(r) * level;  // SAFETY: output guard keeps the generator inside the +-1 signal range (Gaussian is unbounded); not a knob limit, Argi to confirm
     s.blockOutLeft[frame] = l;
     s.blockOutRight[frame] = r;
   }
@@ -282,11 +282,11 @@ extern "C" void soemdsp_noise_generator_sample(
     noise_color_ext_reset(s.leftExt);
     noise_color_ext_reset(s.rightExt);
   }
-  const int safeMode = mode < 0 ? 0 : (mode > 6 ? 6 : mode);
-  const double safeDev = deviation < 0.0 ? 0.0 : deviation;
-  const double safeShape = clamp(shape, 0.0, 1.0);
-  s.lastLeft  = clamp11(noise_color_sample_ext(s.left,  s.leftExt,  safeMode, mean, safeDev, safeShape)) * level;
-  s.lastRight = clamp11(noise_color_sample_ext(s.right, s.rightExt, safeMode, mean, safeDev, safeShape)) * level;
+  const int safeMode = mode < 0 ? 0 : (mode > 6 ? 6 : mode);  // SAFETY: Mode is a choice index; keeps the switch inside the defined modes
+  const double safeDev = deviation;
+  const double safeShape = shape;
+  s.lastLeft  = clamp11(noise_color_sample_ext(s.left,  s.leftExt,  safeMode, mean, safeDev, safeShape)) * level;  // SAFETY: output guard keeps the generator inside the +-1 signal range (Gaussian is unbounded); not a knob limit, Argi to confirm
+  s.lastRight = clamp11(noise_color_sample_ext(s.right, s.rightExt, safeMode, mean, safeDev, safeShape)) * level;  // SAFETY: output guard keeps the generator inside the +-1 signal range (Gaussian is unbounded); not a knob limit, Argi to confirm
 }
 
 extern "C" double soemdsp_noise_generator_left(int handle) {
@@ -334,10 +334,10 @@ extern "C" void soemdsp_noise_generator_process_block(
     noise_color_ext_reset(s.leftExt);
     noise_color_ext_reset(s.rightExt);
   }
-  const int safeMode = mode < 0 ? 0 : (mode > 6 ? 6 : mode);
-  const double safeDev = deviation < 0.0 ? 0.0 : deviation;
-  const double safeShape = clamp(shape, 0.0, 1.0);
-  const int safeFrameCount = frameCount < 1 ? 1 : (frameCount > kMaxBlockFrames ? kMaxBlockFrames : frameCount);
+  const int safeMode = mode < 0 ? 0 : (mode > 6 ? 6 : mode);  // SAFETY: Mode is a choice index; keeps the switch inside the defined modes
+  const double safeDev = deviation;
+  const double safeShape = shape;
+  const int safeFrameCount = frameCount < 1 ? 1 : (frameCount > kMaxBlockFrames ? kMaxBlockFrames : frameCount);  // SAFETY: buffer bounds: frameCount indexes the block buffers
   if (useSimd) {
     noiseProcessBlockSimd(s, safeMode, mean, safeDev, safeShape, level, safeFrameCount);
   } else {
