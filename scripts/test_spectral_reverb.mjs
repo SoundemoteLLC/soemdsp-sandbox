@@ -10,8 +10,12 @@ const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(x.memory.buffer,
 assert.deepEqual(meta.parameters.map(p => p.key), ['fftSize', 'hopMode', 'hold', 'decaySeconds', 'damping', 'dampingHz', 'preDelayMs', 'buildMs', 'width', 'spread', 'blur', 'split', 'mix']);
 assert.ok(meta.parameters.every(p => p.tooltip && p.tooltip.length > 40), 'every parameter has a tips-panel description');
 assert.equal(meta.parameters.find(p => p.key === 'preDelayMs').defaultValue, '0');
-assert.equal(call('version'), 10);
+assert.equal(call('version'), 11);
 assert.equal(meta.parameters.find(p => p.key === 'blur').defaultValue, '0');
+assert.equal(meta.parameters.find(p => p.key === 'blur').unit, 'ms');
+assert.equal(meta.parameters.find(p => p.key === 'blur').min, '0');
+assert.equal(meta.parameters.find(p => p.key === 'blur').max, '1000');
+assert.equal(meta.parameters.find(p => p.key === 'blur').mid, '100');
 assert.ok(!meta.parameters.some(p => p.key === 'diffusion'));
 assert.equal(meta.parameters.find(p => p.key === 'decaySeconds').min, '0');
 assert.equal(meta.parameters.find(p => p.key === 'split').defaultValue, '0');
@@ -291,7 +295,7 @@ report.spread = {};
 }
 
 // 10c. Warble fixes on a band-limited 110 Hz saw (Spread 1, Decay 4 s). Baseline is Blur 0 and Split 0.
-// A is Blur 60%. B is Split 100%. A+B is both. Envelope modulation of the wet saw, plus noise ringing.
+// A is Blur 60 ms. B is Split 100%. A+B is both. Envelope modulation of the wet saw, plus noise ringing.
 function saw110(i) {
   const f = 110; let y = 0;
   for (let n = 1; n * f < sr * 0.45; ++n) y += Math.sin(2 * Math.PI * n * f * i / sr) / n;
@@ -315,9 +319,9 @@ report.saw = {};
 {
   const packs = [
     ['baseline', {blur: 0, split: 0}],
-    ['A', {blur: .6, split: 0}],
+    ['A', {blur: 60, split: 0}],
     ['B', {blur: 0, split: 1}],
-    ['AB', {blur: .6, split: 1}],
+    ['AB', {blur: 60, split: 1}],
   ];
   for (const [name, o] of packs) {
     const saw = wetCustom(o, saw110), nz = wetCustom({...o, noise: true}, () => noise() * .3);
@@ -405,27 +409,27 @@ report.saw = {};
     for (let i = 0; i < n; ++i) { const p = out[i] * out[i]; e += p; c += i * p; }
     return {out, centroidMs: e > 0 ? c / e / sr * 1000 : 0, rms: Math.sqrt(e / n)};
   }
-  const d0 = impulseTail(0), dA = impulseTail(.6), d1 = impulseTail(1);
+  const d0 = impulseTail(0), dA = impulseTail(60), d1 = impulseTail(100);
   const corr0A = corr(d0.out, dA.out), corr01 = corr(d0.out, d1.out);
   const levelDb = (a, b) => 20 * Math.log10((a + 1e-30) / (b + 1e-30));
   report.blur = {
     getterOk: true,
     corr0vs60: round(corr0A, 3),
     corr0vs100: round(corr01, 3),
-    centroidMs: {0: round(d0.centroidMs, 1), 0.6: round(dA.centroidMs, 1), 1: round(d1.centroidMs, 1)},
-    levelDbVs0: {0.6: round(levelDb(dA.rms, d0.rms), 2), 1: round(levelDb(d1.rms, d0.rms), 2)},
+    centroidMs: {0: round(d0.centroidMs, 1), 60: round(dA.centroidMs, 1), 100: round(d1.centroidMs, 1)},
+    levelDbVs0: {60: round(levelDb(dA.rms, d0.rms), 2), 100: round(levelDb(d1.rms, d0.rms), 2)},
   };
-  assert.ok(corr01 < 0.9, `Blur 0 and 100% tails differ (corr ${corr01})`);
-  assert.ok(corr0A < 0.97, `Blur 0 and 60% tails differ (corr ${corr0A})`);
-  assert.ok(d1.centroidMs > d0.centroidMs + 8, `higher Blur delays energy (0: ${d0.centroidMs} ms, 100%: ${d1.centroidMs} ms)`);
-  assert.ok(dA.centroidMs > d0.centroidMs + 3, `default Blur delays energy (0: ${d0.centroidMs} ms, 60%: ${dA.centroidMs} ms)`);
-  assert.ok(Math.abs(levelDb(d1.rms, d0.rms)) < 4 && Math.abs(levelDb(dA.rms, d0.rms)) < 4, `Blur level stays sane (${report.blur.levelDbVs0[0.6]} / ${report.blur.levelDbVs0[1]} dB)`);
+  assert.ok(corr01 < 0.9, `Blur 0 and 100 ms tails differ (corr ${corr01})`);
+  assert.ok(corr0A < 0.97, `Blur 0 and 60 ms tails differ (corr ${corr0A})`);
+  assert.ok(d1.centroidMs > d0.centroidMs + 8, `higher Blur delays energy (0: ${d0.centroidMs} ms, 100 ms: ${d1.centroidMs} ms)`);
+  assert.ok(dA.centroidMs > d0.centroidMs + 3, `Blur 60 ms delays energy (0: ${d0.centroidMs} ms, 60 ms: ${dA.centroidMs} ms)`);
+  assert.ok(Math.abs(levelDb(d1.rms, d0.rms)) < 4 && Math.abs(levelDb(dA.rms, d0.rms)) < 4, `Blur level stays sane (${report.blur.levelDbVs0[60]} / ${report.blur.levelDbVs0[100]} dB)`);
 }
 
 // 10g. Blur must not add metallic ringing. A noise-burst tail's peak
 // autocorrelation over 8 .. 200 ms catches a time-domain allpass comb (the
 // old 11-140 ms, g up to 0.75 chain peaked at ~80-90 ms). Spectral peak-to-median
-// and flatness are reported too. 60% (the old default) and 100% are judged
+// and flatness are reported too. 60 ms and 100 ms (the old 60% / 100%) and 1000 ms are judged
 // against the Blur 0 baseline of the same input.
 {
   function spectrumShape(sig) {
@@ -479,14 +483,15 @@ report.saw = {};
     const ac = peakCorrAt(slice, Math.round(sr * 0.008), Math.round(sr * 0.2));
     return {...ac, ...spectrumShape(Float64Array.from(slice))};
   }
-  const d0 = noiseBurstTail(0), dA = noiseBurstTail(0.6), d1 = noiseBurstTail(1);
+  const d0 = noiseBurstTail(0), dA = noiseBurstTail(60), d1 = noiseBurstTail(100), dMax = noiseBurstTail(1000);
   const pack = (m) => ({ringing: round(m.ringing, 4), bestMs: round(m.bestMs, 1), peakToMedian: round(m.peakToMedian, 3), flatness: round(m.flatness, 3)});
-  report.blurMetal = {0: pack(d0), 0.6: pack(dA), 1: pack(d1)};
+  report.blurMetal = {0: pack(d0), 60: pack(dA), 100: pack(d1), 1000: pack(dMax)};
   // The old 8-stage 11-140 ms allpass measured ~0.123 at 60% and ~0.217 at 100%
   // (baseline ~0.038), with the peak lag on the long delay set (~80-90 ms).
   const metalLimit = Math.max(0.08, d0.ringing * 2 + 0.02);
-  assert.ok(dA.ringing < metalLimit, `Blur 60% is metallic (ringing ${dA.ringing.toFixed(4)} at ${dA.bestMs.toFixed(1)} ms, baseline ${d0.ringing.toFixed(4)}, limit ${metalLimit.toFixed(4)})`);
-  assert.ok(d1.ringing < metalLimit, `Blur 100% is metallic (ringing ${d1.ringing.toFixed(4)} at ${d1.bestMs.toFixed(1)} ms, baseline ${d0.ringing.toFixed(4)}, limit ${metalLimit.toFixed(4)})`);
+  assert.ok(dA.ringing < metalLimit, `Blur 60 ms is metallic (ringing ${dA.ringing.toFixed(4)} at ${dA.bestMs.toFixed(1)} ms, baseline ${d0.ringing.toFixed(4)}, limit ${metalLimit.toFixed(4)})`);
+  assert.ok(d1.ringing < metalLimit, `Blur 100 ms is metallic (ringing ${d1.ringing.toFixed(4)} at ${d1.bestMs.toFixed(1)} ms, baseline ${d0.ringing.toFixed(4)}, limit ${metalLimit.toFixed(4)})`);
+  assert.ok(dMax.ringing < metalLimit, `Blur 1000 ms is metallic (ringing ${dMax.ringing.toFixed(4)} at ${dMax.bestMs.toFixed(1)} ms, baseline ${d0.ringing.toFixed(4)}, limit ${metalLimit.toFixed(4)})`);
 }
 
 // 10h. Decay 0 is the continuous limit of a vanishing decay: finite, a near-instant
@@ -564,7 +569,7 @@ report.saw = {};
   const nz = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 * 0.6 - 0.3; };
   const saw = (i) => { const p = (i * 110 / sr) % 1; return (2 * p - 1) * 0.3; };
   const decays = [0, 0.25, 1, 4]; // 16/60 s cannot settle in a short test; the gain is the same formula
-  const blurs = [0, 0.5, 1];
+  const blurs = [0, 100, 1000];
   report.levelFlat = {
     decayNoise: series('decay', decays, nz, {damping: 0}),
     decaySaw: series('decay', decays, saw, {damping: 0}),
@@ -586,7 +591,7 @@ report.saw = {};
 
 // 10f. Smoothed per-sample sweeps of every knob over a sustained signal must not drop out or produce NaN.
 {
-  const mid = {decay: 4, damping: .6, dampHz: 2500, pre: 0, build: 60, width: 1, spread: 1, blur: .6, split: 0, hold: 0};
+  const mid = {decay: 4, damping: .6, dampHz: 2500, pre: 0, build: 60, width: 1, spread: 1, blur: 100, split: 0, hold: 0};
   const sweeps = [
     ['decay', 0, 60],
     ['damping', 0, 1],
@@ -595,7 +600,7 @@ report.saw = {};
     ['build', 0, 2000],
     ['width', 0, 1],
     ['spread', 0, 4],
-    ['blur', 0, 1],
+    ['blur', 0, 1000],
     ['split', 0, 1],
     ['hold', 0, 1],
   ];
@@ -674,7 +679,7 @@ for (const [size, overlap] of [[2048, 4], [4096, 4], [2048, 8], [16384, 4], [512
   report.cpuPercentOneCore[`${size}/${overlap}x`] = +(sec / 4 * 100).toFixed(2);
 }
 report.cpuPercentWarbleFixes = {};
-for (const [name, o] of [['baseline', {blur: 0, split: 0}], ['A', {blur: .6, split: 0}], ['B', {blur: 0, split: 1}], ['AB', {blur: .6, split: 1}]]) {
+for (const [name, o] of [['baseline', {blur: 0, split: 0}], ['A', {blur: 60, split: 0}], ['B', {blur: 0, split: 1}], ['AB', {blur: 60, split: 1}]]) {
   setup(h, {size: 2048, overlap: 4, ...o}); settle(h);
   const n = sr * 4; let s = 0; const t0 = performance.now();
   for (let i = 0; i < n; ++i) { s += call('sample', h, noise() * .1, noise() * .1, .5); call('right', h); }

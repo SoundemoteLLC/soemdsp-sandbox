@@ -1,6 +1,6 @@
 # Spectral Reverb
 
-Module Browser: Spectral. Native `spectral_reverb` version 10, graph type 298
+Module Browser: Spectral. Native `spectral_reverb` version 11, graph type 298
 (`spectralReverb`). A long, diffuse tail with no feedback delay network.
 
 ## How it works
@@ -64,9 +64,9 @@ ring at the window length (autocorrelation about 0.008).
 
 - Blur: a spectral diffuser on the resynthesis, not a time-domain allpass.
   It adds a soft white wash underneath the tail. At 0 (the default) it is off. The
-  knob scales a one-pole temporal smear of each bin's power across neighbouring
-  STFT frames (up to about 100 ms at 100%, DC gain 1 so energy is preserved over
-  time, no compressor) and a per-bin random phase-drift step (up to a few turns/s).
+  knob is the smear time constant in milliseconds (X ms = tau X ms, up to 1000 ms,
+  default 0, DC gain 1 so energy is preserved over time, no compressor) and a
+  per-bin random phase-drift step (8 turns/s at 100 ms, scaled with the time).
   The energy store, decay times and damping tilt are unchanged. The earlier
   8-stage 11-140 ms allpass (then called Diffusion) is gone: it rang metallic.
 - Split: per bin, a consistency measure (phase-advance vs the expected
@@ -127,7 +127,7 @@ input. Latency is the FFT Size (one window), reported for delay compensation.
 | Build | 0 .. 2000 ms | 60 ms | swell, energy kept |
 | Width | 0 .. 100% | 100% | L/R phase decorrelation |
 | Spread | 0 .. 4 ERB | 1 ERB | FWHM of the Gaussian smear in critical bands; 0 is unsmeared (the limit of a tiny width) |
-| Blur | 0 .. 100% | 0% | soft white wash under the tail (spectral temporal smear + phase drift); 0 = off (the default) |
+| Blur | 0 .. 1000 ms | 0 ms | smear time constant of the soft white wash under the tail (X ms = tau X ms); 0 = off (the default). Nonlinear slider so small times stay usable. |
 | Split | 0 .. 100% | 0% | tonal/noisy split (held through the tail); 0 = all bands smeared + random phase |
 | Mix | 0 .. 100% | 40% | dry delayed by FFT Size |
 
@@ -155,17 +155,17 @@ Display: the shared WebGL spectral style face (Mini Waterfall default).
 - Warble fixes, a band-limited 110 Hz saw (8th harmonic envelope 820-940 Hz) and
   noise ringing, at 2048/4x, Decay 4 s, Spread 1:
   - Baseline (Blur 0, Split 0): saw index 0.511, median 39.3 Hz, level -0.1 dB, quarters 0.486 / 0.504 / 0.536 / 0.558; noise ringing 0.009, level 0.0 dB.
-  - A (Blur 60%, Split 0): saw index 0.520, median 36.4 Hz, level 0.0 dB; noise ringing 0.009, level 0.0 dB.
+  - A (Blur 60 ms, Split 0): saw index 0.520, median 36.4 Hz, level 0.0 dB; noise ringing 0.009, level 0.0 dB.
   - B (Blur 0, Split 100%): saw index 0.295, median 35.4 Hz, level 0.0 dB, quarters 0.286 / 0.317 / 0.277 / 0.295 (no flip); noise ringing 0.009, level 0.0 dB.
-  - A+B (Blur 60%, Split 100%): saw index 0.488, median 29.1 Hz, level -0.5 dB; noise ringing 0.009, level 0.0 dB.
+  - A+B (Blur 60 ms, Split 100%): saw index 0.488, median 29.1 Hz, level -0.5 dB; noise ringing 0.009, level 0.0 dB.
 - Split, after a 2 s 110 Hz saw stops (150 ms gap, then 1.4 s of tail, 820-940 Hz): Split 0 ringing 0.25, median 29.3 Hz; Split 100% ringing 0.722, median 2.0 Hz. Harmonics keep a continuous phase in the tail; the envelope index is high in both cases because the tail is decaying.
-- Blur, an impulse at Decay 2 s, 2048/4x: the getter follows configure. Correlation of the wet tail vs Blur 0 is 0.004 at 60% and 0.007 at 100% (the temporal smear changes the envelope). Energy centroid 198.7 / 248.9 / 280.7 ms at 0 / 60% / 100%. Level vs 0 is +0.01 dB at 60% and -0.05 dB at 100% (DC-gain-1 smear, no compressor).
-- Blur metallic ringing (noise-burst tail, peak autocorrelation 8-200 ms): the old 8-stage 11-140 ms allpass was 0.0331 / 0.1073 / 0.2317 at 0 / 60% / 100% (peaks at 89.5 and 97.3 ms) and failed the regression (limit 0.0863). The spectral Blur is 0.0331 / 0.0407 / 0.0387 (peaks at 26.9 and 33.7 ms).
+- Blur, an impulse at Decay 2 s, 2048/4x: the getter follows configure. Correlation of the wet tail vs Blur 0 is 0.004 at 60 ms and 0.007 at 100 ms (the temporal smear changes the envelope). Energy centroid 198.7 / 248.9 / 280.7 ms at 0 / 60 / 100 ms. Level vs 0 is +0.01 dB at 60 ms and -0.05 dB at 100 ms (DC-gain-1 smear, no compressor).
+- Blur metallic ringing (noise-burst tail, peak autocorrelation 8-200 ms): the old 8-stage 11-140 ms allpass was 0.0331 / 0.1073 / 0.2317 at 0 / 60% / 100% (peaks at 89.5 and 97.3 ms) and failed the regression (limit 0.0863). The spectral Blur is 0.0331 / 0.0407 / 0.0387 / 0.0389 at 0 / 60 / 100 / 1000 ms (peaks at 26.9, 33.7 and 12.7 ms).
 - Decay 0 (impulse, 2048/4x, Damping 0): finite, correlation 1.000 with Decay 1e-6, centroid 63.65 ms (vs 198.7 ms at Decay 2 s). The late tail after 200 ms is gone (near-instant).
-- Wet RMS vs Decay 4, 2048/4x, Mix 100%, 2 s warm: with Damping 0, Decay 0 / 0.25 / 1 / 4 is within 0.07 dB (noise) and 0.19 dB (held saw). Blur 0 / 50% / 100% is within 0.08 dB (noise) and 0.30 dB (saw). With default Damping 60%, Decay 0..4 is 3.06 dB (noise; the preserved high-frequency tilt) and 0.32 dB (saw). Uncompensated this Decay span was about 21 dB.
-- CPU (one core, JS per-sample calls included): 3.43% at 2048/4x, 3.37% 4096/4x, 4.51% 2048/8x, 4.00% 16384/4x, 10.00% 512/16x. At 2048/4x the four Blur/Split combos were 3.48% (baseline), 2.51% (A), 4.57% (B), 3.43% (A+B).
+- Wet RMS vs Decay 4, 2048/4x, Mix 100%, 2 s warm: with Damping 0, Decay 0 / 0.25 / 1 / 4 is within 0.07 dB (noise) and 0.19 dB (held saw). Blur 0 / 100 / 1000 ms is within 0.71 dB (noise) and 0.88 dB (held saw). With default Damping 60%, Decay 0..4 is 3.06 dB (noise; the preserved high-frequency tilt) and 0.32 dB (saw). Uncompensated this Decay span was about 21 dB.
+- CPU (one core, JS per-sample calls included): 3.32% at 2048/4x, 3.46% 4096/4x, 4.51% 2048/8x, 3.22% 16384/4x, 9.49% 512/16x. At 2048/4x the four Blur/Split combos were 3.44% (baseline), 2.64% (A, Blur 60 ms), 4.33% (B), 3.37% (A+B).
 - Spread continuity (2048/4x, a short 110 Hz saw then silence): Spread 0 vs 1e-5 correlation 1.000000, peak absolute difference 2.4e-7 (1e-6 of RMS).
-- Smoothed per-sample sweeps of every knob (Decay, Damping, Damping Frequency, Pre-Delay, Build, Width, Spread, Blur, Split, Hold) over a sustained 110 Hz tone at 2048/4x, Mix 100%: no NaN and no near-silent hops. Worst hop vs the settled wet level was 20.08 dB (Decay; the broadband output gain moves with the knob in one hop); others were 5.78 .. 13.16 dB, all under the 30 dB floor.
+- Smoothed per-sample sweeps of every knob (Decay, Damping, Damping Frequency, Pre-Delay, Build, Width, Spread, Blur, Split, Hold) over a sustained 110 Hz tone at 2048/4x, Mix 100%: no NaN and no near-silent hops. Worst hop vs the settled wet level was 19.78 dB (Decay; the broadband output gain moves with the knob in one hop); others were 6.70 .. 17.14 dB, all under the 30 dB floor.
 - Memory: 11.47 MB per instance from the memory pool (two cores; the pre-delay history is most of it). The old 4 MB allpass delay lines are gone. Fixed: it does not grow with Decay.
 Graph: scripts/test_spectral_chain_engine.mjs (head publishes, member joins with
 one latency, bypassed member passes frames, other Overlap runs).
@@ -182,4 +182,4 @@ only when the width changes, and does not clear the tail or the diffusion buffer
 while dragging (a real Diffusion 0	o on crossing clears stale delay lines once).
 Smoothed knob moves no longer drop out.
 Version 9 replaces the time-domain allpass diffuser with a spectral one (temporal smear of each bin's power plus a random phase-drift step); the default is 0 so the pre-diffusion character is back. The allpass chain and its delay buffers are gone.
-Version 10 sets Decay's parameter minimum to 0 (hop_keep SAFETY floor 1e-18 s, so 0 is the continuous limit of a vanishing decay). Wet loudness is evened across Decay by one broadband output gain (not per-bin, so timbre and damping stay untouched). Diffusion is renamed Blur: a soft white wash underneath the tail (no legacy alias). The time-domain allpass remains gone.
+Version 10 sets Decay's parameter minimum to 0 (hop_keep SAFETY floor 1e-18 s, so 0 is the continuous limit of a vanishing decay). Wet loudness is evened across Decay by one broadband output gain (not per-bin, so timbre and damping stay untouched). Diffusion is renamed Blur: a soft white wash underneath the tail (no legacy alias). The time-domain allpass remains gone. Version 11 makes Blur a 0-1000 ms time-constant control (X ms = tau X ms, default 0, nonlinear slider); there is no migration from the old 0-1 percentage.

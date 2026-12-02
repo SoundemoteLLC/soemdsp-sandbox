@@ -311,17 +311,19 @@ struct Core {
     splitOn = s.split > 1e-6;
     // Rebuild the Spread kernel only when the width or the frequency map changed. The tail store is not touched.
     if (dirty || applied.spread != s.spread || applied.rate != s.rate) prepareSmear(s);
-    // Blur: tau up to 100 ms, phase drift up to a few turns/s. The store itself is unchanged.
-    // The smear is DC-gain-1, so sustained energy is preserved (no compressor).
-    diffOn = s.blur > 1e-6;
+    // Blur: the knob is the smear time constant in milliseconds (X ms = tau X ms).
+    // Phase drift keeps the old 8 turns/s at 100 ms. The smear is DC-gain-1, so
+    // sustained energy is preserved (no compressor). The store itself is unchanged.
+    diffOn = s.blur > 0;
     if (!diffOn) { diffCoef = 1; diffStep = 0; }
     else {
-      const double tau = 0.1 * s.blur; // 0 .. 100 ms
+      double tau = s.blur * 0.001; // X ms = tau X ms
+      if (!(tau > 1e-18)) tau = 1e-18; // SAFETY: one-pole divides by the smear time
       const double a = 1.0 - soemdsp_maths::dsp_exp(-hopSeconds / tau);
       diffCoef = (float)a;
       if (diffCoef < 0) diffCoef = 0; // SAFETY: one-pole coef in 0-1
       if (diffCoef > 1) diffCoef = 1; // SAFETY: one-pole coef in 0-1
-      diffStep = (float)(s.blur * hopSeconds * 8.0); // +/- 8 turns/s at 100%
+      diffStep = (float)((s.blur / 100.0) * hopSeconds * 8.0); // +/- 8 turns/s at 100 ms
     }
     // A random-phase frame spreads its energy over the whole window, centred on the window's middle, so the wet path waits
     // half a window (Overlap / 2 hops) more: Pre-Delay 0 starts the tail with the dry signal instead of half a window early.

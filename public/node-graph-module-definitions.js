@@ -8950,13 +8950,15 @@ const nodeGraphModuleDefinitions = (
       {
         "key": "blur",
         "label": "Blur",
+        "kind": "time",
         "defaultValue": "0",
         "min": "0",
-        "mid": "0.6",
-        "max": "1",
+        "mid": "100",
+        "max": "1000",
         "step": "any",
-        "unit": "%",
-        "tooltip": "Adds a soft white wash underneath the tail. Each band's energy is smeared across neighbouring STFT frames and each bin gets a random phase-drift step, both scaled by the knob. 0 (the default) is off. Decay times stay the same."
+        "unit": "ms",
+        "nonlinearSlider": true,
+        "tooltip": "Time constant of a soft white wash under the tail, in milliseconds: each band's energy is smeared across neighbouring STFT frames over about this time, and each bin gets a random phase-drift step. 0 (the default) is off. The slider is skewed so small times stay usable. Decay times stay the same."
       },
       {
         "key": "split",
