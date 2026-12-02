@@ -3461,6 +3461,7 @@ static double morph_zoh_hold(Circuit& g, Node& node, bool liveMorph, bool additi
   if (!(m == m)) m = 0.5;
   if (liveMorph) {
     double cv = g.mixMorph[0];
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(cv == cv)) cv = 0.0;
     m = additiveCv ? (m + cv) : cv;
   }
@@ -4097,6 +4098,7 @@ static inline double control_effective(const Control& c) {
     result = base + unitAdd;
   }
   result = result + domainAdd;
+  // SAFETY: NaN has no numeric value; use zero to keep signal math finite
   if (!(result == result)) result = 0.0;
   if (realValues) {
     // Domain-valued MOD (bit4 / domainAdd): no min/max clamp.
@@ -4148,6 +4150,7 @@ static inline double phase_offset_cycles(
       p += liveCvCycles;
     }
   }
+  // SAFETY: NaN has no numeric value; use zero to keep signal math finite
   if (!(p == p)) p = 0.0;
   return p;
 }
@@ -5770,10 +5773,12 @@ static inline double edge_read_node(
   if (frame < 0 || frame >= kMaxBlockFrames) frame = 0;
   if (selfMod) {
     double v = src.hist[sp];
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     return (v == v) ? v : 0.0;
   }
   if (g.fbSampleMajor && g.fbActiveGroup >= 0 && src.fbGroupId == g.fbActiveGroup) {
     double v = src.processedThisSample ? src.buf[sp][0] : src.hist[sp];
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     return (v == v) ? v : 0.0;
   }
   int readFrame = frame;
@@ -5783,9 +5788,11 @@ static inline double edge_read_node(
   }
   if (src.processedThisBlock == 0) {
     double v = src.histBuf[sp][readFrame];
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     return (v == v) ? v : 0.0;
   }
   double v = src.buf[sp][readFrame];
+  // SAFETY: NaN has no numeric value; use zero to keep signal math finite
   return (v == v) ? v : 0.0;
 }
 
@@ -5793,6 +5800,7 @@ static inline void node_update_hist_from_frame(Node& node, int frame) {
   if (frame < 0 || frame >= kMaxBlockFrames) return;
   for (int c = 0; c < kChannels; c++) {
     double v = node.buf[c][frame];
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(v == v)) v = 0.0;
     node.hist[c] = v;
     node.histBuf[c][frame] = v;
@@ -5806,6 +5814,7 @@ static inline void node_update_hist_last(Node& node, int frames) {
   for (int c = 0; c < kChannels; c++) {
     for (int f = 0; f < n; f++) {
       double v = node.buf[c][f];
+      // SAFETY: NaN has no numeric value; use zero to keep signal math finite
       if (!(v == v)) v = 0.0;
       node.histBuf[c][f] = v;
     }
@@ -6683,6 +6692,7 @@ static void clear_graph_contents(Circuit& g) {
 }
 
 static Circuit* get(int handle) {
+  // SAFETY: reject handles outside the circuit pool before indexing
   if (handle < 1 || handle > kMaxInstances) return nullptr;
   Circuit& g = gPool[handle - 1];
   return g.active ? &g : nullptr;
@@ -6952,6 +6962,7 @@ static double resolve_osc_hz(
   (void)referenceVoltage;
   if (liveF) {
     double freq = g.mixF[frame];
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(freq == freq)) freq = 0.0;
     return clamp_hz_nyquist(freq, sr);
   }
@@ -7071,6 +7082,7 @@ static void process_polyblep(Circuit& g, Node& node, int frames) {
     node.phaseParam, livePhase ? g.mixPhaseCv[0] : 0.0
   );
   double level = control_effective(node.amplitude);
+  // SAFETY: NaN has no numeric value; use zero to keep signal math finite
   if (!(level == level)) level = 0.0;
   double morph = shape_param_01(node);
   const double waveV = control_effective(node.waveform);
@@ -7137,6 +7149,7 @@ static void process_polyblep(Circuit& g, Node& node, int frames) {
     control_frame(g, node, f);
     morph = shape_param_01(node);
     level = control_audio(g, node.amplitude, f);
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(level == level)) level = 0.0;
     const double phaseParamNow = phase_offset_cycles(
       node.phaseParam, livePhase ? g.mixPhaseCv[f] : 0.0
@@ -7260,6 +7273,7 @@ static void process_ladder(Circuit& g, Node& node, int frames) {
   const float sr = g.sampleRate < 1.0f ? 44100.0f : g.sampleRate;
   const double srD = (double)sr;
   double reso = control_effective(node.resonance);
+  // SAFETY: NaN has no numeric value; use zero to keep signal math finite
   if (!(reso == reso)) reso = 0.0;
   if (reso < 0.0) reso = 0.0;
   if (reso > 0.999) reso = 0.999;
@@ -7343,6 +7357,7 @@ static void process_ladder(Circuit& g, Node& node, int frames) {
     amp = control_audio(g, node.amplitude, f);
     if (!(amp == amp)) amp = 1.0;
     reso = control_audio(g, node.resonance, f);
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(reso == reso)) reso = 0.0;
     if (reso < 0.0) reso = 0.0;
     if (reso > 0.999) reso = 0.999;
@@ -7995,6 +8010,7 @@ static inline double mutator_lane_offset(const Node& node, double note) {
 static double gradient_snap_position(const Node& node, double x) {
   const int n = node.gradStopCount;
   const float* s = node.gradStops;
+  // SAFETY: NaN has no numeric value; use zero to keep signal math finite
   if (!(x == x)) x = 0.0;
   if (x <= (double)s[0]) return (double)s[0];
   if (x >= (double)s[n - 1]) return (double)s[n - 1];
@@ -8042,13 +8058,16 @@ static void process_gradient(Circuit& g, Node& node, int frames) {
     const double in = g.mixMono[f] + g.mixLeft[f] + g.mixRight[f];
     node.buf[kPortMono][f] = in;
     double playhead = in + control_audio(g, node.offset, f);
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(playhead == playhead)) playhead = 0.0;
     if (node.gradStopCount > 0 && control_audio(g, node.mode, f) >= 0.5) {
       Control knob = node.offset; // the knob's target with its MOD: the snap comes before the smoothing
       knob.out = node.offset.target;
       double raw = in + control_effective(knob);
+      // SAFETY: NaN has no numeric value; use zero to keep signal math finite
       if (!(raw == raw)) raw = 0.0;
       playhead = gradient_snap_smooth(g, node, gradient_snap_position(node, raw), playhead);
+      // SAFETY: NaN has no numeric value; use zero to keep signal math finite
       if (!(playhead == playhead)) playhead = 0.0;
     } else {
       node.gradSnapPrimed = 0;
@@ -8076,6 +8095,7 @@ static void process_pitch_mutator(Circuit& g, Node& node, int frames) {
     // Playhead in keyboard units: Pitch In (MIDI notes, summed cables) + the Playhead knob. The knob is smoothed on its own; cables and
     // modulation land after that smoother (control_audio), so a signal is never smoothed by the parameter. Clamped to the keyboard.
     double playhead = (liveF ? g.mixF[f] : 0.0) + control_audio(g, node.frequency, f);
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(playhead == playhead)) playhead = 0.0;
     double note = playhead; // held to the keyboard for the lookup table and the Hz output only
     if (note < 0.0) note = 0.0;
@@ -8159,6 +8179,7 @@ static inline double pitch_manager_sum(double inputPitch, double octave, double 
   // Pitch Manager's unconnected base is deliberately zero: params are offsets
   // from zero, not from a hidden MIDI note.
   double pitch = 0.0 + inputPitch + octave * 12.0 + semitones + cents / 100.0;
+  // SAFETY: NaN has no numeric value; use zero to keep signal math finite
   return (pitch == pitch) ? pitch : 0.0;
 }
 
@@ -8166,6 +8187,7 @@ static inline double pitch_manager_to_hz(double pitch, double tuning) {
   // Reuse the canonical soemdsp pitch conversion, while honoring this
   // module's configurable A4 reference.
   const double hz = (tuning / soemdsp::constant::kA440) * soemdsp::math::midi_to_hz(pitch);
+  // SAFETY: NaN has no numeric value; use zero to keep signal math finite
   return (hz == hz) ? hz : 0.0;
 }
 
@@ -8176,6 +8198,7 @@ static inline double pitch_manager_unit_pitch(double x, double low, double high,
   if (!(low > kPlanck) || !(high > kPlanck) || !(tuning > kPlanck) || !(x == x)) return 0.0;
   const double hz = low * soemdsp_maths::dsp_exp(x * soemdsp_maths::dsp_ln(high / low));
   const double pitch = 69.0 + 12.0 * soemdsp_maths::dsp_ln(hz / tuning) / soemdsp_maths::dsp_ln(2.0);
+  // SAFETY: NaN has no numeric value; use zero to keep signal math finite
   return (pitch == pitch) ? pitch : 0.0;
 }
 
@@ -8215,6 +8238,7 @@ static void process_pitch_manager(Circuit& g, Node& node, int frames) {
     const double pitch = pitch_manager_sum(0.0, oct, st, cents);
     double hz = pitch_manager_to_hz(pitch, tuning);
     hz = hz * ((mul == mul) ? mul : 1.0) + ((add == add) ? add : 0.0);
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(hz == hz)) hz = 0.0;
     for (int f = 0; f < frames; f++) {
       write_outs(f, pitch, hz);
@@ -8239,6 +8263,7 @@ static void process_pitch_manager(Circuit& g, Node& node, int frames) {
     double midiIn = 0.0;
     if (livePitch) midiIn = g.mixPitch[f];
     else if (liveMono) midiIn = g.mixMono[f];
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(midiIn == midiIn)) midiIn = 0.0;
     // 0-1 wired: it sets the base pitch (Low..High) and the pitch jack adds on
     // top as semitones (0 = no change), so a sequencer transposes the sweep.
@@ -8246,6 +8271,7 @@ static void process_pitch_manager(Circuit& g, Node& node, int frames) {
     double base = 0.0;
     if (liveUnit) {
       unit = g.mixIncrement[f];
+      // SAFETY: NaN has no numeric value; use zero to keep signal math finite
       if (!(unit == unit)) unit = 0.0;
       base = pitch_manager_unit_pitch(
         unit, control_audio(g, node.hpfFrequency, f), control_audio(g, node.lpfFrequency, f), tuning);
@@ -8254,6 +8280,7 @@ static void process_pitch_manager(Circuit& g, Node& node, int frames) {
     write_taps(f, unit, midiIn);
     double hz = pitch_manager_to_hz(pitch, tuning);
     hz = hz * ((mul == mul) ? mul : 1.0) + ((add == add) ? add : 0.0);
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(hz == hz)) hz = 0.0;
     write_outs(f, pitch, hz);
   }
@@ -8318,6 +8345,7 @@ static void process_fm(Circuit& g, Node& node, int frames) {
 
   auto write_outs = [&](int f, double hz, double incAdd) {
     (void)incAdd;
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(hz == hz)) hz = 0.0;
     node.buf[kPortMono][f] = hz;
     node.buf[kPortLeft][f] = hz;
@@ -8345,6 +8373,7 @@ static void process_fm(Circuit& g, Node& node, int frames) {
     const double mul = control_audio(g, node.amplitude, f);
     const double add = control_audio(g, node.offset, f);
     double base = liveF ? g.mixF[f] : 0.0;
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(base == base)) base = 0.0;
     const double ratio = dsp_exp((oct + st / 12.0 + cents / 1200.0) * 0.6931471805599453);
     const double m = (mul == mul) ? mul : 1.0;
@@ -8582,6 +8611,7 @@ static void process_phone_tone(Circuit& g, Node& node, int frames) {
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     double amp = control_audio(g, node.amplitude, f);
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(amp == amp)) amp = 0.0;
     const double pitchOff = control_audio(g, node.shape, f);
     const double freqOff = control_audio(g, node.frequency, f);
@@ -8823,12 +8853,16 @@ static void process_purr(Circuit& g, Node& node, int frames) {
     double exhaleS = control_audio(g, node.timeDenominator, f);
     if (!(exhaleS > 0.01)) exhaleS = 0.01;
     double exhaleLevel = control_audio(g, node.mix, f);
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(exhaleLevel == exhaleLevel)) exhaleLevel = 0.0;
     double rumble = control_audio(g, node.saturate, f);
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(rumble == rumble)) rumble = 0.0;
     double body = control_audio(g, node.center, f);
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(body == body)) body = 0.0;
     double ratio = control_audio(g, node.width, f);
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(ratio == ratio)) ratio = 0.0;
     double softness = control_audio(g, node.resonance, f);
     if (!(softness > 0.0)) softness = 0.0;
@@ -8839,8 +8873,10 @@ static void process_purr(Circuit& g, Node& node, int frames) {
     if (!(toneHz > 1.0)) toneHz = 1.0;
     if (toneHz > 0.45 * sr) toneHz = 0.45 * sr;
     double wobble = control_audio(g, node.lfoAmplitude, f);
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(wobble == wobble)) wobble = 0.0;
     double amp = control_audio(g, node.amplitude, f);
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(amp == amp)) amp = 0.0;
     double uneven = control_audio(g, node.shape, f);
     if (!(uneven > 0.0)) uneven = 0.0;
@@ -8965,6 +9001,7 @@ static void process_blit(Circuit& g, Node& node, int frames) {
   for (int f = 0; f < frames; f++) {
     control_frame(g, node, f);
     double level = control_audio(g, node.amplitude, f);
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(level == level)) level = 0.0;
     const double phaseParamNow = control_audio(g, node.phaseParam, f);
     const double waveNow = control_effective(node.waveform);
@@ -9071,6 +9108,7 @@ static void sin_cos_pair_advance(
     control_frame(g, node, f);
     const double phaseOff = phase_offset_cycles(node.phaseParam, 0.0) * kTwoPi;
     double amp = control_audio(g, node.amplitude, f);
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(amp == amp)) amp = 0.0;
     if (liveReset) {
       const double rv = g.mixReset[f];
@@ -10440,10 +10478,12 @@ static void process_softpop2(Circuit& g, Node& node, int frames) {
     control_frame(g, node, f);
     const double freq = resolve_osc_hz(g, f, liveF, false, node.frequency, referenceVoltage, sr);
     double xf = control_audio(g, node.mix, f);
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(xf == xf)) xf = 0.0;
     if (xf < 0.0) xf = 0.0;
     if (xf > 1.0) xf = 1.0;
     double ao = control_audio(g, node.shape, f);
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(ao == ao)) ao = 0.0;
     if (ao < 0.0) ao = 0.0;
     if (ao > 1.0) ao = 1.0;
@@ -10452,6 +10492,7 @@ static void process_softpop2(Circuit& g, Node& node, int frames) {
     if (bw < 0.0) bw = 0.0;
     if (bw > 1.0) bw = 1.0;
     double po = control_audio(g, node.lfoAmplitude, f);
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(po == po)) po = 0.0;
     if (po < 0.0) po = 0.0;
     if (po > 1.0) po = 1.0;
@@ -11162,8 +11203,10 @@ static void process_step_register(Circuit& g, Node& node, int frames) {
     double clock = control_audio(g, node.center, f);
     if (!(clock > 1.0e-3)) clock = 1.0e-3;
     double gridOffset = control_audio(g, node.offset, f);
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(gridOffset == gridOffset)) gridOffset = 0.0;
     double dither = control_audio(g, node.mix, f);
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(dither == dither)) dither = 0.0;
     if (dither < 0.0) dither = 0.0;
     if (dither > 1.0) dither = 1.0;
@@ -11171,6 +11214,7 @@ static void process_step_register(Circuit& g, Node& node, int frames) {
     if (!(rate > 0.0)) rate = 0.0;
     const double pw = control_audio(g, node.width, f);
     double level = control_audio(g, node.amplitude, f);
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(level == level)) level = 0.0;
     double target = resolve_osc_hz(
       g, f, liveF, false, node.frequency, 0.0, sr
@@ -11209,6 +11253,7 @@ static void process_step_register(Circuit& g, Node& node, int frames) {
     if (node.stepRegQ < 0) tick = true;
 
     double ideal = step_reg_index(grid, clock, count, target) - gridOffset;
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(ideal == ideal)) ideal = 0.0;
     if (ideal < 0.0) ideal = 0.0;
     if (ideal > (double)maxReg) ideal = (double)maxReg;
@@ -14429,6 +14474,7 @@ static void process_chaosfly(Circuit& g, Node& node, int frames) {
       g, f, false, false, node.frequency, referenceVoltage, sr
     );
     double pitchOct = control_audio(g, node.offset, f);
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(pitchOct == pitchOct)) pitchOct = 0.0;
     if (livePitch) {
       const double add = g.mixPitch[f];
@@ -14715,6 +14761,7 @@ static void process_theremin(Circuit& g, Node& node, int frames) {
 // XY Pad helpers (match public/modules/xyPad/xy-pad-dsp.js).
 static int xy_pad_quantize_levels(double quantize) {
   double q = quantize;
+  // SAFETY: NaN has no numeric value; use zero to keep signal math finite
   if (!(q == q)) q = 0.0;
   if (q < 0.0) q = 0.0;
   if (q > 1.0) q = 1.0;
@@ -14751,6 +14798,7 @@ static double xy_pad_quantize_bipolar(double bipolar, double quantizeAmt) {
 // Map: 0 = dry/near-instant; (0..1] log 60 Hz (light) → 2 Hz (heavy).
 static double xy_pad_papoulis_cutoff_hz(double amount) {
   double a = amount;
+  // SAFETY: NaN has no numeric value; use zero to keep signal math finite
   if (!(a == a)) a = 0.0;
   if (a < 0.0) a = 0.0;
   if (a > 1.0) a = 1.0;
@@ -15158,6 +15206,7 @@ static double graph_curve_sample_x(
 
   if (mode >= 2) {
     double phasor = node.phase;
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(phasor == phasor)) phasor = 0.0;
     phasor += rate / sr;
     phasor -= dsp_floor(phasor);
@@ -16708,6 +16757,7 @@ static void process_crossfade(Circuit& g, Node& node, int frames) {
     if (lastIndex < 1) lastIndex = 1;
     if (lastIndex > 3) lastIndex = 3;
     double addr = control_audio(g, node.shape, f);
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(addr == addr)) addr = 0.0;
     if (addr < 0.0) addr = 0.0;
     if (addr > (double)lastIndex) addr = (double)lastIndex;
@@ -18204,6 +18254,7 @@ static double robin_combined_increment(double freqHz, double sampleRate, double 
   if (sampleRate > 0.0 && freqHz == freqHz) knob = freqHz / sampleRate;
   double port = (portInc == portInc) ? portInc : 0.0;
   double inc = knob + port;
+  // SAFETY: NaN has no numeric value; use zero to keep signal math finite
   if (!(inc == inc)) inc = 0.0;
   return inc;
 }
@@ -18227,6 +18278,7 @@ static void process_robin_oscillator(Circuit& g, Node& node, int frames) {
     const double freq = clamp_hz_nyquist(control_effective(node.frequency), srD);
     const double inc = robin_combined_increment(freq, srD, 0.0);
     double amp = control_effective(node.amplitude);
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(amp == amp)) amp = 0.0;
     const double waveV = control_effective(node.waveform);
     const double morphV = control_effective(node.width);
@@ -18258,6 +18310,7 @@ static void process_robin_oscillator(Circuit& g, Node& node, int frames) {
     double freq = resolve_osc_hz(g, f, liveF, false, node.frequency, 0.0, srD);
     const double inc = robin_combined_increment(freq, srD, 0.0);
     double amp = control_audio(g, node.amplitude, f);
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(amp == amp)) amp = 0.0;
     const double waveV = control_effective(node.waveform);
     const double morphV = control_audio(g, node.width, f);
@@ -18286,6 +18339,7 @@ static void process_robin_sinusoid(Circuit& g, Node& node, int frames) {
     const double phase0 = control_effective(node.phaseParam) * kTwoPi;
     const double freq = clamp_hz_nyquist(control_effective(node.frequency), srD);
     double amp = control_effective(node.amplitude);
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(amp == amp)) amp = 0.0;
     soemdsp_robin_sinusoid_process_block(
       node.nativeHandle, freq, 1.0, srD, phase0, 0.0, frames
@@ -18318,6 +18372,7 @@ static void process_robin_sinusoid(Circuit& g, Node& node, int frames) {
     double freq = resolve_osc_hz(g, f, liveF, false, node.frequency, 0.0, srD);
     double inc = 0.0;
     double amp = control_audio(g, node.amplitude, f);
+    // SAFETY: NaN has no numeric value; use zero to keep signal math finite
     if (!(amp == amp)) amp = 0.0;
     const double yUnit = soemdsp_robin_sinusoid_sample(
       node.nativeHandle, freq, 1.0, srD, phase0, resetGate, inc
@@ -22295,6 +22350,7 @@ static void run_feedback_group(Circuit& g, int groupId, int frames) {
       node.processedThisSample = 1;
       for (int c = 0; c < kChannels; c++) {
         double s = node.buf[c][0];
+        // SAFETY: NaN has no numeric value; use zero to keep signal math finite
         if (!(s == s)) s = 0.0;
         g.fbTape[i][c][f] = s;
         node.hist[c] = s;
@@ -22745,6 +22801,7 @@ extern "C" int soemdsp_graph_set_gradient_stop(int handle, unsigned int nodeHash
   if (idx < 0) return 0;
   Node& node = g->nodes[idx];
   if (node.typeId != kTypeGradient || index < 0 || index >= kMaxGradSnapStops) return 0;
+  // SAFETY: NaN has no numeric value; use zero to keep signal math finite
   if (!(pos == pos)) pos = 0.0;
   node.gradStops[index] = (float)(pos < 0.0 ? 0.0 : pos > 1.0 ? 1.0 : pos);
   return 1;
