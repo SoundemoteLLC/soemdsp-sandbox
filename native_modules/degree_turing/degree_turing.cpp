@@ -114,13 +114,13 @@ extern "C" double soemdsp_degree_turing_sample(
   int classes[12];
   const int classCount = musical_classes_from_root(mask, rootUse, classes, 12);
 
-  if (unipolar_trigger_hit(safe(reset), &s.resetPrev)) {
+  if (dynamic_trigger_hit(safe(reset), &s.resetPrev)) {
     s.registerValue = 0xA5 & ((1 << lengthSteps) - 1);
     s.rngState = seeded_rng_state(s.seed);
   }
 
   double trig = 0.0;
-  if (unipolar_trigger_hit(safe(clock), &s.clockPrev)) {
+  if (dynamic_trigger_hit(safe(clock), &s.clockPrev)) {
     const int regMask = (1 << lengthSteps) - 1;
     const int topBit = (s.registerValue >> (lengthSteps - 1)) & 1;
     const int newBit = next_unit(s.rngState) < prob ? (1 - topBit) : topBit;

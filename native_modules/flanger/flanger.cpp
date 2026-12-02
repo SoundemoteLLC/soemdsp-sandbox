@@ -96,7 +96,7 @@ extern "C" double soemdsp_flanger_sample(
   const double x = safe(input);
   double rate = safe(sampleRate);
   if (!(rate > 1.0)) rate = 44100.0;
-  if (soemdsp::math::unipolar_trigger_hit(safe(reset), &st.lastReset)) {
+  if (soemdsp::math::dynamic_trigger_hit(safe(reset), &st.lastReset)) {
     st.lfoPhase = 0.0;
   }
 

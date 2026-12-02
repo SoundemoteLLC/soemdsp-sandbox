@@ -105,7 +105,7 @@ extern "C" double soemdsp_clock_sample(
   const double safeLevel = safe(level);
   const double rateHz = maxd(1.0, safe(sampleRate));
 
-  const bool resetRise = unipolar_trigger_hit(safeReset, &s.resetPrev);
+  const bool resetRise = dynamic_trigger_hit(safeReset, &s.resetPrev);
 
   // Rising Reset only (edge): treat as end-of-cycle Pulse, then restart.
   // Do NOT hold phase at 0 while Reset stays high — that freezes Digital in the

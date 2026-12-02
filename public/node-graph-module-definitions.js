@@ -6133,7 +6133,7 @@ const nodeGraphModuleDefinitions = (
     displaySignals: [
       { key: "Left", kind: "scalar" },
     ],
-    // Reset is a trigger (unipolar_trigger_hit). Port id stays "Reset".
+    // Reset is a trigger (dynamic_trigger_hit). Port id stays "Reset".
     resetTrigger: true,
     inputs: ["Reset", "f"],
     inputLabels: { f: "ƒ" },

@@ -341,11 +341,11 @@ extern "C" double soemdsp_sample_player_sample(
   const double gateV = safe(gate);
   const bool gateHigh = gateV > kGateOn;
   const double prevGate = st.lastGate;
-  const bool rising = unipolar_trigger_hit(gateV, &st.lastGate);
+  const bool rising = dynamic_trigger_hit(gateV, &st.lastGate);
   const bool falling = prevGate > kGateOn && gateV <= kGateOn;
 
   if (rising) {
-    st.velocity = gate_velocity(unipolar_trigger_velocity());
+    st.velocity = gate_velocity(dynamic_trigger_velocity());
     st.phase = startPhase;
     st.completed = false;
     st.playing = true;

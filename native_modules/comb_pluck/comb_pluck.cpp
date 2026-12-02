@@ -4,7 +4,7 @@
 // soemdsp-native-kind: generator
 //
 // Comb Pluck (docs/COMB_PLUCK_PLAN.md): the generator half of the old Comb
-// Resonator. The unipolar trigger (any rise of |Trigger|, or an upward zero
+// Resonator. The dynamic trigger (any rise of |Trigger|, or an upward zero
 // crossing) fires a built-in, zero-DC exciter
 // burst (soemdsp/trigger/pluck_exciter.h: Bump / Noise / Edge, Soft,
 // Width x period, Stack / Choke, velocity = the rise) into the same

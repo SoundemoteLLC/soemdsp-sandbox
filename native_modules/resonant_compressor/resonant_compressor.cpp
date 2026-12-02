@@ -5,7 +5,7 @@
 //
 // Resonant Compressor (Argi's design): the detector is Resonant Envelope
 // itself (native_modules/resonant_envelope), fed audio at its Trigger input.
-// The envelope's trigger is the unipolar trigger: every sample where |x| rises
+// The envelope's trigger is the dynamic trigger: every sample where |x| rises
 // fires with velocity = the rise, so the envelope is slope / transient weighted. The
 // envelope's SC output clamp(1 - Out / Amplitude, 0, 1) is the gain.
 //

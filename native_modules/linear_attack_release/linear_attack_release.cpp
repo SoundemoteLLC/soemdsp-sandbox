@@ -4,7 +4,7 @@
 // soemdsp-native-kind: envelope
 //
 // Port of public/modules/linearAttackRelease/linear-attack-release-math.js.
-// App Gate contract (gate_on / unipolar_trigger_hit). Peak = Gate height latched on the hit.
+// App Gate contract (gate_on / dynamic_trigger_hit). Peak = Gate height latched on the hit.
 
 #include <soemdsp/soemdsp.hpp>
 
@@ -91,7 +91,7 @@ extern "C" double soemdsp_linear_attack_release_sample(
 
   const double g = safe(gate);
   const bool wasOn = gate_on(s.lastGate);
-  const bool rising = unipolar_trigger_hit(g, &s.lastGate);
+  const bool rising = dynamic_trigger_hit(g, &s.lastGate);
   const bool gateOn = gate_on(g);
   const bool falling = wasOn && !gateOn;
 

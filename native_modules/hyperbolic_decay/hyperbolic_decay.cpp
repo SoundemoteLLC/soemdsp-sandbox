@@ -122,9 +122,9 @@ extern "C" double soemdsp_hyperbolic_decay_sample(
 
   const double sr = sampleRate < 1.0 ? 44100.0 : sampleRate;
   const double in = safe(trigger);
-  if (unipolar_trigger_hit(in, &s.lastIn)) {
+  if (dynamic_trigger_hit(in, &s.lastIn)) {
     const double previous = s.stage != 0 ? s.level : 0.0;
-    s.height = maxd(1.0e-6, unipolar_trigger_velocity());
+    s.height = maxd(1.0e-6, dynamic_trigger_velocity());
     s.latchedAttack = maxd(0.0, safe(attackTime));
     s.latchedAttackShape = safe(attackShape);
     s.latchedDuration = safe(duration);

@@ -247,14 +247,14 @@ extern "C" double soemdsp_blit_trigger_sample(
   const double sharp = clamp(safe(sharpness), 0.0, 1.0);
   const double unit = perHost >= 1.0 ? perHost : maxd(perHost, dsp_exp(sharp * dsp_ln(maxd(perHost, 1.0e-9))));
 
-  if (unipolar_trigger_hit(safe(reset), &s.resetPrev)) {
+  if (dynamic_trigger_hit(safe(reset), &s.resetPrev)) {
     s.loopStart = s.time;
     s.nextStep = 0;
     s.advanceStep = 0;
     s.shiftAcc = 0.0;
   }
   // Advance: play the next step now, at its own remainder (sub-sample offset).
-  const bool adv = unipolar_trigger_hit(safe(advance), &s.advancePrev);
+  const bool adv = dynamic_trigger_hit(safe(advance), &s.advancePrev);
   if (hasAdvance && adv) {
     const long long k = s.advanceStep;
     const double t0 = s.time + frac01(rot + (double)k * sp);

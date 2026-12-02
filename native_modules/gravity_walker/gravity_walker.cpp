@@ -374,12 +374,12 @@ extern "C" double soemdsp_gravity_walker_sample(
   }
   rebuild_pool(s, oct);
 
-  if (unipolar_trigger_hit(safe(reset), &s.resetPrev)) {
+  if (dynamic_trigger_hit(safe(reset), &s.resetPrev)) {
     restart_walk(s, seed);
   }
 
   double trig = 0.0;
-  const bool clockRise = unipolar_trigger_hit(safe(clock), &s.clockPrev);
+  const bool clockRise = dynamic_trigger_hit(safe(clock), &s.clockPrev);
   if (clockRise && s.poolCount > 0) {
     // Arp-like: Steps wrap / Seed restart before sounding this clock.
     if (steps > 0 && s.clocksSinceRestart >= steps) {

@@ -33,7 +33,7 @@ On-screen Keyboard / Grid Keyboard UI uses keyboard naming (`node-keyboard-*` cl
 
 ### Gates & Triggers
 
-Binding spec: [GATES_TRIGGERS.md](./GATES_TRIGGERS.md). White round jacks, glyphs ▮ / ⎍ / ↺. Detector: `unipolar_trigger_hit` / `silent_planck` (`|x| < 1e-7` is rest; leave silence either sign is a hit). Height is velocity. Trigger is one sample. Gate follows live height until silence. Reset is the same hit, height ignored. Thru outs `clamp(internal + in, -1, +1)`.
+Binding spec: [GATES_TRIGGERS.md](./GATES_TRIGGERS.md). White round jacks, glyphs ▮ / ⎍ / ↺. Detector: `dynamic_trigger_hit` / `silent_planck` (`|x| < 1e-7` is rest; leave silence either sign is a hit). Height is velocity. Trigger is one sample. Gate follows live height until silence. Reset is the same hit, height ignored. Thru outs `clamp(internal + in, -1, +1)`.
 
 ---
 

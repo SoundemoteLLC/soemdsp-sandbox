@@ -252,4 +252,9 @@ NodeLiveAudioProcessor.prototype.handleMessage = function handleMessage(message)
       this.applyNativeGraphDelayCompensation?.();
       return;
     }
+    if (message.type === "setTriggerLaw") {
+      this.triggerLaw = message.law;
+      this.applyNativeGraphTriggerLaw?.();
+      return;
+    }
 };

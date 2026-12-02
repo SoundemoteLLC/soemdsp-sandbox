@@ -1,8 +1,8 @@
-// Pluck exciter + unipolar trigger (docs/COMB_PLUCK_PLAN.md). Header-only,
+// Pluck exciter + dynamic trigger (docs/COMB_PLUCK_PLAN.md). Header-only,
 // freestanding, opt-in (not pulled in by soemdsp.hpp). Shared by Comb Pluck and
 // Mode Ping so both hit the same way.
 //
-// Trigger: the unipolar trigger (soemdsp/trigger/trigger.h): any sample where
+// Trigger: the dynamic trigger (soemdsp/trigger/trigger.h): any sample where
 // |Trigger| rises (or crosses up through 0) is a hit, and the hit's velocity
 // is the rise (|x[n]| - |x[n-1]|, or x[n] on an upward zero crossing). The
 // burst is scaled by that velocity; note-off is silent.
@@ -70,7 +70,7 @@ enum Shape { kBump = 0, kNoise = 1, kEdge = 2 };
 static const int kShapeMax = 2;                     // = the definition's Shape max
 
 struct Exciter {
-  double prevTrigger;  // previous Trigger sample (unipolar trigger state)
+  double prevTrigger;  // previous Trigger sample (dynamic trigger state)
   // burst (latched at the edge)
   int active;
   int pending;      // Choke: burst waits for the fade
@@ -336,8 +336,8 @@ static inline double exciter_tick(Exciter& e, double trigger, double freqHz, dou
   const double t = safe(trigger);
   e.clearNow = 0;
   *gain = 1.0;
-  if (unipolar_trigger_hit(t, &e.prevTrigger)) {
-    const double velocity = unipolar_trigger_velocity();
+  if (dynamic_trigger_hit(t, &e.prevTrigger)) {
+    const double velocity = dynamic_trigger_velocity();
     int choke = (int)(retriggerV + (retriggerV >= 0.0 ? 0.5 : -0.5)) >= 1;
     e.vel = velocity;
     e.elapsed = 0.0;

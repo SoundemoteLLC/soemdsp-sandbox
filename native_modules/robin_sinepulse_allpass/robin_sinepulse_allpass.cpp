@@ -28,7 +28,7 @@
 // Fed an impulse the chain rings out as a falling, flat-spectrum "zap".
 //
 // Sandbox wrapper (docs/KICK_PLAN.md "Flat Zapper module (seed)", Argi 2026-10-06):
-//   - Trigger (unipolar_trigger_hit, height v = velocity): adds one impulse sample of
+//   - Trigger (dynamic_trigger_hit, height v = velocity): adds one impulse sample of
 //     height |v| * impulse to the chain input (ToolChain: Exciter %).
 //   - In * input is added to the chain input (ToolChain: Input %).
 //   - Out = amplitude * (mix * chain + (1 - mix) * dry), dry = In*input + impulse.
@@ -340,7 +340,7 @@ extern "C" double soemdsp_robin_sinepulse_allpass_dry(
   State& s = gPool[handle - 1];
   const double trig = safe(trigger);
   double dry = safe(in) * safe(input);
-  if (unipolar_trigger_hit(trig, &s.lastTrigger)) dry += dsp_fabs(trig) * safe(impulse);
+  if (dynamic_trigger_hit(trig, &s.lastTrigger)) dry += dsp_fabs(trig) * safe(impulse);
   return dry;
 }
 

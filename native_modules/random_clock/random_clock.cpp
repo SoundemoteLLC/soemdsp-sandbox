@@ -124,7 +124,7 @@ extern "C" double soemdsp_random_clock_sample(
   const double safeTriggerTime = maxd(0.0, safe(triggerTime));
   const double safeLevel = safe(level);
 
-  const bool resetEdge = unipolar_trigger_hit(safeReset, &s.lastReset);
+  const bool resetEdge = dynamic_trigger_hit(safeReset, &s.lastReset);
   const bool rangeChanged = s.lastMinSeconds != safeMin || s.lastMaxSeconds != safeMax;
   s.lastMinSeconds = safeMin;
   s.lastMaxSeconds = safeMax;

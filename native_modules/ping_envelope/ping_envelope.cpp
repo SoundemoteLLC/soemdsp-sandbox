@@ -127,7 +127,7 @@ extern "C" double soemdsp_ping_envelope_sample(
   const bool isShort = model_is_short(model);
 
   const double in = safe(input);
-  const bool trigRise = unipolar_trigger_hit(in, &s.lastTrig);
+  const bool trigRise = dynamic_trigger_hit(in, &s.lastTrig);
 
   if (!latch) {
     s.shotAttack = liveAtk;

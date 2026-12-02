@@ -118,8 +118,8 @@ extern "C" double soemdsp_robin_leaky_envelope_sample(
   s.srKey = sr;
 
   const double in = safe(trigger);
-  if (unipolar_trigger_hit(in, &s.lastIn)) {
-    s.y = unipolar_trigger_velocity();
+  if (dynamic_trigger_hit(in, &s.lastIn)) {
+    s.y = dynamic_trigger_velocity();
     s.c = decayCoeff(safe(startDecay), sr);
     s.running = true;
   }

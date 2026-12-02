@@ -227,6 +227,10 @@ function bindNodeGraphSceneMenuEvents() {
   syncNodeGraphMemoryBudgetControl();
   bindNodeGraphSceneElementEvent("nodeSceneDelayCompensationButton", "click", () => toggleNodeGraphDelayCompensation());
   syncNodeGraphDelayCompensationControl();
+  for (const law of ["unipolar", "risingOnly", "bipolar"]) {
+    bindNodeGraphSceneElementEvent(`nodeSceneTriggerLaw-${law}`, "click", () => setNodeGraphTriggerLaw(law));
+  }
+  syncNodeGraphTriggerLawControl();
   bindNodeGraphSceneElementEvent("nodeSceneWidthDecrease", "click", () => adjustNodeGraphModuleWidthFromContext(-1));
   bindNodeGraphSceneElementEvent("nodeSceneWidthIncrease", "click", () => adjustNodeGraphModuleWidthFromContext(1));
   bindNodeGraphSceneElementEvent("nodeSceneDisplayHeightDecrease", "click", () => adjustNodeGraphModuleDisplayHeightFromContext(-1));

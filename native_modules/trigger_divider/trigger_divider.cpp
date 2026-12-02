@@ -81,12 +81,12 @@ extern "C" double soemdsp_trigger_divider_sample(
   const double safeLevel = safe(level);
   const double rate = maxd(1.0, safe(sampleRate));
 
-  if (unipolar_trigger_hit(safeReset, &s.lastReset)) {
+  if (dynamic_trigger_hit(safeReset, &s.lastReset)) {
     s.count = 0;
     s.remainingSamples = 0.0;
   }
 
-  if (unipolar_trigger_hit(safeTrigger, &s.lastTrigger)) {
+  if (dynamic_trigger_hit(safeTrigger, &s.lastTrigger)) {
     s.count = (s.count + 1) % (int)divisionSteps;
     if (s.count == 0) {
       s.remainingSamples = maxd(1.0, dsp_floor(safePulseTime * rate + 0.5));
@@ -101,7 +101,7 @@ extern "C" double soemdsp_trigger_divider_sample(
   return safe(output);
 }
 
-// clockDivider: Clock / Reset use unipolar_trigger_hit (same Trigger/Reset law as the rest
+// clockDivider: Clock / Reset use dynamic_trigger_hit (same Trigger/Reset law as the rest
 // of the app). Gate pulse = duty x division x measured period; one-sample
 // Trigger on each fire.
 
@@ -127,14 +127,14 @@ extern "C" double soemdsp_trigger_divider_sample_clock(
   const double rate = maxd(1.0, safe(sampleRate));
   s.fired = false;
 
-  if (unipolar_trigger_hit(safeReset, &s.lastReset)) {
+  if (dynamic_trigger_hit(safeReset, &s.lastReset)) {
     s.count = 0;
     s.remainingSamples = 0.0;
     s.samplesSinceEdge = 0.0;
     s.measuredPeriodSamples = 0.0;
   }
 
-  const bool rising = unipolar_trigger_hit(safeClock, &s.lastTrigger);
+  const bool rising = dynamic_trigger_hit(safeClock, &s.lastTrigger);
   if (rising) {
     if (s.samplesSinceEdge > 0.0) {
       s.measuredPeriodSamples = s.samplesSinceEdge;

@@ -778,10 +778,10 @@ extern "C" double soemdsp_formant_filter_sample(
     if (is_bad(s.nasal)) s.nasal = t.nasal;
     if (is_bad(s.lnZero)) s.lnZero = t.lnZero;
   }
-  // Plosive trigger: the unipolar trigger (trigger.h); height = the hit's velocity.
+  // Plosive trigger: the dynamic trigger (trigger.h); height = the hit's velocity.
   {
-    if (soemdsp::math::unipolar_trigger_hit(safe(trig), &s.lastTrig)) {
-      const double tr = soemdsp::math::unipolar_trigger_velocity();
+    if (soemdsp::math::dynamic_trigger_hit(safe(trig), &s.lastTrig)) {
+      const double tr = soemdsp::math::dynamic_trigger_velocity();
       const int pt = waveIndex(plosive, 7);
       if (pt > 0) {
         s.plType = pt;

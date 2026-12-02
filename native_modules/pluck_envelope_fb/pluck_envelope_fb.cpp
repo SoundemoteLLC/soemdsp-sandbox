@@ -155,7 +155,7 @@ extern "C" double soemdsp_pluck_envelope_fb_sample(
 
   const double safeGate = safe(gate);
   const bool latchMode = safe(updateOnTrigger) >= 0.5;
-  const bool rising = unipolar_trigger_hit(safeGate, &s.lastGate);
+  const bool rising = dynamic_trigger_hit(safeGate, &s.lastGate);
 
   double soften = safe(attack);
   if (soften < 0.0) soften = 0.0;

@@ -9,7 +9,7 @@
 
 **Parent seeds:** `docs/FUTURE_PLANNING.md` §Kick (SweepKicker) and §Electro Kick (the Electro Kick seed now lives at the end of this file, moved 2026-10-18).
 
-**Related:** `docs/APP_POLICY.md` (native-only DSP §2 / §5, Sine SSOT §2, no legacy helpers §1, shared library maths and Architect gate §19, a stored 0 is a value §18, Choice / enum persistence); `docs/GATES_TRIGGERS.md` (Trigger ⎍ / Reset ↺ jacks, `unipolar_trigger_hit`, height is velocity); `docs/PORT_TYPES.md`; `docs/ADDING_HARDCODED_SANDBOX_MODULE.md`; `docs/MODULE_PATTERN_REFERENCE.md`; `docs/SNARE_PLAN.md` (I/O conventions, format); `docs/VARISPEED_DELAY_PLAN.md` (format); `docs/BUG_PLAN.md` **Cleanup** → **C-002** (removal of the old kick / snare cards).
+**Related:** `docs/APP_POLICY.md` (native-only DSP §2 / §5, Sine SSOT §2, no legacy helpers §1, shared library maths and Architect gate §19, a stored 0 is a value §18, Choice / enum persistence); `docs/GATES_TRIGGERS.md` (Trigger ⎍ / Reset ↺ jacks, `dynamic_trigger_hit`, height is velocity); `docs/PORT_TYPES.md`; `docs/ADDING_HARDCODED_SANDBOX_MODULE.md`; `docs/MODULE_PATTERN_REFERENCE.md`; `docs/SNARE_PLAN.md` (I/O conventions, format); `docs/VARISPEED_DELAY_PLAN.md` (format); `docs/BUG_PLAN.md` **Cleanup** → **C-002** (removal of the old kick / snare cards).
 
 ---
 
@@ -56,7 +56,7 @@ Native C++/WASM DSP only. JS covers the definitions, params and the optional fac
 
 1. **Decay stays.** The added Decay amplitude envelope (T60) is kept. It is the **Env** output and it drives the Kick amplitude (`Kick = amplitude × e × wave`).
 2. **Superseded (Argi, 2026-10-06): Trigger only, no Reset ↺. Trigger hard-resets the phase (`φ = 0`) and restarts the sweep and envelope, exactly Robin's noteOn.** The earlier decision, kept for the record: **No forced hard reset on Trigger. Reset ↺ is the only phase reset.** Robin's noteOn always zeroes the phase; the sandbox Kick does that only on Reset (an optional reset is what the Reset input is for). Exact behaviour:
-   - **Trigger ⎍** (`unipolar_trigger_hit`, height `v`): latch High Freq / Low Freq / Sweep Time; **restart the sweep** (`n = 0`, so `t = 0`; `f_prev = fHi`; coefficients from the new latched values); **restart the envelope** (`e = v`). The oscillator phase `φ` is **not touched**. The next sample is `wave(φ + phase)` with `φ` advanced from wherever it was. Mid-hit the waveform stays continuous: only the frequency jumps back to High Freq and the level jumps to `v`.
+   - **Trigger ⎍** (`dynamic_trigger_hit`, height `v`): latch High Freq / Low Freq / Sweep Time; **restart the sweep** (`n = 0`, so `t = 0`; `f_prev = fHi`; coefficients from the new latched values); **restart the envelope** (`e = v`). The oscillator phase `φ` is **not touched**. The next sample is `wave(φ + phase)` with `φ` advanced from wherever it was. Mid-hit the waveform stays continuous: only the frequency jumps back to High Freq and the level jumps to `v`.
    - **Reset ↺** (height ignored): `φ = 0`, plus the same sweep and envelope restart from the latched values (`e` = last latched `v`). This is the hard reset and the only way to zero the phase. Before the first Trigger `v = 0`, so Reset alone is silent.
    - **Trigger and Reset on the same sample:** Reset first, then Trigger, so `φ = 0` with the new height. That is exactly Robin's noteOn. Patch one trigger into both jacks to get Robin's always-zero-phase start.
    - **At rest** (`e < kPlanck`): Kick and Env output exact 0 and the sweep stops computing, but `φ` is **kept** (not zeroed). A Trigger after silence starts at the kept phase. A new instance starts at `φ = 0`.
@@ -264,7 +264,7 @@ What Robin's class does (`rosic_MiscUnfinished.h` ~274, `.cpp` ~473–570): **Mo
 | Jack | Kind | Meaning |
 |------|------|---------|
 | In: `In` | audio | Fed into the chain, scaled by Input |
-| In: `Trigger` ⎍ | digital, `unipolar_trigger_hit` | Adds one impulse sample of height `v × impulse` to the chain input (`v` = trigger height = velocity) |
+| In: `Trigger` ⎍ | digital, `dynamic_trigger_hit` | Adds one impulse sample of height `v × impulse` to the chain input (`v` = trigger height = velocity) |
 | In: `Reset` ↺ | digital (optional, open question) | Clears all stage states, which silences ringing zaps. Robin never resets on note-on, so fast triggers pile up ("machine gun", his comment) |
 | Out: `Out` | audio | `amplitude × (mix × chain + (1 − mix) × dry)`, dry = `In × input` + impulse |
 
@@ -400,8 +400,8 @@ Env  = e                                     (0…v, Planck-clean)
 
 | Event | Behaviour |
 |-------|-----------|
-| **Trigger** hit (`unipolar_trigger_hit`) | Latch `v = |height|` and High Freq / Low Freq / Sweep Time. Restart the sweep: `n = 0`, `f_prev = fHi`, coefficients from the new latched values. Restart the envelope: `e = v`. **`φ` is not reset**: it keeps its current value, so the waveform is continuous across a retrigger (Decisions §2). Differs from Robin's noteOn, which always hard-resets (his comment: "I'm not yet sure if always doing a hard reset is the right thing here") |
-| **Reset** hit (`unipolar_trigger_hit`, height ignored) | The only phase reset: `φ = 0`, plus `n = 0`, `f_prev = fHi`, coefficients from the latched values, `e` back to the last latched `v`. Before the first Trigger `v = 0`, so Reset alone is silent (same rule as the snare) |
+| **Trigger** hit (`dynamic_trigger_hit`) | Latch `v = |height|` and High Freq / Low Freq / Sweep Time. Restart the sweep: `n = 0`, `f_prev = fHi`, coefficients from the new latched values. Restart the envelope: `e = v`. **`φ` is not reset**: it keeps its current value, so the waveform is continuous across a retrigger (Decisions §2). Differs from Robin's noteOn, which always hard-resets (his comment: "I'm not yet sure if always doing a hard reset is the right thing here") |
+| **Reset** hit (`dynamic_trigger_hit`, height ignored) | The only phase reset: `φ = 0`, plus `n = 0`, `f_prev = fHi`, coefficients from the latched values, `e` back to the last latched `v`. Before the first Trigger `v = 0`, so Reset alone is silent (same rule as the snare) |
 | Trigger and Reset on the same sample | Reset first, then Trigger: `φ = 0` and the new height wins. Identical to Robin's noteOn |
 | Live params | Chirp, Chirp Shape, Wave, Wave Shape, Phase, Decay and Amplitude act at once (as Robin's). High Freq, Low Freq and Sweep Time act at the next hit (as Robin's). Open question |
 | Rest | When `e < kPlanck` (1e-7): Kick and Env output exact 0, `e` snaps to 0, the sweep stops computing (idle). `φ` is kept, so the next Trigger starts at the phase where the last hit went idle. A new instance starts at `φ = 0` |
@@ -425,7 +425,7 @@ SweepKicker has no envelope of its own, so Env is a sandbox addition by necessit
 4. **Port only what the Kick needs into the module.** The sweep law, the phase integrator and the TriSaw / SinFatSaw maps live in `native_modules/kick/kick.cpp`. Shared helpers going into `library/include/soemdsp` need Argi's (Architect) approval (APP_POLICY §19). Do not copy kernels out of another module's `.cpp`.
 5. **Sine SSOT.** The production Sine uses `dsp_sin_turns_lut` (APP_POLICY §2), not `std::sin`. The parity test accounts for that (below).
 6. **A stored value is a value** (§18). Switching Wave never rewrites Wave Shape.
-7. **Gate law.** Both inlets use `unipolar_trigger_hit` (`trigger.h`). Trigger height is velocity. Reset ignores height.
+7. **Gate law.** Both inlets use `dynamic_trigger_hit` (`trigger.h`). Trigger height is velocity. Reset ignores height.
 8. **Planck-clean outputs.** `e` and the state snap to exact 0 below `kPlanck`.
 9. **Keep Robin's maths recognisable.** Same coefficient names (a, b, c, p, q, refFreq), same trapezoidal integrator, same maps, with a comment pointing at the RS-MET file and line. Optimisations must stay within the parity tolerance.
 10. **A face is out of scope** unless trivial (the existing `lineBurn` face on `Kick` is the trivial option).
@@ -470,7 +470,7 @@ C API: `soemdsp_kick_create / destroy / sample / env / is_idle / version / metad
 | `rsFadeOutEnvelope` | Not ported (no note-off). Replaced by the Decay T60 envelope |
 | `RAPT::rsRationalMap_01`, `rsTriSaw`, `rsWrapAround`, `rsMidiKeyAndVelToFreqFactor` | Inline the few lines needed in `kick.cpp`. Key/vel factor not needed |
 | Sine | `dsp_sin_turns_lut` (library, already shared) |
-| T60 coefficient, Planck snap, gate detect | `dsp_exp` / existing envelope helpers, `silent_planck` / `kPlanck`, `unipolar_trigger_hit` (library, as is) |
+| T60 coefficient, Planck snap, gate detect | `dsp_exp` / existing envelope helpers, `silent_planck` / `kPlanck`, `dynamic_trigger_hit` (library, as is) |
 | FlatZapper, `rsBiquadCascade`, `BiquadDesigner` | Not needed by the Kick. Only for the separate Flat Zapper candidate |
 
 A shared `rational_map_01` or `rs_tri_saw` in the library would be nice for later modules, but it needs Argi's approval. Until then they stay local to `kick.cpp` and get recorded as possible library candidates.
@@ -492,7 +492,7 @@ Goal: prove the port computes Robin's SweepKicker, not a look-alike.
 
 | Need | Candidate | Where |
 |------|-----------|-------|
-| Trigger / Reset detect | `unipolar_trigger_hit` | `library/include/soemdsp/trigger/trigger.h` |
+| Trigger / Reset detect | `dynamic_trigger_hit` | `library/include/soemdsp/trigger/trigger.h` |
 | Planck rest | `silent_planck`, `kPlanck` | `library/include/soemdsp/math/scalar_helpers.h` |
 | Sine | `dsp_sin_turns_lut` | `library/include/soemdsp/math/analog_filter_trig.h` |
 | T60 decay | `dsp_exp`, one-pole helpers | `math/exp_log.h`, `dynamics/dynamics.h` |
@@ -506,7 +506,7 @@ Goal: prove the port computes Robin's SweepKicker, not a look-alike.
 
 1. **Reference first.** Build Robin's classes on the box, render the reference cases, save them (Parity test, step 1).
 2. **Native module.** `native_modules/kick/kick.cpp` + `originalcode/`. Add it to `scripts/build_native_modules.ps1`.
-3. **graph_engine opcode.** Extern declarations, `kTypeKick`, create / destroy, `process_kick` writing `Kick` and `Env`, per-sample `unipolar_trigger_hit` on `Trigger` / `Reset`. Add it to `NATIVE_GRAPH_TYPE_IDS` and the param push in `public/node-live-audio-worklet-native-graph.js`, with `wave` resolved key → id in one place.
+3. **graph_engine opcode.** Extern declarations, `kTypeKick`, create / destroy, `process_kick` writing `Kick` and `Env`, per-sample `dynamic_trigger_hit` on `Trigger` / `Reset`. Add it to `NATIVE_GRAPH_TYPE_IDS` and the param push in `public/node-live-audio-worklet-native-graph.js`, with `wave` resolved key → id in one place.
 4. **Definitions.** `kick` in `nodeGraphModuleDefinitions` and `nodeGraphNodeLabels` (`public/node-graph-module-definitions.js`): ports, params, `choiceKeys`. Bypass entry `kick: "silence"` in `public/node-graph-module-bypass.js`.
 5. **Tooltips.** Robin's meanings in plain words (Sweep Time: "time to fall to Low Freq + 50 Hz"; Chirp; Chirp Shape), T60 wording for Decay, and a credit line ("Robin Schmidt's SweepKicker, RS-MET").
 6. **Parity + smoke.** Run the parity harness (all cases pass). Export list in `scripts/smoke_test.py` like `power_decay`, plus a native smoke script. Test the real Live path, not only Render Sample.

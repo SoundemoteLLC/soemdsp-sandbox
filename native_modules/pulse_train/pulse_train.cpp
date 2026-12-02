@@ -97,8 +97,8 @@
 #include <soemdsp/math/analog_filter_trig.h>
 #include <soemdsp/math/rect_sine.h>
 #include <soemdsp/math/robin_dither.h>
-using soemdsp_maths::unipolar_trigger_hit;
-using soemdsp_maths::unipolar_trigger_velocity;
+using soemdsp_maths::dynamic_trigger_hit;
+using soemdsp_maths::dynamic_trigger_velocity;
 
 namespace {
 
@@ -1282,8 +1282,8 @@ static double pulseTrainCore(
   };
   s.endOut = 0.0;
   s.trigOut = 0.0;
-  const bool trigHit = unipolar_trigger_hit(trigger, &s.prevTrig);
-  if (trigHit) s.velocity = unipolar_trigger_velocity();
+  const bool trigHit = dynamic_trigger_hit(trigger, &s.prevTrig);
+  if (trigHit) s.velocity = dynamic_trigger_velocity();
   const bool runningLatch = latch && s.running;
   const double pol = runningLatch ? s.polarity : polarityLive;
   const int spacingNow = runningLatch ? s.spacing : spacingLive;

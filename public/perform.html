@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>soemdsp perform</title>
   <link rel="icon" href="./public/favicon.svg?v=ico-1" type="image/svg+xml">
-  <link rel="stylesheet" href="./public/styles.css?v=gradient-stop-selection1-sampledrag1-iohit1-sampledrag2-cursor-minmax1-ccscroll1-gsnap3-clkdiv1-cursor-minmax2-cc-pdc-transport1-hpstginact1">
+  <link rel="stylesheet" href="./public/styles.css?v=gradient-stop-selection1-sampledrag1-iohit1-sampledrag2-cursor-minmax1-ccscroll1-gsnap3-clkdiv1-cursor-minmax2-cc-pdc-transport1-hpstginact1-triglaw1">
   <link rel="stylesheet" href="./public/modules/pitchModWheel/pitch-mod-wheel-face.css?v=wheel-gl-1">
   <link rel="stylesheet" href="./public/perform.css?v=perform-param-io-1">
   <link rel="stylesheet" href="./public/modules/portal/portal-ui.css?v=portal-thru-1">
@@ -2458,6 +2458,12 @@
               <button id="nodeSceneDelayCompensationButton" class="scene-context-pdc-toggle" type="button" aria-pressed="true" aria-label="Delay compensation">On</button>
               <span id="nodeSceneDelayCompensationTotal" class="scene-context-global-smoothing-unit"></span>
             </div>
+            <div id="nodeSceneTriggerLawControl" class="scene-context-global-smoothing-control scene-context-pdc-control scene-context-trigger-law-control" role="group" aria-label="Trigger law" title="Trigger law for every Trigger, Clock and Reset input in this patch. Unipolar: any rise of |x|, or an upward zero crossing. Rising only: only rises above zero. Bipolar: rises above zero and falls below zero (negative hits reset the long way).">
+              <span class="scene-context-global-smoothing-label">Trig</span>
+              <button id="nodeSceneTriggerLaw-unipolar" class="scene-context-pdc-toggle" type="button" data-trigger-law="unipolar" aria-pressed="true" aria-label="Trigger law Unipolar" title="Unipolar (default): any rise of |x|, or an upward zero crossing">Uni</button>
+              <button id="nodeSceneTriggerLaw-risingOnly" class="scene-context-pdc-toggle" type="button" data-trigger-law="risingOnly" aria-pressed="false" aria-label="Trigger law Rising only" title="Rising only: an upward zero crossing or a rise above zero; falls never fire">Rise</button>
+              <button id="nodeSceneTriggerLaw-bipolar" class="scene-context-pdc-toggle" type="button" data-trigger-law="bipolar" aria-pressed="false" aria-label="Trigger law Bipolar" title="Bipolar: rises above zero fire up, falls below zero fire down (long-way reset)">Bi</button>
+            </div>
             <div id="nodeSceneTimingControls" class="scene-context-timing-controls" role="group" aria-label="Patch timing"></div>
             <div class="scene-context-modular-view-controls" role="group" aria-label="Modular view">
               <button id="nodeSceneToggleModularInfiniteView" class="scene-context-window-button" type="button" aria-label="Computer view" aria-pressed="false" title="Computer view — infinite canvas">
@@ -3651,7 +3657,7 @@
   <script data-boot-defer type="text/plain" src="./public/modules/textBox/text-box-host.js?v=textbox-gpu-1"></script>
   <script data-boot-defer type="text/plain" src="./public/modules/textBox/text-box-settings.js?v=color-row-1"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-text-box-rendering.js?v=textbox-light-50-1"></script>
-    <script data-boot-defer type="text/plain" src="./public/node-graph-patch-normalizers.js?v=grid-tdz-1-canvasbg-1-px2-pdc1"></script>
+    <script data-boot-defer type="text/plain" src="./public/node-graph-patch-normalizers.js?v=grid-tdz-1-canvasbg-1-px2-pdc1-triglaw1"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-audio-derivation.js?v=render-host-match-1"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-grid-utils.js?v=center-origin-view-1"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-patch-runtime.js?v=kbd-own-1"></script>
@@ -3982,7 +3988,7 @@
   <script data-boot-defer type="text/plain" src="./public/modules/harmonicSeries/harmonic-series-math.js?v=harmonic-series-f0-1"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-stdlib/node-graph-visual-control-helpers.js?v=planck-eps-1"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-stdlib/node-graph-seeded-rng-helpers.js?v=stdlib-batch3-20260715"></script>
-  <script data-boot-defer type="text/plain" src="./public/node-graph-stdlib/node-graph-shared-dsp-helpers.js?v=gate-crossup-1-trigrise2"></script>
+  <script data-boot-defer type="text/plain" src="./public/node-graph-stdlib/node-graph-shared-dsp-helpers.js?v=gate-crossup-1-trigrise2-triglaw1"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-stdlib/node-graph-control-bus-helpers.js?v=make-controller-5"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-stdlib/node-graph-shared-app-helpers.js?v=stdlib-app-helpers-20260725"></script>
   <script data-boot-defer type="text/plain" src="./public/modules/_shared/output-amplitude.js?v=bt-msd-uc-1"></script>
@@ -4064,7 +4070,7 @@
   <script data-boot-defer type="text/plain" src="./public/node-graph-pulse-train-display.js?v=pe-face-20261110-fb1-vbip-1-lrvel1-dvblur1-cm1"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-velvet-taps-display.js?v=dvel-taps-3-vrbknobs1-v12s1-v6s1-skw1-gap1-trand1-tcurv1-vtaps1-vbin1-vaa1-lrvel1-vbrt1-vmin1-vhold1-vrel1-vfit1-voff1-vblk1-vflt1-vfltdef1-nconv1-dvblur1-dvblur2-dvtail1-crmg1-cm1-hpdark1"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-noise-conv-display.js?v=ncface2-cm1-ncr12"></script>
-  <script data-boot-defer type="text/plain" src="./public/node-graph-live-runtime.js?v=2026.11.15.4-budget-follow1xdmoelns-lvlports1-dvel-3-snhit-1-beats-1-vbip-1-vrbknobs1-v12s2-v6s1-skw1-stg6-gap1-stg7-trand1-stg10-stg11-stg14-ehatn1-stg16-tcurv1-vtaps1-cpluck1-cpluck2-cnoclip1-lowcut1-nseed1-bump1-edge1-vfit1-voff1-mnoclip1-strokestop1-vblk1-vflt1-shapes3-mping1-vfltdef1-nconv1-ncface1-kickaa1-crmg1-cm1-kp1-modmean1-pm1-sinccyc1-addcyc1-specosc1-no-poll-1-no-poll-2-hp09e2-spectral-core1-fcurve1-specvis1-specvis2-euclidean-1-divider-1-divider-reset-1-prism-sharpness-1-prism-ideal-1-prism-seed-1-prism-spread-1-prism-evolve-1-prism-transition-1-hp23-nolevel-amp1-sface1-specren1-mod-taps1-paste13-fretting1-music-rewire1-music2-inplace1-fret-quantizer-1-fret-output-1-mutator-gate2-fret-f-output-1-fret-quantizer-5-fret-contact-4-quantizer-bias2-ncr12-ncrtail1-latency1-pdc1-sres1-pdcrow1-gsnap3-notch-f1-inghost1-clkdiv1-specjoin1-specverb1-specverb2-specverb3-unitrig2-frzrate1-ncrlen1-frzdecay1-frzfollow1-specverb4-frzsnap1-frzcap1-hpdark1-hpdark2-hpstg1-hpwin1-hpwinfx1-specverb5-reachonly1-hpphrst1-syncsub1-specverb6-specverb7-specverb8-specverb9-trigrise2-specverb10"></script>
+  <script data-boot-defer type="text/plain" src="./public/node-graph-live-runtime.js?v=2026.11.15.4-budget-follow1xdmoelns-lvlports1-dvel-3-snhit-1-beats-1-vbip-1-vrbknobs1-v12s2-v6s1-skw1-stg6-gap1-stg7-trand1-stg10-stg11-stg14-ehatn1-stg16-tcurv1-vtaps1-cpluck1-cpluck2-cnoclip1-lowcut1-nseed1-bump1-edge1-vfit1-voff1-mnoclip1-strokestop1-vblk1-vflt1-shapes3-mping1-vfltdef1-nconv1-ncface1-kickaa1-crmg1-cm1-kp1-modmean1-pm1-sinccyc1-addcyc1-specosc1-no-poll-1-no-poll-2-hp09e2-spectral-core1-fcurve1-specvis1-specvis2-euclidean-1-divider-1-divider-reset-1-prism-sharpness-1-prism-ideal-1-prism-seed-1-prism-spread-1-prism-evolve-1-prism-transition-1-hp23-nolevel-amp1-sface1-specren1-mod-taps1-paste13-fretting1-music-rewire1-music2-inplace1-fret-quantizer-1-fret-output-1-mutator-gate2-fret-f-output-1-fret-quantizer-5-fret-contact-4-quantizer-bias2-ncr12-ncrtail1-latency1-pdc1-sres1-pdcrow1-gsnap3-notch-f1-inghost1-clkdiv1-specjoin1-specverb1-specverb2-specverb3-unitrig2-frzrate1-ncrlen1-frzdecay1-frzfollow1-specverb4-frzsnap1-frzcap1-hpdark1-hpdark2-hpstg1-hpwin1-hpwinfx1-specverb5-reachonly1-hpphrst1-syncsub1-specverb6-specverb7-specverb8-specverb9-trigrise2-specverb10-triglaw1"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-wire-controller-bootstrap.js?v=wire-break-trigger-0129"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-canvas-fit.js?v=no-phone-box-1-canvas-name-tileblend-1-canvasbg-1"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-screen-solo.js?v=one-stroke-1-dc-host-1-scircle-1"></script>
@@ -4076,7 +4082,7 @@
   <script data-boot-defer type="text/plain" src="./public/node-graph-render-live-event-bindings.js?v=sample-name-1-sampledrag1-sampledrag2-filedrop2"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-header-event-bindings.js?v=playhead-hbs-1-hp22"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-help-event-bindings.js?v=remove-workspace-view-0002"></script>
-  <script data-boot-defer type="text/plain" src="./public/node-graph-scene-menu-event-bindings.js?v=out-ch-5-cbz-1-budget-pdc1"></script>
+  <script data-boot-defer type="text/plain" src="./public/node-graph-scene-menu-event-bindings.js?v=out-ch-5-cbz-1-budget-pdc1-triglaw1"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-uidev-event-bindings.js?v=plugin-ui-persist-1-pview2"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-settings-event-bindings.js?v=book-ui-script-1-hp22"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-slider-event-bindings.js?v=node-graph-slider-event-bindings-refactor-1780369200000-cursor-minmax2"></script>

@@ -6,7 +6,7 @@
 // Design notes (the "aliasing wars" mission):
 //
 // A hard-sync oscillator forces its own phase back to 0 every time its Sync
-// input fires the app's unipolar trigger (docs/GATES_TRIGGERS.md: any sample where |x|
+// input fires the app's dynamic trigger (docs/GATES_TRIGGERS.md: any sample where |x|
 // rises, or an upward zero crossing). The built-in internal master fires once per
 // cycle, at its upward zero crossing (its phase wrap). That forced reset is a phase (and usually
 // amplitude) discontinuity injected in the middle of a waveform, and a naive
@@ -151,7 +151,7 @@ extern "C" void soemdsp_surge_oscillator_reset(int handle) {
 //   required.
 // syncFrequencyHz: the internal master oscillator's frequency (0-20000 Hz,
 //   same range as the audible frequency). Ignored when hasExternalSync is set.
-// A unipolar-trigger hit of the Sync input (or, with nothing patched, an upward
+// A dynamic-trigger hit of the Sync input (or, with nothing patched, an upward
 //   zero crossing of the internal master) forces this oscillator's phase back
 //   toward 0; a zero-crossing hit is sub-sample-interpolated.
 // waveform: selects which of the 4 always-computed taps becomes `out`.
@@ -184,7 +184,7 @@ extern "C" void soemdsp_surge_oscillator_sample(
   const double prevSync = s.prevSyncIn;
   bool syncHit;
   if (hasExternalSync) {
-    syncHit = unipolar_trigger_hit(effectiveSyncIn, &s.prevSyncIn);
+    syncHit = dynamic_trigger_hit(effectiveSyncIn, &s.prevSyncIn);
   } else {
     syncHit = s.hasPrevSyncIn && prevSync <= 0.0 && effectiveSyncIn > 0.0;
     s.prevSyncIn = effectiveSyncIn;

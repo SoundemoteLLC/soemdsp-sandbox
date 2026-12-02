@@ -3288,7 +3288,7 @@ Triage totals:
 - `native_modules/ellipsoid_decay/ellipsoid_decay.cpp:112` (ternary; uncertain)
   `return x < 0.0 ? 0.0 : (x > 1.0 ? 1.0 : x);`
 - `native_modules/ellipsoid_decay/ellipsoid_decay.cpp:189` (maxd; uncertain)
-  `s.height = maxd(1.0e-6, unipolar_trigger_velocity());`
+  `s.height = maxd(1.0e-6, dynamic_trigger_velocity());`
 - `native_modules/ellipsoid_decay/ellipsoid_decay.cpp:190` (maxd; likely safety guard)
   `s.latchedAttack = maxd(0.0, safe(attackTime));`
 - `native_modules/ellipsoid_decay/ellipsoid_decay.cpp:195` (maxd; likely safety guard)
@@ -3826,7 +3826,7 @@ Triage totals:
 - `native_modules/hyperbolic_decay/hyperbolic_decay.cpp:66` (if-return; uncertain)
   `if (u >= 1.0) return 1.0;`
 - `native_modules/hyperbolic_decay/hyperbolic_decay.cpp:127` (maxd; uncertain)
-  `s.height = maxd(1.0e-6, unipolar_trigger_velocity());`
+  `s.height = maxd(1.0e-6, dynamic_trigger_velocity());`
 - `native_modules/hyperbolic_decay/hyperbolic_decay.cpp:128` (maxd; likely safety guard)
   `s.latchedAttack = maxd(0.0, safe(attackTime));`
 - `native_modules/hyperbolic_decay/hyperbolic_decay.cpp:134` (maxd; likely safety guard)

@@ -98,7 +98,7 @@ extern "C" void soemdsp_lorenz_attractor_sample(
   if (handle < 1 || handle > kMaxInstances) return;
   LorenzState& s = gPool[handle - 1];
 
-  if (unipolar_trigger_hit(safe(reset), &s.resetPrev)) {
+  if (dynamic_trigger_hit(safe(reset), &s.resetPrev)) {
     reset_lorenz(s);
   }
 

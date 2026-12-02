@@ -3,7 +3,7 @@
 // soemdsp-native-target: powerDecay
 // soemdsp-native-kind: envelope
 //
-// Power-curve decay. Each Trigger hit (unipolar_trigger_hit) restarts t = 0 and latches
+// Power-curve decay. Each Trigger hit (dynamic_trigger_hit) restarts t = 0 and latches
 // the strike height (velocity, GATES_TRIGGERS.md):
 //   env = height * amplitude * pow(1 - t / decayTime, power)   0 <= t < decayTime
 //   env = 0                                                     t >= decayTime
@@ -70,9 +70,9 @@ extern "C" double soemdsp_power_decay_sample(
 
   const double sr = sampleRate < 1.0 ? 44100.0 : sampleRate;
   const double in = safe(trigger);
-  if (unipolar_trigger_hit(in, &s.lastIn)) {
+  if (dynamic_trigger_hit(in, &s.lastIn)) {
     s.t = 0.0;
-    s.height = unipolar_trigger_velocity();
+    s.height = dynamic_trigger_velocity();
     s.running = true;
   }
   if (!s.running) return 0.0;

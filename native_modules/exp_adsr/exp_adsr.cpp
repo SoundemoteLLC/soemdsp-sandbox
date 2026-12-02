@@ -234,10 +234,10 @@ extern "C" double soemdsp_exp_adsr_sample(
   const double period = 1.0 / rate;
   const bool latch = safe(updateOnTrigger) >= 0.5;
   const double prevGate = s.lastGate;
-  const bool rising = unipolar_trigger_hit(safeGate, &s.lastGate);
+  const bool rising = dynamic_trigger_hit(safeGate, &s.lastGate);
   const bool falling = prevGate > 0.0 && safeGate <= 0.0;
-  // Velocity = the unipolar trigger velocity of the hit (peak target, not an output multiplier).
-  if (rising) s.velocity = unipolar_trigger_velocity();
+  // Velocity = the dynamic trigger velocity of the hit (peak target, not an output multiplier).
+  if (rising) s.velocity = dynamic_trigger_velocity();
 
   // On: freeze knobs until next Gate rise. Off: always live (+ mid-stage retarget).
   if (!latch || rising || !s.hasShot) {

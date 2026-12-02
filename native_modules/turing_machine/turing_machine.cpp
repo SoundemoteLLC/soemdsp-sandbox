@@ -103,12 +103,12 @@ extern "C" double soemdsp_turing_machine_sample(
   const double safeProbability = clamp(safe(probability), 0.0, 1.0);
   const double safeLevel = safe(level);
 
-  if (unipolar_trigger_hit(safe(reset), &s.resetPrev)) {
+  if (dynamic_trigger_hit(safe(reset), &s.resetPrev)) {
     s.registerValue = 0;
     s.rngState = flip_rng_state(s.seed);
   }
 
-  if (unipolar_trigger_hit(safe(clock), &s.clockPrev)) {
+  if (dynamic_trigger_hit(safe(clock), &s.clockPrev)) {
     const int mask = (1 << lengthSteps) - 1;
     const int topBit = (s.registerValue >> (lengthSteps - 1)) & 1;
     const int newBit = next_unit(s.rngState) < safeProbability ? (1 - topBit) : topBit;

@@ -2425,6 +2425,14 @@ NodeLiveAudioProcessor.prototype.applyNativeGraphDelayCompensation = function ap
   native.soemdsp_graph_set_delay_compensation(handle, this.delayCompensation === false ? 0 : 1);
 };
 
+/** Push the patch's trigger law (Command Center Trigger switch; default Unipolar) into the native graph: 1 Unipolar, 2 Rising only, 3 Bipolar. */
+NodeLiveAudioProcessor.prototype.applyNativeGraphTriggerLaw = function applyNativeGraphTriggerLaw() {
+  const native = this.nativeGraph;
+  const handle = this.nativeGraphHandle;
+  if (!native?.soemdsp_graph_set_trigger_law || !handle) return;
+  native.soemdsp_graph_set_trigger_law(handle, this.triggerLaw === "risingOnly" ? 2 : (this.triggerLaw === "bipolar" ? 3 : 1));
+};
+
 /** Push project Speed Limit (Hz) into the native graph (Robin voice ceiling, etc.). */
 NodeLiveAudioProcessor.prototype.applyNativeGraphSpeedLimit = function applyNativeGraphSpeedLimit() {
   const native = this.nativeGraph;
@@ -7571,7 +7579,7 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       push("amplitude", P.NATIVE_GRAPH_PARAM_AMPLITUDE, cont("amplitude", 1));
       push("outputRange", P.NATIVE_GRAPH_PARAM_MODE, rangeId);
       push("recalculateOnTrigger", P.NATIVE_GRAPH_PARAM_TIMING_MODE, disc("recalculateOnTrigger", 1));
-      // waveform=Mode (0 Envelope / 1 Filter), lfoAmplitude=Hold. The trigger is the unipolar trigger (no detect option).
+      // waveform=Mode (0 Envelope / 1 Filter), lfoAmplitude=Hold. The trigger is the dynamic trigger (no detect option).
       push("mode", P.NATIVE_GRAPH_PARAM_WAVEFORM, disc("mode", 0));
       push("holdMode", P.NATIVE_GRAPH_PARAM_LFO_AMPLITUDE, disc("holdMode", 0));
       continue;
@@ -10764,6 +10772,7 @@ NodeLiveAudioProcessor.prototype.compileNativeGraphFromPlan = function compileNa
     if (typeof this.applyNativeGraphPitchReference === "function") {
       this.applyNativeGraphPitchReference();
       this.applyNativeGraphDelayCompensation();
+      this.applyNativeGraphTriggerLaw();
     }
     if (typeof this.applyNativeGraphSpeedLimit === "function") {
       this.applyNativeGraphSpeedLimit();

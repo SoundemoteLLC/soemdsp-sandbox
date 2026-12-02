@@ -32,7 +32,7 @@
 //         whole pass: run free (scope "auto"), so silence or DC never freezes.
 //
 // Edge:
-//   Trig / Reset jack wired: upward zero crossing (unipolar_trigger_hit, trigger.h).
+//   Trig / Reset jack wired: upward zero crossing (a display trigger: it does not follow the patch trigger law, docs/GATES_TRIGGERS.md section 3).
 //   Signal: Schmitt trigger through an auto level = the middle of the recent
 //   range, hysteresis NODE_GRAPH_SCOPE_SYNC_HYSTERESIS of that range, both
 //   smoothed across frames. Hysteresis stops noise / harmonics re-triggering;
@@ -232,7 +232,7 @@
 
   /**
    * Edge level for this frame. trigger = a Trig / Reset jack: fixed 0 / no
-   * hysteresis (unipolar_trigger_hit). Else the smoothed middle of buffer[from..to).
+   * hysteresis (a plain upward zero crossing). Else the smoothed middle of buffer[from..to).
    */
   function nodeGraphScopeSyncLevel(state, buffer, from, to, trigger) {
     if (trigger) return { level: 0, hyst: 0 };

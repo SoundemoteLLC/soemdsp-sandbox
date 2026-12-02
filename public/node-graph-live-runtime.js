@@ -534,7 +534,7 @@ async function sendNodeGraphLiveNativeModule(liveNode, entry) {
 // Chrome caps wasm memories per process (~100); many standalone instances
 // hit that cap. Slim is for small used-sets when per-module files exist;
 // huge patches / site deploys should use combined.
-const nodeGraphLiveCombinedNativeModuleUrl = "native_modules/combined/soemdsp_combined.wasm?v=paste13-fretting1-mutator-gate2-fret-quantizer-3-fret-quantizer-7-fret-contact-4-quantizer-bias1-ncr12-ncrtail1-latency1-pdc1-sres1-gsnap1-spec3-spec3b1-spec3b2-spec3b3-spec3b4-spec3c1-spec3c2-inghost1-specjoin1-specverb1-specverb2-unitrig2-specverb3-frzrate1-ncrlen1-frzdecay1-hpdark1-hpdark2-hpstg1-hpwin1-hpwinfx1-specverb5-hpphrst1-syncsub1-specverb6-specverb7-specverb8-specverb9-trigrise2-specverb10";
+const nodeGraphLiveCombinedNativeModuleUrl = "native_modules/combined/soemdsp_combined.wasm?v=paste13-fretting1-mutator-gate2-fret-quantizer-3-fret-quantizer-7-fret-contact-4-quantizer-bias1-ncr12-ncrtail1-latency1-pdc1-sres1-gsnap1-spec3-spec3b1-spec3b2-spec3b3-spec3b4-spec3c1-spec3c2-inghost1-specjoin1-specverb1-specverb2-unitrig2-specverb3-frzrate1-ncrlen1-frzdecay1-hpdark1-hpdark2-hpstg1-hpwin1-hpwinfx1-specverb5-hpphrst1-syncsub1-specverb6-specverb7-specverb8-specverb9-trigrise2-specverb10-triglaw1";
 
 /** @type {null|"slim"|"combined"} */
 let nodeGraphLiveNativeWasmLoadModeResolved = null;
@@ -2524,6 +2524,7 @@ function nodeGraphLiveConnectionUpdatePayload(plan = {}, audio = {}) {
     pitchReferenceHz: pitchReference.pitchReferenceHz,
     pitchReferenceMidiNote: pitchReference.pitchReferenceMidiNote,
     delayCompensation: pitchReference.delayCompensation,
+    triggerLaw: nodeGraphPublishTriggerLaw(pitchReference.triggerLaw),
     planSerial: nodeGraphMvp.live.planSerial,
     sampleRate: nodeGraphMvp.live.context?.sampleRate || nodeGraphMvp.sampleRate,
     scopeCaptureNodeIds: Array.isArray(plan.scopeCaptureNodeIds) ? plan.scopeCaptureNodeIds : [],
@@ -2717,6 +2718,47 @@ function toggleNodeGraphDelayCompensation() {
   setNodeGraphDelayCompensation(!nodeGraphDelayCompensationOn());
 }
 
+// Trigger law (docs/GATES_TRIGGERS.md, TRIGGER-LAW-SWITCH-1): a per-patch setting in patch.audio.triggerLaw, picked with the
+// Command Center Trigger switch next to PDC. "unipolar" (default) | "risingOnly" | "bipolar". The engine's one detector
+// (native dynamic_trigger_hit, JS nodeGraphDynamicTriggerHit) runs that law for every Trigger / Clock / Reset input.
+const nodeGraphTriggerLawCodes = { unipolar: 1, risingOnly: 2, bipolar: 3 };
+const nodeGraphTriggerLawLabels = { unipolar: "Unipolar", risingOnly: "Rising only", bipolar: "Bipolar" };
+
+function nodeGraphTriggerLaw() {
+  const audio = typeof normalizeNodeGraphPatchAudio === "function"
+    ? normalizeNodeGraphPatchAudio(nodeGraphMvp.patch?.audio)
+    : nodeGraphMvp.patch?.audio;
+  return nodeGraphTriggerLawCodes[audio?.triggerLaw] ? audio.triggerLaw : "unipolar";
+}
+
+// Sets the JS twin's slot (globalThis.nodeGraphTriggerLaw) and returns the law, for the plan / connections payloads.
+function nodeGraphPublishTriggerLaw(law) {
+  const next = nodeGraphTriggerLawCodes[law] ? law : "unipolar";
+  globalThis.nodeGraphTriggerLaw = nodeGraphTriggerLawCodes[next];
+  return next;
+}
+
+function syncNodeGraphTriggerLawControl() {
+  if (typeof document !== "object") return;
+  const law = nodeGraphTriggerLaw();
+  for (const button of document.querySelectorAll("#nodeSceneTriggerLawControl [data-trigger-law]")) {
+    button.setAttribute("aria-pressed", button.dataset.triggerLaw === law ? "true" : "false");
+  }
+}
+
+function setNodeGraphTriggerLaw(law) {
+  if (!nodeGraphMvp.patch || !nodeGraphTriggerLawCodes[law]) return;
+  if (law === nodeGraphTriggerLaw()) { syncNodeGraphTriggerLawControl(); return; }
+  nodeGraphMvp.patch.audio = { ...(nodeGraphMvp.patch.audio || {}), triggerLaw: law };
+  nodeGraphPublishTriggerLaw(law);
+  try {
+    nodeGraphMvp.live?.node?.port?.postMessage({ type: "setTriggerLaw", law });
+  } catch (_e) { /* no worklet yet: the next plan carries the setting */ }
+  syncNodeGraphTriggerLawControl();
+  if (typeof setNodeGraphPatchDirtyState === "function") setNodeGraphPatchDirtyState("edited");
+  console.info(`[trigger] trigger law ${nodeGraphTriggerLawLabels[law]} for this patch`);
+}
+
 // Latency readout (STFT plan Phase 1). The worklet posts this only when a number changed (a cable or module edit, a finished
 // FFT Size crossfade, a bypass, the compensation setting), so the console line is the event, not a poll. The latest report
 // stays in globalThis.nodeGraphLatency. "skew" is where cables that arrive at different times are summed: with delay
@@ -2831,6 +2873,7 @@ async function sendNodeGraphLivePlan() {
             pitchReferenceHz: pitchReference.pitchReferenceHz,
             pitchReferenceMidiNote: pitchReference.pitchReferenceMidiNote,
             delayCompensation: pitchReference.delayCompensation,
+            triggerLaw: nodeGraphPublishTriggerLaw(pitchReference.triggerLaw),
             planSerial: nodeGraphMvp.live.planSerial,
             sampleRate: nodeGraphMvp.live.context?.sampleRate || nodeGraphMvp.sampleRate,
             sessionId: nodeGraphMvp.live.sessionId,
@@ -2844,6 +2887,7 @@ async function sendNodeGraphLivePlan() {
           sendNodeGraphLiveDisplayFps();
           sendNodeGraphLiveSpeedLimit();
           syncNodeGraphDelayCompensationControl();
+          syncNodeGraphTriggerLawControl();
         }
         // Lazily send wasm for any native module type this plan introduced
         // (no-op for already-sent modules; see sendNodeGraphLiveNativeModules).
@@ -3720,16 +3764,16 @@ const nodeGraphLiveWorkletSourceFilesEfficient = [
   "./public/lib/note-mask-128.js?v=pq-oct-st-1",
   "./public/node-graph-keyboard-chord-memory.js?v=kbd-gl-1",
   "./public/modules/sequencer/sequencer-math.js?v=seq-23",
-  "./public/node-live-audio-worklet-events.js?v=step-register-1-sg-drag-2-limits-1-modmean1-pm1-hp09e2c-sw4-stack1-mod-taps1-mutator-gate1-pdc1-reachonly1",
+  "./public/node-live-audio-worklet-events.js?v=step-register-1-sg-drag-2-limits-1-modmean1-pm1-hp09e2c-sw4-stack1-mod-taps1-mutator-gate1-pdc1-reachonly1-triglaw1",
   "./public/node-live-audio-worklet-visual.js?v=perf-20261015",
   "./public/node-live-audio-worklet-scope-io.js?v=clap-1-modmean1-fret-input-1",
   "./public/node-live-audio-worklet-native-load.js?v=emo-shader-1",
   "./public/node-live-audio-worklet-native-exports.js?v=logic-ng-1-limits-print-2-budget-specosc1-hp23-clkdiv1",
-  "./public/node-live-audio-worklet-native-graph.js?v=paste13-fretting1-music-rewire1-music2-inplace1-fret-quantizer-1-fret-output-1-mutator-gate2-fret-quantizer-3-sample-player-1-fret-quantizer-6-fret-contact-4-quantizer-bias2-specnotch1-ncrtail1-latency1-pdc1-sres1-gsnap3-spec3-spec3b1-spec3b2-spec3b3-spec3b4-spec3c1-spec3c2-notch-f1-clkdiv1-specjoin1-specverb1-specverb2-unitrig2-specverb3-frzrate1-mprestore2-frzfollow1-specverb4-frzsnap1-frzcap1-hpdark1-hpstg1-hpwin1-specverb5-reachonly1-hpphrst1-specverb6-specverb7-specverb8-specverb9-specverb10",
+  "./public/node-live-audio-worklet-native-graph.js?v=paste13-fretting1-music-rewire1-music2-inplace1-fret-quantizer-1-fret-output-1-mutator-gate2-fret-quantizer-3-sample-player-1-fret-quantizer-6-fret-contact-4-quantizer-bias2-specnotch1-ncrtail1-latency1-pdc1-sres1-gsnap3-spec3-spec3b1-spec3b2-spec3b3-spec3b4-spec3c1-spec3c2-notch-f1-clkdiv1-specjoin1-specverb1-specverb2-unitrig2-specverb3-frzrate1-mprestore2-frzfollow1-specverb4-frzsnap1-frzcap1-hpdark1-hpstg1-hpwin1-specverb5-reachonly1-hpphrst1-specverb6-specverb7-specverb8-specverb9-specverb10-triglaw1",
   "./public/node-live-audio-worklet-meta-view.js?v=voice-preview-1",
   "./public/node-live-audio-worklet-set-plan.js?v=step-register-1-limits-1-specosc1-mod-taps1-reachonly1",
   "./public/node-live-audio-worklet-clear-plan.js?v=kbd-trig-1samp-20261013",
-  "./public/node-live-audio-worklet-handle-message.js?v=2026.11.16.3-levels-hp23-mutator-gate2-pdc1",
+  "./public/node-live-audio-worklet-handle-message.js?v=2026.11.16.3-levels-hp23-mutator-gate2-pdc1-triglaw1",
   "./public/node-live-audio-worklet-scope-snapshot.js?v=multi-f-20261015-lvl-beats-1-vtaps1-hp09e2c-sw4-stack1-hp23",
   "./public/lib/spectral-analysis.js?v=spectral-core-1-fcurve1",
   "./public/modules/spectrogram/spectrogram-worklet-evaluator.js?v=spectro-db-1-spectral-core1-specvis2",

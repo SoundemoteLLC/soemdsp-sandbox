@@ -80,11 +80,11 @@ extern "C" void soemdsp_chord_sequencer_sample(
   ChordSequencerState& s = gPool[handle - 1];
 
 
-  if (unipolar_trigger_hit(reset, &s.resetPrev)) {
+  if (dynamic_trigger_hit(reset, &s.resetPrev)) {
     s.stepIndex = 0;
   }
 
-  if (unipolar_trigger_hit(clock, &s.clockPrev)) {
+  if (dynamic_trigger_hit(clock, &s.clockPrev)) {
     s.stepIndex = (s.stepIndex + 1) % kStepsPerProgression;
   }
 }

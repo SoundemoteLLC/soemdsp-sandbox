@@ -11,9 +11,9 @@
 // Algorithms (choiceIds): 0 tr808, 1 tr909, 2 simmons, 4 fm. Id 3 (Modal) moved to
 // its own module, Modal Snare (Argi 2026-10-20); ids stay stable and a stray 3 plays as 808.
 //
-// Hit model: Trigger (unipolar_trigger_hit) latches v = |height| and strikes. 808 / Modal
+// Hit model: Trigger (dynamic_trigger_hit) latches v = |height| and strikes. 808 / Modal
 // add the new ping onto the ringing resonators; 909 / Simmons / FM reset the
-// oscillator phases. Reset (unipolar_trigger_hit, height ignored) rewinds the hit: every
+// oscillator phases. Reset (dynamic_trigger_hit, height ignored) rewinds the hit: every
 // resonator, filter, phase and envelope back to the start, noise reseeded,
 // then strikes again at the last latched v (v = 0 before the first Trigger,
 // so Reset is silent). Same sample: Reset first, then Trigger.
@@ -239,16 +239,16 @@ extern "C" double soemdsp_electro_snare_sample(
   alg = alg < kAlg808 ? kAlg808 : (alg > kAlgFm ? kAlgFm : alg);
   if (alg == kAlgModal) alg = kAlg808;  // Modal moved to Modal Snare
 
-  const bool resetHit = unipolar_trigger_hit(safe(reset), &s.lastReset);
+  const bool resetHit = dynamic_trigger_hit(safe(reset), &s.lastReset);
   const double trig = safe(trigger);
-  const bool triggerHit = unipolar_trigger_hit(trig, &s.lastTrigger);
+  const bool triggerHit = dynamic_trigger_hit(trig, &s.lastTrigger);
   bool ping = false;
   if (resetHit) {
     clear_voice(s);
     if (s.v > 0.0) { strike(s, alg); ping = true; }
   }
   if (triggerHit) {
-    s.v = unipolar_trigger_velocity();
+    s.v = dynamic_trigger_velocity();
     strike(s, alg);
     ping = true;
   }

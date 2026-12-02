@@ -336,7 +336,7 @@ extern "C" void soemdsp_ray_bouncer_sample(
   s.yToX = by;
   s.ellipse.setParameters(elSize, elRatio, elAngle, elCx, elCy);
 
-  if (unipolar_trigger_hit(safe(reset), &s.resetPrev)) {
+  if (dynamic_trigger_hit(safe(reset), &s.resetPrev)) {
     bouncer_reset(s);
     s.hasStarted = true;
   } else if (!s.hasStarted) {

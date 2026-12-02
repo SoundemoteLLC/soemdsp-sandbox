@@ -83,7 +83,7 @@ extern "C" double soemdsp_chord_memory_sample(
 
   const double safePitch = safe(pitch);
 
-  if (unipolar_trigger_hit(safe(clear), &s.clearPrev)) {
+  if (dynamic_trigger_hit(safe(clear), &s.clearPrev)) {
     for (int i = 0; i < 4; i++) {
       s.slots[i] = 0.0;
       s.slotsActive[i] = false;
@@ -92,7 +92,7 @@ extern "C" double soemdsp_chord_memory_sample(
     s.arpIndex = 0;
   }
 
-  if (unipolar_trigger_hit(safe(latch), &s.latchPrev)) {
+  if (dynamic_trigger_hit(safe(latch), &s.latchPrev)) {
     s.slots[s.writeIndex] = safePitch;
     s.slotsActive[s.writeIndex] = true;
     s.writeIndex = (s.writeIndex + 1) % 4;
@@ -107,7 +107,7 @@ extern "C" double soemdsp_chord_memory_sample(
     }
   }
 
-  if (unipolar_trigger_hit(safe(advance), &s.advancePrev) && activeCount > 0) {
+  if (dynamic_trigger_hit(safe(advance), &s.advancePrev) && activeCount > 0) {
     int currentPos = -1;
     for (int i = 0; i < activeCount; i++) {
       if (activeIndices[i] == s.arpIndex) {

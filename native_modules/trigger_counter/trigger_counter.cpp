@@ -80,12 +80,12 @@ extern "C" double soemdsp_trigger_counter_sample(
   const double safeLevel = safe(amplitude);
   const double rate = maxd(1.0, safe(sampleRate));
 
-  if (unipolar_trigger_hit(safeReset, &s.lastReset)) {
+  if (dynamic_trigger_hit(safeReset, &s.lastReset)) {
     s.count = 0.0;
     s.remainingSamples = 0.0;
   }
 
-  if (unipolar_trigger_hit(safeTrigger, &s.lastTrigger)) {
+  if (dynamic_trigger_hit(safeTrigger, &s.lastTrigger)) {
     s.count += safeIncrement;
     if (s.count >= safeCountMax) {
       s.count = safeCountMax > 0.0 ? fmod_nonneg(s.count, safeCountMax) : 0.0;

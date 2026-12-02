@@ -17,11 +17,17 @@ function createNodeGraphTriggerDividerState() {
   };
 }
 
-// Rising-only trigger law, the JS twin of native rising_only_trigger_hit (trigger.h). A selectable
-// second law, not active yet: absHit in nodeGraphTriggerDividerSample is the Unipolar law every caller
-// uses. Fires on an upward zero crossing or a rise above zero; falling or downward movement never fires.
-function nodeGraphRisingOnlyTriggerHit(now, prev) {
-  return (prev <= 0 && now > 0) || (prev > 0 && now > prev);
+// The dynamic trigger, the JS twin of native dynamic_trigger_hit (trigger.h). The law is the patch's
+// Command Center Trigger switch (patch.audio.triggerLaw), published in globalThis.nodeGraphTriggerLaw:
+// 1 Unipolar (default; any rise of |x|, or an upward zero crossing), 2 Rising only (an upward zero
+// crossing or a rise above zero), 3 Bipolar (Rising only mirrored: also a downward zero crossing or a
+// fall below zero).
+function nodeGraphDynamicTriggerHit(now, prev) {
+  switch (globalThis.nodeGraphTriggerLaw) {
+    case 2: return (prev <= 0 && now > 0) || (prev > 0 && now > prev);
+    case 3: return (prev <= 0 && now > 0) || (prev >= 0 && now < 0) || (prev > 0 && now > prev) || (prev < 0 && now < prev);
+    default: return (prev <= 0 && now > 0) || Math.abs(now) > Math.abs(prev);
+  }
 }
 
 function nodeGraphTriggerDividerSample(state, trigger, reset, params, sampleRate, runtime = null, nodeId = "") {
@@ -30,14 +36,12 @@ function nodeGraphTriggerDividerSample(state, trigger, reset, params, sampleRate
   const division = Math.max(1, Math.min(64, Math.round(nodeGraphSafeFilterNumber(params.division, runtime, nodeId, null, "trigger divider division"))));
   const pulseTime = Math.max(0, nodeGraphSafeFilterNumber(params.pulseTime, runtime, nodeId, null, "trigger divider pulse"));
   const level = nodeGraphSafeFilterNumber(params.level, runtime, nodeId, null, "trigger divider level");
-  // Same law as native unipolar_trigger_hit (trigger.h): any absolute rise, or an upward
-  // zero crossing (so a bipolar -1/+1 square fires on its rising edge).
-  const absHit = (now, prev) => (prev <= 0 && now > 0) || Math.abs(now) > Math.abs(prev);
-  if (absHit(safeReset, state.lastReset)) {
+  // The dynamic trigger (native dynamic_trigger_hit): the patch's trigger law.
+  if (nodeGraphDynamicTriggerHit(safeReset, state.lastReset)) {
     state.count = 0;
     state.remainingSamples = 0;
   }
-  if (absHit(safeTrigger, state.lastTrigger)) {
+  if (nodeGraphDynamicTriggerHit(safeTrigger, state.lastTrigger)) {
     state.count = (state.count + 1) % division;
     if (state.count === 0) {
       state.remainingSamples = Math.max(1, Math.round(pulseTime * Math.max(1, sampleRate)));

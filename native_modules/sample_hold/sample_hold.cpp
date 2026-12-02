@@ -157,7 +157,7 @@ extern "C" double soemdsp_sample_hold_sample(
     }
   }
 
-  const bool risingEdge = unipolar_trigger_hit(safeTrigger, &s.lastTrigger);
+  const bool risingEdge = dynamic_trigger_hit(safeTrigger, &s.lastTrigger);
   bool fire = internalFire;
 
   // Clock period for the phase-offset delay is measured edge-to-edge, independent

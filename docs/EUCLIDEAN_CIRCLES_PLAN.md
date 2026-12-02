@@ -97,7 +97,7 @@ Branch: `codex/euclidean-sequencer`. Browser module and native engine integrated
 - Native core in `native_modules/graph_engine/euclidean_sequencer.h`.
 - Engine process dispatch: type 284 (281 was claimed by master's Spectral Warble during integration).
 - Four independent lengths and hit counts, rotating patterns and per-loop Drift.
-- Shared engine `unipolar_trigger_hit` detection for Restart / Adv. Adv overrides f / Rate.
+- Shared engine `dynamic_trigger_hit` detection for Restart / Adv. Adv overrides f / Rate.
 - One-sample lane triggers; latched melody position, pitch and Hz outputs.
 - Continuous internal phase per ring. External Adv advances discretely.
 - Reset after is explicitly global advance events (steps), not an undefined bar.

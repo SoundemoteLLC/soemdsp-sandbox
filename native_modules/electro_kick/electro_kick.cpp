@@ -158,16 +158,16 @@ extern "C" double soemdsp_electro_kick_sample(
   int alg = (int)(safe(algorithm) + 0.5);
   alg = alg < kAlg808 ? kAlg808 : (alg > kAlgSimmons ? kAlgSimmons : alg);
 
-  const bool resetHit = unipolar_trigger_hit(safe(reset), &s.lastReset);
+  const bool resetHit = dynamic_trigger_hit(safe(reset), &s.lastReset);
   const double trig = safe(trigger);
-  const bool triggerHit = unipolar_trigger_hit(trig, &s.lastTrigger);
+  const bool triggerHit = dynamic_trigger_hit(trig, &s.lastTrigger);
   bool ping = false;
   if (resetHit) {
     clear_voice(s);
     if (s.v > 0.0) { strike(s, alg); ping = true; }
   }
   if (triggerHit) {
-    s.v = unipolar_trigger_velocity();
+    s.v = dynamic_trigger_velocity();
     strike(s, alg);
     ping = true;
   }

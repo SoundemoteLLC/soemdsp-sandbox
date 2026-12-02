@@ -6,7 +6,7 @@
 //
 // PolyBLEP unison bank. Detune is Hz offset (ƒ + Δf), not cents. Algorithm
 // layouts map into ±Detune/2 Hz. Circular phase layout (Linear / Exponential /
-// Random) scaled by Phase Multiply. Reset (unipolar trigger) zeros every phasor
+// Random) scaled by Phase Multiply. Reset (dynamic trigger) zeros every phasor
 // and restarts Random from the module Seed (seed_mix; no slot index). Hidden
 // Phase: Free (default, current) keeps that layout after a hit; Reset puts every
 // voice at the same playback phase on each hit, then they free-run again.
@@ -763,7 +763,7 @@ extern "C" void soemdsp_hyperpluck_process_block(
   resolveVoices(voicesExact, &voiceCount, &lastFrac);
 
   const double reset = safe(resetGate);
-  const bool didReset = unipolar_trigger_hit(reset, &s.lastReset);
+  const bool didReset = dynamic_trigger_hit(reset, &s.lastReset);
   if (didReset) {
     resetPhases(s);
     restartFromSeed(s);

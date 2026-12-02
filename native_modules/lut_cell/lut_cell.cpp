@@ -69,7 +69,7 @@ extern "C" int soemdsp_lut_cell_sample(
   const int table = clamp_int((int)truthTable, 0, 0xFFFF);
   const int combinational = (table >> index) & 1;
 
-  if (unipolar_trigger_hit(clock, &s.clockPrev)) {
+  if (dynamic_trigger_hit(clock, &s.clockPrev)) {
     s.registeredOut = combinational;
   }
 

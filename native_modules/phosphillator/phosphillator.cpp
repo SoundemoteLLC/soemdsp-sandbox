@@ -116,7 +116,7 @@ extern "C" double soemdsp_phosphillator_sample(
   if (handle < 1 || handle > kMaxInstances) return 0.0;
   PhosphillatorState& s = gPool[handle - 1];
 
-  if (unipolar_trigger_hit(safe(reset), &s.lastReset)) {
+  if (dynamic_trigger_hit(safe(reset), &s.lastReset)) {
     s.phase = 0.0;
   }
 

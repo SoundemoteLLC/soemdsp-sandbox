@@ -512,8 +512,8 @@ extern "C" void soemdsp_filter_morph_oscillator_sample_stereo(
   FilterMorphState& s = gPool[handle - 1];
   if (!s.active) return;
   const double rv = (reset * 0.0 == 0.0) ? reset : 0.0;
-  const bool hit = soemdsp::math::unipolar_trigger_hit(rv, &s.lastReset);
-  const double resetH = hit ? soemdsp::math::unipolar_trigger_height(rv) : 0.0;
+  const bool hit = soemdsp::math::dynamic_trigger_hit(rv, &s.lastReset);
+  const double resetH = hit ? soemdsp::math::dynamic_trigger_height(rv) : 0.0;
   const double yL = process_one(
     s.L, frequencyHz, sampleRate, morph, poles, waveform, phaseOffset, amplitude, dither,
     startHz, fullHz, amount, resetH
@@ -551,5 +551,5 @@ extern "C" double soemdsp_filter_morph_oscillator_sample(
 }
 
 extern "C" int soemdsp_filter_morph_oscillator_version() {
-  return 15; // 15: Wave L / Wave R two voices, same Phase, own dither (no 90° offset). 14: R = L + 90°. 13: shared unipolar_trigger_hit Reset height
+  return 15; // 15: Wave L / Wave R two voices, same Phase, own dither (no 90° offset). 14: R = L + 90°. 13: shared dynamic_trigger_hit Reset height
 }

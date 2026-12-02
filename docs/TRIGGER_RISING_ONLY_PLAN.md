@@ -1,5 +1,7 @@
 # Plan: Rising-only trigger law (TRIG-RISE-1)
 
+> **Status (2026-12-02):** built as **mode 2 (Rising only)** of the per-patch trigger law switch, not as a replacement of Unipolar (TRIGGER-LAW-SWITCH-1, `docs/GATES_TRIGGERS.md` §3). The detector is now `dynamic_trigger_hit` / `dynamic_trigger_height` (the `unipolar_trigger_*` names below are the names at the time of writing); the JS `absHit` became `nodeGraphDynamicTriggerHit`; the tests are `scripts/test_trigger_laws.mjs`. The long-way branch of `partial_reset_phase` stays (Unipolar and Bipolar use it).
+
 **Audience:** whoever implements it in soemdsp-sandbox.
 **Status:** plan only. Argi approved changing the app-wide law in `trigger.h` (2026-12-02, t1360u / t1361u). This document is the §19 proposal: implement only after Argi signs off on this plan.
 **Related:** [GATES_TRIGGERS.md](./GATES_TRIGGERS.md), [SYNC_RESET_SUBSAMPLE_PLAN.md](./SYNC_RESET_SUBSAMPLE_PLAN.md), [APP_POLICY.md](./APP_POLICY.md) §19.

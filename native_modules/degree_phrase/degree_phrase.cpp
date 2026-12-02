@@ -142,7 +142,7 @@ extern "C" double soemdsp_degree_phrase_sample(
     degrees[i] = d;
   }
 
-  if (unipolar_trigger_hit(safe(reset), &s.resetPrev)) {
+  if (dynamic_trigger_hit(safe(reset), &s.resetPrev)) {
     s.index = 0;
     s.rngState = seeded_rng_state(s.seed);
     for (int i = 0; i < 8; i++) {
@@ -169,7 +169,7 @@ extern "C" double soemdsp_degree_phrase_sample(
 
   double trig = 0.0;
   double gate = 0.0;
-  if (unipolar_trigger_hit(safe(clock), &s.clockPrev)) {
+  if (dynamic_trigger_hit(safe(clock), &s.clockPrev)) {
     if (next_unit(s.rngState) < mutate) {
       const int j = (int)(next_unit(s.rngState) * (double)steps);
       const int ji = j < 0 ? 0 : (j >= steps ? steps - 1 : j);

@@ -230,6 +230,10 @@ NodeLiveAudioProcessor.prototype.setConnections = function setConnections(plan, 
       this.delayCompensation = message.delayCompensation;
       this.applyNativeGraphDelayCompensation?.();
     }
+    if (typeof message.triggerLaw === "string") {
+      this.triggerLaw = message.triggerLaw;
+      this.applyNativeGraphTriggerLaw?.();
+    }
     if (Number.isFinite(Number(message.speedLimit))) {
       this.setSpeedLimit(message.speedLimit);
     }

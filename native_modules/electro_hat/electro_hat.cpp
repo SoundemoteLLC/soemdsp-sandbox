@@ -249,11 +249,11 @@ extern "C" double soemdsp_electro_hat_sample(
   int alg = (int)(safe(algorithm) + 0.5);
   alg = alg < kAlg808 ? kAlg808 : (alg > kAlgNoise ? kAlgNoise : alg);
 
-  const bool resetHit = unipolar_trigger_hit(safe(reset), &s.lastReset);
+  const bool resetHit = dynamic_trigger_hit(safe(reset), &s.lastReset);
   const double cl = safe(closed);
   const double op = safe(open);
-  const bool closedHit = unipolar_trigger_hit(cl, &s.lastClosed);
-  const bool openHit = unipolar_trigger_hit(op, &s.lastOpen);
+  const bool closedHit = dynamic_trigger_hit(cl, &s.lastClosed);
+  const bool openHit = dynamic_trigger_hit(op, &s.lastOpen);
   bool hit = false;
   if (resetHit) {
     clear_voice(s);

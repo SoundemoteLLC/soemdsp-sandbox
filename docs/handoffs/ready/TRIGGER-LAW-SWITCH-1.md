@@ -1,5 +1,8 @@
 # TRIGGER-LAW-SWITCH-1: Command Center sync/reset trigger law
 
+**Status (2026-12-02): built, local commits, not pushed.** Argi's final answers (t75u) are in §10. What was built is in §12. Sections 1-9 are the plan as written; where an answer changed the plan (the rename, §3), the text below says so.
+
+
 Status: plan, not built. Decisions from Argi, 2026-12-02 (t74u): a Command Center switch with three modes, Unipolar, Rising only and Bipolar. Written by Badger from a read of the current `master` tree, MasterBot's uncommitted edit of `library/include/soemdsp/trigger/trigger.h`, `docs/TRIGGER_RISING_ONLY_PLAN.md`, `docs/GATES_TRIGGERS.md` (dirty copy already describes rising only as the one law), `scripts/test_unipolar_trigger.mjs`, Command Center chrome in `public/index.html` (`#nodeSceneWindowControls`), and the patch-audio path through `normalizeNodeGraphPatchAudio`, the worklet (`setDelayCompensation` / `soemdsp_graph_set_delay_compensation`) and JS `absHit` in `public/node-graph-stdlib/node-graph-shared-dsp-helpers.js`. No code was changed. Do not edit `trigger.h` while MasterBot has an uncommitted edit there. Do not touch the REAPER plugin (`soemdsp-sandbox-audioplugin`).
 
 Related: `docs/GATES_TRIGGERS.md`, `docs/TRIGGER_RISING_ONLY_PLAN.md`, `docs/SYNC_RESET_SUBSAMPLE_PLAN.md`, APP_POLICY §1 and §26.
@@ -30,9 +33,9 @@ The law in `docs/TRIGGER_RISING_ONLY_PLAN.md` and in MasterBot's uncommitted `tr
 
 This is the law that stops antialiased bipolar squares from firing jittery negative hits on their falling BLEP (`+1 -> 0.3 -> -0.9 -> -1`). See TRIGGER_RISING_ONLY_PLAN "What it fixes".
 
-### 2.3 Bipolar (mode 3) — proposed, needs Argi's confirm
+### 2.3 Bipolar (mode 3) — confirmed by Argi (t75u)
 
-A mirror of Rising only for both polarities. Not yet approved. Suggested definition:
+A mirror of Rising only for both polarities. Definition (as built):
 
 - Positive-side rise, including an upward zero crossing, fires with a positive height (same hits and heights as Rising only on that side).
 - Negative-side fall, moving further below zero, including a downward zero crossing `p >= 0 && x < 0`, fires with a negative height.
@@ -52,7 +55,7 @@ Rising toward zero from below (`-0.2 -> -0.1`) does not fire, just as a positive
 
 ### 2.4 Worked examples (height of the hit, or no hit)
 
-| Example | Unipolar | Rising only | Bipolar (proposed) |
+| Example | Unipolar | Rising only | Bipolar |
 |---|---|---|---|
 | `0.1 -> 0.2` | hit **+0.1** | hit **+0.1** | hit **+0.1** |
 | `-0.1 -> -0.2` | hit **-0.1** (long-way reset) | **no hit** | hit **-0.1** (long-way reset) |
@@ -83,7 +86,7 @@ Do the same for the trigger law, with one extra step so every inlined `unipolar_
 3. Inside `unipolar_trigger_hit` (and height), a switch on that slot selects Unipolar, Rising only or Bipolar. The mode is constant for a whole session or until the user clicks, so the branch is extremely well predicted. That is the only added per-sample cost: one well-predicted branch on top of the compares the law already does. Do not pass the mode in as a per-sample or per-module parameter.
 4. Do not template the whole graph (or every `process_*`) on the mode. That would triple code size for no real win over a predicted branch.
 
-Keep the existing function names. The "unipolar_" prefix becomes slightly misleading, but renaming would be a wide churn and would need aliases or a one-shot migrator, which APP_POLICY §1 forbids as a standing load path. The one detector stays `unipolar_trigger_hit`. No second detector, no `gate_hit` revival.
+**Superseded by Argi's answer 3:** the shared API is renamed to `dynamic_trigger_hit` / `dynamic_trigger_velocity` / `dynamic_trigger_height` (C++) and `nodeGraphDynamicTriggerHit` (JS), every caller updated, no aliases (these are code names, not saved data, so APP_POLICY §1 needs no migrator). The one detector is `dynamic_trigger_hit`. No second detector, no `gate_hit` revival.
 
 `partial_reset_phase` / `partial_reset_delta` must keep their `h < 0` long-way branch. Unipolar and Bipolar need it. TRIGGER_RISING_ONLY_PLAN's suggestion to delete that branch applies only if Rising only were the sole law; it is not, once this switch exists.
 
@@ -137,14 +140,14 @@ Test only this helper and the modules the script already touches (Trigger Counte
 
 Unmeasured. The added cost is one well-predicted branch inside `unipolar_trigger_hit`, with the mode constant for a block or a session. Expect no audible or measurable difference against a single hard-coded law, including on a busy patch with many trigger inputs. A rough, unmeasured order of magnitude only: well under 0.01 ms per block at 48 kHz. After it runs, the implementer may spot-check one heavy trigger patch on ArchIV and paste the number here. Do not template the graph to chase this.
 
-## 10. Open questions for Argi
+## 10. Argi's answers (2026-12-02, t75u)
 
-1. **Confirm the proposed Bipolar law in §2.3–2.4.** In particular: a bipolar square fires twice per cycle (falling edge at height -1); `0.5 -> -0.5` hits in Bipolar but not in Unipolar; BLEP falling edges fire again, which is the jitter Rising only was meant to fix. Is that the Bipolar you want?
-2. **Per-patch or app-wide?** This plan recommends per-patch `patch.audio.triggerLaw`, default Unipolar, same seat as PDC. App-wide (one law for the instrument, like Memory budget) is the other option.
-3. **Keep the names `unipolar_trigger_hit` / `_velocity` / `_height`?** This plan says yes (one detector, mode inside, no rename and no aliases).
-4. **Should scope Sync/Reset in `scope-sync.js` follow the law, or stay an upward zero crossing?** This plan recommends it stay (display sync, not a musical Reset).
-5. **New patches:** always start Unipolar, or remember the last law you chose? This plan recommends always Unipolar.
-6. **Who builds this, and only after MasterBot lands or folds her `trigger.h` change?**
+1. **Bipolar law:** yes, as in §2.3–2.4 (twice per cycle on a bipolar square, `0.5 -> -0.5` hits, BLEP falling edges fire again).
+2. **Storage:** per patch, like PDC: `patch.audio.triggerLaw` = `"unipolar"` | `"risingOnly"` | `"bipolar"`. Missing means Unipolar.
+3. **Names:** not `unipolar_trigger_*` (wrong with three modes). Renamed to `dynamic_trigger_*`, no aliases.
+4. **Scope Sync / Reset:** keeps the plain upward zero crossing; it does not follow the law.
+5. **New patches:** always Unipolar. The last choice is not remembered (app continuity: settings belong to the patch).
+6. **Builder:** Badger's call. MasterBot landed Rising only as mode 2 (`5a48c20e`); Badger built the switch, the rename and Bipolar on top.
 
 ## 11. Builder, commits and docs when it is built
 
@@ -153,3 +156,13 @@ Do not start until Argi signs off on this plan (especially Bipolar and storage) 
 When built: update `docs/GATES_TRIGGERS.md` so the detector section describes the three modes and points at the Command Center switch (it must not keep saying rising only is the one law). Leave `docs/TRIGGER_RISING_ONLY_PLAN.md` as the write-up of mode 2, and note that it is no longer a replacement of Unipolar.
 
 Commit only touched files, staged by path (`git add -- <path>`, then `git commit -m "..." -- <path>`). Wait and retry if `index.lock` is busy. No stash, reset, force, branch switch or amend. **No push until Argi says push.** Do not edit `patches/bugs/`. No REAPER.
+
+## 12. As built (2026-12-02)
+
+- **Detector** (`library/include/soemdsp/trigger/trigger.h`): `enum class TriggerLaw { Unipolar = 1, RisingOnly = 2, Bipolar = 3 }`; one law slot `dynamic_trigger_law_mode` (a C++17 `inline` variable, so the combined wasm has one copy for graph_engine and every module object); `set_dynamic_trigger_law(mode)` (anything but 2 / 3 is Unipolar) and `dynamic_trigger_law()`; `dynamic_trigger_hit(now, &prev)` switches on the slot (one well-predicted branch); `dynamic_trigger_velocity()` is always >= 0; `dynamic_trigger_height(now)` is `sign(now) * velocity`, -1..1 (the existing SAFETY "a reset moves at most 100% of the way" clamp, both directions; Rising only only hits with now > 0, so it stays 0..1). `rising_only_trigger_hit` / `_height` were folded in and removed. `partial_reset_phase` / `partial_reset_delta` keep the long-way branch. Weak wasm exports `soemdsp_trigger_set_law(mode)` / `soemdsp_trigger_law()` in every module wasm that includes the header.
+- **graph_engine:** `Circuit::triggerLaw` (default 1), `soemdsp_graph_set_trigger_law(handle, mode)` / `soemdsp_graph_trigger_law(handle)`, published to the slot by the setter and once at the start of `soemdsp_graph_process_block`. Version 383.
+- **Host / worklet:** `normalizeNodeGraphPatchAudio` adds `triggerLaw` (only the three strings; anything else is `"unipolar"`). setPlan / setConnections carry `triggerLaw`; the switch posts `{ type: "setTriggerLaw", law }`; the worklet calls `soemdsp_graph_set_trigger_law` (also after a graph clear, beside PDC). `globalThis.nodeGraphTriggerLaw` (1 / 2 / 3) feeds the JS twin `nodeGraphDynamicTriggerHit` (`node-graph-shared-dsp-helpers.js`; replaces `absHit` and `nodeGraphRisingOnlyTriggerHit`).
+- **Control:** Command Center, `#nodeSceneTriggerLawControl` right under PDC in `public/index.html` and `public/perform.html`: label **Trig**, three PDC-style buttons **Uni** / **Rise** / **Bi** (full names in the tooltips and aria labels), the chosen one pressed. A click writes `patch.audio.triggerLaw`, marks the patch edited (`setNodeGraphPatchDirtyState("edited")`) and flips the running engine without a new plan.
+- **Tests:** `scripts/test_trigger_laws.mjs` (+ `test_trigger_laws.cpp`) replaces `test_unipolar_trigger.mjs` and `test_rising_only_trigger.mjs/.cpp`: §2.4 for all three laws, 0..1 identical under every law, the antialiased square, the JS twin, Trigger Counter / Delayed Trigger / Sample & Hold / Surge Sync per law, and the combined wasm (graph setter reaches a module object).
+- **Docs:** `docs/GATES_TRIGGERS.md` §3 describes the three laws and the switch; `TRIGGER_RISING_ONLY_PLAN.md` notes it is mode 2; the other docs use the new names.
+- **Open:** Argi's listening (Bipolar vs Rising only on an antialiased -1..1 square into Reset); a look at the Trig row layout in the Command Center; CPU not measured.

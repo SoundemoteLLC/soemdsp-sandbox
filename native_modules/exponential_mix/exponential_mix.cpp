@@ -74,9 +74,9 @@ extern "C" double soemdsp_exponential_mix_sample(
 
   const double sr = sampleRate < 1.0 ? 44100.0 : sampleRate;
   const double in = safe(trigger);
-  if (unipolar_trigger_hit(in, &s.lastIn)) {
+  if (dynamic_trigger_hit(in, &s.lastIn)) {
     s.t = 0.0;
-    s.height = unipolar_trigger_velocity();
+    s.height = dynamic_trigger_velocity();
     s.running = true;
   }
   if (!s.running) return 0.0;

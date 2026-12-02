@@ -235,7 +235,7 @@ struct State {
   Core cores[2]; History history; Snapshot requested;
   int current, desired, warm, desiredOverlap; bool changing, started, captureQueued, lastGate, uiCapture, chain;
   double captureBlendMs, refreshHz, recaptureHz, recaptureTimer, lastCount, fade, holdBlend, right, held, lastRate;
-  double prevGate, prevRecapture;  // the unipolar trigger's last sample of Freeze / Recapture
+  double prevGate, prevRecapture;  // the dynamic trigger's last sample of Freeze / Recapture
   unsigned long long captures;
   soemdsp::spectral::SpecBus* out;  // where its published frames go (nullptr = nowhere)
   int coreOf[2];                    // chain member: the core that follows each of the head's streams (-1 = none)
@@ -253,7 +253,7 @@ struct State {
   }
   void requestCapture() { captureQueued = true; }
   // The gate / Recapture / button edges (shared by the audio and the chain paths). Freeze is a held gate (on = gate > 0, the app's
-  // gate_on); a capture is requested on each unipolar-trigger hit of Freeze or Recapture while on (any rise of |x|, or an upward
+  // gate_on); a capture is requested on each dynamic-trigger hit of Freeze or Recapture while on (any rise of |x|, or an upward
   // zero crossing: docs/GATES_TRIGGERS.md), or by the button.
   // The button mode (0 Live, 1 Frozen, 2 Decay) is applied after this: both held modes keep `on`, and only Decay applies T60.
   // A Frozen↔Decay change therefore does not recapture; decay starts from the current magnitudes.
@@ -275,8 +275,8 @@ struct State {
   }
   bool gateEdges(double gate, double recapture) {
     const bool on = soemdsp::math::gate_on(gate);
-    const bool gateHit = soemdsp::math::unipolar_trigger_hit(gate, &prevGate);
-    const bool recaptureHit = soemdsp::math::unipolar_trigger_hit(recapture, &prevRecapture);
+    const bool gateHit = soemdsp::math::dynamic_trigger_hit(gate, &prevGate);
+    const bool recaptureHit = soemdsp::math::dynamic_trigger_hit(recapture, &prevRecapture);
     if (on && !lastGate) recaptureTimer = 0;
     if (on && (gateHit || recaptureHit || uiCapture)) requestCapture();
     tickRecaptureRate(on);

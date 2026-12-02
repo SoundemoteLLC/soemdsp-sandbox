@@ -314,7 +314,7 @@ extern "C" void soemdsp_fbm_field_sample(
   if (handle < 1 || handle > kMaxInstances) return;
   FbmFieldState& s = gPool[handle - 1];
 
-  if (unipolar_trigger_hit(reset, &s.resetPrev)) {
+  if (dynamic_trigger_hit(reset, &s.resetPrev)) {
     s.time = 0.0;
   }
   s.hasStarted = true;

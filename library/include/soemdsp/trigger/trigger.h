@@ -45,90 +45,119 @@ static inline bool rising_edge_bool(bool high, bool* wasHigh) {
   return edge;
 }
 
-// The unipolar trigger: the app-wide trigger law. Every Trigger, Clock,
+// The dynamic trigger: the app-wide trigger detector. Every Trigger, Clock,
 // Retrigger, Advance, Latch, Clear and Reset input detects its hits with
-// unipolar_trigger_hit(); there is no per-module threshold or edge rule.
-//   hit      = |x[n]| > |x[n-1]|, or an upward zero crossing (x[n-1] <= 0 < x[n])
-//   velocity = |x[n]| - |x[n-1]|, or x[n] on an upward zero crossing
-// Read the velocity with unipolar_trigger_velocity() right after a hit.
-// Examples: 0.1 -> 0.2 hits with 0.1; -0.1 -> 0 no hit; -0.1 -> -0.2 hits with
-// 0.1; -0.2 -> 0.5 hits with 0.5 (the crossing). A bipolar square (-1 -> +1,
-// |x| unchanged) fires once per cycle on its rising edge at full height.
+// dynamic_trigger_hit(); there is no per-module threshold or edge rule. The law
+// it runs is picked per patch in Command Center (patch.audio.triggerLaw, the
+// Trigger switch next to PDC; docs/GATES_TRIGGERS.md,
+// docs/handoffs/ready/TRIGGER-LAW-SWITCH-1.md). x = this sample, p = previous.
 //
-// gate_on is the held part of a Gate (follow inputs): x > 0.
+//   Unipolar (1, default): any rise of |x|, or an upward zero crossing.
+//     hit      = |x| > |p|, or p <= 0 < x
+//     velocity = |x| - |p|, or x on the upward crossing
+//     0.1 -> 0.2 hits 0.1; -0.1 -> -0.2 hits 0.1 (height -0.1, long way);
+//     -0.2 -> 0.5 hits 0.5; 0.5 -> -0.5 does not hit.
+//   Rising only (2): every rise of the positive part; falling or downward
+//     movement never fires, so there are no negative heights.
+//     hit      = p <= 0 < x, or p > 0 and x > p
+//     velocity = x on the upward crossing, else x - p
+//     -0.1 -> -0.2, 0 -> -1 and the falling BLEP of a -1..1 square do not hit.
+//   Bipolar (3): Rising only mirrored on both sides. A positive-side rise
+//     (including the upward crossing) fires up; a negative-side fall (including
+//     the downward crossing p >= 0 > x) fires down.
+//     hit      = p <= 0 < x, p >= 0 > x, p > 0 and x > p, or p < 0 and x < p
+//     velocity = |x| on either crossing, else |x - p|
+//     0.5 -> -0.5 hits 0.5 (height -0.5); a -1..1 square fires twice per cycle.
+//
+// Velocity is always >= 0 (the size of the hit: envelopes and drums read it as a
+// level). Height (dynamic_trigger_height) carries the side: sign(x) * velocity.
+// A negative height resets phase the long way around (partial_reset_phase).
+//
+// 0..1 gates, clocks and triggers hit identically under all three laws.
+//
+// gate_on is the held part of a Gate (follow inputs): x > 0. It does not
+// follow the law.
 static inline bool gate_on(double x) {
   return soemdsp::debug::safe(x) > 0.0;
 }
 
-// Velocity of the latest unipolar_trigger_hit in this translation unit (one module).
-static inline double& unipolar_trigger_velocity_slot() {
+enum class TriggerLaw : int { Unipolar = 1, RisingOnly = 2, Bipolar = 3 };
+
+// The active law: one slot for the whole linked program (an inline variable has
+// one definition across translation units, so in the combined wasm every module
+// and graph_engine read the same slot). Written only by set_dynamic_trigger_law:
+// once when the patch setting changes and once per graph block, never per sample.
+inline int dynamic_trigger_law_mode = static_cast<int>(TriggerLaw::Unipolar);
+
+// Any value other than 2 (Rising only) or 3 (Bipolar) selects Unipolar.
+static inline void set_dynamic_trigger_law(int mode) {
+  dynamic_trigger_law_mode = (mode == static_cast<int>(TriggerLaw::RisingOnly) || mode == static_cast<int>(TriggerLaw::Bipolar))
+    ? mode
+    : static_cast<int>(TriggerLaw::Unipolar);
+}
+
+static inline TriggerLaw dynamic_trigger_law() {
+  return static_cast<TriggerLaw>(dynamic_trigger_law_mode);
+}
+
+// Velocity of the latest dynamic_trigger_hit in this translation unit (one module).
+static inline double& dynamic_trigger_velocity_slot() {
   static double v = 0.0;
   return v;
 }
 
-static inline double unipolar_trigger_velocity() {
-  return unipolar_trigger_velocity_slot();
+static inline double dynamic_trigger_velocity() {
+  return dynamic_trigger_velocity_slot();
 }
 
 // Updates *prev to `now`. Unplugged inputs read 0, so the next cable-in can hit.
-static inline bool unipolar_trigger_hit(double now, double* prev) {
+// The law is a session-constant switch (one well-predicted branch per call).
+static inline bool dynamic_trigger_hit(double now, double* prev) {
   if (!prev) return false;
   const double x = soemdsp::debug::safe(now);
   const double p = soemdsp::debug::safe(*prev);
-  const double ax = x < 0.0 ? -x : x;
-  const double ap = p < 0.0 ? -p : p;
   const bool crossUp = p <= 0.0 && x > 0.0;
-  const bool hit = crossUp || ax > ap;
-  unipolar_trigger_velocity_slot() = crossUp ? x : (hit ? ax - ap : 0.0);
+  bool hit;
+  double v;
+  switch (dynamic_trigger_law_mode) {
+    case static_cast<int>(TriggerLaw::RisingOnly): {
+      hit = crossUp || (p > 0.0 && x > p);
+      v = crossUp ? x : (hit ? x - p : 0.0);
+      break;
+    }
+    case static_cast<int>(TriggerLaw::Bipolar): {
+      const bool crossDown = p >= 0.0 && x < 0.0;
+      const bool posRise = p > 0.0 && x > p;
+      const bool negFall = p < 0.0 && x < p;
+      hit = crossUp || crossDown || posRise || negFall;
+      v = crossUp ? x : (crossDown ? -x : (posRise ? x - p : (negFall ? p - x : 0.0)));
+      break;
+    }
+    default: {  // Unipolar
+      const double ax = x < 0.0 ? -x : x;
+      const double ap = p < 0.0 ? -p : p;
+      hit = crossUp || ax > ap;
+      v = crossUp ? x : (hit ? ax - ap : 0.0);
+      break;
+    }
+  }
+  dynamic_trigger_velocity_slot() = v;
   *prev = x;
   return hit;
 }
 
 // Trigger-height partial reset (oscillator Reset trigger inputs).
-// Signed height of the unipolar_trigger_hit just reported for `now`: sign(now) * velocity,
-// clamped to -1..1. A 0 -> 1 gate is 1 (full reset), 0 -> 0.5 is 0.5,
-// 0 -> -1 is -1.
-static inline double unipolar_trigger_height(double now) {
+// Signed height of the dynamic_trigger_hit just reported for `now`:
+// sign(now) * velocity, clamped to -1..1. A 0 -> 1 gate is 1 (full reset),
+// 0 -> 0.5 is 0.5, 0 -> -1 is -1 (Unipolar, Bipolar). Rising only only hits
+// with now > 0, so its heights are 0..1.
+static inline double dynamic_trigger_height(double now) {
   const double x = soemdsp::debug::safe(now);
-  double h = unipolar_trigger_velocity_slot();
+  double h = dynamic_trigger_velocity_slot();
   if (x < 0.0) h = -h;
   // SAFETY: a reset moves at most 100% of the way (a hit can rise by more than 1)
   if (h > 1.0) h = 1.0;
   if (h < -1.0) h = -1.0;  // SAFETY: a reset moves at most 100% of the way, either direction
-  return h;
-}
-
-// Trigger laws. Unipolar (above) is the active law: every call site uses
-// unipolar_trigger_hit / unipolar_trigger_height. Rising only is a second,
-// selectable law (docs/TRIGGER_RISING_ONLY_PLAN.md); the switch that picks it
-// is planned in docs/handoffs/ready/TRIGGER-LAW-SWITCH-1.md.
-enum class TriggerLaw : int { Unipolar = 1, RisingOnly = 2 };
-
-// Rising only: every rise of the positive part fires, in proportion to the
-// rise; falling or downward movement never fires, so there are no negative
-// heights and no long-way resets.
-//   hit      = upward zero crossing (x[n-1] <= 0 < x[n]), or x[n-1] > 0 and x[n] > x[n-1]
-//   velocity = x[n] on an upward zero crossing, else x[n] - x[n-1]
-// Examples: 0.1 -> 0.2 hits with 0.1; -0.2 -> 0.5 hits with 0.5 (the crossing);
-// 0.5 -> 0.2, -0.1 -> -0.2, 0 -> -1 and -1 -> -0.5 do not hit. An antialiased
-// -1..1 square fires only on its rising edge, never on its falling BLEP.
-// Shares the velocity slot with unipolar_trigger_hit (one law per module).
-static inline bool rising_only_trigger_hit(double now, double* prev) {
-  if (!prev) return false;
-  const double x = soemdsp::debug::safe(now);
-  const double p = soemdsp::debug::safe(*prev);
-  const bool crossUp = p <= 0.0 && x > 0.0;
-  const bool hit = crossUp || (p > 0.0 && x > p);
-  unipolar_trigger_velocity_slot() = crossUp ? x : (hit ? x - p : 0.0);
-  *prev = x;
-  return hit;
-}
-
-// Height of the rising_only_trigger_hit just reported: its velocity, 0..1.
-static inline double rising_only_trigger_height() {
-  double h = unipolar_trigger_velocity_slot();
-  if (!(h > 0.0)) return 0.0;
-  if (h > 1.0) h = 1.0;  // SAFETY: a reset moves at most 100% of the way (a hit can rise by more than 1)
   return h;
 }
 
@@ -192,11 +221,23 @@ static inline bool change_edge(double now, double* prev, double threshold = 0.0)
 }
 using soemdsp::math::rising_edge_bool;
 using soemdsp::math::gate_on;
-using soemdsp::math::unipolar_trigger_hit;
-using soemdsp::math::unipolar_trigger_velocity;
-using soemdsp::math::unipolar_trigger_height;
 using soemdsp::math::TriggerLaw;
-using soemdsp::math::rising_only_trigger_hit;
-using soemdsp::math::rising_only_trigger_height;
+using soemdsp::math::set_dynamic_trigger_law;
+using soemdsp::math::dynamic_trigger_law;
+using soemdsp::math::dynamic_trigger_hit;
+using soemdsp::math::dynamic_trigger_velocity;
+using soemdsp::math::dynamic_trigger_height;
 using soemdsp::math::partial_reset_phase;
 }  // namespace soemdsp_maths
+
+// Wasm export: every module wasm that includes this header can be switched on its
+// own (standalone builds, tests). Weak, so the combined link keeps one copy; in
+// live audio graph_engine sets the same slot through soemdsp_graph_set_trigger_law.
+#if defined(__wasm__)
+extern "C" __attribute__((weak, export_name("soemdsp_trigger_set_law"))) void soemdsp_trigger_set_law(int mode) {
+  soemdsp::math::set_dynamic_trigger_law(mode);
+}
+extern "C" __attribute__((weak, export_name("soemdsp_trigger_law"))) int soemdsp_trigger_law() {
+  return soemdsp::math::dynamic_trigger_law_mode;
+}
+#endif

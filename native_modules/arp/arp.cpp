@@ -321,14 +321,14 @@ extern "C" double soemdsp_arp_sample(
   }
   rebuild_notes(s);
 
-  if (unipolar_trigger_hit(safe(reset), &s.resetPrev)) {
+  if (dynamic_trigger_hit(safe(reset), &s.resetPrev)) {
     restart_pattern(s, mode, seed);
     s.phase = 0.0;
   }
 
   double trigOut = 0.0;
   if (trigConnected) {
-    const bool clockRise = unipolar_trigger_hit(safe(trigger), &s.clockPrev);
+    const bool clockRise = dynamic_trigger_hit(safe(trigger), &s.clockPrev);
     if (s.noteCount > 0 && clockRise) {
       // Clock gap = step period for Gate Length (unknown on the first edge).
       s.stepPeriod = s.hasStepped ? s.samplesSinceStep : 0.0;

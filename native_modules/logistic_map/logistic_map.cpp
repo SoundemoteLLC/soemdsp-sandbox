@@ -98,7 +98,7 @@ extern "C" double soemdsp_logistic_map_sample(
   }
 
   int iterations = 0;
-  const bool clockEdge = clockWired != 0 && unipolar_trigger_hit(safe(clock), &s.lastClock);
+  const bool clockEdge = clockWired != 0 && dynamic_trigger_hit(safe(clock), &s.lastClock);
   if (clockWired != 0) {
     if (!resetActive && clockEdge) {
       const double oldB = s.x * 2.0 - 1.0;

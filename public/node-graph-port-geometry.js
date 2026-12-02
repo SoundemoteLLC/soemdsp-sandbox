@@ -498,7 +498,7 @@ function nodeGraphPortIsTrigger(port, type) {
   if (kind === "clockDivider" && (raw === "Clock" || lower === "clock")) {
     return true;
   }
-  // Wavetable ADSR Reset is a Trigger consumer (unipolar_trigger_hit); Gate stays the held Gate.
+  // Wavetable ADSR Reset is a Trigger consumer (dynamic_trigger_hit); Gate stays the held Gate.
   if (kind === "wavetableAdsr" && raw === "Reset") return true;
   // Pulse Train: Trigger is the impulse train, End fires once per pattern.
   // Shape is analog (green) even when the Shape knob is Trigger.

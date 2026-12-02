@@ -4,7 +4,7 @@
 // soemdsp-native-kind: utility
 // soemdsp-native-lib: https://github.com/elanhickler/soemdsp/blob/main/include/soemdsp/timer/DelayedTrigger.hpp
 //
-// On a unipolar trigger hit (soemdsp/trigger/trigger.h), waits `delay` seconds,
+// On a dynamic trigger hit (soemdsp/trigger/trigger.h), waits `delay` seconds,
 // then fires a pulseTime-length pulse. A new trigger while already
 // waiting/pulsing restarts the wait from scratch. Reset (same law) cancels any
 // pending wait/pulse.
@@ -72,14 +72,14 @@ extern "C" double soemdsp_delayed_trigger_sample(
   const double safeLevel = safe(level);
   const double rate = maxd(1.0, safe(sampleRate));
 
-  if (unipolar_trigger_hit(safeReset, &s.lastReset)) {
+  if (dynamic_trigger_hit(safeReset, &s.lastReset)) {
     s.hasTriggered = true;
     s.remainingSamples = 0.0;
     s.running = false;
     s.waitSamples = 0.0;
   }
 
-  if (unipolar_trigger_hit(safeTrigger, &s.lastTrigger)) {
+  if (dynamic_trigger_hit(safeTrigger, &s.lastTrigger)) {
     s.hasTriggered = false;
     s.remainingSamples = 0.0;
     s.running = true;

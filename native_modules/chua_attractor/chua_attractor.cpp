@@ -69,7 +69,7 @@ extern "C" void soemdsp_chua_attractor_sample(
   if (handle < 1 || handle > kMaxInstances) return;
   ChuaState& s = gPool[handle - 1];
 
-  if (unipolar_trigger_hit(reset, &s.resetPrev)) {
+  if (dynamic_trigger_hit(reset, &s.resetPrev)) {
     resetChuaState(s);
   }
 

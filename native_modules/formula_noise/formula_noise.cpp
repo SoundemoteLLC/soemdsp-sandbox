@@ -297,7 +297,7 @@ extern "C" double soemdsp_formula_noise_sample(
   const double sr = safe(sampleRate) > 0.0 ? sampleRate : 44100.0;
   const double spd = speed;
 
-  if (unipolar_trigger_hit(safe(reset), &s.prevReset)) jump_to_start(s);
+  if (dynamic_trigger_hit(safe(reset), &s.prevReset)) jump_to_start(s);
 
   const u64 period = (u64)(pingPong ? kDigitCount * 2 : kDigitCount) << 32;
   if (s.phase >= period) s.phase %= period;
