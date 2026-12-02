@@ -73,8 +73,8 @@ extern "C" void soemdsp_chua_attractor_sample(
     resetChuaState(s);
   }
 
-  const double rate = sampleRate < 1.0 ? 1.0 : sampleRate;
-  const double safeSpeed = speed > 0.0 ? speed : 0.0;
+  const double rate = sampleRate < 1.0 ? 1.0 : sampleRate;  // SAFETY: sample-rate guard (div-by-zero)
+  const double safeSpeed = speed > 0.0 ? speed : 0.0;  // SAFETY: a negative Speed would run time backwards and diverge (equals the Speed min)
   const double safeAlpha = safe_bounded(alpha);
   const double safeBeta = safe_bounded(beta);
   const double safeM0 = safe_bounded(m0);
@@ -85,7 +85,7 @@ extern "C" void soemdsp_chua_attractor_sample(
   // destabilize the explicit Euler integration.
   const double dt = (0.6 * safeSpeed) / rate;
   int steps = (int)(dt / 0.0004);
-  if (steps < 1) steps = 1;
+  if (steps < 1) steps = 1;  // SAFETY: at least one integration step
   const double stepDt = steps > 0 ? dt / steps : 0.0;
 
   for (int i = 0; i < steps; i++) {
@@ -101,9 +101,9 @@ extern "C" void soemdsp_chua_attractor_sample(
       break;
     }
   }
-  s.x = clamp(s.x, -20.0, 20.0);
-  s.y = clamp(s.y, -20.0, 20.0);
-  s.z = clamp(s.z, -20.0, 20.0);
+  s.x = clamp(s.x, -20.0, 20.0);  // SAFETY: divergence guard: keeps the integrator state finite; Argi to confirm the +-20 bound
+  s.y = clamp(s.y, -20.0, 20.0);  // SAFETY: divergence guard: keeps the integrator state finite; Argi to confirm the +-20 bound
+  s.z = clamp(s.z, -20.0, 20.0);  // SAFETY: divergence guard: keeps the integrator state finite; Argi to confirm the +-20 bound
 }
 
 extern "C" double soemdsp_chua_attractor_x(int handle) {
