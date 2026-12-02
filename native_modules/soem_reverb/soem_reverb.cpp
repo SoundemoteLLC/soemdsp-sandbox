@@ -79,8 +79,8 @@ struct BiquadPod {
 static void soft_clip_set(
   double saturate, double& scaleX, double& scaleY, double& shiftX, double& shiftY
 ) {
-  double thr = maxd(0.01, saturate);
-  double width = maxd(1e-6, thr * 2.0);
+  double thr = maxd(0.01, saturate);  // SAFETY: div-by-zero (soft-clip width; equals the Saturate min)
+  double width = maxd(1e-6, thr * 2.0);  // SAFETY: div-by-zero (soft-clip width)
   // center=0 affine coeffs; apply stays local (exact tanh, not tanh_approx).
   soft_clip_coeffs(0.0, width, &scaleX, &shiftX, &scaleY, &shiftY);
 }
@@ -89,8 +89,8 @@ static double soft_clip_run(
   double v, double scaleX, double scaleY, double shiftX, double shiftY
 ) {
   double x = scaleX * v + shiftX;
-  if (x > 20.0) x = 20.0;
-  if (x < -20.0) x = -20.0;
+  if (x > 20.0) x = 20.0;  // SAFETY: exp overflow
+  if (x < -20.0) x = -20.0;  // SAFETY: exp overflow
   double e2 = dsp_exp(2.0 * x);
   double th = (e2 - 1.0) / (e2 + 1.0);
   return shiftY + scaleY * th;
@@ -100,10 +100,10 @@ static double soft_clip_run(
 static void one_pole_hp_set(
   double freqHz, double sr, double& a1, double& b0, double& b1
 ) {
-  const double rate = maxd(1.0, sr);
-  double f = maxd(0.0, safe(freqHz));
+  const double rate = maxd(1.0, sr);  // SAFETY: sample-rate guard (div-by-zero)
+  double f = maxd(0.0, safe(freqHz));  // SAFETY: a negative cutoff is meaningless (filter coefficient stays stable)
   const double nyquist = 0.5 * rate;
-  if (f > nyquist) f = nyquist;
+  if (f > nyquist) f = nyquist;  // SAFETY: Nyquist
   const double tauZ = kTwoPi / rate;
   double w = mind(tauZ, kTauOver44100) * f;
   a1 = dsp_exp(-w);
@@ -131,20 +131,20 @@ static double biquad_run(BiquadPod& b, double x) {
 
 // DSP floor 0 / cap Nyquist only (no product 20…20k clamps).
 static double biquad_safe_freq(double freq, double sr) {
-  const double rate = maxd(1.0, sr);
-  double f = maxd(0.0, safe(freq));
+  const double rate = maxd(1.0, sr);  // SAFETY: sample-rate guard (div-by-zero)
+  double f = maxd(0.0, safe(freq));  // SAFETY: a negative cutoff is meaningless (filter coefficient stays stable)
   const double nyquist = 0.5 * rate;
-  if (f > nyquist) f = nyquist;
+  if (f > nyquist) f = nyquist;  // SAFETY: Nyquist
   // RBJ needs a tiny positive ω; 0 Hz → near-DC (closed for LPF).
-  if (f < 1e-9) f = 1e-9;
+  if (f < 1e-9) f = 1e-9;  // SAFETY: div-by-zero (cutoff floor)
   return f;
 }
 
 static void biquad_set_lowpass(BiquadPod& b, double freq, double q, double sr) {
-  double w0 = kTwoPi * biquad_safe_freq(freq, sr) / maxd(1.0, sr);
+  double w0 = kTwoPi * biquad_safe_freq(freq, sr) / maxd(1.0, sr);  // SAFETY: sample-rate guard (div-by-zero)
   double cosw = dsp_cos(w0);
   double sinw = dsp_sin(w0);
-  double alpha = sinw / (2.0 * maxd(0.05, q));
+  double alpha = sinw / (2.0 * maxd(0.05, q));  // SAFETY: div-by-zero (Q floor)
   double a0 = 1.0 + alpha;
   b.b0 = ((1.0 - cosw) * 0.5) / a0;
   b.b1 = (1.0 - cosw) / a0;
@@ -157,10 +157,10 @@ static void biquad_set_peak(
   BiquadPod& b, double freq, double gainDb, double q, double sr
 ) {
   double A = dsp_exp(gainDb * (0.11512925464970229)); // ln(10)/20
-  double w0 = kTwoPi * biquad_safe_freq(freq, sr) / maxd(1.0, sr);
+  double w0 = kTwoPi * biquad_safe_freq(freq, sr) / maxd(1.0, sr);  // SAFETY: sample-rate guard (div-by-zero)
   double cosw = dsp_cos(w0);
   double sinw = dsp_sin(w0);
-  double alpha = sinw / (2.0 * maxd(0.05, q));
+  double alpha = sinw / (2.0 * maxd(0.05, q));  // SAFETY: div-by-zero (Q floor)
   double a0 = 1.0 + alpha / A;
   b.b0 = (1.0 + alpha * A) / a0;
   b.b1 = (-2.0 * cosw) / a0;
@@ -186,7 +186,7 @@ static void multi_peak_update(
 static double multi_biquad_run(BiquadPod stages[5], int nStages, double x) {
   if (nStages <= 0) return x;
   double y = x;
-  int n = nStages > 5 ? 5 : nStages;
+  int n = nStages > 5 ? 5 : nStages;  // SAFETY: filter stage array index (equals the Stages max)
   for (int i = 0; i < n; i++) y = biquad_run(stages[i], y);
   return y;
 }
@@ -197,7 +197,7 @@ struct SilenceDetector {
   double increment{0};
   bool isSilent{true};
   void sampleRateChanged(double sr) {
-    increment = 1.0 / maxd(1.0, sr); // 1 second
+    increment = 1.0 / maxd(1.0, sr); // 1 second  // SAFETY: sample-rate guard (div-by-zero)
   }
   bool run(double in) {
     counter += increment;
@@ -272,12 +272,12 @@ struct ModulatedDelay {
 
   // FlexibleRandomWalk::fixed_steps + one-pole (sandbox random_walk method 3).
   double runRandomWalk() {
-    const double rate = maxd(1.0, sampleRate);
+    const double rate = maxd(1.0, sampleRate);  // SAFETY: sample-rate guard (div-by-zero)
     const double noise = nextWalkNoise();
-    const double increment = clamp(walkFreqHz / rate, 0.0, 1.0);
-    const double jitterInc = clamp(walkJitterHz / rate, 0.0, 1.0);
+    const double increment = clamp(walkFreqHz / rate, 0.0, 1.0);  // SAFETY: Nyquist: a step probability cannot exceed once per sample
+    const double jitterInc = clamp(walkJitterHz / rate, 0.0, 1.0);  // SAFETY: Nyquist: a step probability cannot exceed once per sample
     // random_walk.cpp: stepSize = clamp(increment + rational_curve(jitterInc, 0.99), 0, 1)
-    const double stepSize = clamp(increment + rational_curve01(jitterInc, 0.99), 0.0, 1.0);
+    const double stepSize = clamp(increment + rational_curve01(jitterInc, 0.99), 0.0, 1.0);  // SAFETY: derived step size stays 0..1
     const double averageIncrement = (jitterInc + increment) * 0.5;
     const double whiteNoiseMix = averageIncrement >= 0.9
       ? rational_curve01((averageIncrement - 0.9) / 0.1, -0.7)
@@ -286,7 +286,7 @@ struct ModulatedDelay {
     const double step = noise > 0.0 ? stepSize : -stepSize;
     walkOut = clamp11(walkOut + step);
     const double mixed = walkOut * randomMix + noise * whiteNoiseMix;
-    const double w = mind(kTwoPi / rate, kTauOver44100) * maxd(0.0, walkFreqHz);
+    const double w = mind(kTwoPi / rate, kTauOver44100) * maxd(0.0, walkFreqHz);  // SAFETY: one-pole coefficient scale is capped at the 44.1 kHz value (design constant); a negative cutoff is meaningless
     const double a1 = dsp_exp(-w);
     walkLpf = (1.0 - a1) * mixed + a1 * walkLpf;
     return walkLpf; // bipolar
@@ -295,7 +295,7 @@ struct ModulatedDelay {
   // Returns unipolar-ish depth already scaled like original runLfo paths.
   double runLfo() {
     // map(lfoAmp, 0..0.5 → 0..1) used by Random/FBM commented paths
-    const double ampMap = clamp(lfoAmp * 2.0, 0.0, 1.0);
+    const double ampMap = lfoAmp * 2.0;
 
     if (lfoStyle == LfoRandomWalk) {
       // map * biToUni(randomWalk.run()) — phase unused
@@ -374,7 +374,7 @@ struct DuckFollow {
   double limit{1.0};
   void setRelease(double seconds, double sr) {
     releaseSeconds = seconds;
-    releaseSlew = 1.0 / (maxd(1.0, seconds * sr) + 1.0);
+    releaseSlew = 1.0 / (maxd(1.0, seconds * sr) + 1.0);  // SAFETY: a smoothing time is at least one sample (coefficient stays in 0..1)
   }
   double run(double in) {
     double absv = dsp_fabs(in);
@@ -454,21 +454,20 @@ static void configureLineLfo(ModulatedDelay& d, SoEmReverbState& s, double lfoAm
   //   frequency: 0.1..90 → 0.1..100
   //   jitter:    0..1 (of lfoVariation scale) → 0..500 Hz-ish
   double fNorm = (freqHz - 0.1) / (90.0 - 0.1);
-  fNorm = clamp(fNorm, 0.0, 1.0);
   d.walkFreqHz = 0.1 + fNorm * (100.0 - 0.1);
   // lfoVariation is 0..10; original map used 0..1 domain — allow extrapolate then clamp
-  double vary01 = clamp(s.lfoVariation / 10.0, 0.0, 1.0);
+  double vary01 = s.lfoVariation / 10.0;
   d.walkJitterHz = vary01 * 500.0;
   // FBM persistence from map(lfoVariation, 0..10 → 0..1)
   d.fbmPersistence = vary01;
   if (d.lfoInc <= 0.0) {
-    d.lfoInc = freqHz / maxd(1.0, s.sampleRate);
+    d.lfoInc = freqHz / maxd(1.0, s.sampleRate);  // SAFETY: sample-rate guard (div-by-zero)
   }
 }
 
 static void applyLfoIncs(SoEmReverbState& s) {
   double f = safe(s.lfoFrequency);
-  double baseInc = f / maxd(1.0, s.sampleRate);
+  double baseInc = f / maxd(1.0, s.sampleRate);  // SAFETY: sample-rate guard (div-by-zero)
   for (int i = 0; i < s.numDelays; i++) {
     s.delaysL[i].feedback = s.diffusionAmount;
     s.delaysR[i].feedback = s.diffusionAmount;
@@ -493,7 +492,7 @@ static void applyDiffusionTimes(SoEmReverbState& s) {
   double maxS = (double)(s.echoL.bufferSize - 1);
   for (int i = 0; i < s.numDelays; i++) {
     double samples = s.sampleRate * (s.diffusionSize * s.delaysL[i].diffusionSizeRnd);
-    samples = clamp(samples, 1.0, maxS);
+    samples = clamp(samples, 1.0, maxS);  // SAFETY: buffer bounds: the read stays inside the delay buffer
     s.delaysL[i].delaySamples = samples;
     s.delaysR[i].delaySamples = samples;
   }
@@ -501,7 +500,7 @@ static void applyDiffusionTimes(SoEmReverbState& s) {
 
 static void applyEchoTime(SoEmReverbState& s) {
   double samples = s.sampleRate * s.echoTime;
-  samples = clamp(samples, 1.0, (double)(s.echoL.bufferSize - 1));
+  samples = clamp(samples, 1.0, (double)(s.echoL.bufferSize - 1));  // SAFETY: buffer bounds: the read stays inside the delay buffer
   s.echoL.delaySamples = samples;
   s.echoR.delaySamples = samples;
 }
@@ -515,10 +514,10 @@ static void reseedDiffusion(SoEmReverbState& s) {
     s.delaysL[i].reset(rndB(s));
     s.delaysR[i].reset(rndB(s));
     // ModulatedDelay::lfoChanged: frequency ± variation draw once per reseed
-    double rfL = f + (rndU(s) * 2.0 - 1.0) * f * mind(1.0, s.lfoVariation / 10.0);
-    double rfR = f + (rndU(s) * 2.0 - 1.0) * f * mind(1.0, s.lfoVariation / 10.0);
-    if (rfL < 0.01) rfL = 0.01;
-    if (rfR < 0.01) rfR = 0.01;
+    double rfL = f + (rndU(s) * 2.0 - 1.0) * f * (s.lfoVariation / 10.0);
+    double rfR = f + (rndU(s) * 2.0 - 1.0) * f * (s.lfoVariation / 10.0);
+    if (rfL < 0.01) rfL = 0.01;  // SAFETY: div-by-zero / frozen LFO (frequency floor)
+    if (rfR < 0.01) rfR = 0.01;  // SAFETY: div-by-zero / frozen LFO (frequency floor)
     s.delaysL[i].lfoInc = rfL / s.sampleRate;
     s.delaysR[i].lfoInc = rfR / s.sampleRate;
   }
@@ -531,7 +530,7 @@ static void reseedDiffusion(SoEmReverbState& s) {
 static void updateClip(SoEmReverbState& s) {
   soft_clip_set(s.saturate, s.clipScaleX, s.clipScaleY, s.clipShiftX, s.clipShiftY);
   // When thr>=1, compensation=1; when thr<1, thr itself.
-  double thr = maxd(1e-9, s.saturate);
+  double thr = maxd(1e-9, s.saturate);  // SAFETY: div-by-zero (clip compensation)
   s.feedbackCompensation = thr >= 1.0 ? 1.0 : thr;
 }
 
@@ -591,8 +590,8 @@ static void runWithIdleDetection(SoEmReverbState& s, double inL, double inR) {
   }
 
   int mode = s.echoMode;
-  if (mode < 0) mode = 0;
-  if (mode > 2) mode = 2;
+  if (mode < 0) mode = 0;  // SAFETY: Echo Mode choice index
+  if (mode > 2) mode = 2;  // SAFETY: Echo Mode choice index
 
   // LIVE (matches soemdsp::delay::Reverb): diffusionAmount / lfoAmp every sample.
   const double liveFeedback = s.diffusionAmount;
@@ -683,8 +682,8 @@ static void runWithIdleDetection(SoEmReverbState& s, double inL, double inR) {
 static int required_delay_samples(double sampleRate) {
   const double rate = sampleRate > 1.0 ? sampleRate : 44100.0;
   int n = (int)(rate * kMaxDelaySeconds + 2.0);
-  if (n < 2) n = 2;
-  if (n > kMaxDelaySamples) n = kMaxDelaySamples;
+  if (n < 2) n = 2;  // SAFETY: buffer bounds
+  if (n > kMaxDelaySamples) n = kMaxDelaySamples;  // SAFETY: buffer bounds: the delay line is capped by the memory pool
   return n;
 }
 
@@ -844,8 +843,8 @@ extern "C" void soemdsp_soem_reverb_set_params(
 
   const double nextEchoTime = safe(echoTime);
   int nd = (int)dsp_floor(numDelays + 0.5);
-  if (nd < 0) nd = 0;
-  if (nd > kMaxDelays) nd = kMaxDelays;
+  if (nd < 0) nd = 0;  // SAFETY: Delays count indexes the delay array
+  if (nd > kMaxDelays) nd = kMaxDelays;  // SAFETY: Delays count indexes the delay array (equals the Delays max)
   const double nextDiffusionSize = safe(diffusionSize);
   const double nextDiffusionAmount = safe(diffusionAmount);
   const int nextSeed = (int)dsp_floor(seed + 0.5);
@@ -853,20 +852,20 @@ extern "C" void soemdsp_soem_reverb_set_params(
   const double nextLfoFrequency = safe(lfoFrequency);
   const double nextLfoVariation = safe(lfoVariation);
   int nextStyle = (int)dsp_floor(lfoStyle + 0.5);
-  if (nextStyle < 0) nextStyle = 0;
-  if (nextStyle > 2) nextStyle = 2;
+  if (nextStyle < 0) nextStyle = 0;  // SAFETY: LFO Style choice index
+  if (nextStyle > 2) nextStyle = 2;  // SAFETY: LFO Style choice index
   const int nextDoModulateEcho = (int)dsp_floor(doModulateEcho + 0.5) != 0 ? 1 : 0;
-  const double nextSaturate = maxd(0.01, safe(saturate));
+  const double nextSaturate = maxd(0.01, safe(saturate));  // SAFETY: div-by-zero (soft-clip width; equals the Saturate min)
   // Freq params: no product clamps — DSP floors 0 / caps Nyquist in coeff setters.
-  const double nextLpfFrequency = maxd(0.0, safe(lpfFrequency));
-  const double nextHpfFrequency = maxd(0.0, safe(hpfFrequency));
-  const double nextBandFrequency = maxd(0.0, safe(bandFrequency));
+  const double nextLpfFrequency = maxd(0.0, safe(lpfFrequency));  // SAFETY: a negative cutoff is meaningless (filter coefficient stays stable)
+  const double nextHpfFrequency = maxd(0.0, safe(hpfFrequency));  // SAFETY: a negative cutoff is meaningless (filter coefficient stays stable)
+  const double nextBandFrequency = maxd(0.0, safe(bandFrequency));  // SAFETY: a negative cutoff is meaningless (filter coefficient stays stable)
   const double nextBandDecibels = safe(bandDecibels);
-  const double nextBandQ = maxd(0.05, safe(bandQ));
-  const int nextLpfStages = (int)clamp(dsp_floor(lpfStages + 0.5), 0.0, 5.0);
-  const int nextBandStages = (int)clamp(dsp_floor(bandStages + 0.5), 0.0, 5.0);
+  const double nextBandQ = maxd(0.05, safe(bandQ));  // SAFETY: div-by-zero (Q floor)
+  const int nextLpfStages = (int)clamp(dsp_floor(lpfStages + 0.5), 0.0, 5.0);  // SAFETY: filter stage count indexes the stage array (equals the Stages range)
+  const int nextBandStages = (int)clamp(dsp_floor(bandStages + 0.5), 0.0, 5.0);  // SAFETY: filter stage count indexes the stage array (equals the Stages range)
   const double nextDuckLimit = safe(duckLimit);
-  const double nextDuckRelease = maxd(0.001, safe(duckRelease));
+  const double nextDuckRelease = maxd(0.001, safe(duckRelease));  // SAFETY: div-by-zero (release time floor; equals the Duck Release min)
 
   // Match soemdsp::delay::Reverb *Changed split (SoEmReverbModule wiring):
   // Live Wire (no *Changed): mix, recycle, diffusionAmount, lfoAmp, echoMode, pingPong
