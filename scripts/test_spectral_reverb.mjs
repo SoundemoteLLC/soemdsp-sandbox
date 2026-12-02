@@ -10,8 +10,8 @@ const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(x.memory.buffer,
 assert.deepEqual(meta.parameters.map(p => p.key), ['fftSize', 'hopMode', 'hold', 'decaySeconds', 'damping', 'dampingHz', 'preDelayMs', 'buildMs', 'width', 'spread', 'diffusion', 'split', 'mix']);
 assert.ok(meta.parameters.every(p => p.tooltip && p.tooltip.length > 40), 'every parameter has a tips-panel description');
 assert.equal(meta.parameters.find(p => p.key === 'preDelayMs').defaultValue, '0');
-assert.equal(call('version'), 8);
-assert.equal(meta.parameters.find(p => p.key === 'diffusion').defaultValue, '0.6');
+assert.equal(call('version'), 9);
+assert.equal(meta.parameters.find(p => p.key === 'diffusion').defaultValue, '0');
 assert.equal(meta.parameters.find(p => p.key === 'split').defaultValue, '0');
 assert.equal(meta.parameters.find(p => p.key === 'spread').defaultValue, '1');
 assert.equal(meta.parameters.find(p => p.key === 'spread').unit, 'ERB');
@@ -289,7 +289,7 @@ report.spread = {};
 }
 
 // 10c. Warble fixes on a band-limited 110 Hz saw (Spread 1, Decay 4 s). Baseline is Diffusion 0 and Split 0.
-// A is Diffusion at its default (0.6). B is Split 100%. A+B is both. Envelope modulation of the wet saw, plus noise ringing.
+// A is Diffusion 60%. B is Split 100%. A+B is both. Envelope modulation of the wet saw, plus noise ringing.
 function saw110(i) {
   const f = 110; let y = 0;
   for (let n = 1; n * f < sr * 0.45; ++n) y += Math.sin(2 * Math.PI * n * f * i / sr) / n;
@@ -418,6 +418,73 @@ report.saw = {};
   assert.ok(d1.centroidMs > d0.centroidMs + 8, `higher Diffusion delays energy (0: ${d0.centroidMs} ms, 100%: ${d1.centroidMs} ms)`);
   assert.ok(dA.centroidMs > d0.centroidMs + 3, `default Diffusion delays energy (0: ${d0.centroidMs} ms, 60%: ${dA.centroidMs} ms)`);
   assert.ok(Math.abs(levelDb(d1.rms, d0.rms)) < 4 && Math.abs(levelDb(dA.rms, d0.rms)) < 4, `Diffusion level stays sane (${report.diffusion.levelDbVs0[0.6]} / ${report.diffusion.levelDbVs0[1]} dB)`);
+}
+
+// 10g. Diffusion must not add metallic ringing. A noise-burst tail's peak
+// autocorrelation over 8 .. 200 ms catches a time-domain allpass comb (the
+// old 11-140 ms, g up to 0.75 chain peaked at ~80-90 ms). Spectral peak-to-median
+// and flatness are reported too. 60% (the old default) and 100% are judged
+// against the Diffusion 0 baseline of the same input.
+{
+  function spectrumShape(sig) {
+    const n = sig.length, re = Float64Array.from(sig, (v, i) => v * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / n))), im = new Float64Array(n);
+    fft(re, im);
+    const mag = [];
+    for (let k = 2; k < n / 2; ++k) mag.push(Math.hypot(re[k], im[k]));
+    const w = 16, sm = new Float64Array(mag.length);
+    for (let i = 0; i < mag.length; ++i) {
+      const lo = Math.max(0, i - w), hi = Math.min(mag.length, i + w + 1);
+      const slice = mag.slice(lo, hi).sort((a, b) => a - b);
+      sm[i] = slice[Math.floor(slice.length / 2)];
+    }
+    const sorted = Array.from(sm).sort((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length / 2)];
+    let peak = 0, sum = 0, logsum = 0, npos = 0;
+    for (const v of sm) {
+      if (v > peak) peak = v;
+      sum += v;
+      if (v > 1e-20) { logsum += Math.log(v); npos++; }
+    }
+    const mean = sum / sm.length;
+    return {peakToMedian: peak / (median + 1e-30), flatness: npos ? Math.exp(logsum / npos) / (mean + 1e-30) : 0};
+  }
+  function peakCorrAt(sig, fromLag, toLag) {
+    const n = sig.length, re = Float64Array.from(sig), im = new Float64Array(n);
+    fft(re, im);
+    const p = new Float64Array(n);
+    for (let i = 0; i < n; ++i) p[i] = re[i] * re[i] + im[i] * im[i];
+    const q = new Float64Array(n); fft(p, q);
+    let best = 0, bestLag = fromLag;
+    for (let lag = fromLag; lag <= toLag; ++lag) {
+      const r = Math.abs(p[lag] / p[0]);
+      if (r > best) { best = r; bestLag = lag; }
+    }
+    return {ringing: best, bestMs: bestLag / sr * 1000};
+  }
+  function noiseBurstTail(diffusion) {
+    setup(h, {decay: 2, damping: 0, pre: 0, build: 0, spread: 1, diffusion, split: 0, width: 1});
+    settle(h); call('reset', h);
+    const burst = Math.round(sr * 0.05), n = 1 << 16;
+    const out = new Float64Array(n);
+    let seed = 12345;
+    const nz = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 * 2 - 1; };
+    for (let i = 0; i < burst + n; ++i) {
+      const v = i < burst ? nz() * 0.3 : 0;
+      const y = call('sample', h, v, v, 1);
+      if (i >= burst) out[i - burst] = y;
+    }
+    const start = 2048, slice = out.subarray(start, start + (1 << 14));
+    const ac = peakCorrAt(slice, Math.round(sr * 0.008), Math.round(sr * 0.2));
+    return {...ac, ...spectrumShape(Float64Array.from(slice))};
+  }
+  const d0 = noiseBurstTail(0), dA = noiseBurstTail(0.6), d1 = noiseBurstTail(1);
+  const pack = (m) => ({ringing: round(m.ringing, 4), bestMs: round(m.bestMs, 1), peakToMedian: round(m.peakToMedian, 3), flatness: round(m.flatness, 3)});
+  report.diffusionMetal = {0: pack(d0), 0.6: pack(dA), 1: pack(d1)};
+  // The old 8-stage 11-140 ms allpass measured ~0.123 at 60% and ~0.217 at 100%
+  // (baseline ~0.038), with the peak lag on the long delay set (~80-90 ms).
+  const metalLimit = Math.max(0.08, d0.ringing * 2 + 0.02);
+  assert.ok(dA.ringing < metalLimit, `Diffusion 60% is metallic (ringing ${dA.ringing.toFixed(4)} at ${dA.bestMs.toFixed(1)} ms, baseline ${d0.ringing.toFixed(4)}, limit ${metalLimit.toFixed(4)})`);
+  assert.ok(d1.ringing < metalLimit, `Diffusion 100% is metallic (ringing ${d1.ringing.toFixed(4)} at ${d1.bestMs.toFixed(1)} ms, baseline ${d0.ringing.toFixed(4)}, limit ${metalLimit.toFixed(4)})`);
 }
 
 // 10f. Smoothed per-sample sweeps of every knob over a sustained signal must not drop out or produce NaN.

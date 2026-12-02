@@ -6,8 +6,9 @@
 // (one ERB is about one critical band; 0 is the limit of a vanishingly small width: each bin keeps its own energy), then gives every frame a fresh random phase, so a
 // tone decays as a band of hiss rather than a warbling sinusoid and noise does not ring at the window length. Width
 // offsets the right channel's phase from the left. The smear is energy-preserving (source-normalised).
-// Diffusion: a Schroeder allpass chain (8 stages, ~11-140 ms, decorrelated L/R when Width > 0) on the wet tail only,
-// before Mix; 0 skips it, and the knob scales both how much and how long. Split: a smoothed, hysteretic tonal/noisy
+// Diffusion: a spectral diffuser inside the resynthesis (not a time-domain allpass). The knob scales a per-bin
+// random phase-drift step and a one-pole temporal smear of each bin's power across neighbouring STFT frames
+// (DC gain 1, so energy is preserved over time; no compressor). 0 is off. Split: a smoothed, hysteretic tonal/noisy
 // classifier; tonal energy is resynthesised phase-continuously (tracked instantaneous frequency, no Spread) and noisy
 // energy keeps Spread + random phase; the last decision is held once input goes quiet, so a harmonic keeps ringing in
 // the tail. 0 is all-noisy (the current behaviour). The cost does not grow with Decay: the state is a fixed set of per-bin arrays.
@@ -21,6 +22,8 @@
 #include <soemdsp/spectral/spec_fft.h>
 
 namespace soemdsp_spectral_reverb {
+using soemdsp::spectral::transform;
+using soemdsp::spectral::valid_size;
 constexpr int maximum = 16384, maxBins = maximum / 2 + 1;
 // Pre-delay history: power frames x bins per channel. 557056 holds 300 ms at 192 kHz plus the half-window alignment at every
 // FFT Size and Overlap (frames x bins is about delay samples x Overlap / 2; worst case 16384 at 16x: 67 frames x 8193 bins).
@@ -32,20 +35,12 @@ constexpr int maxCam = 512;
 // Split: the tracked frequency of a bin is the input's phase advance per frame, averaged over this many windows.
 constexpr float trackWindows = 12;
 constexpr int gainSteps = 16;
-// Diffusion: 8 Schroeder allpasses, delays in the ~11-140 ms range (coprime-ish), a second set for the right channel.
-// 32768 samples is 171 ms at 192 kHz, so the longest tap is not clipped at the engine's highest rate.
-constexpr int diffStages = 8, diffMaxDelay = 32768;
-constexpr double diffMsL[diffStages] = {11.3, 17.9, 29.3, 43.7, 61.3, 79.1, 97.3, 127.9};
-constexpr double diffMsR[diffStages] = {13.1, 19.7, 31.9, 47.3, 67.1, 83.9, 107.3, 139.7};
-using soemdsp::spectral::transform;
-using soemdsp::spectral::valid_size;
-
 // Moore and Glasberg ERB (Hz) and ERB-number (Cam). 1 Cam unit is about 1 ERB, so a constant-width Gaussian on a
 // uniform Cam grid has FWHM = Spread x ERB(f) in Hz.
 inline double erb_number(double f) { return 21.4 * soemdsp_maths::dsp_ln(0.00437 * f + 1.0) / ln10; }
 
 struct Settings {
-  double decay = 4, damping = .6, dampHz = 2500, preDelayMs = 0, buildMs = 60, width = 1, spread = 1, diffusion = .6, split = 0, rate = 48000;
+  double decay = 4, damping = .6, dampHz = 2500, preDelayMs = 0, buildMs = 60, width = 1, spread = 1, diffusion = 0, split = 0, rate = 48000;
   bool hold = false;
   bool operator==(const Settings& o) const {
     return decay == o.decay && damping == o.damping && dampHz == o.dampHz && preDelayMs == o.preDelayMs && buildMs == o.buildMs
@@ -70,66 +65,6 @@ inline double hop_keep(double hopSeconds, double t) {
 // Phase in turns folded to [-0.5, 0.5).
 inline float wrap_half(float x) { return x - __builtin_floorf(x + .5f); }
 
-// Time-domain allpass diffuser on the wet tail, before Mix. Diffusion 0 is a bypass (buffers are left in place;
-// a real 0 -> on crossing clears stale delay-line content once so it does not burst back in).
-struct Diffuser {
-  float buf[2][diffStages][diffMaxDelay];
-  int wr[2][diffStages], delay[2][diffStages];
-  float g, wetMix;
-  bool on;
-  void clear() {
-    for (int c = 0; c < 2; ++c) for (int s = 0; s < diffStages; ++s) {
-      wr[c][s] = 0; delay[c][s] = 1;
-      for (int i = 0; i < diffMaxDelay; ++i) buf[c][s][i] = 0;
-    }
-    g = 0; wetMix = 0; on = false;
-  }
-  void prepare(double rate, double diffusion, double width) {
-    const bool next = diffusion > 1e-6;
-    if (!next) {
-      // Downward 0-crossing or already off: mute in place. Do not wipe 2 MB of delay lines.
-      wetMix = 0; g = 0; on = false;
-      return;
-    }
-    if (!on) { clear(); on = true; } // real 0 -> on crossing: clear once so stale taps do not burst in
-    g = (float)(0.35 + 0.4 * diffusion); // 0.35 .. 0.75: the allpass feedback, higher = denser
-    wetMix = (float)diffusion;           // 0-100% is how much of the wet tail is diffused
-    const double scale = (0.25 + 0.75 * diffusion) * rate * 0.001; // and how long the delays run
-    for (int s = 0; s < diffStages; ++s) {
-      int dL = (int)(diffMsL[s] * scale + 0.5);
-      if (dL < 1) dL = 1; // SAFETY: delay index must be at least one sample
-      if (dL > diffMaxDelay - 1) dL = diffMaxDelay - 1; // SAFETY: delay must fit the ring
-      int dR = (int)(diffMsR[s] * scale + 0.5);
-      if (dR < 1) dR = 1; // SAFETY: delay index must be at least one sample
-      if (dR > diffMaxDelay - 1) dR = diffMaxDelay - 1; // SAFETY: delay must fit the ring
-      delay[0][s] = dL;
-      int d = (int)(dL + width * (dR - dL) + 0.5);
-      if (d < 1) d = 1; // SAFETY: delay index must be at least one sample
-      if (d > diffMaxDelay - 1) d = diffMaxDelay - 1; // SAFETY: delay must fit the ring
-      delay[1][s] = d;
-    }
-  }
-  float stage(int c, int s, float x) {
-    int ri = wr[c][s] - delay[c][s]; if (ri < 0) ri += diffMaxDelay;
-    const float z = buf[c][s][ri];
-    const float y = z - g * x;          // unity-gain Schroeder allpass (y = z - g x, buf = x + g y)
-    buf[c][s][wr[c][s]] = x + g * y;
-    int n = wr[c][s] + 1; wr[c][s] = n >= diffMaxDelay ? 0 : n;
-    return y;
-  }
-  void process(double& l, double& r) {
-    if (!on) return;
-    float xL = (float)l, xR = (float)r, yL = xL, yR = xR;
-    for (int s = 0; s < diffStages; ++s) { yL = stage(0, s, yL); yR = stage(1, s, yR); }
-    // Equal-power wet/dry of two unity-gain signals (not a compressor): mid settings stay near the undiffused level.
-    float w = wetMix;
-    if (w < 0) w = 0; // SAFETY: sqrt(wetMix) is NaN below 0
-    if (w > 1) w = 1; // SAFETY: sqrt(1-wetMix) is NaN above 1
-    const float dw = __builtin_sqrtf(1.0f - w), ww = __builtin_sqrtf(w);
-    l = dw * xL + ww * yL; r = dw * xR + ww * yR;
-  }
-};
-
 struct Core {
   float input[2][maximum], ola[2][maximum], window[maximum];
   soemdsp::spectral::SharedRow<0, 0> re; soemdsp::spectral::SharedRow<1, 0> im; // the shared FFT scratch (spec_scratch.h): working frame, not state
@@ -143,6 +78,8 @@ struct Core {
   float smeared[2][maxBins]; // resynthesis: energy after the Spread smear (the store itself is unsmeared)
   float noisy[2][maxBins];   // Split: the noisy share of the store, smeared into smeared[]
   float phaseBase[maxBins];  // the shared random phase of this frame, in turns
+  float diffPow[2][maxBins], diffTonal[2][maxBins]; // Diffusion: one-pole temporal smear of resynthesis power
+  float diffDrift[maxBins];  // Diffusion: per-bin random phase walk (turns)
   float cam[maxCam], camOut[maxCam]; // Spread: scatter / blurred energy on the ERB-number grid
   float smearK[maxCam];      // unnormalised Gaussian taps, index = |delta cam|
   int scatterI[maxBins];     // bin k -> cam index + fraction (scatter and gather share this map)
@@ -155,14 +92,13 @@ struct Core {
   bool tonalOn[maxBins];
   float coherentGain[gainSteps + 1];
   int size, overlap, position, hop, cursor, written, samples, preFrames, camCount, smearRadius, silentIn;
-  float inject, buildCoef, outScale, width, averaging, tonalLevelGain, tonalSmoothCoef, inputEnvFall;
-  bool holding, fault, splitOn;
+  float inject, buildCoef, outScale, width, averaging, tonalLevelGain, tonalSmoothCoef, inputEnvFall, diffCoef, diffStep;
+  bool holding, fault, splitOn, diffOn;
   Settings applied;
   bool dirty;
   unsigned int rng;
   double right;
   soemdsp::spectral::ChainLink link;
-  Diffuser diffuser;
 
   void reset(int n) {
     size = n; position = hop = cursor = written = samples = preFrames = silentIn = 0; right = 0; fault = false; dirty = true; holding = false;
@@ -175,9 +111,10 @@ struct Core {
       inPhase[0][k] = inPhase[1][k] = prevIn[0][k] = prevIn[1][k] = prevPow[0][k] = prevPow[1][k] = inputEnv[k] = avgRe[k] = avgIm[k] = 0;
       tonalSmooth[k] = tonalBlend[k] = tonalAmt[k] = 0; tonalOn[k] = false;
       psi[k] = random01(); offset[k] = random01() - .5f;
+      diffPow[0][k] = diffPow[1][k] = diffTonal[0][k] = diffTonal[1][k] = diffDrift[k] = 0;
     }
     smearRadius = 0;
-    diffuser.clear();
+    diffOn = false; diffCoef = 1; diffStep = 0;
     build_coherent_gain();
     // The pre-delay ring is not cleared: `written` keeps frames that were never written out of reach.
   }
@@ -320,6 +257,22 @@ struct Core {
     }
   }
 
+  // Temporal smear of a per-bin power row. DC gain is 1, so a pulse's energy is spread
+  // across neighbouring frames rather than gained or compressed. Diffusion 0 is a copy.
+  void temporalSmear(float* pow, float* hist, int count) {
+    if (!diffOn) {
+      for (int k = 0; k < count; ++k) hist[k] = pow[k];
+      return;
+    }
+    const float a = diffCoef;
+    for (int k = 0; k < count; ++k) {
+      float& y = hist[k];
+      y += a * (pow[k] - y);
+      if (y < 0) y = 0; // SAFETY: smeared power must stay non-negative
+      pow[k] = y;
+    }
+  }
+
   void coefficients(const Settings& s) {
     const int count = size / 2 + 1, step = size / overlap;
     const double hopSeconds = (double)step / s.rate;
@@ -344,7 +297,17 @@ struct Core {
     splitOn = s.split > 1e-6;
     // Rebuild the Spread kernel only when the width or the frequency map changed. The tail store is not touched.
     if (dirty || applied.spread != s.spread || applied.rate != s.rate) prepareSmear(s);
-    diffuser.prepare(s.rate, s.diffusion, s.width);
+    // Spectral Diffusion: tau up to 100 ms, phase drift up to a few turns/s. The store itself is unchanged.
+    diffOn = s.diffusion > 1e-6;
+    if (!diffOn) { diffCoef = 1; diffStep = 0; }
+    else {
+      const double tau = 0.1 * s.diffusion; // 0 .. 100 ms
+      const double a = 1.0 - soemdsp_maths::dsp_exp(-hopSeconds / tau);
+      diffCoef = (float)a;
+      if (diffCoef < 0) diffCoef = 0; // SAFETY: one-pole coef in 0-1
+      if (diffCoef > 1) diffCoef = 1; // SAFETY: one-pole coef in 0-1
+      diffStep = (float)(s.diffusion * hopSeconds * 8.0); // +/- 8 turns/s at 100%
+    }
     // A random-phase frame spreads its energy over the whole window, centred on the window's middle, so the wet path waits
     // half a window (Overlap / 2 hops) more: Pre-Delay 0 starts the tail with the dry signal instead of half a window early.
     int d = (int)(s.preDelayMs * .001 * s.rate / step + .5) + overlap / 2;
@@ -467,32 +430,42 @@ struct Core {
     if (splitOn) for (int c = 0; c < 2; ++c) for (int k = 0; k < count; ++k) { prevIn[c][k] = inPhase[c][k]; prevPow[c][k] = pre[c][slot + k]; }
     // Pass 3: smear the noisy share (or the whole store when Split is 0), then resynthesise.
     if (!splitOn) {
-      for (int c = 0; c < 2; ++c) smearBand(energy[c], smeared[c], count);
+      for (int c = 0; c < 2; ++c) { smearBand(energy[c], smeared[c], count); temporalSmear(smeared[c], diffPow[c], count); }
     } else {
       for (int c = 0; c < 2; ++c) {
         for (int k = 0; k < count; ++k) noisy[c][k] = energy[c][k] * (1.0f - tonalAmt[k]);
         smearBand(noisy[c], smeared[c], count);
+        temporalSmear(smeared[c], diffPow[c], count);
+        for (int k = 0; k < count; ++k) noisy[c][k] = energy[c][k] * tonalAmt[k]; // tonal power, then smear in time
+        temporalSmear(noisy[c], diffTonal[c], count);
       }
     }
-    for (int k = 0; k < count; ++k) phaseBase[k] = random01();
+    for (int k = 0; k < count; ++k) {
+      phaseBase[k] = random01();
+      if (diffOn) {
+        diffDrift[k] += (random01() - 0.5f) * (2.0f * diffStep);
+        diffDrift[k] = wrap_half(diffDrift[k]);
+      } else diffDrift[k] = 0;
+    }
     for (int c = 0; c < 2; ++c) {
       for (int k = 0; k < count; ++k) {
         const float off = c == 0 ? 0.0f : width * offset[k];
+        const float drift = diffDrift[k];
         if (!splitOn || tonalAmt[k] <= 1e-6f) {
-          writeBin(k, count, __builtin_sqrtf(smeared[c][k]) * outScale, phaseBase[k] + off);
+          writeBin(k, count, __builtin_sqrtf(smeared[c][k]) * outScale, phaseBase[k] + off + drift);
           continue;
         }
         const float magN = __builtin_sqrtf(smeared[c][k]) * outScale;
-        const float magT = __builtin_sqrtf(energy[c][k] * tonalAmt[k]) * outScale * tonalLevelGain;
+        const float magT = __builtin_sqrtf(noisy[c][k]) * outScale * tonalLevelGain;
         if (k == 0 || k == count - 1) {
-          const float nS = wrap_half(phaseBase[k] + off) > -.25f && wrap_half(phaseBase[k] + off) < .25f ? magN : -magN;
-          const float tS = wrap_half(psi[k] + off) > -.25f && wrap_half(psi[k] + off) < .25f ? magT : -magT;
+          const float nS = wrap_half(phaseBase[k] + off + drift) > -.25f && wrap_half(phaseBase[k] + off + drift) < .25f ? magN : -magN;
+          const float tS = wrap_half(psi[k] + off + drift) > -.25f && wrap_half(psi[k] + off + drift) < .25f ? magT : -magT;
           re[k] = nS + tS; im[k] = 0; continue;
         }
         double sn, cs;
-        soemdsp_maths::dsp_sin_cos_turns(phaseBase[k] + off, &sn, &cs);
+        soemdsp_maths::dsp_sin_cos_turns(phaseBase[k] + off + drift, &sn, &cs);
         re[k] = magN * (float)cs; im[k] = magN * (float)sn;
-        soemdsp_maths::dsp_sin_cos_turns(psi[k] + off, &sn, &cs);
+        soemdsp_maths::dsp_sin_cos_turns(psi[k] + off + drift, &sn, &cs);
         re[k] += magT * (float)cs; im[k] += magT * (float)sn;
         re[size - k] = re[k]; im[size - k] = -im[k];
       }
@@ -513,9 +486,8 @@ struct Core {
       // store does not write into OLA. A later non-zero sample resumes frame().
       if (!(silentIn >= size && storesSilent()) && !frame(s)) { reset(size); fault = true; return 0; }
     }
-    // Coefficients, the Spread kernel, and diffuser delays update at most once per STFT hop (in frame()).
+    // Coefficients and the Spread kernel update at most once per STFT hop (in frame()).
     // A smoothed per-sample param stream must not rebuild or clear state on every sample.
-    diffuser.process(out, right);
     if (samples < 1000000000) ++samples;
     position = (position + 1) % size; return out;
   }
@@ -524,7 +496,6 @@ struct Core {
     double out = ola[0][position]; right = ola[1][position]; ola[0][position] = ola[1][position] = 0;
     if (frameNow && !frame(s)) { reset(size); fault = true; return 0; }
     // Same as tick: apply settings on a hop (frameNow), not on every sample.
-    diffuser.process(out, right);
     if (samples < 1000000000) ++samples;
     position = (position + 1) % size; return out;
   }

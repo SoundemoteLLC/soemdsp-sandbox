@@ -8950,13 +8950,13 @@ const nodeGraphModuleDefinitions = (
       {
         "key": "diffusion",
         "label": "Diffusion",
-        "defaultValue": "0.6",
+        "defaultValue": "0",
         "min": "0",
         "mid": "0.6",
         "max": "1",
         "step": "any",
         "unit": "%",
-        "tooltip": "An allpass diffuser on the wet tail only, before Mix. 0 is off (the spectral tail as it is). Higher values mix in more of the diffuser and lengthen its delays (about 11-140 ms at 100%) and raise the allpass feedback, so the wash gets denser and more smeared in time, without changing the decay times. Left and Right use different delay sets when Width is up. Default 60% is a clear thickening; 100% is the longest smear."
+        "tooltip": "A spectral diffuser on the tail: each band's energy is smeared across neighbouring STFT frames (a one-pole in time, energy preserved) and each bin gets a random phase-drift step, both scaled by the knob. 0 (the default) is off, the tail as it is. Higher values thicken the wash in time without a metallic allpass ring. Decay times stay the same."
       },
       {
         "key": "split",
