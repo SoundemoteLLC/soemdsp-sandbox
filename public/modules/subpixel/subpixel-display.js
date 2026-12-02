@@ -53,6 +53,23 @@ function nodeGraphSubpixelCircuitLive() {
   return true;
 }
 
+/**
+ * This frame's Subpixel Step options without the picture or the publish id. The face draw and the module's per-display
+ * lanes (node-graph-display-lanes.js) both read it; clockHost keeps the module's clocks (the face, or one chain stage).
+ */
+function nodeGraphSubpixelStepOptions(nodeId, clockHost) {
+  // Bounds come from the parameter definitions (the reader folds MOD cables and clips to them).
+  return {
+    space: nodeGraphSubpixelReadParam(nodeId, "space", 0),
+    pixelSize: nodeGraphSubpixelReadParam(nodeId, "pixelSize", 8),
+    layout: nodeGraphSubpixelReadParam(nodeId, "layout", 0),
+    gap: nodeGraphSubpixelReadParam(nodeId, "gap", 0.2),
+    glow: nodeGraphSubpixelReadParam(nodeId, "glow", 0.25),
+    scanlines: nodeGraphSubpixelReadParam(nodeId, "scanlines", 0),
+    compensate: nodeGraphSubpixelReadParam(nodeId, "compensate", 1),
+  };
+}
+
 function drawNodeGraphSubpixelFaceItem(_renderer, item) {
   const slot = item?.slot;
   const face = item?.screenElement || slot?.scopeElement;
@@ -79,18 +96,7 @@ function drawNodeGraphSubpixelFaceItem(_renderer, item) {
     return;
   }
   if ((nodeGraphSubpixelCircuitLive() || item?.force === true) && typeof nodeGraphSubpixelGlStep === "function") {
-    // Bounds come from the parameter definitions (the reader folds MOD cables and clips to them).
-    nodeGraphSubpixelGlStep(canvas, {
-      nodeId,
-      space: nodeGraphSubpixelReadParam(nodeId, "space", 0),
-      pixelSize: nodeGraphSubpixelReadParam(nodeId, "pixelSize", 8),
-      layout: nodeGraphSubpixelReadParam(nodeId, "layout", 0),
-      gap: nodeGraphSubpixelReadParam(nodeId, "gap", 0.2),
-      glow: nodeGraphSubpixelReadParam(nodeId, "glow", 0.25),
-      scanlines: nodeGraphSubpixelReadParam(nodeId, "scanlines", 0),
-      compensate: nodeGraphSubpixelReadParam(nodeId, "compensate", 1),
-      picture,
-    });
+    nodeGraphSubpixelGlStep(canvas, { ...nodeGraphSubpixelStepOptions(nodeId, face), nodeId, picture });
   }
   if (typeof nodeGraphSubpixelGlPresent === "function") {
     nodeGraphSubpixelGlPresent(canvas, ctx, canvas.width, canvas.height);
@@ -112,4 +118,7 @@ if (typeof nodeGraphModuleScopeRegisterFaceWipe === "function") {
   nodeGraphModuleScopeRegisterFaceWipe("subpixelFace", (canvas) => {
     wipeNodeGraphSubpixelScreensToColdBoot(canvas);
   });
+}
+if (typeof nodeGraphDisplayLaneRegister === "function") {
+  nodeGraphDisplayLaneRegister("subpixel", { options: nodeGraphSubpixelStepOptions, gl: "Subpixel", key: "_subpixelGl" });
 }

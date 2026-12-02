@@ -79,7 +79,7 @@ registerNodeGraphChromelessModule("subpixel", {
         nonlinearSlider: false,
         step: "1",
         unit: "px",
-        tooltip: "Size of one emulated screen pixel, in pixels of the incoming picture (for Display In, the display layer). The picture is pixelated in place, never zoomed or moved. 8 shows a clear RGB triad. 1 is 1:1 and the grid fades out. Whole numbers. Independent of circuit-builder zoom and pan.",
+        tooltip: "Size of one emulated screen pixel, in pixels of the incoming picture (for Display In, each display's own pixels, from its top-left). The picture is pixelated in place, never zoomed or moved. 8 shows a clear RGB triad. 1 is 1:1 and the grid fades out. Whole numbers. Independent of circuit-builder zoom and pan.",
       },
       {
         defaultValue: "0.2",

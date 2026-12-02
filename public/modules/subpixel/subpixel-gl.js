@@ -19,8 +19,8 @@ const NODE_GRAPH_SUBPIXEL_MAX = 4096;
     }
   `;
 
-  // Subpixel pixelates IN PLACE, in the incoming picture's own pixel space (for Display In that is the display
-  // layer, for Viewport In the screen). The picture is never magnified, panned or moved: the output pixel at
+  // Subpixel pixelates IN PLACE, in the incoming picture's own pixel space (for Display In that is each display on
+  // its own, anchored at its top-left; for Viewport In the screen). The picture is never magnified, panned or moved: the output pixel at
   // destPx shows the picture at destPx, grouped into cells of Pixel Size x Pixel Size picture pixels, and each
   // cell is split into R, G and B sites. Nothing here reads graph zoom, graph pan, gl_FragCoord, the face rect
   // or devicePixelRatio. Below 1.5 px the grid fades to the plain picture; above 4 px it is fully the triad look.
