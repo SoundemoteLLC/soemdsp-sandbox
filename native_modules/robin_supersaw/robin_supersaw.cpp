@@ -47,7 +47,7 @@ double floorD(double value) {
 }
 
 double sqrtD(double value) {
-  return __builtin_sqrt(value < 0.0 ? 0.0 : value);
+  return __builtin_sqrt(value < 0.0 ? 0.0 : value);  // SAFETY: sqrt domain
 }
 
 // Detuned saws are only partly correlated — divide by √Σamp (not Σamp) so
@@ -116,7 +116,7 @@ void updateCycleLength(DitherVoiceState& v) {
     v.lenNow = v.lenMid + 1.0;
   }
   const double maxCount = v.lenNow - 1.0;
-  v.phaseSlope = 1.0 / (maxCount < 1.0 ? 1.0 : maxCount);
+  v.phaseSlope = 1.0 / (maxCount < 1.0 ? 1.0 : maxCount);  // SAFETY: div-by-zero (a cycle is at least 1 sample)
 }
 
 static void beginCycleFromPitch(DitherVoiceState& voice);
@@ -165,8 +165,6 @@ constexpr int kWaveCount = 8;
 double pulseWidth01(double morph) {
   double w = morph;
   if (!(w == w)) w = 0.0;
-  if (w < 0.0) w = 0.0;
-  if (w > 1.0) w = 1.0;
   return w;
 }
 
@@ -179,8 +177,6 @@ double sineToRobinSquare(double phase01, double morph, double ditherCycles) {
   if (ditherCycles != 0.0) phase01 = wrap01(phase01 + ditherCycles);
   double m = morph;
   if (!(m == m)) m = 0.0;
-  if (m < 0.0) m = 0.0;
-  if (m > 1.0) m = 1.0;
   const double s = dsp_sin_turns_lut(phase01);
   const double co = dsp_sin_turns_lut(phase01 + 0.25);
   const double c = 1.0 - m;
@@ -202,7 +198,7 @@ double sineToRobinSquare(double phase01, double morph, double ditherCycles) {
 double naiveCenterPulse(double phase01, double morph) {
   const double w = pulseWidth01(morph);
   if (w <= 0.0) return -1.0;
-  if (w >= 1.0) return 1.0;
+  if (w >= 1.0) return 1.0;  // SAFETY: Morph 1 is the constant +1 edge of the width range
   const double t = wrap01(phase01);
   const double half = w * 0.5;
   return (t >= (0.5 - half) && t < (0.5 + half)) ? 1.0 : -1.0;
@@ -258,8 +254,8 @@ double waveFromPhasor(
 int waveformIndex(double waveform) {
   if (!(waveform == waveform)) return kWaveSaw;
   int wave = static_cast<int>(floorD(waveform + (waveform >= 0.0 ? 0.5 : -0.5)));
-  if (wave < 0) wave = 0;
-  if (wave >= kWaveCount) wave = kWaveCount - 1;
+  if (wave < 0) wave = 0;  // SAFETY: waveform index
+  if (wave >= kWaveCount) wave = kWaveCount - 1;  // SAFETY: waveform index
   return wave;
 }
 
@@ -269,9 +265,9 @@ void rerollPhaseRandom(DitherVoiceState& v) {
 
 static double clampVoiceHz(double hz, double hzCeiling) {
   double f = (hz == hz) ? hz : 0.0;
-  if (f < 1.0) f = 1.0;
+  if (f < 1.0) f = 1.0;  // SAFETY: voice Hz floor (div-by-zero in the cycle length)
   const double ceil = (hzCeiling > 1.0) ? hzCeiling : 20000.0;
-  if (f > ceil) f = ceil;
+  if (f > ceil) f = ceil;  // SAFETY: Nyquist: voice Hz stays under the ceiling
   return f;
 }
 
@@ -281,7 +277,7 @@ void applyHzToVoiceCycle(DitherVoiceState& voice, double hz, double safeSampleRa
   calcCycleDistribution(meanCycleLength, &voice.lenMid, &voice.probShort, &voice.probMid);
   // Keep phaseSlope in sync for the current cycle length (not mid-cycle pitch edits).
   const double maxCount = voice.lenNow > 1.0 ? voice.lenNow - 1.0 : (meanCycleLength > 1.0 ? meanCycleLength - 1.0 : 1.0);
-  voice.phaseSlope = 1.0 / (maxCount < 1.0 ? 1.0 : maxCount);
+  voice.phaseSlope = 1.0 / (maxCount < 1.0 ? 1.0 : maxCount);  // SAFETY: div-by-zero (a cycle is at least 1 sample)
 }
 
 // At cycle boundary: bake currentHz + jitter cents into a new dithered cycle.
@@ -307,9 +303,9 @@ static void beginCycleFromPitch(DitherVoiceState& voice) {
 // True bypass when Max (after clamp/swap) is ~0. Epsilon so knob/smooth crumbs
 // cannot leave a one-sample orchestral glide when the user set Min=Max=0.
 static bool portamentoEnabled(double portaMinSec, double portaMaxSec) {
-  double tMin = maxd(0.0, portaMinSec);
-  double tMax = maxd(0.0, portaMaxSec);
-  if (tMax < tMin) tMax = tMin;
+  double tMin = maxd(0.0, portaMinSec);  // SAFETY: a negative time is meaningless (the Porta Time min is 0)
+  double tMax = maxd(0.0, portaMaxSec);  // SAFETY: a negative time is meaningless (the Porta Time min is 0)
+  if (tMax < tMin) tMax = tMin;  // SAFETY: Max is never below Min (ordering)
   return tMax > 1.0e-4; // > 0.1 ms
 }
 
@@ -350,19 +346,19 @@ static inline double pitch_jitter_walk(
   }
 
   const double sr = sampleRate > 1.0 ? sampleRate : 48000.0;
-  double freq = walkLpfHz > 0.0 ? walkLpfHz : 0.0;
+  double freq = walkLpfHz > 0.0 ? walkLpfHz : 0.0;  // SAFETY: a negative cutoff would make the one-pole unstable
   const double nyq = sr * 0.5;
-  if (freq > nyq) freq = nyq;
+  if (freq > nyq) freq = nyq;  // SAFETY: Nyquist
 
-  const double jitter = jitterHz > 0.0 ? jitterHz : 0.0;
+  const double jitter = jitterHz > 0.0 ? jitterHz : 0.0;  // SAFETY: a negative rate is meaningless (the Jitter Speed min is 0)
   const double noise = randomBipolar(j.rng);
   const double period = 1.0 / sr;
   const double jitterIncRaw = jitter * period;
-  const double jitterInc = jitterIncRaw < 0.0 ? 0.0 : (jitterIncRaw > 1.0 ? 1.0 : jitterIncRaw);
+  const double jitterInc = jitterIncRaw < 0.0 ? 0.0 : (jitterIncRaw > 1.0 ? 1.0 : jitterIncRaw);  // SAFETY: step probability stays a 0..1 fraction of the sample period (Nyquist)
   // Unit step 0…1 from Speed, then scale into the Depth cents range.
   double stepUnit = rational_curve01(jitterInc, 0.99);
-  if (stepUnit < 0.0) stepUnit = 0.0;
-  if (stepUnit > 1.0) stepUnit = 1.0;
+  if (stepUnit < 0.0) stepUnit = 0.0;  // SAFETY: derived step size stays 0..1
+  if (stepUnit > 1.0) stepUnit = 1.0;  // SAFETY: derived step size stays 0..1
   const double stepCents = stepUnit * depth;
 
   if (fixedSteps) {
@@ -377,10 +373,10 @@ static inline double pitch_jitter_walk(
   const double tauZSr = kTwoPi / sr;
   const double wScale = tauZSr < kTauOver44100 ? tauZSr : kTauOver44100;
   double w = wScale * freq;
-  if (w < 0.0) w = 0.0;
+  if (w < 0.0) w = 0.0;  // SAFETY: one-pole coefficient stays stable
   double a1 = dsp_exp(-w);
-  if (a1 > 1.0) a1 = 1.0;
-  if (a1 < 0.0) a1 = 0.0;
+  if (a1 > 1.0) a1 = 1.0;  // SAFETY: one-pole coefficient stays 0..1
+  if (a1 < 0.0) a1 = 0.0;  // SAFETY: one-pole coefficient stays 0..1
   // Filter in cents; output is already the pitch offset (no × depth).
   j.lpfOut = (1.0 - a1) * j.out + a1 * j.lpfOut;
   if (!(j.lpfOut * 0.0 == 0.0)) j.lpfOut = 0.0;
@@ -393,7 +389,7 @@ static inline double pitch_jitter_walk(
 
 // Supersaw portamentoStyle → (lin/exp mode, Rational curve for per-voice times).
 static void portamentoStyleToModeAndCurve(double style, int* modeOut, double* curveOut) {
-  const double s = clamp(safe(style), 0.0, 1.0);
+  const double s = safe(style);
   if (s < 0.5) {
     *curveOut = map(s, 0.0, 0.5, -1.0, 1.0);
     *modeOut = 0; // Linear
@@ -410,8 +406,8 @@ void configureVoicePortamento(
   double portaStyle,
   double sampleRate
 ) {
-  double tMin = maxd(0.0, portaMinSec);
-  double tMax = maxd(0.0, portaMaxSec);
+  double tMin = maxd(0.0, portaMinSec);  // SAFETY: a negative time is meaningless (the Porta Time min is 0)
+  double tMax = maxd(0.0, portaMaxSec);  // SAFETY: a negative time is meaningless (the Porta Time min is 0)
   if (tMax < tMin) {
     const double tmp = tMin;
     tMin = tMax;
@@ -430,7 +426,7 @@ void configureVoicePortamento(
   portamentoStyleToModeAndCurve(portaStyle, &portaMode, &portaCurve);
   voice.portaMode = portaMode;
   // Supersaw: time = map(Rational{curve}.get(randUnit), Min, Max)
-  const double u = clamp(voice.portaUnit, 0.0, 1.0);
+  const double u = clamp(voice.portaUnit, 0.0, 1.0);  // SAFETY: portamento random unit is a 0..1 fraction (curve domain)
   const double uWarped = rational_curve01(u, portaCurve);
   const double timeSec = tMin + uWarped * (tMax - tMin);
   const double tSamples = timeSec * (sampleRate > 1.0 ? sampleRate : 48000.0);
@@ -451,7 +447,7 @@ void configureVoicePortamento(
     const double a1 = dsp_exp(-1.0 / tSamples);
     voice.portaCoeff = 1.0 - a1;
     if (!(voice.portaCoeff > 0.0)) voice.portaCoeff = 1.0;
-    if (voice.portaCoeff > 1.0) voice.portaCoeff = 1.0;
+    if (voice.portaCoeff > 1.0) voice.portaCoeff = 1.0;  // SAFETY: one-pole coefficient stays 0..1
   }
 }
 
@@ -669,10 +665,10 @@ void fillVoiceCents(
     return;
   }
   int algo = algorithm;
-  if (algo < 0) algo = 0;
-  if (algo >= kDetuneAlgoCount) algo = kDetuneAlgoCount - 1;
+  if (algo < 0) algo = 0;  // SAFETY: detune algorithm index
+  if (algo >= kDetuneAlgoCount) algo = kDetuneAlgoCount - 1;  // SAFETY: detune algorithm index
 
-  const double half = 0.5 * maxd(0.0, spreadCents);
+  const double half = 0.5 * maxd(0.0, spreadCents);  // SAFETY: a negative spread is meaningless (the Detune min is 0)
 
   // Uniform: original even cents around unison.
   if (algo == kAlgoUniform) {
@@ -883,7 +879,7 @@ void resolveVoices(double voicesExact, int* voiceCount, double* lastFrac) {
     *voiceCount = full + 1;
     *lastFrac = frac;
   } else {
-    *voiceCount = full < 1 ? 1 : full;
+    *voiceCount = full < 1 ? 1 : full;  // SAFETY: at least one voice
     *lastFrac = 0.0;
   }
   if (*voiceCount > kMaxVoices) {
@@ -1097,23 +1093,23 @@ extern "C" void soemdsp_robin_supersaw_process_block(
 
   const double safeSampleRate = sampleRate > 1.0 ? sampleRate : 48000.0;
   const double safeFrequency = (frequencyHz == frequencyHz) ? frequencyHz : 0.0;
-  const double spreadCents = maxd(0.0, safe(detuneCents));
+  const double spreadCents = maxd(0.0, safe(detuneCents));  // SAFETY: a negative spread is meaningless (the Detune min is 0)
   const double safeLevel = safe(level);
   const double safeRandomPhase = safe(phaseSpread);
-  const double portaMin = maxd(0.0, safe(portaTimeMin));
-  const double portaMax = maxd(0.0, safe(portaTimeMax));
-  const double portaStyle = clamp(safe(portamentoStyle), 0.0, 1.0);
+  const double portaMin = maxd(0.0, safe(portaTimeMin));  // SAFETY: a negative time is meaningless (the Porta Time min is 0)
+  const double portaMax = maxd(0.0, safe(portaTimeMax));  // SAFETY: a negative time is meaningless (the Porta Time min is 0)
+  const double portaStyle = safe(portamentoStyle);
   const bool portaOn = portamentoEnabled(portaMin, portaMax);
-  const double jitSpeed = maxd(0.0, safe(jitterSpeed));
-  const double jitDepth = maxd(0.0, safe(jitterDepth));
-  const double jitFilter = maxd(0.0, safe(jitterFilter));
+  const double jitSpeed = maxd(0.0, safe(jitterSpeed));  // SAFETY: a negative rate is meaningless (the Jitter Speed min is 0)
+  const double jitDepth = maxd(0.0, safe(jitterDepth));  // SAFETY: a negative depth is meaningless (the Jitter Depth min is 0)
+  const double jitFilter = maxd(0.0, safe(jitterFilter));  // SAFETY: a negative cutoff would make the one-pole unstable
   // 0 Fixed Steps / 1 Random Steps (Hypersaw).
   const int jitFixed = (safe(jitterSteps) < 0.5) ? 1 : 0;
   const double detTilt = safe(detuneTilt); // unclamped
   // Voice ceiling: project speed limit ∩ Nyquist.
   double hzCeil = (maxVoiceHz > 1.0) ? maxVoiceHz : 20000.0;
   const double nyquist = 0.5 * safeSampleRate;
-  if (hzCeil > nyquist) hzCeil = nyquist;
+  if (hzCeil > nyquist) hzCeil = nyquist;  // SAFETY: Nyquist
   if (!(hzCeil > 1.0)) hzCeil = nyquist > 1.0 ? nyquist : 20000.0;
   // 0 = Dual Channel (N per L + N per R), 1 = Alternating (one bank, LRLR pans)
   const int mode = (safe(stereoMode) >= 0.5) ? 1 : 0;
@@ -1121,8 +1117,8 @@ extern "C" void soemdsp_robin_supersaw_process_block(
   const double safeMorph = safe(morph);
   const bool squareAaOn = safe(squareAa) >= 0.5;
   int algo = static_cast<int>(floorD(safe(detuneAlgorithm) + 0.5));
-  if (algo < 0) algo = 0;
-  if (algo >= kDetuneAlgoCount) algo = kDetuneAlgoCount - 1;
+  if (algo < 0) algo = 0;  // SAFETY: detune algorithm index
+  if (algo >= kDetuneAlgoCount) algo = kDetuneAlgoCount - 1;  // SAFETY: detune algorithm index
   int voiceCount = 1;
   double lastFrac = 0.0;
   resolveVoices(voicesExact, &voiceCount, &lastFrac);
@@ -1154,7 +1150,7 @@ extern "C" void soemdsp_robin_supersaw_process_block(
     }
   }
 
-  const int safeFrameCount = frameCount < 1 ? 1 : (frameCount > kMaxBlockFrames ? kMaxBlockFrames : frameCount);
+  const int safeFrameCount = frameCount < 1 ? 1 : (frameCount > kMaxBlockFrames ? kMaxBlockFrames : frameCount);  // SAFETY: buffer bounds: frameCount indexes the block buffers
   for (int frame = 0; frame < safeFrameCount; frame += 1) {
     double left = 0.0;
     double right = 0.0;
@@ -1176,8 +1172,8 @@ extern "C" void soemdsp_robin_supersaw_process_block(
     }
     if (!(left * 0.0 == 0.0)) left = 0.0;
     if (!(right * 0.0 == 0.0)) right = 0.0;
-    const double outLeft = clamp(left, -1.5, 1.5) * safeLevel;
-    const double outRight = clamp(right, -1.5, 1.5) * safeLevel;
+    const double outLeft = left * safeLevel;
+    const double outRight = right * safeLevel;
     const double outMono = (outLeft + outRight) * 0.5;
     s.blockOutLeft[frame] = outLeft;
     s.blockOutRight[frame] = outRight;
