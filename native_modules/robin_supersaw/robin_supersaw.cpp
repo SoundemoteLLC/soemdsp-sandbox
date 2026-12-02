@@ -326,7 +326,8 @@ static inline void jitter_reset(DitherVoiceState& voice) {
   voice.lastJitterCents = 0.0;
 }
 
-// Speed = drunken step rate. Depth = ±cents clamp (how far it may wander).
+// Speed = drunken step rate. The walk itself stays within -1..1 (it reflects off the rails);
+// Depth (cents) scales it afterward and is never clamped.
 // Depth→0 freezes in place (no step, hold last) until Reset. Not a gain/offset.
 // fixedSteps: 1 = ±step, 0 = random bipolar (Hypersaw Random Steps).
 static inline double pitch_jitter_walk(
@@ -340,8 +341,7 @@ static inline double pitch_jitter_walk(
   auto& j = voice.jitter;
   const double depth = (depthCents > 0.0 && depthCents == depthCents) ? depthCents : 0.0;
   if (!(depth > 0.0)) {
-    // Collapse range: freeze — do not zero (hold until Reset).
-    j.frozenOut = j.lpfOut;
+    // Collapse range: freeze (hold the last emitted cents until Reset; walk state is kept in -1..1 units).
     return j.frozenOut;
   }
 
@@ -359,7 +359,7 @@ static inline double pitch_jitter_walk(
   double stepUnit = rational_curve01(jitterInc, 0.99);
   if (stepUnit < 0.0) stepUnit = 0.0;  // SAFETY: derived step size stays 0..1
   if (stepUnit > 1.0) stepUnit = 1.0;  // SAFETY: derived step size stays 0..1
-  const double stepCents = stepUnit * depth;
+  const double stepCents = stepUnit;  // walk units (-1..1); Depth scales the result afterward
 
   if (fixedSteps) {
     j.out += noise > 0.0 ? stepCents : -stepCents;
@@ -367,8 +367,7 @@ static inline double pitch_jitter_walk(
     // Uniform bipolar |n| averages 1/2; ×2 so Random wanders like Fixed Speed.
     j.out += noise * (stepCents + stepCents);
   }
-  if (j.out > depth) j.out = depth;
-  if (j.out < -depth) j.out = -depth;
+  j.out = reflect11(j.out);  // SAFETY: walk reflects within -1..1 (Argi rule)
 
   const double tauZSr = kTwoPi / sr;
   const double wScale = tauZSr < kTauOver44100 ? tauZSr : kTauOver44100;
@@ -377,13 +376,11 @@ static inline double pitch_jitter_walk(
   double a1 = dsp_exp(-w);
   if (a1 > 1.0) a1 = 1.0;  // SAFETY: one-pole coefficient stays 0..1
   if (a1 < 0.0) a1 = 0.0;  // SAFETY: one-pole coefficient stays 0..1
-  // Filter in cents; output is already the pitch offset (no × depth).
+  // Filter the unit walk; Depth (cents) scales the output below.
   j.lpfOut = (1.0 - a1) * j.out + a1 * j.lpfOut;
   if (!(j.lpfOut * 0.0 == 0.0)) j.lpfOut = 0.0;
-  if (j.lpfOut > depth) j.lpfOut = depth;
-  if (j.lpfOut < -depth) j.lpfOut = -depth;
 
-  j.frozenOut = j.lpfOut;
+  j.frozenOut = j.lpfOut * depth;  // Depth scales the walk afterward (cents); never clamped
   return j.frozenOut;
 }
 
