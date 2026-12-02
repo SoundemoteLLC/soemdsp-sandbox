@@ -6011,3 +6011,41 @@ Totals for these modules: 423 -> 124. Whole tree now: 2225 unmarked lines (basel
 Skipped on purpose: graph_engine (dirty and mirrors Spectral Reverb), spectral_reverb (Misty mid-edit), spectral_harmonic_exciter (Sandy), polyblep and trigger.h / JS shared helpers (MasterBot), and `SuperLoveFilter.hpp` (an unused VCV reference port).
 
 Not cleared, still unmarked (judged uncertain, left alone): noise_generator line 138 (Brown deviation floor 0.001, mirrors shared `noise_colors.h`), dsf_oscillator/originalcode, flower_child_filter/originalcode, velvet_noise and velvet_reverb layout helpers, formant_filter layout and filter-bank guards.
+
+## Cleared (batch 2, 2026-12-02)
+
+Rule added to APP_POLICY 25.8 (24ade6e6): amplitude, level and gain are never clamped; the output Speaker Protector covers safety.
+
+Limiters removed under that rule (batch 1 markers revisited):
+
+| Module | Commit | What was removed |
+|---|---|---|
+| dsf_oscillator | fe847ccb | +-1.5 output limit |
+| noise_generator | c8d4a37b | +-1 output limit |
+| ping_pong_delay | a3e189c5 | +-8 feedback write limit (kept a non-finite guard and the 8 s buffer cap) |
+| formant_filter | c8173d0c | glottal +-3 and saw +-1 limits |
+| chua_attractor | b1858671 | +-20 state limit; now a non-finite reseed guard only |
+| henon_map | 248ff512 | +-4 state limit; now a non-finite reseed guard only |
+| spectral_notcher | b72c52a5 | derived depth, tilt and depth-curve 0..1 clamps, notch gain floor |
+| vactrol_envelope | 70cb6d0d | light target, raw, out and tone 0..1 clamps, release level clamp |
+| pulse_explosion | de93d4fa | trigger velocity 0..1 clamp |
+
+Cleared by marking or removing (full-tree unmarked lines, before -> after):
+
+| Module | Commit | Unmarked before -> after |
+|---|---|---|
+| hypersaw2 | 8815ddc9 | 27 -> 2 (the +-1.5 output limit and four knob-equal clamps removed) |
+| basic_shape | ccddd75f | 10 -> 0 |
+| wow_and_flutter | 2f2dbb25 | 9 -> 0 |
+| sinc | ef50ba50 | 9 -> 0 (output clamp removed) |
+| vibrato_generator | 639beca7 | 11 -> 0 (depth envelope clamps removed) |
+| robin_oscillator | 3afdb44a | 14 -> 0 |
+| robin_sinusoid | 359363eb | 1 -> 0 |
+| sine_warp | 53e8f6af | 6 -> 0 |
+| sine_wavetable | eb4127d7 | 8 -> 0 |
+| softpop_oscillator | 2cd718b7 | 16 -> 3 |
+| softwave | 2c1ce344 | 9 -> 0 (Morph clamp removed: definition range is 0..4) |
+
+Whole tree now: 2111 unmarked lines.
+
+Left for Argi's call (marked or unmarked, still clamping a signal range): the random-walk style bipolar limits (random_walk, ping_pong_delay LFO walk and Mod out, hypersaw2 jitter walk, wow_and_flutter flutter walk), the notcher envelope level 0..1 map, dsf_oscillator rotate-gain stability cap (derived), velvet_reverb kMaxWarpContour (caps a warp contour shape, not a level), hypersaw2 `clamp_pos_scale` 1e-6..64 distance scale (lines 326-327, unmarked), softpop_core `kModClamp` +-4 sigma on pitch/amp mod noise (lines 153, 156, unmarked), softwave waveform 5 internal 0..1 mix.
