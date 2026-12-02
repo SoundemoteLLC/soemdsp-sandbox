@@ -52,8 +52,8 @@ enum LfoStyle { LfoParabol = 0, LfoRandomWalk = 1, LfoFbm = 2 };
 static void soft_clip_set(
   double saturate, double& scaleX, double& scaleY, double& shiftX, double& shiftY
 ) {
-  double thr = maxd(0.01, saturate);
-  double width = maxd(1e-6, thr * 2.0);
+  double thr = maxd(0.01, saturate);  // SAFETY: div-by-zero in the saturator (equals the Saturate min)
+  double width = maxd(1e-6, thr * 2.0);  // SAFETY: div-by-zero
   // center=0 affine coeffs; apply stays local (exact tanh, not tanh_approx).
   soft_clip_coeffs(0.0, width, &scaleX, &shiftX, &scaleY, &shiftY);
 }
@@ -61,21 +61,21 @@ static double soft_clip_run(
   double v, double scaleX, double scaleY, double shiftX, double shiftY
 ) {
   double x = scaleX * v + shiftX;
-  if (x > 20.0) x = 20.0;
-  if (x < -20.0) x = -20.0;
+  if (x > 20.0) x = 20.0;  // SAFETY: exp overflow
+  if (x < -20.0) x = -20.0;  // SAFETY: exp overflow
   double e2 = dsp_exp(2.0 * x);
   double th = (e2 - 1.0) / (e2 + 1.0);
   return shiftY + scaleY * th;
 }
 
 static double one_pole_lp_coeff(double freqHz, double sr) {
-  const double rate = maxd(1.0, sr);
-  double f = maxd(0.0, safe(freqHz));
+  const double rate = maxd(1.0, sr);  // SAFETY: div-by-zero (sample rate)
+  double f = maxd(0.0, safe(freqHz));  // SAFETY: a negative cutoff has no meaning; equals the LPF min
   const double nyquist = 0.5 * rate;
-  if (f > nyquist) f = nyquist;
+  if (f > nyquist) f = nyquist;  // SAFETY: Nyquist
   // a1 = exp(-2π f / sr); f=0 → 1 (hold/closed). Avoid silent pass-through if exp fails.
   double w = kTwoPi * f / rate;
-  if (w > 80.0) w = 80.0;
+  if (w > 80.0) w = 80.0;  // SAFETY: exp underflow
   double a1 = dsp_exp(-w);
   if (!(a1 > 0.0) || a1 > 1.0) {
     a1 = 1.0 / (1.0 + w);
@@ -103,11 +103,11 @@ static double one_pole_hp_run(
 // One-pole TPT section gain G = g / (1 + g), g = tan(pi f / sr).
 // f <= 0 -> 0 (lowpass holds, highpass passes); f capped at 0.49 sr.
 static double tpt_one_pole_G(double freqHz, double sr) {
-  const double rate = maxd(1.0, sr);
-  double f = maxd(0.0, safe(freqHz));
-  if (f > 0.49 * rate) f = 0.49 * rate;
+  const double rate = maxd(1.0, sr);  // SAFETY: div-by-zero (sample rate)
+  double f = maxd(0.0, safe(freqHz));  // SAFETY: a negative cutoff has no meaning; equals the filter min
+  if (f > 0.49 * rate) f = 0.49 * rate;  // SAFETY: Nyquist (tan pole)
   const double w = kPi * f / rate;
-  const double g = dsp_sin(w) / maxd(1e-12, dsp_cos(w));
+  const double g = dsp_sin(w) / maxd(1e-12, dsp_cos(w));  // SAFETY: div-by-zero
   const double G = g / (1.0 + g);
   return (G >= 0.0 && G < 1.0) ? G : 0.0;
 }
@@ -139,35 +139,35 @@ static double lfo_run(
   double rateHz,
   double sr
 ) {
-  double rate = maxd(1.0, sr);
-  double hz = maxd(0.0, rateHz);
+  double rate = maxd(1.0, sr);  // SAFETY: div-by-zero (sample rate)
+  double hz = maxd(0.0, rateHz);  // SAFETY: a negative LFO rate has no meaning; equals the LFO Rate min
   if (style == LfoRandomWalk) {
     const int tick = (*walkTick) + 1;
     *walkTick = tick;
     double noise = hash_bipolar((unsigned int)tick, seed);
-    double increment = clamp(hz / rate, 0.0, 1.0);
-    double jitterInc = clamp((hz * 0.37) / rate, 0.0, 1.0);
-    double stepSize = clamp(increment + rational_curve01(jitterInc, -(0.99)), 0.0, 1.0);
+    double increment = clamp(hz / rate, 0.0, 1.0);  // SAFETY: LFO phase step stays within one cycle per sample (Nyquist)
+    double jitterInc = clamp((hz * 0.37) / rate, 0.0, 1.0);  // SAFETY: LFO phase step stays within one cycle per sample (Nyquist)
+    double stepSize = clamp(increment + rational_curve01(jitterInc, -(0.99)), 0.0, 1.0);  // SAFETY: LFO phase step stays within one cycle per sample (Nyquist)
     double averageIncrement = (jitterInc + increment) * 0.5;
     double whiteNoiseMix = averageIncrement >= 0.9
       ? rational_curve01((averageIncrement - 0.9) / 0.1, -(-0.7))
       : 0.0;
     double randomMix = 1.0 - whiteNoiseMix;
     double step = noise > 0.0 ? stepSize : -stepSize;
-    const double nextWalk = clamp11((*walkOut) + step);
+    const double nextWalk = clamp11((*walkOut) + step);  // SAFETY: the LFO walk is a bipolar -1..1 signal (not a knob)
     *walkOut = nextWalk;
     double mixed = nextWalk * randomMix + noise * whiteNoiseMix;
     double w = mind(kTwoPi / rate, kTauOver44100) * hz;
     double a1 = dsp_exp(-w);
     const double nextLpf = (1.0 - a1) * mixed + a1 * (*walkLpf);
     *walkLpf = nextLpf;
-    return clamp11(nextLpf);
+    return clamp11(nextLpf);  // SAFETY: the LFO is a bipolar -1..1 signal (not a knob)
   }
   if (style == LfoFbm) {
     double t = (*fbmTime) + hz / rate;
     *fbmTime = t;
     double uni = fbm1d(t, 4, 0.5, 1.0, seed);
-    return clamp11(uni * 2.0 - 1.0);
+    return clamp11(uni * 2.0 - 1.0);  // SAFETY: the LFO is a bipolar -1..1 signal (not a knob)
   }
   double p = (*phase) + hz / rate;
   p = p - dsp_floor(p);
@@ -210,7 +210,7 @@ static int gPingPongMemoryGeneration = 0;
 
 static float* delay_bump_alloc(int capacity) {
   delay_bump_init();
-  if (capacity < 2) capacity = 2;
+  if (capacity < 2) capacity = 2;  // SAFETY: buffer bounds
   const size_t bytes = (size_t)capacity * sizeof(float);
   uintptr_t aligned = (gBump + 7u) & ~(uintptr_t)7u;
   uintptr_t end = aligned + (uintptr_t)bytes;
@@ -396,9 +396,9 @@ static double timing_mode_multiplier(double mode) {
 }
 
 static double delay_fraction(double numerator, double denominator) {
-  const double effectiveNumerator = maxd(0.0, numerator);
+  const double effectiveNumerator = numerator;
   if (effectiveNumerator == 0.0) return 0.0;
-  return effectiveNumerator / maxd(1.0, denominator);
+  return effectiveNumerator / maxd(1.0, denominator);  // SAFETY: div-by-zero (equals the Denominator min)
 }
 
 static void sync_ping_pong_controls(
@@ -412,15 +412,15 @@ static void sync_ping_pong_controls(
   double tempoBpm,
   double sampleRate
 ) {
-  const double rate = maxd(1.0, safe(sampleRate));
-  const double sat = clamp(safe(saturate), 0.01, 4.0);
+  const double rate = maxd(1.0, safe(sampleRate));  // SAFETY: div-by-zero (sample rate)
+  const double sat = safe(saturate);
   // No product-range clamp — coeffsChanged floors at 0 and caps at Nyquist.
   const double lpf = safe(lpfHz);
   const double hpf = safe(hpfHz);
   const double num = safe(timeNumerator);
   const double den = safe(timeDenominator);
   const double mode = safe(timingMode);
-  const double bpm = maxd(1.0, safe(tempoBpm));
+  const double bpm = maxd(1.0, safe(tempoBpm));  // SAFETY: div-by-zero (tempo)
 
   const bool dirty =
     !s.controlsValid
@@ -452,7 +452,7 @@ static void sync_ping_pong_controls(
       || bpm != s.lastTempoBpm || rate != s.lastSampleRate) {
     const double secondsPerWholeNote = 240.0 / bpm;
     const double fraction = delay_fraction(num, den);
-    s.baseSeconds = maxd(0.0, secondsPerWholeNote * fraction * timing_mode_multiplier(mode));
+    s.baseSeconds = maxd(0.0, secondsPerWholeNote * fraction * timing_mode_multiplier(mode));  // SAFETY: a delay time is never negative
     s.lastNum = num;
     s.lastDen = den;
     s.lastTimingMode = mode;
@@ -538,17 +538,17 @@ extern "C" void soemdsp_ping_pong_delay_destroy(int handle) {
 // Never wipe an existing ring just to change length — that clicks.
 // Grow capacity with headroom so memory.grow is rare (grow detaches JS TypedArrays).
 static void ensure_buffer_size(PingPongDelayState& s, double sampleRate) {
-  const double rate = maxd(1.0, safe(sampleRate));
+  const double rate = maxd(1.0, safe(sampleRate));  // SAFETY: div-by-zero (sample rate)
   const double offsetSec = safe(s.liveOffsetMs) / 1000.0;
-  const double driftSec = maxd(0.0, safe(s.liveLfoAmpMs)) / 1000.0;
+  const double driftSec = maxd(0.0, safe(s.liveLfoAmpMs)) / 1000.0;  // SAFETY: buffer sizing needs a non-negative drift
   const int mode = (int)(safe(s.livePingPong) + (s.livePingPong >= 0.0 ? 0.5 : -0.5));
   const double longestTap = mode == 2 ? 3.0 : 1.0;
   double needSec = (s.baseSeconds + dsp_fabs(offsetSec) + driftSec) * longestTap + 0.02;
-  if (needSec < 0.05) needSec = 0.05;
-  if (needSec > kMaxDelaySeconds) needSec = kMaxDelaySeconds;
+  if (needSec < 0.05) needSec = 0.05;  // SAFETY: buffer sizing (memory pool)
+  if (needSec > kMaxDelaySeconds) needSec = kMaxDelaySeconds;  // SAFETY: buffer sizing: the delay line is capped by the memory pool
   int need = (int)dsp_ceil(needSec * rate) + 2;
-  if (need < 2) need = 2;
-  if (need > kMaxDelaySamples) need = kMaxDelaySamples;
+  if (need < 2) need = 2;  // SAFETY: buffer bounds
+  if (need > kMaxDelaySamples) need = kMaxDelaySamples;  // SAFETY: buffer sizing: the delay line is capped by the memory pool
 
   if (s.bufferL && s.bufferR && s.bufferCap >= need) {
     // A parameter change changes read distance, never ring geometry. Resizing
@@ -558,8 +558,8 @@ static void ensure_buffer_size(PingPongDelayState& s, double sampleRate) {
   }
 
   int newCap = need * 2;
-  if (newCap < need) newCap = need;
-  if (newCap > kMaxDelaySamples) newCap = kMaxDelaySamples;
+  if (newCap < need) newCap = need;  // SAFETY: buffer sizing
+  if (newCap > kMaxDelaySamples) newCap = kMaxDelaySamples;  // SAFETY: buffer sizing: the delay line is capped by the memory pool
 
   float* newL = delay_alloc_floats(newCap);
   float* newR = delay_alloc_floats(newCap);
@@ -595,18 +595,18 @@ static inline double ping_pong_delay_seconds(
   double lfoAmpSec,
   double lfoBipolar
 ) {
-  return maxd(0.0, tempoBaseSec + offsetSec + lfoAmpSec * lfoBipolar);
+  return maxd(0.0, tempoBaseSec + offsetSec + lfoAmpSec * lfoBipolar);  // SAFETY: a delay time is never negative
 }
 
 // Stereo dry + cross-feedback ping-pong. Mono hosts pass the same sample as L and R.
 static void process_one(PingPongDelayState& s, double inputL, double inputR) {
-  const double rate = maxd(1.0, s.liveSampleRate);
+  const double rate = maxd(1.0, s.liveSampleRate);  // SAFETY: div-by-zero (sample rate)
   const double dryL = safe(inputL);
   const double dryR = safe(inputR);
   const double effectL = dryL;
   const double effectR = dryR;
   const double safeFeedback = safe(s.liveFeedback);
-  const double safeMix = clamp(safe(s.liveMix), 0.0, 1.0);
+  const double safeMix = safe(s.liveMix);
   const double safeAmp = safe(s.liveAmplitude);  // Amplitude range governs (APP_POLICY: no hidden clamp)
   // Modulation of the tempo base (same idea as Delay's time + mod).
   const double offsetSec = safe(s.liveOffsetMs) / 1000.0;
@@ -615,7 +615,7 @@ static void process_one(PingPongDelayState& s, double inputL, double inputR) {
   const int style = (int)dsp_floor(safe(s.liveLfoStyle) + 0.5);
   // Rate = Hz (paramMeta / host is SSOT — no product-range clamp).
   const double hz = safe(s.liveLfoRate);
-  const double vary = clamp(safe(s.liveLfoVariation), 0.0, 1.0);
+  const double vary = safe(s.liveLfoVariation);
 
   const double rateL = hz * (1.0 + vary * 0.31);
   const double rateR = hz * (1.0 - vary * 0.27);
@@ -634,8 +634,8 @@ static void process_one(PingPongDelayState& s, double inputL, double inputR) {
   const double delaySecL = ping_pong_delay_seconds(s.baseSeconds, offsetSec, lfoAmpSec, lfoL);
   const double delaySecR = ping_pong_delay_seconds(s.baseSeconds, offsetSec, lfoAmpSec, lfoR);
   // Gold outs: raw bipolar LFO (−1…+1), before Amp depth.
-  s.lastModL = clamp11(lfoL);
-  s.lastModR = clamp11(lfoR);
+  s.lastModL = clamp11(lfoL);  // SAFETY: the Mod out port is a bipolar -1..1 signal (raw LFO before Amp depth)
+  s.lastModR = clamp11(lfoR);  // SAFETY: the Mod out port is a bipolar -1..1 signal (raw LFO before Amp depth)
 
   // Grow failed / cold create: honest silence (no % 0).
   if (!s.bufferL || !s.bufferR || s.bufferSize < 2) {
@@ -646,8 +646,8 @@ static void process_one(PingPongDelayState& s, double inputL, double inputR) {
     return;
   }
 
-  const double delaySamplesL = clamp(delaySecL * rate, 1.0, (double)(s.bufferSize - 2));
-  const double delaySamplesR = clamp(delaySecR * rate, 1.0, (double)(s.bufferSize - 2));
+  const double delaySamplesL = clamp(delaySecL * rate, 1.0, (double)(s.bufferSize - 2));  // SAFETY: buffer bounds: the read stays inside the ring
+  const double delaySamplesR = clamp(delaySecR * rate, 1.0, (double)(s.bufferSize - 2));  // SAFETY: buffer bounds: the read stays inside the ring
 
   s.position = (s.position + 1) % s.bufferSize;
   double readLRaw = (double)s.position + (double)s.bufferSize - delaySamplesL;
@@ -659,8 +659,8 @@ static void process_one(PingPongDelayState& s, double inputL, double inputR) {
   const double readR = interpolate_linear(s.bufferR, s.bufferSize, readRRaw);
 
   int mode = (int)(safe(s.livePingPong) + (s.livePingPong >= 0.0 ? 0.5 : -0.5));
-  if (mode < 0) mode = 0;
-  if (mode > 2) mode = 2;
+  if (mode < 0) mode = 0;  // SAFETY: Ping Pong is a choice index
+  if (mode > 2) mode = 2;  // SAFETY: Ping Pong is a choice index
 
   double fbInL = effectL + readL * safeFeedback;
   double fbInR = effectR + readR * safeFeedback;
@@ -677,10 +677,10 @@ static void process_one(PingPongDelayState& s, double inputL, double inputR) {
     double d3L = delaySamplesL * 3.0;
     double d2R = delaySamplesR * 2.0;
     double d3R = delaySamplesR * 3.0;
-    if (d2L > cap) d2L = cap;
-    if (d3L > cap) d3L = cap;
-    if (d2R > cap) d2R = cap;
-    if (d3R > cap) d3R = cap;
+    if (d2L > cap) d2L = cap;  // SAFETY: buffer bounds
+    if (d3L > cap) d3L = cap;  // SAFETY: buffer bounds
+    if (d2R > cap) d2R = cap;  // SAFETY: buffer bounds
+    if (d3R > cap) d3R = cap;  // SAFETY: buffer bounds
     double raw2L = (double)s.position + (double)s.bufferSize - d2L;
     double raw3L = (double)s.position + (double)s.bufferSize - d3L;
     double raw2R = (double)s.position + (double)s.bufferSize - d2R;
@@ -725,8 +725,8 @@ static void process_one(PingPongDelayState& s, double inputL, double inputR) {
   writeL = hpL + s.lpShelf * (writeL - hpL);
   writeR = hpR + s.lpShelf * (writeR - hpR);
 
-  s.bufferL[s.position] = (float)clamp(writeL, -8.0, 8.0);
-  s.bufferR[s.position] = (float)clamp(writeR, -8.0, 8.0);
+  s.bufferL[s.position] = (float)clamp(writeL, -8.0, 8.0);  // SAFETY: runaway-feedback guard: the written sample stays finite and bounded (Feedback goes to 4x); Argi to confirm
+  s.bufferR[s.position] = (float)clamp(writeR, -8.0, 8.0);  // SAFETY: runaway-feedback guard: the written sample stays finite and bounded (Feedback goes to 4x); Argi to confirm
   s.wetL = wetL;
   s.wetR = wetR;
 
@@ -738,7 +738,7 @@ static int pole_count(double poles) {
   double p = safe(poles);
   if (!(p * 0.0 == 0.0)) p = 1.0;
   int n = (int)(p + 0.5);
-  return n < 1 ? 1 : (n > 4 ? 4 : n);
+  return n < 1 ? 1 : (n > 4 ? 4 : n);  // SAFETY: pole count indexes the 4-pole filter state
 }
 
 // HPF / LPF poles 1..4 (rounded, clamped). Changing a side's count clears its
@@ -762,8 +762,8 @@ extern "C" void soemdsp_ping_pong_delay_set_poles(int handle, double hpfPoles, d
 extern "C" void soemdsp_ping_pong_delay_set_shelves(int handle, double hpfShelf, double lpfShelf) {
   if (handle < 1 || handle > kMaxInstances) return;
   PingPongDelayState& s = gPool[handle - 1];
-  s.hpShelf = clamp(safe(hpfShelf), 0.0, 100.0) * 0.01;
-  s.lpShelf = clamp(safe(lpfShelf), 0.0, 100.0) * 0.01;
+  s.hpShelf = safe(hpfShelf) * 0.01;
+  s.lpShelf = safe(lpfShelf) * 0.01;
 }
 
 // Latch Control + Live params once per quantum (or when knobs move).
@@ -789,7 +789,7 @@ extern "C" void soemdsp_ping_pong_delay_set_params(
 ) {
   if (handle < 1 || handle > kMaxInstances) return;
   PingPongDelayState& s = gPool[handle - 1];
-  const double rate = maxd(1.0, safe(sampleRate));
+  const double rate = maxd(1.0, safe(sampleRate));  // SAFETY: div-by-zero (sample rate)
   sync_ping_pong_controls(
     s, saturate, lpfFrequency, hpfFrequency,
     timeNumerator, timeDenominator, timingMode, tempoBpm, rate);
@@ -844,7 +844,7 @@ extern "C" void soemdsp_ping_pong_delay_process_block(int handle, int frameCount
   if (handle < 1 || handle > kMaxInstances) return;
   const int idx = handle - 1;
   PingPongDelayState& s = gPool[idx];
-  const int n = frameCount < 1 ? 1 : (frameCount > kMaxBlockFrames ? kMaxBlockFrames : frameCount);
+  const int n = frameCount < 1 ? 1 : (frameCount > kMaxBlockFrames ? kMaxBlockFrames : frameCount);  // SAFETY: buffer bounds
   // Block path still has one input buffer (mono hosts); duplicate to L/R.
   double* in = gBlockIn[idx];
   double* outL = gBlockOutL[idx];
@@ -951,16 +951,16 @@ extern "C" int soemdsp_ping_pong_delay_voice_count(int handle) {
 extern "C" double soemdsp_ping_pong_delay_voice_delay(int handle, int index) {
   if (handle < 1 || handle > kMaxInstances || index < 0 || index > 2) return 0.5;
   const PingPongDelayState& s = gPool[handle - 1];
-  const double rate = maxd(1.0, s.liveSampleRate);
+  const double rate = maxd(1.0, s.liveSampleRate);  // SAFETY: div-by-zero (sample rate)
   const double offsetSec = safe(s.liveOffsetMs) / 1000.0;
   const double lfoAmpSec = safe(s.liveLfoAmpMs) / 1000.0;
   const double lfo = index == 0 ? s.lastModL : (index == 1 ? 0.5 * (s.lastModL + s.lastModR) : s.lastModR);
   const int mode = (int)(safe(s.livePingPong) + (s.livePingPong >= 0.0 ? 0.5 : -0.5));
   const double tapMultiple = mode == 2 ? (double)(index + 1) : 1.0;
   double sec = tapMultiple * ping_pong_delay_seconds(s.baseSeconds, offsetSec, lfoAmpSec, lfo);
-  if (sec < 1.0 / rate) sec = 1.0 / rate; // the audio reads at least one sample back
+  if (sec < 1.0 / rate) sec = 1.0 / rate; // the audio reads at least one sample back  // SAFETY: display tap: the audio reads at least one sample back
   double x = sec / kVoiceAxisSeconds;
-  if (x > 1.0) x = 1.0;
+  if (x > 1.0) x = 1.0;  // SAFETY: display tap: normalized 0..1 axis
   return x;
 }
 
