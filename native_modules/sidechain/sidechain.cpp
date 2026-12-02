@@ -44,8 +44,8 @@ using namespace soemdsp_maths;
 // Mix law (Argi 2026-10-14): equal-gain linear crossfade whose position moves
 // from Mix (env 0) to Ducked Mix (env 1).
 static inline double mix_amount(double mix, double duckedMix, double env) {
-  const double a = clamp01((mix * 0.0 == 0.0) ? mix : 0.0);
-  const double d = clamp01((duckedMix * 0.0 == 0.0) ? duckedMix : 0.0);
+  const double a = (mix * 0.0 == 0.0) ? mix : 0.0;
+  const double d = (duckedMix * 0.0 == 0.0) ? duckedMix : 0.0;
   return a + (d - a) * env;
 }
 // Face tap: gain relative to its rest value (1 = rest).
@@ -170,15 +170,15 @@ extern "C" double soemdsp_sidechain_sample(
   } else {
     // Shared Pump Limiter detector (soemdsp/dynamics/ms_gain_computer.h).
     const double detectPeak = dsp_fabs(finite_or(sidechain, 0.0));
-    const double attMs = maxd(0.0, finite_or(attackMs, 5.0));
+    const double attMs = maxd(0.0, finite_or(attackMs, 5.0));  // SAFETY: a negative time has no meaning (equals the Attack min)
     double relMs = finite_or(releaseMs, 250.0);
-    if (relMs < 1.0) relMs = 1.0;
+    if (relMs < 1.0) relMs = 1.0;  // SAFETY: div-by-zero (release coefficient needs at least 1 ms; the Release min is 20)
     const double attCoeff = ms_detector_attack_coeff(attMs, rate);
     const double relCoeff = ms_detector_release_coeff(relMs, rate);
     const double level = ms_detector_step(st.meanSquare, detectPeak, attCoeff, relCoeff);
 
     double thresh = db_to_amp(finite_or(thresholdDb, -18.0));
-    if (thresh < 1e-6) thresh = 1e-6;
+    if (thresh < 1e-6) thresh = 1e-6;  // SAFETY: div-by-zero (threshold floor)
     double r = finite_or(ratio, 8.0);
     if (r < 1.0) r = 1.0;
     if (r > 100.0) r = 100.0;
@@ -187,7 +187,7 @@ extern "C" double soemdsp_sidechain_sample(
 
     // Hold: reset the countdown while GR deepens or holds; release waits for 0.
     double hMs = finite_or(holdMs, 0.0);
-    if (hMs < 0.0) hMs = 0.0;
+    if (hMs < 0.0) hMs = 0.0;  // SAFETY: a negative time has no meaning (equals the Hold min)
     if (targetGain <= st.gain) {
       st.holdLeft = hMs * 0.001 * rate;
       st.gain += attCoeff * (targetGain - st.gain);
@@ -197,7 +197,7 @@ extern "C" double soemdsp_sidechain_sample(
       st.gain += relCoeff * (targetGain - st.gain);
     }
     if (!(st.gain * 0.0 == 0.0) || st.gain < 0.0) st.gain = 0.0;
-    if (st.gain > 1.0) st.gain = 1.0;
+    if (st.gain > 1.0) st.gain = 1.0;  // SAFETY: the duck gain is a reduction by design (targets are at most 1); this only guards rounding
     env = 1.0 - st.gain;
   }
   const double m = mix_amount(mix, duckedMix, env);
