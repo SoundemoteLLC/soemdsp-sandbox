@@ -4,17 +4,19 @@ This is the shared list of bugs Argi has reported, kept here for every bot and h
 
 ## Open
 
-### Clock Rate typing above max does not raise the parameter max
-
-- **Reported:** 2026-12-02, by the owner
-- **Symptoms:** Typing a Clock Rate value above the current parameter max leaves the max unchanged. Other parameters raise their max to fit the typed value.
-- **Notes:** Clock Rate uses the shared typed-range path, but a type-in hardMax (999 Hz) made that path skip the extension entirely. Other Rate parameters (oscillators, sequencers) have no hardMax, so they already extend.
-
 ### Display chain status shows only in the console
 
 Reported 2026-12-01 by DISPLAY-IO-2 (not by the owner). A Display chain that cannot run ("not per-display yet: <Label>", "cycle in Display chain", "Display chain: N displays not processed, memory") leaves the displays raw and reports through `nodeGraphDisplayLaneStatus()` and `console.warn` only. Display Out has no face, so nothing on the module says why. Area: `public/node-graph-display-lanes.js` (`nodeGraphDisplayLaneSetStatus`), Display Out in `public/node-graph-module-definitions.js`.
 
 ## Fixed
+
+### Clock Rate typing above max does not raise the parameter max — FIXED
+
+- **Reported:** 2026-12-02, by the owner
+- **Fixed:** 2026-12-02, `63eea6c1`. Typing past a slider end now extends that end to the typed value, capped at hardMax/hardMin when those ceilings exist, instead of skipping the shared extend path whenever a wider type-in ceiling is set. The ceiling itself is not written into paramMeta unless the typed value reaches it. The same shared-path fix also covers Hyperpluck Darkness, Velvet Reverb Darkness, Velvet Reverb Taps, Sturmian Grid Reset after, and Mix / Stereo Mix Amp (those Mix files were not edited).
+- **Verification:** `scripts/test_typed_parameter_maximum.mjs` (Clock Rate 100 raises max to 100 not 999; values past hardMax cap at 999; Hyperpluck-style 80 raises max to 80 not 1024).
+- **Symptoms:** Typing a Clock Rate value above the current parameter max leaves the max unchanged. Other parameters raise their max to fit the typed value.
+- **Notes:** Clock Rate uses the shared typed-range path, but a type-in hardMax (999 Hz) made that path skip the extension entirely. Other Rate parameters (oscillators, sequencers) have no hardMax, so they already extend.
 
 ### A module overlapping another module sends its clicks to the one underneath (Inv over Keyboard presses a key) — FIXED
 
