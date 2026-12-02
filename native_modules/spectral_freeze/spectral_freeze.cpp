@@ -98,11 +98,11 @@ const char metadata[] = R"json({
       "max": "1",
       "step": "any",
       "unit": "%",
-      "tooltip": "How strongly the held spectrum continuously glides toward the live input; it does not take a new snapshot. 0% holds the capture unchanged. 100% is near-live. Mid settings give a short fade into the current sound. For hard periodic snapshots, use Snapshot Rate."
+      "tooltip": "How strongly the held spectrum continuously glides toward the live input; it does not take a new snapshot. 0% holds the capture unchanged. 100% is near-live. Mid settings give a short fade into the current sound. For hard periodic snapshots, use Capture Rate."
     },
     {
-      "key": "snapshotHz",
-      "label": "Snapshot Rate",
+      "key": "captureHz",
+      "label": "Capture Rate",
       "kind": "frequency",
       "defaultValue": "0",
       "min": "0",
@@ -178,7 +178,7 @@ extern "C" double soemdsp_spectral_freeze_sample(int h, double l, double r, doub
 extern "C" double soemdsp_spectral_freeze_right(int h) { auto* s = get(h); return s ? s->right : 0; }
 extern "C" double soemdsp_spectral_freeze_held(int h) { auto* s = get(h); return s ? s->held : 0; }
 extern "C" int soemdsp_spectral_freeze_latency() { return 4096; }
-extern "C" int soemdsp_spectral_freeze_version() { return 8; }
+extern "C" int soemdsp_spectral_freeze_version() { return 9; }
 extern "C" const char* soemdsp_spectral_freeze_metadata_json() { return metadata; }
 extern "C" int soemdsp_spectral_freeze_metadata_json_size() { return sizeof(metadata) - 1; }
 extern "C" double soemdsp_spectral_freeze_follow_to_refresh_hz(double follow) {

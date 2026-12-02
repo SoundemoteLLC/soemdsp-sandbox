@@ -6,7 +6,7 @@ assert.equal(latency, 4096);
 const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(x.memory.buffer,
   x.soemdsp_spectral_freeze_metadata_json(), x.soemdsp_spectral_freeze_metadata_json_size())));
 assert.ok(meta.parameters.every(p => p.tooltip));
-assert.equal(x.soemdsp_spectral_freeze_version(), 8);
+assert.equal(x.soemdsp_spectral_freeze_version(), 9);
 const freezeParam = meta.parameters.find(p => p.key === 'freeze');
 assert.deepEqual(freezeParam.choices, ['Live', 'Frozen', 'Decay']);
 assert.equal(freezeParam.max, '2');
@@ -163,7 +163,7 @@ for (const sr of [44100,48000,96000]) {
   const gateAt = Math.floor(sr / 4);
   const h0 = x.soemdsp_spectral_freeze_create();
   const none = captureTimes(h0, sr * 2, gateAt, 0);
-  assert.equal(none.length, 1, `Snapshot Rate 0 only captures on Freeze engage, got ${none}`);
+  assert.equal(none.length, 1, `Capture Rate 0 only captures on Freeze engage, got ${none}`);
   assert.ok(none[0] >= gateAt && none[0] < gateAt + hop, `first capture at hop boundary after engage, got ${none[0]}`);
   x.soemdsp_spectral_freeze_destroy(h0);
 
@@ -257,7 +257,7 @@ for (const sr of [44100,48000,96000]) {
   }
   x.soemdsp_spectral_freeze_destroy(hBlend);
 
-  console.log('Snapshot Rate: 2 Hz lands on hop boundaries, 0 stays quiet, 20 Hz and 3000 Hz coalesce with blend, 3000 Hz captures every hop when blend is 0, Freeze re-engage resets the timer.');
+  console.log('Capture Rate: 2 Hz lands on hop boundaries, 0 stays quiet, 20 Hz and 3000 Hz coalesce with blend, 3000 Hz captures every hop when blend is 0, Freeze re-engage resets the timer.');
 }
 console.log('All FFT sizes/latencies, held-spectrum remapping, UI Recapture counts, Capture Blend and real-Hz Refresh pass.');
 
@@ -408,17 +408,19 @@ console.log('All FFT sizes/latencies, held-spectrum remapping, UI Recapture coun
   assert.ok(Math.abs(hz(2) - 160) < 1e-9, 'Follow above 100% clamps to 160 Hz');
   const defs = fs.readFileSync(new URL('../public/node-graph-module-definitions.js', import.meta.url), 'utf8');
   const block = defs.slice(defs.indexOf('  spectralFreeze: {'), defs.indexOf('  spectralBlur: {'));
-  assert.match(block, /params: \[\["snapshotHz", "Snapshot Rate"\], \["follow", "Follow"\]\]/);
-  const snap = block.slice(block.indexOf('"key": "snapshotHz"'), block.indexOf('"key": "decaySeconds"'));
-  assert.match(snap, /"max": "3000"/);
-  assert.match(snap, /"mid": "200"/);
-  assert.match(snap, /one snapshot per hop/);
+  assert.match(block, /kind: "group", label: "Capture", choices: \[\]/);
+  assert.match(block, /params: \[\["captureHz", "Rate"\], \["captureBlendMs", "Blend"\], \["follow", "Follow"\]\]/);
+  assert.doesNotMatch(block, /snapshotHz|Snapshot Rate/);
+  const cap = block.slice(block.indexOf('"key": "captureHz"'), block.indexOf('"key": "decaySeconds"'));
+  assert.match(cap, /"max": "3000"/);
+  assert.match(cap, /"mid": "200"/);
+  assert.match(cap, /one snapshot per hop/);
 
   assert.doesNotMatch(block, /refreshHz|recaptureHz|Refresh Rate|Recapture Rate/);
   assert.doesNotMatch(defs, /refreshHz|["']recaptureHz["']/);
 }
 
-  for (const param of ['recapture', 'snapshotHz', 'follow', 'captureBlendMs', 'diffusion', 'stereoSpread', 'mix']) {
+  for (const param of ['recapture', 'captureHz', 'follow', 'captureBlendMs', 'diffusion', 'stereoSpread', 'mix']) {
     assert.equal(inactive('spectralFreeze', param, { freeze: 0 }), false, `${param} stays enabled in Live (wired gate can hold)`);
     assert.equal(inactive('spectralFreeze', param, { freeze: 1 }), false);
     assert.equal(inactive('spectralFreeze', param, { freeze: 2 }), false);

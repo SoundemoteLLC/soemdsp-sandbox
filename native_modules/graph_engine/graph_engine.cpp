@@ -5435,7 +5435,7 @@ static void init_node_defaults(Node& n, int typeId) {
     init_control(n.diffusionAmount, 0, false); init_control(n.pan, 1, false);
     init_control(n.mix, 1, false);
     init_control(n.oversample, 4, true); // Overlap: 4x / 8x (the choice ids)
-    init_control(n.lfoRate, 0, false); // Snapshot Rate Hz
+    init_control(n.lfoRate, 0, false); // Capture Rate Hz
   }
   if (typeId == kTypeEarlyReflectionConvolution) {
     init_control(n.width,4,false); init_control(n.delaySize,5,false); init_control(n.diffusionSize,2.5,false);

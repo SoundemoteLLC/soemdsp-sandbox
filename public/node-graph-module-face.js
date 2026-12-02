@@ -7,7 +7,7 @@
 //
 // Row kinds (any module opts in with a `face` list in its definition):
 //   choices   { param, labels, cell? }          labeled button row (short names that fit); optional leading cell (switch or horizontal slider) shares the row
-//   group     { label, choices: [{ param, labels }] } thin label + inline choices; shares rail slots with the following row
+//   group     { label, choices?: [{ param, labels }] } thin label + optional inline choices; shares rail slots with the following row
 //   fraction  { num, den, mode, modeLabels, cell? } musical division: n / d + Normal/Dotted/Triplet (+ optional cell)
 //   lfoStyles { param, labels, seedParam, shapes? }  buttons with waveform snips; shapes maps
 //     each button to a snip (0 Parabol, 1 Walk, 2 FBM), default the button index
@@ -206,8 +206,10 @@ function nodeGraphModuleFaceSpec(type, node = null) {
       const params = row.params.filter((cell) => shown(cell[0]));
       if (params.length) rows.push(params.length === row.params.length ? row : { ...row, params });
     } else if (row.kind === "group") {
-      const choices = row.choices.filter(choice => shown(choice.param));
-      if (choices.length) rows.push(choices.length === row.choices.length ? row : { ...row, choices });
+      const all = row.choices || [];
+      const choices = all.filter(choice => shown(choice.param));
+      if (choices.length) rows.push(choices.length === all.length ? row : { ...row, choices });
+      else if (!all.length && String(row.label || "").trim()) rows.push(row);
     } else if (nodeGraphModuleFaceRowParams(row).some(shown)) {
       rows.push(row);
     }
@@ -232,7 +234,7 @@ function nodeGraphModuleFaceSpecForElement(el) {
 /** Params a face row owns, in rail order (top to bottom). */
 function nodeGraphModuleFaceRowParams(row) {
   switch (row.kind) {
-    case "group": return row.choices.map(choice => choice.param);
+    case "group": return (row.choices || []).map(choice => choice.param);
     case "fraction": return [row.num, row.den, row.mode, row.cell?.[0]].filter(Boolean);
     case "cells": return row.params.map((cell) => cell[0]);
     case "filter": return [row.hpf, row.lpf];
@@ -324,12 +326,13 @@ function nodeGraphModuleFaceWidgets(spec, fw, moduleEl = null) {
     const first = out.length;
     const base = { row, y, h };
     if (row.kind === "group") {
-      const labelW = Math.min(64, Math.round(w * 0.28));
+      const choices = row.choices || [];
+      const count = choices.reduce((sum, choice) => sum + choice.labels.length, 0);
+      const labelW = count ? Math.min(64, Math.round(w * 0.28)) : w;
       out.push({ ...base, type: "groupLabel", label: row.label, x: 0, w: labelW });
-      const count = row.choices.reduce((sum, choice) => sum + choice.labels.length, 0);
       const boxes = split(labelW, w - labelW, count);
       let slot = 0;
-      for (const choice of row.choices) {
+      for (const choice of choices) {
         const start = Math.max(0, Math.round(Number(choice.start) || 0));
         choice.labels.forEach((label, i) => {
           const [x, cw] = boxes[slot++];
@@ -1129,7 +1132,7 @@ function nodeGraphModuleFaceIsBinaryToggleCell(wd, input) {
  *  lit after the first click. Same press events as the Momentary module:
  *  pointerdown increments and lights; pointerup / pointercancel /
  *  lostpointercapture unlights. Events only — no timers or rAF loops.
- *  Wired Recapture / Snapshot Rate do not increment this param and have no
+ *  Wired Recapture / Capture Rate do not increment this param and have no
  *  existing engine→UI capture event (Held is a 0/1 hold flag; capture_count is wasm-only).
  */
 const nodeGraphModuleFaceIncrementPressed = new WeakSet();
@@ -1745,7 +1748,7 @@ const NODE_GRAPH_FACE_INACTIVE_PARAMS = Object.freeze({
     voices: { anyOf: [{ when: "depth", values: [0] }] },
   }),
   spectralFreeze: Object.freeze({
-    // Decay only applies in Decay mode. Other held controls (Recapture, Snapshot Rate, Follow,
+    // Decay only applies in Decay mode. Other held controls (Recapture, Capture Rate, Follow,
     // Capture Blend, Diffusion, Stereo Spread) still work when a wired Freeze gate holds with the
     // button on Live (Live + high gate = Frozen), so they are not marked inactive for Live.
     decaySeconds: { anyOf: [{ when: "freeze", values: [0, 1] }] },

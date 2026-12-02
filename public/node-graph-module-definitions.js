@@ -8920,8 +8920,8 @@ const nodeGraphModuleDefinitions = (
       nodeGraphSpectralChainFftFaceRow(),
       { kind: "choices", param: "freeze", labels: ["Live", "Frozen", "Decay"], h: 26 },
       { kind: "cells", params: [["recapture", "Recapture", "button", { action: "increment" }]], h: 26 },
-      { kind: "cells", params: [["captureBlendMs", "Capture Blend"]], h: 40 },
-      { kind: "cells", params: [["snapshotHz", "Snapshot Rate"], ["follow", "Follow"]], h: 40 },
+      { kind: "group", label: "Capture", choices: [], h: 20 },
+      { kind: "cells", params: [["captureHz", "Rate"], ["captureBlendMs", "Blend"], ["follow", "Follow"]], h: 40 },
       { kind: "cells", params: [["decaySeconds", "Decay"], ["diffusion", "Diffusion"]], h: 40 },
       { kind: "cells", params: [["stereoSpread", "Stereo Spread"], ["mix", "Mix"]], h: 40 },
     ],
@@ -8992,11 +8992,11 @@ const nodeGraphModuleDefinitions = (
         "max": "1",
         "step": "any",
         "unit": "%",
-        "tooltip": "How strongly the held spectrum continuously glides toward the live input; it does not take a new snapshot. 0% holds the capture unchanged. 100% is near-live. Mid settings give a short fade into the current sound. For hard periodic snapshots, use Snapshot Rate."
+        "tooltip": "How strongly the held spectrum continuously glides toward the live input; it does not take a new snapshot. 0% holds the capture unchanged. 100% is near-live. Mid settings give a short fade into the current sound. For hard periodic snapshots, use Capture Rate."
       },
       {
-        "key": "snapshotHz",
-        "label": "Snapshot Rate",
+        "key": "captureHz",
+        "label": "Capture Rate",
         "kind": "frequency",
         "defaultValue": "0",
         "min": "0",

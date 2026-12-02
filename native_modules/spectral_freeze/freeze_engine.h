@@ -257,7 +257,7 @@ struct State {
   // zero crossing: docs/GATES_TRIGGERS.md), or by the button.
   // The button mode (0 Live, 1 Frozen, 2 Decay) is applied after this: both held modes keep `on`, and only Decay applies T60.
   // A Frozen↔Decay change therefore does not recapture; decay starts from the current magnitudes.
-  // While held, Snapshot Rate requests a capture every 1/Hz seconds, through the same latch as the button / input.
+  // While held, Capture Rate requests a capture every 1/Hz seconds, through the same latch as the button / input.
   // The timer restarts when a hold begins. Requests that land during a handoff coalesce (captureQueued is a flag).
   // Snapshots cannot land faster than once per hop; the rate is not otherwise clamped in the engine (the param max is the UI limit).
   void tickRecaptureRate(bool on) {
@@ -293,7 +293,7 @@ struct State {
     warm = desired; fade = 0; changing = true;
   }
   // Same-size recapture with Capture Blend 0: replace the held spectrum in place so
-  // a Snapshot Rate at or above the hop rate can land every hop without clearing the
+  // a Capture Rate at or above the hop rate can land every hop without clearing the
   // overlap-add (an empty OLA would click or force a full-window warmup).
   void takeSnapshot() {
     history.copy(requested);
