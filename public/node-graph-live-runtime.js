@@ -2518,8 +2518,11 @@ function nodeGraphLiveConnectionUpdatePayload(plan = {}, audio = {}) {
       || Number(nodeGraphMvp.patch?.audio?.smoothingSeconds)
       || undefined,
     bypassedNodes: Array.isArray(plan.bypassedNodes) ? plan.bypassedNodes : [],
-    inactiveNodes: Array.isArray(plan.inactiveNodes) ? plan.inactiveNodes : [],
-    reachableNodes: Array.isArray(plan.reachableNodes) ? plan.reachableNodes : [],
+    // Only when the plan carries them. The live plan has no reachable list, and an
+    // empty one told the worklet that nothing was reachable: the native graph
+    // compiled 0 nodes and went silent on the first module enable / disable.
+    inactiveNodes: Array.isArray(plan.inactiveNodes) ? plan.inactiveNodes : undefined,
+    reachableNodes: Array.isArray(plan.reachableNodes) ? plan.reachableNodes : undefined,
     nodes: Array.isArray(plan.nodes) ? plan.nodes : [],
     outputNode: plan.outputNode || "output",
     oversamplingFactor: audio.oversamplingFactor ?? audio.oversamplingRatio,
@@ -3775,7 +3778,7 @@ const nodeGraphLiveWorkletSourceFilesEfficient = [
   "./public/node-live-audio-worklet-scope-io.js?v=clap-1-modmean1-fret-input-1",
   "./public/node-live-audio-worklet-native-load.js?v=emo-shader-1",
   "./public/node-live-audio-worklet-native-exports.js?v=logic-ng-1-limits-print-2-budget-specosc1-hp23-clkdiv1",
-  "./public/node-live-audio-worklet-native-graph.js?v=paste13-fretting1-music-rewire1-music2-inplace1-fret-quantizer-1-fret-output-1-mutator-gate2-fret-quantizer-3-sample-player-1-fret-quantizer-6-fret-contact-4-quantizer-bias2-specnotch1-ncrtail1-latency1-pdc1-sres1-gsnap3-spec3-spec3b1-spec3b2-spec3b3-spec3b4-spec3c1-spec3c2-notch-f1-clkdiv1-specjoin1-specverb1-specverb2-unitrig2-specverb3-frzrate1-mprestore2-frzfollow1-specverb4-frzsnap1-frzcap1-hpdark1-hpstg1-hpwin1-specverb5-reachonly1-hpphrst1-specverb6-specverb7-specverb8-specverb9-specverb10-triglaw2-specverb11-specverb12",
+  "./public/node-live-audio-worklet-native-graph.js?v=paste13-fretting1-music-rewire1-music2-inplace1-fret-quantizer-1-fret-output-1-mutator-gate2-fret-quantizer-3-sample-player-1-fret-quantizer-6-fret-contact-4-quantizer-bias2-specnotch1-ncrtail1-latency1-pdc1-sres1-gsnap3-spec3-spec3b1-spec3b2-spec3b3-spec3b4-spec3c1-spec3c2-notch-f1-clkdiv1-specjoin1-specverb1-specverb2-unitrig2-specverb3-frzrate1-mprestore2-frzfollow1-specverb4-frzsnap1-frzcap1-hpdark1-hpstg1-hpwin1-specverb5-reachonly1-hpphrst1-specverb6-specverb7-specverb8-specverb9-specverb10-triglaw2-specverb11-specverb12-reachfix1",
   "./public/node-live-audio-worklet-meta-view.js?v=voice-preview-1",
   "./public/node-live-audio-worklet-set-plan.js?v=step-register-1-limits-1-specosc1-mod-taps1-reachonly1",
   "./public/node-live-audio-worklet-clear-plan.js?v=kbd-trig-1samp-20261013",

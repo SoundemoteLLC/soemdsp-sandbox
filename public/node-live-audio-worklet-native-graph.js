@@ -2685,7 +2685,9 @@ NodeLiveAudioProcessor.prototype.storeNativeGraphReachableFromPlan = function st
   const inactive = Array.isArray(plan?.inactiveNodes)
     ? plan.inactiveNodes.map((id) => String(id || "")).filter(Boolean)
     : null;
-  if (reachable) {
+  // An empty list is "no list": a plan with nothing reachable also has no nodes, and a
+  // stale empty list must never strip every node (that silenced the engine on bypass).
+  if (reachable && reachable.length) {
     this._nativeGraphReachableIds = new Set(reachable);
     return;
   }
