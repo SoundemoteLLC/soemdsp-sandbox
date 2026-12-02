@@ -2438,7 +2438,7 @@ NodeLiveAudioProcessor.prototype.applyNativeGraphTriggerLaw = function applyNati
   const native = this.nativeGraph;
   const handle = this.nativeGraphHandle;
   if (!native?.soemdsp_graph_set_trigger_law || !handle) return;
-  native.soemdsp_graph_set_trigger_law(handle, this.triggerLaw === "risingOnly" ? 2 : (this.triggerLaw === "bipolar" ? 3 : (this.triggerLaw === "absolute" ? 4 : 1)));
+  native.soemdsp_graph_set_trigger_law(handle, this.triggerLaw === "risingOnly" ? 2 : (this.triggerLaw === "bipolar" ? 3 : (this.triggerLaw === "absolute" ? 4 : (this.triggerLaw === "half" ? 5 : 1))));
 };
 
 /** Push project Speed Limit (Hz) into the native graph (Robin voice ceiling, etc.). */
@@ -12677,6 +12677,8 @@ NodeLiveAudioProcessor.prototype.postNativeGraphLatencyIfChanged = function post
     serial,
     sampleRate,
     totalSamples: native.soemdsp_graph_latency_samples(handle) | 0,
+    // The fixed sync lookahead (kLookaheadSamples): a Half-law oscillator Reset runs this late (Command Center readout).
+    lookaheadSamples: native.soemdsp_graph_lookahead_samples ? native.soemdsp_graph_lookahead_samples() | 0 : 0,
     loopCables: native.soemdsp_graph_latency_loop_cables(handle) | 0,
     compensation: typeof native.soemdsp_graph_delay_compensation === "function"
       ? native.soemdsp_graph_delay_compensation(handle) === 1

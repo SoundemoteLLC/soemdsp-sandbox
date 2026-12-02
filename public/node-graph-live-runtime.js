@@ -534,7 +534,7 @@ async function sendNodeGraphLiveNativeModule(liveNode, entry) {
 // Chrome caps wasm memories per process (~100); many standalone instances
 // hit that cap. Slim is for small used-sets when per-module files exist;
 // huge patches / site deploys should use combined.
-const nodeGraphLiveCombinedNativeModuleUrl = "native_modules/combined/soemdsp_combined.wasm?v=paste13-fretting1-mutator-gate2-fret-quantizer-3-fret-quantizer-7-fret-contact-4-quantizer-bias1-ncr12-ncrtail1-latency1-pdc1-sres1-gsnap1-spec3-spec3b1-spec3b2-spec3b3-spec3b4-spec3c1-spec3c2-inghost1-specjoin1-specverb1-specverb2-unitrig2-specverb3-frzrate1-ncrlen1-frzdecay1-hpdark1-hpdark2-hpstg1-hpwin1-hpwinfx1-specverb5-hpphrst1-syncsub1-specverb6-specverb7-specverb8-specverb9-trigrise2-specverb10-triglaw2-specverb11-specverb12-hsf03-specverb13-delayshim1";
+const nodeGraphLiveCombinedNativeModuleUrl = "native_modules/combined/soemdsp_combined.wasm?v=paste13-fretting1-mutator-gate2-fret-quantizer-3-fret-quantizer-7-fret-contact-4-quantizer-bias1-ncr12-ncrtail1-latency1-pdc1-sres1-gsnap1-spec3-spec3b1-spec3b2-spec3b3-spec3b4-spec3c1-spec3c2-inghost1-specjoin1-specverb1-specverb2-unitrig2-specverb3-frzrate1-ncrlen1-frzdecay1-hpdark1-hpdark2-hpstg1-hpwin1-hpwinfx1-specverb5-hpphrst1-syncsub1-specverb6-specverb7-specverb8-specverb9-trigrise2-specverb10-triglaw2-specverb11-specverb12-hsf03-specverb13-delayshim1-halfsync1";
 
 /** @type {null|"slim"|"combined"} */
 let nodeGraphLiveNativeWasmLoadModeResolved = null;
@@ -2726,10 +2726,11 @@ function toggleNodeGraphDelayCompensation() {
 }
 
 // Trigger law (docs/GATES_TRIGGERS.md, TRIGGER-LAW-SWITCH-1): a per-patch setting in patch.audio.triggerLaw, picked with the
-// Command Center Trigger switch next to PDC. "unipolar" (default) | "risingOnly" | "bipolar" | "absolute". The engine's one detector
+// Command Center Trigger switch next to PDC. "unipolar" (default) | "risingOnly" | "bipolar" | "absolute" | "half". The engine's one detector
 // (native dynamic_trigger_hit, JS nodeGraphDynamicTriggerHit) runs that law for every Trigger / Clock / Reset input.
-const nodeGraphTriggerLawCodes = { unipolar: 1, risingOnly: 2, bipolar: 3, absolute: 4 };
-const nodeGraphTriggerLawLabels = { unipolar: "Unipolar", risingOnly: "Rising only", bipolar: "Bipolar", absolute: "Absolute" };
+// "half" (5): an upward crossing of 0.5, a full reset; oscillator Reset then syncs at the sub-sample crossing (sync lookahead).
+const nodeGraphTriggerLawCodes = { unipolar: 1, risingOnly: 2, bipolar: 3, absolute: 4, half: 5 };
+const nodeGraphTriggerLawLabels = { unipolar: "Unipolar", risingOnly: "Rising only", bipolar: "Bipolar", absolute: "Absolute", half: "Half" };
 
 // Named apart from the slot (globalThis.nodeGraphTriggerLaw, a number): a global function and that slot are one property,
 // so publishing the slot used to replace this function and the next call threw "nodeGraphTriggerLaw is not a function".
@@ -2782,6 +2783,9 @@ function nodeGraphOnEngineLatency(report) {
   // Command Center PDC row: the patch's delay at the Output (spectral chains and other latent modules), in samples and ms.
   const totalEl = typeof document === "object" ? document.getElementById("nodeSceneDelayCompensationTotal") : null;
   if (totalEl) totalEl.textContent = total + " smp \u00b7 " + ms(total) + " ms";
+  // Command Center Lookahead row: the engine's fixed sync lookahead (kLookaheadSamples), read-only.
+  const lookaheadEl = typeof document === "object" ? document.getElementById("nodeSceneLookaheadSamples") : null;
+  if (lookaheadEl && Number(report.lookaheadSamples) > 0) lookaheadEl.textContent = String(Number(report.lookaheadSamples) | 0);
   // The faces' chain delay readouts follow the running rate.
   if (typeof nodeGraphSpectralChainRefresh === "function") nodeGraphSpectralChainRefresh();
   const lines = [`[latency] patch ${total} smp \u00b7 ${ms(total)} ms at Output`];
@@ -3778,7 +3782,7 @@ const nodeGraphLiveWorkletSourceFilesEfficient = [
   "./public/node-live-audio-worklet-scope-io.js?v=clap-1-modmean1-fret-input-1",
   "./public/node-live-audio-worklet-native-load.js?v=emo-shader-1",
   "./public/node-live-audio-worklet-native-exports.js?v=logic-ng-1-limits-print-2-budget-specosc1-hp23-clkdiv1",
-  "./public/node-live-audio-worklet-native-graph.js?v=paste13-fretting1-music-rewire1-music2-inplace1-fret-quantizer-1-fret-output-1-mutator-gate2-fret-quantizer-3-sample-player-1-fret-quantizer-6-fret-contact-4-quantizer-bias2-specnotch1-ncrtail1-latency1-pdc1-sres1-gsnap3-spec3-spec3b1-spec3b2-spec3b3-spec3b4-spec3c1-spec3c2-notch-f1-clkdiv1-specjoin1-specverb1-specverb2-unitrig2-specverb3-frzrate1-mprestore2-frzfollow1-specverb4-frzsnap1-frzcap1-hpdark1-hpstg1-hpwin1-specverb5-reachonly1-hpphrst1-specverb6-specverb7-specverb8-specverb9-specverb10-triglaw2-specverb11-specverb12-reachfix1-specverb13-delayshim1",
+  "./public/node-live-audio-worklet-native-graph.js?v=paste13-fretting1-music-rewire1-music2-inplace1-fret-quantizer-1-fret-output-1-mutator-gate2-fret-quantizer-3-sample-player-1-fret-quantizer-6-fret-contact-4-quantizer-bias2-specnotch1-ncrtail1-latency1-pdc1-sres1-gsnap3-spec3-spec3b1-spec3b2-spec3b3-spec3b4-spec3c1-spec3c2-notch-f1-clkdiv1-specjoin1-specverb1-specverb2-unitrig2-specverb3-frzrate1-mprestore2-frzfollow1-specverb4-frzsnap1-frzcap1-hpdark1-hpstg1-hpwin1-specverb5-reachonly1-hpphrst1-specverb6-specverb7-specverb8-specverb9-specverb10-triglaw2-specverb11-specverb12-reachfix1-specverb13-delayshim1-halfsync1",
   "./public/node-live-audio-worklet-meta-view.js?v=voice-preview-1",
   "./public/node-live-audio-worklet-set-plan.js?v=step-register-1-limits-1-specosc1-mod-taps1-reachonly1",
   "./public/node-live-audio-worklet-clear-plan.js?v=kbd-trig-1samp-20261013",

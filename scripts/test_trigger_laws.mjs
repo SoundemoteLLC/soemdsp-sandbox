@@ -32,7 +32,7 @@ const t = (await WebAssembly.instantiate(fs.readFileSync(wasmPath), {})).instanc
 fs.rmSync(dir, { recursive: true, force: true });
 
 assert.equal(t.soemdsp_trigger_law(), UNI, "the law starts Unipolar");
-for (const [mode, want] of [[2, RISE], [3, BI], [4, ABS], [1, UNI], [0, UNI], [7, UNI], [-3, UNI], [5, UNI]]) {
+for (const [mode, want] of [[2, RISE], [3, BI], [4, ABS], [1, UNI], [0, UNI], [7, UNI], [-3, UNI], [5, 5], [6, UNI]]) {
   t.soemdsp_trigger_set_law(mode);
   assert.equal(t.soemdsp_trigger_law(), want, `soemdsp_trigger_set_law(${mode}) -> ${want}`);
 }
@@ -51,6 +51,15 @@ const near = (got, want, label) => {
 };
 
 // TRIGGER-LAW-SWITCH-1 §2.4 plus Absolute: [prev, now, Unipolar, Rising only, Bipolar, Absolute] heights (null = no hit).
+// Half (5, docs/SURGE_SYNC_COMPARISON.md): an upward crossing of 0.5, always a full reset, with the crossing's sub-sample
+// fraction (0 = at the previous sample). Not in the table below: it answers a threshold, not a rise.
+for (const [p, x, want, frac] of [[0, 1, 1, 0.5], [0.4, 0.6, 1, 0.5], [-1, 1, 1, 0.75], [0.2, 0.5, 1, 1], [0.6, 0.9, null], [0.5, 0.7, null], [1, -1, null], [0.4, 0.45, null]]) {
+  const got = step(5, p, x);
+  near(got, want, `Half ${p} -> ${x}`);
+  if (want !== null) assert.ok(Math.abs(t.fraction() - frac) < 1e-12, `Half ${p} -> ${x}: fraction ${t.fraction()}, want ${frac}`);
+}
+t.soemdsp_trigger_set_law(1);
+
 const table = [
   [0.1, 0.2, 0.1, 0.1, 0.1, 0.1],
   [-0.1, -0.2, -0.1, null, -0.1, 0.1],

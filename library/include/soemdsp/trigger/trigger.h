@@ -72,6 +72,15 @@ static inline bool rising_edge_bool(bool high, bool* wasHigh) {
 //     (0..1), so a reset always takes the short way, never the long way.
 //     -0.1 -> -0.2 hits 0.1 (height +0.1, short way); 0 -> -1 hits +1;
 //     0.5 -> -0.5 does not hit (same as Unipolar).
+//   Half (5): an upward crossing of 0.5 (docs/SURGE_SYNC_COMPARISON.md). It
+//     re-arms only by going back below 0.5 (p < 0.5 is that), so a driver of
+//     any shape (sine, ramp, -1..1 or 0..1 square) fires once per cycle.
+//     hit      = p < 0.5 <= x
+//     velocity = 1 (a full reset; the height ignores the size of the rise)
+//     fraction = (0.5 - p) / (x - p): where between the two samples the
+//       crossing fell (0 = at p, 1 = at x), read with dynamic_trigger_fraction.
+//       Oscillator sync uses it for a sub-sample reset (kLookaheadSamples).
+//     0 -> 1 hits; 0.4 -> 0.6 hits; 0.6 -> 0.9 and 0.5 -> 0.7 do not.
 //
 // Velocity is always >= 0 (the size of the hit: envelopes and drums read it as a
 // level). Height (dynamic_trigger_height) is sign(x) * velocity except under
@@ -86,7 +95,7 @@ static inline bool gate_on(double x) {
   return soemdsp::debug::safe(x) > 0.0;
 }
 
-enum class TriggerLaw : int { Unipolar = 1, RisingOnly = 2, Bipolar = 3, Absolute = 4 };
+enum class TriggerLaw : int { Unipolar = 1, RisingOnly = 2, Bipolar = 3, Absolute = 4, Half = 5 };
 
 // The active law: one slot for the whole linked program (an inline variable has
 // one definition across translation units, so in the combined wasm every module
@@ -94,11 +103,12 @@ enum class TriggerLaw : int { Unipolar = 1, RisingOnly = 2, Bipolar = 3, Absolut
 // once when the patch setting changes and once per graph block, never per sample.
 inline int dynamic_trigger_law_mode = static_cast<int>(TriggerLaw::Unipolar);
 
-// Any value other than 2 (Rising only), 3 (Bipolar) or 4 (Absolute) selects Unipolar.
+// Any value other than 2 (Rising only), 3 (Bipolar), 4 (Absolute) or 5 (Half) selects Unipolar.
 static inline void set_dynamic_trigger_law(int mode) {
   dynamic_trigger_law_mode = (mode == static_cast<int>(TriggerLaw::RisingOnly)
       || mode == static_cast<int>(TriggerLaw::Bipolar)
-      || mode == static_cast<int>(TriggerLaw::Absolute))
+      || mode == static_cast<int>(TriggerLaw::Absolute)
+      || mode == static_cast<int>(TriggerLaw::Half))
     ? mode
     : static_cast<int>(TriggerLaw::Unipolar);
 }
@@ -117,6 +127,23 @@ static inline double dynamic_trigger_velocity() {
   return dynamic_trigger_velocity_slot();
 }
 
+// Sub-sample position of the latest dynamic_trigger_hit in this translation unit:
+// 0..1 of the way from the previous sample to this one. Only the Half law
+// measures it (a linear interpolation of the 0.5 crossing); every other law
+// reports 1 (the hit lands on this sample).
+static inline double& dynamic_trigger_fraction_slot() {
+  static double f = 1.0;
+  return f;
+}
+
+static inline double dynamic_trigger_fraction() {
+  return dynamic_trigger_fraction_slot();
+}
+
+static inline bool dynamic_trigger_half_law() {
+  return dynamic_trigger_law_mode == static_cast<int>(TriggerLaw::Half);
+}
+
 // Updates *prev to `now`. Unplugged inputs read 0, so the next cable-in can hit.
 // The law is a session-constant switch (one well-predicted branch per call).
 static inline bool dynamic_trigger_hit(double now, double* prev) {
@@ -126,7 +153,14 @@ static inline bool dynamic_trigger_hit(double now, double* prev) {
   const bool crossUp = p <= 0.0 && x > 0.0;
   bool hit;
   double v;
+  double frac = 1.0;
   switch (dynamic_trigger_law_mode) {
+    case static_cast<int>(TriggerLaw::Half): {
+      hit = p < 0.5 && x >= 0.5;
+      v = hit ? 1.0 : 0.0;
+      if (hit) frac = (0.5 - p) / (x - p);  // x - p > 0 on a hit: p < 0.5 <= x
+      break;
+    }
     case static_cast<int>(TriggerLaw::RisingOnly): {
       hit = crossUp || (p > 0.0 && x > p);
       v = crossUp ? x : (hit ? x - p : 0.0);
@@ -150,6 +184,7 @@ static inline bool dynamic_trigger_hit(double now, double* prev) {
     }
   }
   dynamic_trigger_velocity_slot() = v;
+  dynamic_trigger_fraction_slot() = frac;
   *prev = x;
   return hit;
 }
@@ -249,6 +284,8 @@ using soemdsp::math::set_dynamic_trigger_law;
 using soemdsp::math::dynamic_trigger_law;
 using soemdsp::math::dynamic_trigger_hit;
 using soemdsp::math::dynamic_trigger_velocity;
+using soemdsp::math::dynamic_trigger_fraction;
+using soemdsp::math::dynamic_trigger_half_law;
 using soemdsp::math::dynamic_trigger_height;
 using soemdsp::math::dynamic_trigger_absolute;
 using soemdsp::math::partial_reset_phase;

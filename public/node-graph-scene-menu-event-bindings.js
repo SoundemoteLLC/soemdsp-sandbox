@@ -227,7 +227,7 @@ function bindNodeGraphSceneMenuEvents() {
   syncNodeGraphMemoryBudgetControl();
   bindNodeGraphSceneElementEvent("nodeSceneDelayCompensationButton", "click", () => toggleNodeGraphDelayCompensation());
   syncNodeGraphDelayCompensationControl();
-  for (const law of ["unipolar", "risingOnly", "bipolar", "absolute"]) {
+  for (const law of ["unipolar", "risingOnly", "bipolar", "absolute", "half"]) {
     bindNodeGraphSceneElementEvent(`nodeSceneTriggerLaw-${law}`, "click", () => setNodeGraphTriggerLaw(law));
   }
   syncNodeGraphTriggerLawControl();

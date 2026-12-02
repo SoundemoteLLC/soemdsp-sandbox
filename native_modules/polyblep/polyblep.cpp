@@ -423,6 +423,37 @@ extern "C" void soemdsp_polyblep_sample_reset_masked(
   s.sine = 0.5 * (sine0 + s.sine);
 }
 
+// One sample right after a Half-law Reset (docs/SURGE_SYNC_COMPARISON.md). The
+// caller band-limits the reset step itself (graph_engine: poly_blep4 over
+// kLookaheadSamples), so every tap except Triangle is the naive waveform at
+// `phase`: a PolyBLEP render there would add a second step at phase 0 (the
+// natural wrap the reset preempted). Triangle is a leaky integrator that stays
+// continuous across a reset, so it keeps its PolyBLEP render. Slot state carries
+// on from the PolyBLEP render, as on any other sample.
+extern "C" void soemdsp_polyblep_sample_sync_masked(
+  int handle,
+  double phase,
+  double phaseIncrement,
+  int waveform,
+  double level,
+  double morph,
+  int tapMask
+) {
+  if (handle < 1 || handle > kMaxInstances) return;
+  PolyBlepState& s = gPool[handle - 1];
+  render_taps(s, phase, phaseIncrement, waveform, level, morph, tapMask);
+  if (s.naive) return;
+  const double tri = s.tri, outBlep = s.out;
+  SlotState saved[kSlotCount];
+  for (int i = 0; i < kSlotCount; i++) saved[i] = s.slots[i];
+  s.naive = true;
+  render_taps(s, phase, phaseIncrement, waveform, level, morph, tapMask);
+  s.naive = false;
+  for (int i = 0; i < kSlotCount; i++) s.slots[i] = saved[i];
+  s.tri = tri;
+  if (waveform == 4) s.out = outBlep;
+}
+
 // One WASM crossing per quantum. phase/phaseIncrement in same units as sample()
 // (phase radians, increment cycles/sample). Advances phase by 2Ï€Â·inc each frame.
 extern "C" void soemdsp_polyblep_process_block(
@@ -503,5 +534,5 @@ extern "C" double soemdsp_polyblep_sine(int handle) {
 }
 
 extern "C" int soemdsp_polyblep_version() {
-  return 10; // 10: soemdsp_polyblep_sample_reset_masked (BLEP on a Reset jump). 9: soemdsp_polyblep_set_antialias (0 Off naive / 1 PolyBLEP). 8: Sine tap = shared half-sine wavetable LUT (no Â±Ï€ Taylor click)
+  return 11; // 11: soemdsp_polyblep_sample_sync_masked (naive taps right after a Half-law Reset; the engine band-limits the step). 10: soemdsp_polyblep_sample_reset_masked (BLEP on a Reset jump). 9: soemdsp_polyblep_set_antialias (0 Off naive / 1 PolyBLEP). 8: Sine tap = shared half-sine wavetable LUT (no Â±Ï€ Taylor click)
 }

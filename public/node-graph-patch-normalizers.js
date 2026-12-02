@@ -160,9 +160,9 @@ function normalizeNodeGraphPatchAudio(audio = {}) {
     // Delay compensation (STFT plan Phase 2): parallel paths through latent modules are lined up at the
     // point they meet. Saved with the patch; On unless the patch says false (older patches load On).
     delayCompensation: audio?.delayCompensation !== false,
-    // Trigger law (Command Center Trigger switch, docs/GATES_TRIGGERS.md): "unipolar" | "risingOnly" | "bipolar" | "absolute".
+    // Trigger law (Command Center Trigger switch, docs/GATES_TRIGGERS.md): "unipolar" | "risingOnly" | "bipolar" | "absolute" | "half".
     // Saved with the patch; a missing or unknown value is Unipolar (no other spellings are read).
-    triggerLaw: audio?.triggerLaw === "risingOnly" || audio?.triggerLaw === "bipolar" || audio?.triggerLaw === "absolute" ? audio.triggerLaw : "unipolar",
+    triggerLaw: audio?.triggerLaw === "risingOnly" || audio?.triggerLaw === "bipolar" || audio?.triggerLaw === "absolute" || audio?.triggerLaw === "half" ? audio.triggerLaw : "unipolar",
   };
 }
 

@@ -211,7 +211,7 @@ $modules = @(
     "soemdsp_graph_max_block_frames", "soemdsp_graph_version",
     "soemdsp_graph_latency_serial", "soemdsp_graph_latency_samples", "soemdsp_graph_latency_loop_cables",
     "soemdsp_graph_node_latency", "soemdsp_graph_node_arrival", "soemdsp_graph_node_skew",
-    "soemdsp_graph_set_delay_compensation", "soemdsp_graph_delay_compensation", "soemdsp_graph_latency_comp_failed", "soemdsp_graph_set_trigger_law", "soemdsp_graph_trigger_law"
+    "soemdsp_graph_set_delay_compensation", "soemdsp_graph_delay_compensation", "soemdsp_graph_latency_comp_failed", "soemdsp_graph_set_trigger_law", "soemdsp_graph_trigger_law", "soemdsp_graph_lookahead_samples"
   ) }
   @{ Name = "fractal_brownian_noise"; Simd = $true; Exports = @("soemdsp_fbm_create", "soemdsp_fbm_destroy", "soemdsp_fbm_reset", "soemdsp_fbm_sample", "soemdsp_fbm_x", "soemdsp_fbm_y", "soemdsp_fbm_z", "soemdsp_fbm_x_raw", "soemdsp_fbm_y_raw", "soemdsp_fbm_z_raw", "soemdsp_fbm_version", "soemdsp_fbm_process_block", "soemdsp_fbm_block_output_x_ptr", "soemdsp_fbm_block_output_y_ptr", "soemdsp_fbm_block_output_z_ptr", "soemdsp_fbm_block_output_x_raw_ptr", "soemdsp_fbm_block_output_y_raw_ptr", "soemdsp_fbm_block_output_z_raw_ptr", "soemdsp_fbm_max_block_frames") }
   @{ Name = "fbm_field"; Simd = $false; Exports = @("soemdsp_fbm_field_create", "soemdsp_fbm_field_destroy", "soemdsp_fbm_field_reset", "soemdsp_fbm_field_sample", "soemdsp_fbm_field_eval_at", "soemdsp_fbm_field_fill_grid", "soemdsp_fbm_field_grid_ptr", "soemdsp_fbm_field_grid_width", "soemdsp_fbm_field_grid_height", "soemdsp_fbm_field_grid_max_width", "soemdsp_fbm_field_grid_max_height", "soemdsp_fbm_field_x", "soemdsp_fbm_field_y", "soemdsp_fbm_field_z", "soemdsp_fbm_field_x_raw", "soemdsp_fbm_field_y_raw", "soemdsp_fbm_field_z_raw", "soemdsp_fbm_field_domain_time", "soemdsp_fbm_field_version") }
@@ -246,7 +246,7 @@ $modules = @(
   @{ Name = "formant_filter"; Simd = $false; Exports = @("soemdsp_formant_filter_create", "soemdsp_formant_filter_destroy", "soemdsp_formant_filter_reset", "soemdsp_formant_filter_reset_osc", "soemdsp_formant_filter_set_sub_pw", "soemdsp_formant_filter_source", "soemdsp_formant_filter_source_direct", "soemdsp_formant_filter_sample", "soemdsp_formant_filter_eval_response", "soemdsp_formant_filter_eval_buffer", "soemdsp_formant_filter_version", "soemdsp_formant_filter_metadata_json", "soemdsp_formant_filter_metadata_json_size") }
   @{ Name = "shooting_star_explosion"; Simd = $false; Exports = @("soemdsp_shooting_star_explosion_power", "soemdsp_shooting_star_explosion_version", "soemdsp_shooting_star_explosion_metadata_json", "soemdsp_shooting_star_explosion_metadata_json_size") }
   @{ Name = "polyblep"; Simd = $false; Exports = @(
-    "soemdsp_polyblep_create", "soemdsp_polyblep_destroy", "soemdsp_polyblep_reset", "soemdsp_polyblep_set_antialias", "soemdsp_polyblep_sample_reset_masked",
+    "soemdsp_polyblep_create", "soemdsp_polyblep_destroy", "soemdsp_polyblep_reset", "soemdsp_polyblep_set_antialias", "soemdsp_polyblep_sample_reset_masked", "soemdsp_polyblep_sample_sync_masked",
     "soemdsp_polyblep_sample", "soemdsp_polyblep_sample_masked",
     "soemdsp_polyblep_process_block", "soemdsp_polyblep_block_out_ptr", "soemdsp_polyblep_max_block_frames",
     "soemdsp_polyblep_out", "soemdsp_polyblep_saw", "soemdsp_polyblep_ramp",
@@ -451,7 +451,7 @@ $modules = @(
     "soemdsp_basic_shape_out", "soemdsp_basic_shape_sine", "soemdsp_basic_shape_tri",
     "soemdsp_basic_shape_saw", "soemdsp_basic_shape_ramp", "soemdsp_basic_shape_square",
     "soemdsp_basic_shape_trisaw", "soemdsp_basic_shape_center_square",
-    "soemdsp_basic_shape_phase",
+    "soemdsp_basic_shape_phase", "soemdsp_basic_shape_sync_fraction",
     "soemdsp_basic_shape_version"
   ) },
   @{ Name = "chord_pad"; Simd = $false; Exports = @(

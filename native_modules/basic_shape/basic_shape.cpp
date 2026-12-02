@@ -26,6 +26,7 @@ struct State {
   double square;
   double trisaw;
   double centerSquare;
+  double syncFraction; // Half-law Reset this sample: where it fell (0..1 of the way from the last sample); -1 none
   bool active;
 };
 
@@ -86,6 +87,7 @@ extern "C" int soemdsp_basic_shape_create() {
       s.square = 0.0;
       s.trisaw = 0.0;
       s.centerSquare = 0.0;
+      s.syncFraction = -1.0;
       s.active = true;
       return i + 1;
     }
@@ -131,18 +133,27 @@ extern "C" double soemdsp_basic_shape_sample(
   if (motionI < 0) motionI = 0;  // SAFETY: motion index
   if (motionI > 3) motionI = 3;  // SAFETY: motion index
 
-  const bool resetEdge = dynamic_trigger_hit(rv, &s.lastReset);
-  s.lastReset = rv;
-  // Reset trigger: height h moves the phase |h| of the way to 0 (h < 0 the
-  // long way; |h| = 1 hard reset).
-  if (resetEdge) s.phase = soemdsp::math::partial_reset_phase(s.phase, 0.0, soemdsp::math::dynamic_trigger_height(rv));
-
   const bool clockWise = (motionI == 0 || motionI == 2);
   const bool useSimTime = motionI >= 2;
   const double dir = clockWise ? -1.0 : 1.0;
   const double phaseIncrement = useSimTime
     ? 0.0
     : (dir * freq / sr) + incIn;
+
+  const bool resetEdge = dynamic_trigger_hit(rv, &s.lastReset);
+  s.lastReset = rv;
+  s.syncFraction = -1.0;
+  if (resetEdge && dynamic_trigger_half_law() && !useSimTime) {
+    // Half law (docs/SURGE_SYNC_COMPARISON.md): a full reset at the crossing's sub-sample position, so
+    // (1 - fraction) of an increment has already run. graph_engine band-limits the jump (sync lookahead).
+    const double frac = dynamic_trigger_fraction();
+    s.phase = wrap01((1.0 - frac) * phaseIncrement);
+    s.syncFraction = frac;
+  } else if (resetEdge) {
+    // Reset trigger: height h moves the phase |h| of the way to 0 (h < 0 the
+    // long way; |h| = 1 hard reset).
+    s.phase = soemdsp::math::partial_reset_phase(s.phase, 0.0, soemdsp::math::dynamic_trigger_height(rv));
+  }
 
   double samplePhase;
   if (useSimTime) {
@@ -223,6 +234,11 @@ extern "C" double soemdsp_basic_shape_phase(int handle) {
   return gPool[handle - 1].samplePhase;
 }
 
+extern "C" double soemdsp_basic_shape_sync_fraction(int handle) {
+  if (handle < 1 || handle > kMaxInstances) return -1.0;
+  return gPool[handle - 1].syncFraction;
+}
+
 extern "C" int soemdsp_basic_shape_version() {
-  return 3; // publish samplePhase for face playhead sync
+  return 4; // 4: Half-law Reset at the sub-sample crossing (soemdsp_basic_shape_sync_fraction). 3: publish samplePhase for face playhead sync
 }

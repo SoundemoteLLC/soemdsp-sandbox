@@ -21,9 +21,11 @@ function createNodeGraphTriggerDividerState() {
 // Command Center Trigger switch (patch.audio.triggerLaw), published in globalThis.nodeGraphTriggerLaw:
 // 1 Unipolar (default; any rise of |x|, or an upward zero crossing), 2 Rising only (an upward zero
 // crossing or a rise above zero), 3 Bipolar (Rising only mirrored: also a downward zero crossing or a
-// fall below zero), 4 Absolute (Unipolar's hits; height is always positive).
+// fall below zero), 4 Absolute (Unipolar's hits; height is always positive), 5 Half (an upward
+// crossing of 0.5; a full reset).
 function nodeGraphDynamicTriggerHit(now, prev) {
   switch (globalThis.nodeGraphTriggerLaw) {
+    case 5: return prev < 0.5 && now >= 0.5;
     case 2: return (prev <= 0 && now > 0) || (prev > 0 && now > prev);
     case 3: return (prev <= 0 && now > 0) || (prev >= 0 && now < 0) || (prev > 0 && now > prev) || (prev < 0 && now < prev);
     case 4: // Absolute: same hits as Unipolar

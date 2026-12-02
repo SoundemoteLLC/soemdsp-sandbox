@@ -22486,6 +22486,16 @@ button#nodeScenePasteModuleSettings.settings-paste-mismatch {
   grid-template-columns: 18% minmax(3.2em, 28%) minmax(0, 1fr);
 }
 
+/* Lookahead row: the word needs more than the 18% PDC label column, so the label sizes to its text and the readout takes the rest. */
+#nodeSceneLookaheadControl.scene-context-pdc-control {
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 8px;
+}
+
+#nodeSceneLookaheadControl .scene-context-global-smoothing-label {
+  white-space: nowrap;
+}
+
 /* Trigger law switch (next to PDC): trigger glyph + Uni / Rise / Bi / Abs / Half, the PDC toggle style; the chosen one is pressed. Five equal columns keep Half on the same row as the label. */
 #nodeSceneTriggerLawControl.scene-context-trigger-law-control {
   grid-template-columns: 18% repeat(5, minmax(0, 1fr));
