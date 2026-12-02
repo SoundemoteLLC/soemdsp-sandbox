@@ -117,6 +117,36 @@ assert.equal(memoryStore.get("soemdsp-sandbox.presetExplorer.source"), "factory"
 assert.equal(context.nodeGraphPresetExplorerStoredSource(), "factory");
 context.nodeGraphPresetExplorerPersistSource("both");
 
+context.nodeGraphPresetExplorerPersistAutoplay(false);
+assert.equal(memoryStore.get("soemdsp-sandbox.presetExplorer.autoplay"), "false");
+assert.equal(context.nodeGraphPresetExplorerStoredAutoplay(), false);
+context.nodeGraphPresetExplorerPersistAutoplay(true);
+assert.equal(memoryStore.get("soemdsp-sandbox.presetExplorer.autoplay"), "true");
+assert.equal(context.nodeGraphPresetExplorerStoredAutoplay(), true);
+context.nodeGraphPresetExplorerPersistAutoplay(false);
+assert.equal(context.nodeGraphPresetExplorerStoredAutoplay(), false);
+
+const attached = context.nodeGraphPresetExplorerAttachVariations(items, {
+  callnow: [{ name: "Dark", source: "factory" }],
+});
+explorerState().openIds["folder:foley"] = true;
+explorerState().openIds["factory:foley/callnow"] = true;
+const visible = Array.from(context.nodeGraphPresetExplorerVisibleRows(attached));
+assert.ok(visible.some((row) => row.name === "foley" && row.type === "folder"));
+assert.ok(visible.some((row) => row.name === "Call Now"));
+assert.ok(visible.some((row) => row.name === "Dark" && row.type === "variation"));
+explorerState().selectedId = visible.find((row) => row.name === "Init").id;
+const afterInit = context.nodeGraphPresetExplorerNeighbor(1, attached);
+assert.equal(afterInit?.name, "Untitled 1");
+const beforeInit = context.nodeGraphPresetExplorerNeighbor(-1, attached);
+assert.equal(beforeInit?.name, "Dark");
+assert.equal(beforeInit?.type, "variation");
+explorerState().selectedId = visible.find((row) => row.name === "Call Now").id;
+const afterCallNow = context.nodeGraphPresetExplorerNeighbor(1, attached);
+assert.equal(afterCallNow?.name, "Dark");
+explorerState().openIds = Object.create(null);
+explorerState().selectedId = "";
+
 console.log("ok  explorer helpers");
 const canBind = (port) => {
   const sock = net.createServer();
@@ -592,6 +622,78 @@ try {
       out.previewHistoryCalls = window.__historyCalls;
       out.previewLiveOutputCalls = window.__liveOutputCalls.slice();
 
+      window.__commitCalls = 0;
+      window.__historyCalls = 0;
+      window.__liveOutputCalls = [];
+
+      const samePatchAndUndo = (a, b) => a.json === b.json
+        && a.historyLen === b.historyLen
+        && a.historyIndex === b.historyIndex
+        && a.historyTop === b.historyTop
+        && a.liveId === b.liveId;
+      const autoplayBtn = document.getElementById("nodePresetExplorerAutoplay");
+      const upBtn = document.getElementById("nodePresetExplorerUp");
+      const downBtn = document.getElementById("nodePresetExplorerDown");
+      out.autoplayControls = Boolean(autoplayBtn && upBtn && downBtn);
+      if (nodeGraphPresetExplorerState.autoplay === true) autoplayBtn.click();
+      out.autoplayStartedOff = nodeGraphPresetExplorerState.autoplay === false;
+      autoplayBtn.click();
+      out.autoplayOn = nodeGraphPresetExplorerState.autoplay === true;
+      out.autoplayStoredOn = localStorage.getItem("soemdsp-sandbox.presetExplorer.autoplay");
+
+      const beforeAuto = snapshotLive();
+      const rowA = playButtonFor(first.id)?.closest(".node-preset-explorer-row");
+      const rowB = playButtonFor(second.id)?.closest(".node-preset-explorer-row");
+      rowA.click();
+      await waitUntil(() => nodeGraphPresetExplorerState.previewId === first.id && !nodeGraphPresetExplorerPreview.starting);
+      out.autoplayClickA = nodeGraphPresetExplorerState.previewId === first.id
+        && nodeGraphPresetExplorerState.selectedId === first.id;
+      out.autoplayStatusA = nodeGraphPresetExplorerState.status;
+      rowB.click();
+      await waitUntil(() => nodeGraphPresetExplorerState.previewId === second.id && !nodeGraphPresetExplorerPreview.starting);
+      out.autoplayClickB = nodeGraphPresetExplorerState.previewId === second.id
+        && nodeGraphPresetExplorerState.selectedId === second.id;
+      out.autoplayStatusB = nodeGraphPresetExplorerState.status;
+      out.autoplayLiveUnchangedClicks = samePatchAndUndo(beforeAuto, snapshotLive());
+
+      const selectedBeforeUp = nodeGraphPresetExplorerState.selectedId;
+      upBtn.click();
+      await waitUntil(() => nodeGraphPresetExplorerState.selectedId
+        && nodeGraphPresetExplorerState.selectedId !== selectedBeforeUp
+        && nodeGraphPresetExplorerState.previewId === nodeGraphPresetExplorerState.selectedId
+        && !nodeGraphPresetExplorerPreview.starting);
+      out.autoplayUpMoved = nodeGraphPresetExplorerState.selectedId !== selectedBeforeUp;
+      out.autoplayUpPreview = nodeGraphPresetExplorerState.previewId === nodeGraphPresetExplorerState.selectedId;
+      const selectedAfterUp = nodeGraphPresetExplorerState.selectedId;
+      downBtn.click();
+      await waitUntil(() => nodeGraphPresetExplorerState.selectedId !== selectedAfterUp
+        && nodeGraphPresetExplorerState.previewId === nodeGraphPresetExplorerState.selectedId
+        && !nodeGraphPresetExplorerPreview.starting);
+      out.autoplayDownMoved = nodeGraphPresetExplorerState.selectedId !== selectedAfterUp;
+      out.autoplayDownPreview = nodeGraphPresetExplorerState.previewId === nodeGraphPresetExplorerState.selectedId;
+      out.autoplayLiveUnchangedMove = samePatchAndUndo(beforeAuto, snapshotLive());
+
+      const folder = nodeGraphPresetExplorerAllItems().find((row) => row.type === "folder");
+      const previewBeforeFolder = nodeGraphPresetExplorerState.previewId;
+      if (folder) {
+        const folderRow = document.querySelector(`.node-preset-explorer-row[data-id="${CSS.escape(folder.id)}"]`);
+        folderRow?.click();
+        await wait(80);
+        out.folderDidNotAudition = nodeGraphPresetExplorerState.previewId !== folder.id;
+        out.folderExpandedOrCollapsed = true;
+      } else {
+        out.folderDidNotAudition = true;
+        out.folderExpandedOrCollapsed = false;
+      }
+      void previewBeforeFolder;
+
+      autoplayBtn.click();
+      out.autoplayOff = nodeGraphPresetExplorerState.autoplay === false;
+      out.autoplayStoredOff = localStorage.getItem("soemdsp-sandbox.presetExplorer.autoplay");
+      out.autoplayCommitCalls = window.__commitCalls;
+      out.autoplayHistoryCalls = window.__historyCalls;
+      out.autoplayLiveOutputCalls = window.__liveOutputCalls.slice();
+
       window.setNodeGraphLiveOutputEnabled = originalPlay;
       window.commitNodeGraphPatch = originalCommit;
       window.recordNodeGraphHistory = originalHistory;
@@ -658,6 +760,24 @@ try {
     assert.equal(features.previewCommitCalls, 0);
     assert.equal(features.previewHistoryCalls, 0);
     assert.deepEqual(features.previewLiveOutputCalls, []);
+    assert.equal(features.autoplayControls, true, "Autoplay and up/down buttons should exist");
+    assert.equal(features.autoplayStartedOff, true);
+    assert.equal(features.autoplayOn, true);
+    assert.equal(features.autoplayStoredOn, "true");
+    assert.equal(features.autoplayClickA, true, `autoplay row click did not preview: ${features.autoplayStatusA}`);
+    assert.equal(features.autoplayClickB, true, `autoplay second click did not switch preview: ${features.autoplayStatusB}`);
+    assert.equal(features.autoplayLiveUnchangedClicks, true, "live patch or undo changed on autoplay clicks");
+    assert.equal(features.autoplayUpMoved, true, "up did not move the selection");
+    assert.equal(features.autoplayUpPreview, true, "up did not preview the new selection");
+    assert.equal(features.autoplayDownMoved, true, "down did not move the selection");
+    assert.equal(features.autoplayDownPreview, true, "down did not preview the new selection");
+    assert.equal(features.autoplayLiveUnchangedMove, true, "live patch or undo changed on up/down");
+    assert.equal(features.folderDidNotAudition, true, "folder click must not start a preview");
+    assert.equal(features.autoplayOff, true);
+    assert.equal(features.autoplayStoredOff, "false", "stored autoplay false must be kept as a value");
+    assert.equal(features.autoplayCommitCalls, 0);
+    assert.equal(features.autoplayHistoryCalls, 0);
+    assert.deepEqual(features.autoplayLiveOutputCalls, []);
     assert.equal(features.titles, 0);
     assert.equal(features.pointers, 0);
     assert.equal(errors.length, 0, `page errors: ${errors.join("\n")}`);

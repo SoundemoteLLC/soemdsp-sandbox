@@ -26607,8 +26607,16 @@ body[data-io-view="B"] .node-io-compact-label {
   cursor: text;
 }
 
+.node-preset-explorer-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: stretch;
+}
+
 .node-preset-explorer-switch,
-.node-preset-explorer-buttons {
+.node-preset-explorer-buttons,
+.node-preset-explorer-transport {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
@@ -26616,6 +26624,7 @@ body[data-io-view="B"] .node-io-compact-label {
 
 .node-preset-explorer-switch button,
 .node-preset-explorer-buttons button,
+.node-preset-explorer-transport button,
 .node-preset-explorer-twist,
 .node-preset-explorer-play {
   box-sizing: border-box;
@@ -26632,15 +26641,22 @@ body[data-io-view="B"] .node-io-compact-label {
 
 .node-preset-explorer-switch button:active,
 .node-preset-explorer-buttons button:active,
+.node-preset-explorer-transport button:active,
 .node-preset-explorer-twist:active,
 .node-preset-explorer-play:active,
 .node-preset-explorer-row:active {
   cursor: var(--node-adjust-cursor);
 }
 
-.node-preset-explorer-switch button[aria-pressed="true"] {
+.node-preset-explorer-switch button[aria-pressed="true"],
+.node-preset-explorer-transport button[aria-pressed="true"] {
   border-color: color-mix(in srgb, var(--accent, #7fc7d9) 70%, transparent);
   background: color-mix(in srgb, var(--accent, #7fc7d9) 22%, transparent);
+}
+
+.node-preset-explorer-transport button {
+  min-width: 44px;
+  justify-content: center;
 }
 
 .node-preset-explorer-buttons button {
