@@ -9627,7 +9627,7 @@ const nodeGraphModuleDefinitions = (
         "key": "stretch",
         "label": "Stretch",
         "defaultValue": "0.2",
-        "min": "-1",
+        "min": "-3",
         "mid": "0",
         "max": "2",
         "step": "any",

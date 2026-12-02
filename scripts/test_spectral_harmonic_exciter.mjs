@@ -127,6 +127,32 @@ const rms = (buf, from) => { let e = 0; for (let i = from; i < buf.length; i++) 
   m.done();
 }
 
+// 3c. Stretch -3..+2: no special cases. 440 Hz Inharmonic and Octave stay finite and non-silent; below -1 runs toward 0 Hz.
+for (const spacing of [1, 2]) for (const stretch of [-3, -2, -1, 0, 2]) {
+  const law = spacing === 1 ? "Inharmonic" : "Octave";
+  const m = make({ spacing, stretch, count: 4, drive: 1, phase: 0 });
+  const tone = sine(440);
+  let ok = true, energy = 0;
+  for (let i = 0; i < 6 * SIZE; i++) {
+    const y = m.tick(tone(i), tone(i), 1, 440, 1);
+    if (![y, m.right(), m.harm(), m.harmR()].every(Number.isFinite)) ok = false;
+    if (i >= 3 * SIZE) energy += m.harm() * m.harm() + m.harmR() * m.harmR();
+  }
+  const ps = m.partials();
+  const hzOk = ps.length > 0 && ps.every((p) => Number.isFinite(p.hz) && p.hz > 0 && p.hz < SR / 2);
+  check(ok && energy > 0.001 && hzOk, `${law} Stretch ${stretch} at 440 Hz: finite, non-silent (${ps.length} partials, energy ${energy.toExponential(2)})`);
+  m.done();
+}
+{ // Locked Inharmonic / Octave at Stretch -2: one continuous sine (no NaN, phase stays continuous)
+  for (const [spacing, law, fk] of [[1, "Inharmonic", 440 * Math.pow(2, -1)], [2, "Octave", 440 * Math.pow(2, -1)]]) {
+    const m = make({ count: 1, spacing, stretch: -2, drive: 1, phase: 0 });
+    const r = run(m, sine(440), 12 * SIZE, 440, 1), from = 4 * SIZE;
+    const a = amp(r.h, fk, from), tot = rms(r.h, from) * Math.SQRT2;
+    check(Number.isFinite(a) && tot > 0 && a / tot > 0.97, `Locked ${law} Stretch -2: partial at ${fk.toFixed(1)} Hz is one continuous sine (purity ${(a / tot).toFixed(3)})`);
+    m.done();
+  }
+}
+
 // 4. Nyquist drop.
 {
   const m = make({ count: 8 });
@@ -368,9 +394,9 @@ for (const [size, overlap] of [[2048, 4], [16384, 16]]) {
 // 11. Every value in the parameter definition's full range stays finite (the definition is the only source of limits).
 {
   const corners = [
-    { drive: 0, tilt: -1, oddEven: -1, count: 0, spacing: 0, stretch: -1, phase: 0, lo: 0, hi: 0, thr: -120, stereo: 0 },
+    { drive: 0, tilt: -1, oddEven: -1, count: 0, spacing: 0, stretch: -3, phase: 0, lo: 0, hi: 0, thr: -120, stereo: 0 },
     { drive: 2, tilt: 1, oddEven: 1, count: 32, spacing: 1, stretch: 2, phase: 1, lo: 0, hi: 20000, thr: 0, stereo: 1 },
-    { drive: 0.3, tilt: 0, oddEven: 0, count: 4, spacing: 1, stretch: -1, phase: 0, lo: 0, hi: 20000, thr: -60 },
+    { drive: 0.3, tilt: 0, oddEven: 0, count: 4, spacing: 1, stretch: -3, phase: 0, lo: 0, hi: 20000, thr: -60 },
     { drive: 2, tilt: -1, oddEven: 1, count: 32, spacing: 1, stretch: 2, phase: 0, lo: 20000, hi: 20000, thr: -120 },
     { drive: 0, tilt: 1, oddEven: -1, count: 32, spacing: 1, stretch: 2, phase: 1, lo: 0, hi: 20000, thr: -120 },
     { drive: 2, tilt: 0, oddEven: 1, count: 8, spacing: 2, stretch: 0, phase: 0, lo: 0, hi: 20000, thr: -60 },
@@ -388,7 +414,7 @@ for (const [size, overlap] of [[2048, 4], [16384, 16]]) {
     }
     m.done();
   }
-  check(ok && any > 0, "definition min, mid and max (including Spacing Octave and Stereo 0..1) stay finite");
+  check(ok && any > 0, "definition min, mid and max (including Stretch -3..+2, Spacing Octave and Stereo 0..1) stay finite");
 }
 console.log(failures ? `${failures} FAILED` : "All Spectral Harmonic Exciter tests passed.");
 process.exit(failures ? 1 : 0);
