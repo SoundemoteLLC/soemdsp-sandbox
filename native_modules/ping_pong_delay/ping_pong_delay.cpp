@@ -725,8 +725,8 @@ static void process_one(PingPongDelayState& s, double inputL, double inputR) {
   writeL = hpL + s.lpShelf * (writeL - hpL);
   writeR = hpR + s.lpShelf * (writeR - hpR);
 
-  s.bufferL[s.position] = (float)clamp(writeL, -8.0, 8.0);  // SAFETY: runaway-feedback guard: the written sample stays finite and bounded (Feedback goes to 4x); Argi to confirm
-  s.bufferR[s.position] = (float)clamp(writeR, -8.0, 8.0);  // SAFETY: runaway-feedback guard: the written sample stays finite and bounded (Feedback goes to 4x); Argi to confirm
+  s.bufferL[s.position] = (float)safe(writeL);  // SAFETY: non-finite (an inf/NaN in the feedback loop would stay forever)
+  s.bufferR[s.position] = (float)safe(writeR);  // SAFETY: non-finite (an inf/NaN in the feedback loop would stay forever)
   s.wetL = wetL;
   s.wetR = wetR;
 
