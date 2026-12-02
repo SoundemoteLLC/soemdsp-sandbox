@@ -40,20 +40,20 @@ struct SincState {
 static SincState gPool[kMaxInstances];
 
 static double ideal_sinc(double phase, int lobes) {
-  const int count = lobes < 1 ? 1 : lobes;
+  const int count = lobes < 1 ? 1 : lobes;  // SAFETY: a sinc needs at least one lobe (equals the Lobes min)
   const double x = (phase - 0.5) * 2.0 * kPi * (double)count;
   if (x > -1.0e-9 && x < 1.0e-9) return 1.0;
   return dsp_sin(x) / x;
 }
 
 static double bandlimited_sinc(double phase, int lobes, double freq, double sampleRate) {
-  const int requested = lobes < 1 ? 1 : lobes;
+  const int requested = lobes < 1 ? 1 : lobes;  // SAFETY: a sinc needs at least one lobe (equals the Lobes min)
   const double safeRate = sampleRate > 1.0 ? sampleRate : 44100.0;
-  const double safeFreq = freq > 1.0e-9 ? freq : 1.0e-9;
+  const double safeFreq = freq > 1.0e-9 ? freq : 1.0e-9;  // SAFETY: div-by-zero (Frequency 0)
   int maxH = (int)dsp_floor((safeRate * 0.5) / safeFreq) - 1;
-  if (maxH < 1) maxH = 1;
-  int harmonics = requested < maxH ? requested : maxH;
-  if (harmonics < 1) harmonics = 1;
+  if (maxH < 1) maxH = 1;  // SAFETY: at least one harmonic
+  int harmonics = requested < maxH ? requested : maxH;  // SAFETY: Nyquist: harmonics stay below half the sample rate
+  if (harmonics < 1) harmonics = 1;  // SAFETY: at least one harmonic
   const double order = 2.0 * (double)harmonics + 1.0;
   const double theta = kPi * (phase - 0.5);
   const double denominator = order * dsp_sin(theta);
@@ -94,7 +94,7 @@ extern "C" double soemdsp_sinc_sample(
   if (handle < 1 || handle > kMaxInstances) return 0.0;
   SincState& s = gPool[handle - 1];
   const double rate = sampleRate > 1.0 ? sampleRate : 44100.0;
-  const double f = freq > 0.0 ? freq : 0.0;
+  const double f = freq > 0.0 ? freq : 0.0;  // SAFETY: a negative Frequency is meaningless (the Frequency min is 0)
   const double step = f / rate;
   if (s.hold) {
     s.hold = false;
@@ -107,7 +107,7 @@ extern "C" double soemdsp_sinc_sample(
   double value = bl
     ? bandlimited_sinc(shifted, lobeCount, f, rate)
     : ideal_sinc(shifted, lobeCount);
-  return clamp11(value);
+  return value;
 }
 
 // Reset trigger (same as PolyBLEP): height h (-1..1) moves the phase the next
@@ -118,7 +118,7 @@ extern "C" void soemdsp_sinc_retrigger(int handle, double h, double freq, double
   if (handle < 1 || handle > kMaxInstances) return;
   SincState& s = gPool[handle - 1];
   const double rate = sampleRate > 1.0 ? sampleRate : 44100.0;
-  const double f = freq > 0.0 ? freq : 0.0;
+  const double f = freq > 0.0 ? freq : 0.0;  // SAFETY: a negative Frequency is meaningless (the Frequency min is 0)
   const double next = s.hold ? s.phase : wrap01(s.phase + f / rate);
   s.phase = soemdsp::math::partial_reset_phase(next, 0.0, h, 1.0);
   s.hold = true;
