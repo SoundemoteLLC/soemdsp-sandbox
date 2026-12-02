@@ -743,10 +743,18 @@ extern "C" void soemdsp_hyperpluck_process_block(
   int wave = static_cast<int>(floorD(safe(waveform) + 0.5));
   if (wave < 0) wave = 0;
   if (wave > kWaveformMax) wave = kWaveformMax;
-  double hzCeil = (maxVoiceHz > 0.0) ? maxVoiceHz : 20000.0;
   const double nyquist = 0.5 * safeSampleRate;
-  if (hzCeil > nyquist) hzCeil = nyquist;
-  if (!(hzCeil > 0.0)) hzCeil = nyquist > 0.0 ? nyquist : 20000.0;
+  // SAFETY: a non-finite host ceiling uses this sample rate's antialiasing limit.
+  double hzCeil = __builtin_isfinite(maxVoiceHz) ? maxVoiceHz : nyquist;
+  if (hzCeil > nyquist) hzCeil = nyquist;  // SAFETY: Nyquist
+  // SAFETY: a zero ceiling is silence; do not feed zero into cycle-length math.
+  if (!(hzCeil > 0.0)) {
+    for (int f = 0; f < frameCount && f < kMaxBlockFrames; f++) {
+      s.blockOutLeft[f] = s.blockOutRight[f] = s.blockOutMono[f] = 0.0;
+    }
+    s.outLeft = s.outRight = s.outMono = 0.0;
+    return;
+  }
   int mode = static_cast<int>(floorD(safe(stereoMode) + 0.5));
   if (mode < 0) mode = 0;
   if (mode > 2) mode = 2;

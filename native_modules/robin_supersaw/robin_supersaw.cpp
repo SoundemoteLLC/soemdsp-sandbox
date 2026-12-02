@@ -266,7 +266,7 @@ void rerollPhaseRandom(DitherVoiceState& v) {
 static double clampVoiceHz(double hz, double hzCeiling) {
   double f = (hz == hz) ? hz : 0.0;
   if (f < 1.0) f = 1.0;  // SAFETY: voice Hz floor (div-by-zero in the cycle length)
-  const double ceil = (hzCeiling > 1.0) ? hzCeiling : 20000.0;
+  const double ceil = hzCeiling;
   if (f > ceil) f = ceil;  // SAFETY: Nyquist: voice Hz stays under the ceiling
   return f;
 }
@@ -510,7 +510,7 @@ void prepareVoiceAtCents(
   double hzCeiling
 ) {
   voice.centsOffset = centsOffset;
-  voice.hzCeiling = hzCeiling > 1.0 ? hzCeiling : 20000.0;
+  voice.hzCeiling = hzCeiling;
   voice.sampleRateHz = safeSampleRate > 1.0 ? safeSampleRate : 48000.0;
   const double ratio = centsToRatio(centsOffset);
   const double voiceFreq = clampVoiceHz(safeFrequency * ratio, voice.hzCeiling);
@@ -857,7 +857,7 @@ void seedBank(DitherVoiceState* bank, unsigned int seed, bool right) {
     voice.portaMode = 0;
     voice.portaArmed = false;
     jitter_reset(voice);
-    voice.hzCeiling = 20000.0;
+    voice.hzCeiling = 0.0;
     voice.sampleRateHz = 48000.0;
     voice.squareAaOn = false;
     voice.sawmorphOn = false;
@@ -1104,10 +1104,18 @@ extern "C" void soemdsp_robin_supersaw_process_block(
   const int jitFixed = (safe(jitterSteps) < 0.5) ? 1 : 0;
   const double detTilt = safe(detuneTilt); // unclamped
   // Voice ceiling: project speed limit ∩ Nyquist.
-  double hzCeil = (maxVoiceHz > 1.0) ? maxVoiceHz : 20000.0;
   const double nyquist = 0.5 * safeSampleRate;
+  // SAFETY: a non-finite host ceiling uses this sample rate's antialiasing limit.
+  double hzCeil = __builtin_isfinite(maxVoiceHz) ? maxVoiceHz : nyquist;
   if (hzCeil > nyquist) hzCeil = nyquist;  // SAFETY: Nyquist
-  if (!(hzCeil > 1.0)) hzCeil = nyquist > 1.0 ? nyquist : 20000.0;
+  // SAFETY: a zero ceiling is silence; never divide by its zero cycle frequency.
+  if (!(hzCeil > 0.0)) {
+    for (int f = 0; f < frameCount && f < kMaxBlockFrames; f++) {
+      s.blockOutLeft[f] = s.blockOutRight[f] = s.blockOutMono[f] = 0.0;
+    }
+    s.outLeft = s.outRight = s.outMono = 0.0;
+    return;
+  }
   // 0 = Dual Channel (N per L + N per R), 1 = Alternating (one bank, LRLR pans)
   const int mode = (safe(stereoMode) >= 0.5) ? 1 : 0;
   const int wave = waveformIndex(waveform);
