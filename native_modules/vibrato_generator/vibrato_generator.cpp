@@ -77,8 +77,8 @@ static inline double finite_delay_seconds(double seconds) {
 // One-pole coeff toward target; seconds<=0 snaps (coeff=1).
 static inline double depth_env_coeff(double seconds, double sampleRate) {
   if (!(seconds * 0.0 == 0.0) || seconds <= 0.0) return 1.0;
-  const double rate = sampleRate < 1.0 ? 1.0 : sampleRate;
-  const double samples = soemdsp::math::maxd(1.0, seconds * rate);
+  const double rate = sampleRate < 1.0 ? 1.0 : sampleRate;  // SAFETY: sample-rate guard (div-by-zero)
+  const double samples = soemdsp::math::maxd(1.0, seconds * rate);  // SAFETY: a smoothing time is at least one sample (coefficient stays in 0..1)
   return 1.0 - soemdsp_maths::dsp_exp(-1.0 / samples);
 }
 
@@ -168,11 +168,11 @@ extern "C" double soemdsp_vibrato_generator_sample(
   // One-sample delay, absolute cycles, not an increment.
   const double poUsed = safe(phaseOffset) + s.lastSine * safe(sideMorph);
   double inc = hz_to_increment(freq, sr);
-  if (inc > 0.5) inc = 0.5;
-  if (inc < -0.5) inc = -0.5;
+  if (inc > 0.5) inc = 0.5;  // SAFETY: Nyquist
+  if (inc < -0.5) inc = -0.5;  // SAFETY: Nyquist
   const double absInc = inc < 0.0 ? -inc : inc;
   double smooth = absInc;
-  if (smooth > 1.0) smooth = 1.0;
+  if (smooth > 1.0) smooth = 1.0;  // SAFETY: smoothing coefficient stays 0..1
   s.gen.heldFreq += (s.gen.targetFreq - s.gen.heldFreq) * smooth;
   s.gen.heldAmp += (s.gen.targetAmp - s.gen.heldAmp) * smooth;
   s.gen.phase += absInc;
@@ -244,7 +244,7 @@ extern "C" double soemdsp_vibrato_generator_sample(
     if (!envHigh) {
       if (!s.releasing) {
         s.releaseElapsed = 0.0;
-        s.releaseStartEnv = soemdsp::math::clamp01(s.depthEnv);
+        s.releaseStartEnv = s.depthEnv;
       }
       s.attacking = false;
       s.releaseElapsed += dt;
@@ -257,7 +257,7 @@ extern "C" double soemdsp_vibrato_generator_sample(
         if (!(duration > 0.0)) {
           s.depthEnv = 0.0;
         } else {
-          const double t = soemdsp::math::clamp01(s.releaseElapsed / duration);
+          const double t = soemdsp::math::clamp01(s.releaseElapsed / duration);  // SAFETY: time fraction 0..1 for the release curve domain
           const double progress = shapeId == kReleaseShapeLog
             ? soemdsp::math::expo_skew01(t, -0.99)
             : t;
@@ -277,7 +277,7 @@ extern "C" double soemdsp_vibrato_generator_sample(
         s.attacking = true;
         s.attackShapeLatched = atkShape;
         s.attackElapsed = 0.0;
-        s.attackStartEnv = soemdsp::math::clamp01(s.depthEnv);
+        s.attackStartEnv = s.depthEnv;
       }
       s.attackElapsed += dt;
       if (atkShape == kReleaseShapeExp) {
@@ -288,7 +288,7 @@ extern "C" double soemdsp_vibrato_generator_sample(
         if (!(duration > 0.0)) {
           s.depthEnv = 1.0;
         } else {
-          const double u = soemdsp::math::clamp01(s.attackElapsed / duration);
+          const double u = soemdsp::math::clamp01(s.attackElapsed / duration);  // SAFETY: time fraction 0..1 for the attack curve domain
           const double progress = atkShape == kReleaseShapeLog
             ? soemdsp::math::expo_skew01(u, -0.99)
             : u;
@@ -303,7 +303,6 @@ extern "C" double soemdsp_vibrato_generator_sample(
       && !s.releasing
       && !(s.depthEnv > 0.0);
   }
-  s.depthEnv = soemdsp::math::clamp01(s.depthEnv);
   if (s.envelopeIdle && s.depthEnv > 0.0) s.envelopeIdle = false;
 
   const double amp = safe(amplitude);
