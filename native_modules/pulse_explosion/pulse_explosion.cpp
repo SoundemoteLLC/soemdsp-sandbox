@@ -254,7 +254,7 @@ extern "C" double soemdsp_pulse_explosion_sample(
   const double trig = trigger;
 
   if (unipolar_trigger_hit(trig, &s.lastTrigger)) {
-    const double vel = clamp(trig < 0.0 ? -trig : trig, 0.0, 1.0);  // SAFETY: trigger velocity is a normalized 0..1 height
+    const double vel = trig < 0.0 ? -trig : trig;
     s.pulseCount = 0;
     s.nextPulseIndex = 0;
     s.elapsed = 0.0;
