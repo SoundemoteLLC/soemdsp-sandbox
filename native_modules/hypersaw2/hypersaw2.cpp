@@ -119,7 +119,7 @@ double polyBlepTrapezoid(double t, double dt) {
   } else if (y > 1.0) {
     y = 2.0 - y;
   }
-  y = clamp11(2.0 * y);
+  y = clamp11(2.0 * y);  // SAFETY: waveform definition: the clipped triangle shape, not a level limit
 
   double t1 = wrap01(t + 0.125);
   double t2 = wrap01(t1 + 0.5);
@@ -141,7 +141,7 @@ double hypersaw2WaveSample(
   double& sawmorphAccumulator
 ) {
   // Allow exact 0 Hz (dt=0) — parameter domain owns the floor, not DSP.
-  const double d = dt > 0.0 ? dt : 0.0;
+  const double d = dt > 0.0 ? dt : 0.0;  // SAFETY: a negative phase increment is meaningless (the Frequency min is 0)
   switch (waveform) {
     case 0: return polyBlepTrisaw(phase, d, morph);
     case 1: return polyBlepSaw(phase, d);
@@ -192,18 +192,18 @@ static inline double hypersaw_walk(
   }
 
   const double sr = sampleRate > 1.0 ? sampleRate : 48000.0;
-  double freq = walkLpfHz > 0.0 ? walkLpfHz : 0.0;
+  double freq = walkLpfHz > 0.0 ? walkLpfHz : 0.0;  // SAFETY: a negative cutoff would make the one-pole unstable
   const double nyq = sr * 0.5;
-  if (freq > nyq) freq = nyq;
+  if (freq > nyq) freq = nyq;  // SAFETY: Nyquist
 
-  const double jitter = jitterHz > 0.0 ? jitterHz : 0.0;
+  const double jitter = jitterHz > 0.0 ? jitterHz : 0.0;  // SAFETY: a negative rate is meaningless (the Speed min is 0)
   const double noise = randomBipolar(j.rng);
   const double period = 1.0 / sr;
   const double jitterIncRaw = jitter * period;
-  const double jitterInc = jitterIncRaw < 0.0 ? 0.0 : (jitterIncRaw > 1.0 ? 1.0 : jitterIncRaw);
+  const double jitterInc = jitterIncRaw < 0.0 ? 0.0 : (jitterIncRaw > 1.0 ? 1.0 : jitterIncRaw);  // SAFETY: step probability stays a 0..1 fraction of the sample period (Nyquist)
   double stepSize = rational_curve01(jitterInc, 0.99);
-  if (stepSize < 0.0) stepSize = 0.0;
-  if (stepSize > 1.0) stepSize = 1.0;
+  if (stepSize < 0.0) stepSize = 0.0;  // SAFETY: derived step size stays 0..1
+  if (stepSize > 1.0) stepSize = 1.0;  // SAFETY: derived step size stays 0..1
 
   if (fixedSteps) {
     j.out += noise > 0.0 ? stepSize : -stepSize;
@@ -211,15 +211,15 @@ static inline double hypersaw_walk(
     // Uniform bipolar |n| averages 1/2; ×2 so the same Speed Hz wanders like Fixed.
     j.out += noise * (stepSize + stepSize);
   }
-  j.out = clamp11(j.out);
+  j.out = clamp11(j.out);  // SAFETY: the jitter walk is a bipolar -1..1 signal (not a knob); Argi to confirm
 
   const double tauZSr = kTwoPi / sr;
   const double wScale = tauZSr < kTauOver44100 ? tauZSr : kTauOver44100;
   double w = wScale * freq;
-  if (w < 0.0) w = 0.0;
+  if (w < 0.0) w = 0.0;  // SAFETY: one-pole coefficient stays stable
   double a1 = dsp_exp(-w);
-  if (a1 > 1.0) a1 = 1.0;
-  if (a1 < 0.0) a1 = 0.0;
+  if (a1 > 1.0) a1 = 1.0;  // SAFETY: one-pole coefficient stays 0..1
+  if (a1 < 0.0) a1 = 0.0;  // SAFETY: one-pole coefficient stays 0..1
   j.lpfOut = (1.0 - a1) * j.out + a1 * j.lpfOut;
   if (!(j.lpfOut * 0.0 == 0.0)) j.lpfOut = 0.0;
 
@@ -316,8 +316,8 @@ static const double kDistancePivotHz = 261.625565301;
 
 static inline int choice01(double v) {
   int c = (int)(v + (v >= 0.0 ? 0.5 : -0.5));
-  if (c < 0) c = 0;
-  if (c > 1) c = 1;
+  if (c < 0) c = 0;  // SAFETY: choice index
+  if (c > 1) c = 1;  // SAFETY: choice index
   return c;
 }
 
@@ -375,8 +375,8 @@ extern "C" void soemdsp_hypersaw2_sample(
   }
 
   double exact = (numVoicesExact == numVoicesExact) ? numVoicesExact : 0.0;
-  if (exact < 0.0) exact = 0.0;
-  if (exact > static_cast<double>(kMaxVoices)) exact = static_cast<double>(kMaxVoices);
+  if (exact < 0.0) exact = 0.0;  // SAFETY: voice count indexes the voice array
+  if (exact > static_cast<double>(kMaxVoices)) exact = static_cast<double>(kMaxVoices);  // SAFETY: voice count indexes the voice array (equals the Voices max)
   int voiceCount = 0;
   double lastFrac = 0.0;
   if (exact > 0.0) {
@@ -407,25 +407,21 @@ extern "C" void soemdsp_hypersaw2_sample(
   const bool collapseDistribute = !(distributePhase < 0.5);
   const double randomAmt = (randomizePhase == randomizePhase) ? randomizePhase : 0.0;
   double vibDist = (vibratoDistance == vibratoDistance) ? vibratoDistance : 0.0;
-  if (vibDist < 0.0) vibDist = 0.0;
   const double vibHz = (vibratoSpeedHz == vibratoSpeedHz && vibratoSpeedHz > 0.0)
     ? vibratoSpeedHz : 0.0;
   double vibPhaseV = (vibratoPhaseVary == vibratoPhaseVary) ? vibratoPhaseVary : 0.0;
-  if (vibPhaseV < 0.0) vibPhaseV = 0.0;
-  if (vibPhaseV > 1.0) vibPhaseV = 1.0;
   double jDistanceTarget = (jitterDistance == jitterDistance) ? jitterDistance : 0.0;
-  if (jDistanceTarget < 0.0) jDistanceTarget = 0.0;
   const double jSpeed = (jitterSpeed == jitterSpeed && jitterSpeed > 0.0) ? jitterSpeed : 0.0;
-  const double cs = clamp(centerSide, 0.0, 1.0);
+  const double cs = centerSide;
   int wave = (int)(waveform + (waveform >= 0.0 ? 0.5 : -0.5));
-  if (wave < 0) wave = 0;
-  if (wave > 7) wave = 7;
+  if (wave < 0) wave = 0;  // SAFETY: waveform index (switch bound)
+  if (wave > 7) wave = 7;  // SAFETY: waveform index (switch bound)
   const double morphAmt = (!is_nan(morph)) ? morph : 0.5;
   const double gain = (level == level) ? level : 0.0;
   const double phaseG = (phaseGlobal == phaseGlobal) ? phaseGlobal : 0.0;
 
   if (voiceCount != s.lastVoiceCount) {
-    const int start = s.lastVoiceCount < 0 ? 0 : s.lastVoiceCount;
+    const int start = s.lastVoiceCount < 0 ? 0 : s.lastVoiceCount;  // SAFETY: voice array index
     for (int v = start; v < voiceCount; v++) {
       s.voices[v].randomOffset = randomBipolar(s.voices[v].rngState);
       jitter_reset(s.voices[v].jitter);
@@ -533,8 +529,8 @@ extern "C" void soemdsp_hypersaw2_sample(
   if (!(left * 0.0 == 0.0)) left = 0.0;
   if (!(right * 0.0 == 0.0)) right = 0.0;
 
-  s.outLeft = clamp(left, -1.5, 1.5) * gain;
-  s.outRight = clamp(right, -1.5, 1.5) * gain;
+  s.outLeft = left * gain;
+  s.outRight = right * gain;
 }
 
 extern "C" double soemdsp_hypersaw2_left(int handle) {
