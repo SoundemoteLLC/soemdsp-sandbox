@@ -85,6 +85,24 @@
       "folder": "Alarm"
     },
     {
+      "slug": "bugs/audio engine stopping",
+      "label": "audio engine stopping",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/bugs/audio%20engine%20stopping.json",
+      "author": "",
+      "emoji": "",
+      "folder": "bugs"
+    },
+    {
+      "slug": "bugs/crackling while idle",
+      "label": "crackling while idle",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/bugs/crackling%20while%20idle.json",
+      "author": "",
+      "emoji": "",
+      "folder": "bugs"
+    },
+    {
       "slug": "bugs/double toggle snare",
       "label": "double toggle snare",
       "name": "",
@@ -107,6 +125,15 @@
       "label": "keyboard not controling step register pitch",
       "name": "",
       "url": "/soemdsp-sandbox/patches/bugs/keyboard%20not%20controling%20step%20register%20pitch.json",
+      "author": "",
+      "emoji": "",
+      "folder": "bugs"
+    },
+    {
+      "slug": "bugs/music player stopped working",
+      "label": "music player stopped working",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/bugs/music%20player%20stopped%20working.json",
       "author": "",
       "emoji": "",
       "folder": "bugs"
@@ -481,6 +508,15 @@
       "folder": "drums"
     },
     {
+      "slug": "drums/military beat",
+      "label": "military beat",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/drums/military%20beat.json",
+      "author": "",
+      "emoji": "",
+      "folder": "drums"
+    },
+    {
       "slug": "drums/sine_kick_attempt",
       "label": "sine_kick_attempt",
       "name": "",
@@ -742,6 +778,15 @@
       "folder": "Soundemote_Softwave_prototypes"
     },
     {
+      "slug": "visuals/cool_decaying_screen",
+      "label": "cool_decaying_screen",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/visuals/cool_decaying_screen.json",
+      "author": "",
+      "emoji": "",
+      "folder": "visuals"
+    },
+    {
       "slug": "visuals/nice_LCD_and_LED",
       "label": "nice_LCD_and_LED",
       "name": "",
@@ -797,6 +842,14 @@
       "label": "analoghorror",
       "name": "",
       "url": "/soemdsp-sandbox/patches/demo_patches/analoghorror.json",
+      "author": "",
+      "emoji": ""
+    },
+    {
+      "slug": "audio engine stopping",
+      "label": "audio engine stopping",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/bugs/audio%20engine%20stopping.json",
       "author": "",
       "emoji": ""
     },
@@ -925,6 +978,22 @@
       "label": "clean_chorus",
       "name": "",
       "url": "/soemdsp-sandbox/patches/guitar_pedals/clean_chorus.json",
+      "author": "",
+      "emoji": ""
+    },
+    {
+      "slug": "cool_decaying_screen",
+      "label": "cool_decaying_screen",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/visuals/cool_decaying_screen.json",
+      "author": "",
+      "emoji": ""
+    },
+    {
+      "slug": "crackling while idle",
+      "label": "crackling while idle",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/bugs/crackling%20while%20idle.json",
       "author": "",
       "emoji": ""
     },
@@ -1289,10 +1358,26 @@
       "emoji": ""
     },
     {
+      "slug": "military beat",
+      "label": "military beat",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/drums/military%20beat.json",
+      "author": "",
+      "emoji": ""
+    },
+    {
       "slug": "motm485",
       "label": "motm485",
       "name": "",
       "url": "/soemdsp-sandbox/patches/motm485.json",
+      "author": "",
+      "emoji": ""
+    },
+    {
+      "slug": "music player stopped working",
+      "label": "music player stopped working",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/bugs/music%20player%20stopped%20working.json",
       "author": "",
       "emoji": ""
     },
