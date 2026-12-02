@@ -26,8 +26,8 @@ struct FlowerChildEnvelopeFollowerState {
 static FlowerChildEnvelopeFollowerState gPool[kMaxInstances];
 
 static double seconds_to_samples(double seconds, double rate) {
-  if (!(seconds > 0.0)) return 1.0;
-  return maxd(1.0, seconds * maxd(1.0, rate));
+  if (!(seconds > 0.0)) return 1.0;  // SAFETY: div-by-zero (at least one sample)
+  return maxd(1.0, seconds * maxd(1.0, rate));  // SAFETY: div-by-zero (at least one sample)
 }
 
 }  // namespace
@@ -61,25 +61,25 @@ extern "C" double soemdsp_flower_child_envelope_follower_sample(
   if (handle < 1 || handle > kMaxInstances) return 0.0;
   FlowerChildEnvelopeFollowerState& s = gPool[handle - 1];
 
-  const double target = clamp(dsp_fabs(safe(input)), 0.0, 1.0);
+  const double target = dsp_fabs(safe(input));
   const double attackSamples = seconds_to_samples(safe(attack), safe(sampleRate));
   const double holdSamples = seconds_to_samples(safe(hold), safe(sampleRate));
   const double decaySamples = seconds_to_samples(safe(decay), safe(sampleRate));
   const double attackStep = 1.0 / attackSamples;
   const double decayStep = 1.0 / decaySamples;
-  const double current = clamp(s.currentSlewedValue, 0.0, 1.0);
+  const double current = s.currentSlewedValue;
 
   if (target >= current) {
     s.currentSlewedValue = mind(target, current + attackStep);
     s.holdCounter = holdSamples;
   } else if (s.holdCounter > 0.0) {
-    s.holdCounter = maxd(0.0, s.holdCounter - 1.0);
+    s.holdCounter = maxd(0.0, s.holdCounter - 1.0);  // SAFETY: the hold counter stops at zero
     s.currentSlewedValue = current;
   } else {
     s.currentSlewedValue = maxd(target, current - decayStep);
   }
 
-  return safe(clamp(s.currentSlewedValue, 0.0, 1.0));
+  return safe(s.currentSlewedValue);
 }
 
 extern "C" int soemdsp_flower_child_envelope_follower_version() {
