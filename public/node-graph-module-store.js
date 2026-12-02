@@ -1166,6 +1166,11 @@ const nodeGraphModuleStoreCatalog = Object.freeze({
     description: "Stereo-linked spectral contrast and compression across overlapping logarithmic regions. Reveal quiet detail or emphasize spectral peaks, with explicit boost limits and no hidden limiter.",
     notes: ["STFT", "spectral", "contrast", "compressor", "native"],
   },
+  spectralHarmonicExciter: {
+    category: "spectral", label: "Spectral Harmonic Exciter",
+    description: "STFT exciter: finds the strongest spectral peaks (or follows the ƒ jack) and adds partials at 2x, 3x, 4x ... of each, Harmonic or stretched, Locked or Free phase, with Drive, Tilt, Odd/Even and a Focus range. Only harmonics of what is playing, no intermodulation. Harmonics L and Harmonics R carry the added partials alone.",
+    notes: ["STFT", "spectral", "exciter", "harmonics", "enhancer", "native"],
+  },
   spectralNotcher: {
     category: "spectral", label: "Spectral Notcher",
     description: "STFT phaser: up to 64 exact-depth notches spaced by Harmonic, Inharmonic, Octave or Frequency law, with endless Drift, Spread, curves, shoulder peaks and pitch tracking.",
@@ -4047,6 +4052,10 @@ const nodeGraphJsSourceEntriesByType = Object.freeze({
   spectralContrast: {
     source: "native_modules/spectral_contrast/spectral_contrast.cpp",
     sourceUrl: "https://github.com/SoundemoteLLC/soemdsp-sandbox/blob/master/native_modules/spectral_contrast/spectral_contrast.cpp",
+  },
+  spectralHarmonicExciter: {
+    source: "native_modules/spectral_harmonic_exciter/spectral_harmonic_exciter.cpp",
+    sourceUrl: "https://github.com/SoundemoteLLC/soemdsp-sandbox/blob/master/native_modules/spectral_harmonic_exciter/spectral_harmonic_exciter.cpp",
   },
   spectralNotcher: {
     source: "native_modules/spectral_notcher/spectral_notcher.cpp",

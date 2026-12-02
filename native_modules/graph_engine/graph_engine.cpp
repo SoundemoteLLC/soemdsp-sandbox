@@ -868,6 +868,7 @@ extern "C" int soemdsp_spectral_contrast_latency_for_handle(int h);
 extern "C" int soemdsp_spectral_gate_latency_for_handle(int h);
 extern "C" int soemdsp_spectral_notcher_latency();
 extern "C" int soemdsp_spectral_notcher_latency_for_handle(int h);
+extern "C" int soemdsp_spectral_harmonic_exciter_latency_for_handle(int h);
 extern "C" int soemdsp_spectral_resonator_latency();
 extern "C" int soemdsp_early_reflection_convolution_latency();
 extern "C" int soemdsp_spectral_blur_create();
@@ -1046,6 +1047,21 @@ extern "C" void soemdsp_spectral_notcher_chain_buffers(int h, float* block);
 extern "C" double soemdsp_spectral_notcher_chain_sample(int handle, const soemdsp::spectral::SpecBus* inA, int chA,
   const soemdsp::spectral::SpecBus* inB, int chB, int f, double pitchHz, double mix, double rate, int bypass,
   double fHz, double freqHz, int flags);
+// Spectral Harmonic Exciter (docs/handoffs/ready/SPECTRAL-EXCITER-1.md).
+extern "C" int soemdsp_spectral_harmonic_exciter_create();
+extern "C" void soemdsp_spectral_harmonic_exciter_destroy(int handle);
+extern "C" int soemdsp_spectral_harmonic_exciter_set_fft_size(int handle, int size);
+extern "C" int soemdsp_spectral_harmonic_exciter_set_overlap(int handle, int overlap);
+extern "C" void soemdsp_spectral_harmonic_exciter_set_harmonics(int handle, double drive, double tilt, double oddEven, double count, double stereo);
+extern "C" void soemdsp_spectral_harmonic_exciter_set_source(int handle, double spacing, double stretch, double phase, double focusLo, double focusHi, double thresholdDb);
+extern "C" double soemdsp_spectral_harmonic_exciter_sample(int handle, double left, double right, double mix, double rate, double fHz, int flags);
+extern "C" double soemdsp_spectral_harmonic_exciter_right(int handle);
+extern "C" double soemdsp_spectral_harmonic_exciter_harmonics(int handle);
+extern "C" double soemdsp_spectral_harmonic_exciter_harmonics_right(int handle);
+extern "C" void soemdsp_spectral_harmonic_exciter_chain_out(int handle, soemdsp::spectral::SpecBus* out);
+extern "C" void soemdsp_spectral_harmonic_exciter_chain_buffers(int h, float* block);
+extern "C" double soemdsp_spectral_harmonic_exciter_chain_sample(int handle, const soemdsp::spectral::SpecBus* inA, int chA,
+  const soemdsp::spectral::SpecBus* inB, int chB, int f, double mix, double rate, int bypass, double fHz, int flags);
 extern "C" void soemdsp_noise_conv_reverb_destroy(int handle);
 extern "C" void soemdsp_noise_conv_reverb_reset(int handle);
 extern "C" void soemdsp_noise_conv_reverb_set_seed(int handle, double seed);
@@ -2823,6 +2839,7 @@ static const int kTypeDispersion = 277;
 static const int kTypeSpectralContrast = 270;
 static const int kTypeSpectralGate = 271;
 static const int kTypeSpectralNotcher = 297;  // STFT notch / phaser (docs/handoffs/ready/SPECTRAL-NOTCHER-1.md)
+static const int kTypeSpectralHarmonicExciter = 299;  // adds partials at k x each spectral peak (docs/handoffs/ready/SPECTRAL-EXCITER-1.md)
 static const int kTypeSpectralReverb = 298;   // per-bin decaying energy, random-phase resynthesis (docs/SPECTRAL_REVERB.md)
 
 static const int kPortMono = 0;
@@ -3633,6 +3650,8 @@ static void destroy_native_kind_handle(int kind, int handle) {
     soemdsp_spectral_gate_destroy(handle);
   } else if (kind == kTypeSpectralNotcher) {
     soemdsp_spectral_notcher_destroy(handle);
+  } else if (kind == kTypeSpectralHarmonicExciter) {
+    soemdsp_spectral_harmonic_exciter_destroy(handle);
   } else if (kind == kTypeVelvetNoise) {
     soemdsp_velvet_noise_destroy(handle);
   } else if (kind == kTypeSoftpopOscillator) {
@@ -5571,6 +5590,22 @@ static void init_node_defaults(Node& n, int typeId) {
     init_control(n.waveform, 2048, true);         // FFT Size (512 .. 16384, the choice ids)
     init_control(n.oversample, 4, true);          // Overlap: 4x / 8x (the choice ids)
   }
+  if (typeId == kTypeSpectralHarmonicExciter) {
+    init_control(n.waveform, 2048, true);         // FFT Size (the choice ids)
+    init_control(n.oversample, 4, true);          // Overlap (the choice ids)
+    init_control(n.mode, 0, true);                // Spacing: Harmonic / Inharmonic / Octave
+    init_control(n.pan, 0, false);                // Stereo width of the added partials
+    init_control(n.shape, 0.2, false);            // Stretch
+    init_control(n.timingMode, 0, true);          // Phase: Locked / Free
+    init_control(n.diffusionAmount, 0.3, false);  // Drive
+    init_control(n.resonance, 0, false);          // Tilt
+    init_control(n.feedback, 0, false);           // Odd/Even
+    init_control(n.center, 4, false);             // Count
+    init_control(n.hpfFrequency, 0, false);       // Focus Lo (Hz)
+    init_control(n.lpfFrequency, 20000, false);   // Focus Hi (Hz)
+    init_control(n.width, -60, false);            // Threshold (dB)
+    init_control(n.mix, 1, false);
+  }
 }
 
 static Control* emo_slot(Node& n, int i) {
@@ -6411,6 +6446,7 @@ static int create_native_for_type(int typeId, float sampleRate) {
   if (typeId == kTypeSpectralContrast) return soemdsp_spectral_contrast_create();
   if (typeId == kTypeSpectralGate) return soemdsp_spectral_gate_create();
   if (typeId == kTypeSpectralNotcher) return soemdsp_spectral_notcher_create();
+  if (typeId == kTypeSpectralHarmonicExciter) return soemdsp_spectral_harmonic_exciter_create();
   if (typeId == kTypeSoftpopOscillator) return soemdsp_softpop_oscillator_create();
   if (typeId == kTypeSoftpopFilter) return soemdsp_softpop_filter_create();
   if (typeId == kTypeSoftpop2) return soemdsp_softpop2_create();
@@ -16921,7 +16957,8 @@ static bool spec_chain_type(int typeId) {
   return typeId == kTypeSpectralSmear || typeId == kTypeSpectralGate || typeId == kTypeSpectralContrast
     || typeId == kTypeSpectralBlur || typeId == kTypeSpectralWarble || typeId == kTypeSpectralDelay
     || typeId == kTypeSpectralWarp || typeId == kTypeSpectralPrism || typeId == kTypeSpectralCrossSynthesis
-    || typeId == kTypeSpectralNotcher || typeId == kTypeSpectralFreeze || typeId == kTypeSpectralReverb;
+    || typeId == kTypeSpectralNotcher || typeId == kTypeSpectralFreeze || typeId == kTypeSpectralReverb
+    || typeId == kTypeSpectralHarmonicExciter;
 }
 // Which feed a spectral cable on input jack dp is: 0 In (both sides), 1 left, 2 right, -1 none. Cross-Synthesis takes the chain on its
 // Synth (carrier) jacks; its Voice jacks stay audio.
@@ -16943,6 +16980,7 @@ static void spec_chain_set_out(Node& node, soemdsp::spectral::SpecBus* bus) {
     case kTypeSpectralPrism: soemdsp_spectral_prism_chain_out(h, bus); break;
     case kTypeSpectralCrossSynthesis: soemdsp_spectral_cross_synthesis_chain_out(h, bus); break;
     case kTypeSpectralNotcher: soemdsp_spectral_notcher_chain_out(h, bus); break;
+    case kTypeSpectralHarmonicExciter: soemdsp_spectral_harmonic_exciter_chain_out(h, bus); break;
     case kTypeSpectralFreeze: soemdsp_spectral_freeze_chain_out(h, bus); break;
     case kTypeSpectralReverb: soemdsp_spectral_reverb_chain_out(h, bus); break;
     default: break;
@@ -16950,8 +16988,9 @@ static void spec_chain_set_out(Node& node, soemdsp::spectral::SpecBus* bus) {
 }
 // The two controls holding a chain module's FFT Size and Overlap (their values are the size and the overlap themselves).
 static void spec_chain_dims_controls(const Node& n, const Control** size, const Control** overlap) {
-  *size = n.typeId == kTypeSpectralNotcher ? &n.waveform : &n.stages;
-  *overlap = n.typeId == kTypeSpectralNotcher || n.typeId == kTypeSpectralFreeze ? &n.oversample
+  const bool notcherSlots = n.typeId == kTypeSpectralNotcher || n.typeId == kTypeSpectralHarmonicExciter;
+  *size = notcherSlots ? &n.waveform : &n.stages;
+  *overlap = notcherSlots || n.typeId == kTypeSpectralFreeze ? &n.oversample
     : n.typeId == kTypeSpectralGate || n.typeId == kTypeSpectralContrast ? &n.waveform : &n.mode;
 }
 // A chain module's FFT Size and Overlap as set (the knobs); false when either is not one of the choices.
@@ -17024,6 +17063,7 @@ static void spec_chain_set_buffers(Node& node, float* block) {
     case kTypeSpectralPrism: soemdsp_spectral_prism_chain_buffers(h, block); break;
     case kTypeSpectralCrossSynthesis: soemdsp_spectral_cross_synthesis_chain_buffers(h, block); break;
     case kTypeSpectralNotcher: soemdsp_spectral_notcher_chain_buffers(h, block); break;
+    case kTypeSpectralHarmonicExciter: soemdsp_spectral_harmonic_exciter_chain_buffers(h, block); break;
     case kTypeSpectralFreeze: soemdsp_spectral_freeze_chain_buffers(h, block); break;
     case kTypeSpectralReverb: soemdsp_spectral_reverb_chain_buffers(h, block); break;
     default: break;
@@ -17580,6 +17620,47 @@ static void process_spectral_notcher(Circuit& g, Node& node, int frames) {
     node.buf[kPortMono][f] = stereo_route_out(route.outMono, y, y, yr);
     node.buf[kPortLeft][f] = stereo_route_out(route.outLeft, y, y, yr);
     node.buf[kPortRight][f] = stereo_route_out(route.outRight, y, y, yr);
+  }
+}
+
+// Spectral Harmonic Exciter: stereo STFT, partials at k x each peak (or x the ƒ jack, Hz, which skips the peak search). Mono / Left /
+// Right are the Mix output. Harmonics L / R (kPortSaw / kPortRamp) are the per-channel added partials. They ignore Mix, go silent
+// when bypassed, and are never frame cables (spec_out_channel).
+static void process_spectral_harmonic_exciter(Circuit& g, Node& node, int frames) {
+  if (node.nativeHandle <= 0) return;
+  using namespace soemdsp::routing;
+  const StereoRoute route = stereo_route(probe_stereo_route_wiring(g, node));
+  if (node.bypassed) for (int f = 0; f < frames; ++f) node.buf[kPortSaw][f] = node.buf[kPortRamp][f] = 0.0;
+  const SpecEntry se = spec_entry(g, node);
+  if (se.skip) return;
+  const SpecChainIn& in = se.in; const int base = se.base; const bool member = se.member, bypassedHead = se.bypassedHead;
+  if (!member) mix_node_inputs(g, node, frames);
+  const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
+  const int h = node.nativeHandle;
+  for (int f = 0; f < frames; ++f) {
+    control_frame(g, node, f);
+    spec_bus_stamp(node, base + f);
+    soemdsp_spectral_harmonic_exciter_set_fft_size(h, (int)control_audio(g, node.waveform, f));
+    soemdsp_spectral_harmonic_exciter_set_overlap(h, (int)control_audio(g, node.oversample, f));
+    const double m = g.mixMono[f], l = g.mixLeft[f], r = g.mixRight[f];
+    const double left = stereo_route_feed(route.runMono ? route.feedMono : route.feedL, m, l, r);
+    const double right = stereo_route_feed(route.feedR, m, l, r);
+    soemdsp_spectral_harmonic_exciter_set_harmonics(h, control_audio(g, node.diffusionAmount, f), control_audio(g, node.resonance, f),
+      control_audio(g, node.feedback, f), control_audio(g, node.center, f), control_audio(g, node.pan, f));
+    soemdsp_spectral_harmonic_exciter_set_source(h, control_audio(g, node.mode, f), control_audio(g, node.shape, f), control_audio(g, node.timingMode, f),
+      control_audio(g, node.hpfFrequency, f), control_audio(g, node.lpfFrequency, f), control_audio(g, node.width, f));
+    const int flags = liveF ? 1 : 0;
+    const double fHz = liveF ? g.mixF[f] : 0.0;
+    const double y = member
+      ? soemdsp_spectral_harmonic_exciter_chain_sample(h, in.a, in.chA, in.b, in.chB, base + f, control_audio(g, node.mix, f), g.sampleRate, node.bypassed ? 1 : 0, fHz, flags)
+      : soemdsp_spectral_harmonic_exciter_sample(h, left, right, bypassedHead ? 0.0 : control_audio(g, node.mix, f), g.sampleRate, fHz, flags);
+    const double yr = soemdsp_spectral_harmonic_exciter_right(h);
+    const double hl = soemdsp_spectral_harmonic_exciter_harmonics(h), hr = soemdsp_spectral_harmonic_exciter_harmonics_right(h);
+    node.buf[kPortMono][f] = stereo_route_out(route.outMono, y, y, yr);
+    node.buf[kPortLeft][f] = stereo_route_out(route.outLeft, y, y, yr);
+    node.buf[kPortRight][f] = stereo_route_out(route.outRight, y, y, yr);
+    node.buf[kPortSaw][f] = node.bypassed ? 0.0 : hl;
+    node.buf[kPortRamp][f] = node.bypassed ? 0.0 : hr;
   }
 }
 
@@ -19216,7 +19297,7 @@ static bool type_needs_native(int typeId) {
     || typeId == kTypeMaterialResonator
     || typeId == kTypeDispersion
     || typeId == kTypeSpectralContrast || typeId == kTypeSpectralGate || typeId == kTypeSpectralBlur || typeId == kTypeSpectralWarble || typeId == kTypeSpectralSmear || typeId == kTypeSpectralFreeze
-    || typeId == kTypeSpectralNotcher || typeId == kTypeSpectralReverb
+    || typeId == kTypeSpectralNotcher || typeId == kTypeSpectralReverb || typeId == kTypeSpectralHarmonicExciter
     || typeId == kTypeSampleHold
     || typeId == kTypeMinMax
     || typeId == kTypeClock
@@ -19383,7 +19464,7 @@ static bool type_needs_native(int typeId) {
 static bool type_uses_pool(int typeId) {
   if (typeId == kTypeSpectralPrism || typeId == kTypeSpectralWarp || typeId == kTypeSpectralCrossSynthesis || typeId == kTypeDispersion || typeId == kTypeMaterialResonator || typeId == kTypeSpectralDelay || typeId == kTypeEarlyReflectionConvolution || typeId == kTypeSpectralResonator || typeId == kTypeVocoder
     || typeId == kTypeSpectralContrast || typeId == kTypeSpectralGate || typeId == kTypeSpectralBlur || typeId == kTypeSpectralWarble || typeId == kTypeSpectralSmear || typeId == kTypeSpectralFreeze) return true;
-  if (typeId == kTypeSpectralNotcher || typeId == kTypeSpectralReverb) return true;
+  if (typeId == kTypeSpectralNotcher || typeId == kTypeSpectralReverb || typeId == kTypeSpectralHarmonicExciter) return true;
   return typeId == kTypeVelvetNoise || typeId == kTypeVelvetReverb || typeId == kTypeNoiseConvReverb
     || typeId == kTypeSoemReverb || is_sabrina_type(typeId)
     || typeId == kTypeSampleDelay || typeId == kTypeExponentialDelay || typeId == kTypeDelayEffect
@@ -20546,6 +20627,7 @@ static int node_native_latency(const Node& node) {
     case kTypeSpectralContrast: return soemdsp_spectral_contrast_latency_for_handle(h);
     case kTypeSpectralGate: return soemdsp_spectral_gate_latency_for_handle(h);
     case kTypeSpectralNotcher: return soemdsp_spectral_notcher_latency_for_handle(h);
+    case kTypeSpectralHarmonicExciter: return soemdsp_spectral_harmonic_exciter_latency_for_handle(h);
     case kTypeSpectralReverb: return soemdsp_spectral_reverb_latency_for_handle(h); // FFT size: Pre-Delay is the effect
     case kTypeVocoder: return soemdsp_vocoder_latency();
     case kTypeSpectralResonator: return soemdsp_spectral_resonator_latency();
@@ -21222,6 +21304,7 @@ static void dispatch_process_node(Circuit& g, Node& node, int frames) {
       else if (node.typeId == kTypeSpectralPrism) process_spectral_prism(g, node, frames);
       else if (node.typeId == kTypeSpectralCrossSynthesis) process_spectral_cross_synthesis(g, node, frames);
       else if (node.typeId == kTypeSpectralNotcher) process_spectral_notcher(g, node, frames);
+      else if (node.typeId == kTypeSpectralHarmonicExciter) process_spectral_harmonic_exciter(g, node, frames);
       else if (node.typeId == kTypeSpectralFreeze) process_spectral_freeze(g, node, frames);
       else if (node.typeId == kTypeSpectralReverb) process_spectral_reverb(g, node, frames);
       else process_stft_dynamics(g, node, frames);
@@ -21325,6 +21408,7 @@ static void dispatch_process_node(Circuit& g, Node& node, int frames) {
       return;
     }
     if (node.typeId == kTypeSpectralNotcher) { process_spectral_notcher(g, node, frames); return; }
+    if (node.typeId == kTypeSpectralHarmonicExciter) { process_spectral_harmonic_exciter(g, node, frames); return; }
     if (node.typeId == kTypeSpectralResonator) {
       process_spectral_resonator(g, node, frames);
       return;
