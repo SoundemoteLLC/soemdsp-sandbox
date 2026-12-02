@@ -325,9 +325,11 @@ function syncNodeGraphPatchParameterFromSlider(slider, options = {}) {
 }
 
 /**
- * Typing past either end of a slider extends that end (HP-24: the min mirrors the max exactly). Returns the slider's metadata with the
- * extended end, or null when the value is inside the range or the param cannot extend (choices, seeds, wrapping). A hard-clamped
- * param (resources, hardClamp) extends only up to its definition's hardMax / down to its hardMin: the definition is the only limit.
+ * Typing past either end of a slider extends that end (HP-24: the min mirrors the max exactly), except when the param
+ * has a type-in hardMax above the slider max (or hardMin below the min). Those ceilings still accept the typed value,
+ * but must not be written into paramMeta.min/max (the slider and unit-band MOD range). Returns the slider's metadata
+ * with the extended end, or null when the value is inside the range or the param cannot extend (choices, seeds,
+ * wrapping, or a hardMax/hardMin type-in cap). A hard-clamped param without a wider hardMax still cannot extend past its clamp.
  */
 function nodeSliderMetadataForTypedRange(slider, value) {
   const metadata = nodeSliderMetadata(slider);
@@ -335,6 +337,19 @@ function nodeSliderMetadataForTypedRange(slider, value) {
   const above = Number.isFinite(metadata.max) && value > metadata.max;
   const below = Number.isFinite(metadata.min) && value < metadata.min;
   if (!above && !below) return null;
+  // hardMax / hardMin are the type-in ceiling, not the default saved slider
+  // or unit-band MOD range. Typing past the spawn max must still store the
+  // value (up to that ceiling) but must not write the ceiling into
+  // paramMeta.max (a 0-1 CV would then span 1-1024 on Hyperpluck Darkness).
+  // Parameter Settings can still edit min/max. Existing saved ranges stay.
+  if (above) {
+    const hardMax = Number(slider.dataset.hardMax);
+    if (Number.isFinite(hardMax) && hardMax > metadata.max) return null;
+  }
+  if (below) {
+    const hardMin = Number(slider.dataset.hardMin);
+    if (Number.isFinite(hardMin) && hardMin < metadata.min) return null;
+  }
   const constraint = String(slider.dataset.constraint || "").toLowerCase();
   const hard = slider.dataset.hardClamp === "true" || ["cpu", "gpu", "ram", "memory"].includes(constraint);
   if (above) {

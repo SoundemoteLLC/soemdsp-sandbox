@@ -571,6 +571,8 @@ function nodeGraphParameterDefinitionMetadata(parameter) {
       ? Boolean(parameter.bipolar)
       : (safeMin < 0 && safeMax > 0 && Math.abs(safeMid) <= Number.EPSILON),
     linearSmoothing: nodeGraphMetadataLinearSmoothingFromType(smoothingType),
+    // Slider / unit-band MOD range. Never use hardMax here: that is only the
+    // type-in ceiling. New nodes and new mods must spawn with the definition max.
     max: safeMax,
     maxDigits: normalizeNodeGraphMetadataMaxDigits(parameter.maxDigits, kind),
     mid: safeMid,

@@ -13,13 +13,17 @@ assert.equal(expand(-250).mid, 100); assert.equal(expand(-250).def, 100);
 for (const m of [{ choices: ["Off", "On"] }, { kind: "seed" }, { wraparound: true }]) assert.equal(expand(-5, m), null);
 for (const c of ["cpu", "gpu", "ram", "memory"]) assert.equal(expand(-5, {}, { constraint: c }), null);
 assert.equal(expand(-5, {}, { hardClamp: "true" }), null);
-assert.equal(expand(-50, {}, { hardClamp: "true", hardMin: "-20" }).min, -20);
-assert.equal(expand(-10, {}, { constraint: "cpu", hardMin: "-20" }).min, -10);
+// Type-in hardMin/hardMax are value ceilings, not the saved slider or unit-band MOD range.
+assert.equal(expand(-50, {}, { hardClamp: "true", hardMin: "-20" }), null);
+assert.equal(expand(-10, {}, { constraint: "cpu", hardMin: "-20" }), null);
 for (const m of [{ choices: ["Off", "On"] }, { kind: "seed" }, { wraparound: true }]) assert.equal(expand(5000, m), null);
 for (const c of ["cpu", "gpu", "ram", "memory"]) assert.equal(expand(5000, {}, { constraint: c }), null);
 assert.equal(expand(5000, {}, { hardClamp: "true" }), null);
-assert.equal(expand(5000, {}, { hardClamp: "true", hardMax: "2000" }).max, 2000);
-assert.equal(expand(1500, {}, { constraint: "cpu", hardMax: "2000" }).max, 1500);
+assert.equal(expand(5000, {}, { hardClamp: "true", hardMax: "2000" }), null);
+assert.equal(expand(1500, {}, { constraint: "cpu", hardMax: "2000" }), null);
+assert.equal(expand(1024, { min: 1, max: 64, mid: 2, def: 1 }, { hardMax: "1024" }), null);
+assert.equal(expand(80, { min: 1, max: 64, mid: 2, def: 1 }, { hardMax: "1024" }), null);
+assert.equal(expand(0, { min: 1, max: 64, mid: 2, def: 1 }, { hardMin: "0" }), null);
 const node = { id: "child", type: "test", paramMeta: { release: { max: 1000, mid: 100, alias: "kept", domainOffset: 42 } } };
 context.nodeGraphMvp = { patch: { nodes: [node] } };
 context.normalizeNodeGraphPatchParameterMetadata = (_type, _key, m) => ({ ...m });
@@ -47,4 +51,27 @@ assert.equal(node.paramMeta.release.max, 7000); assert.equal(owner.paramMeta.mx_
 context.nodeGraphApplyTypedSliderRange({ dataset: { param: "release" } }, node, { min: -300, max: 7000 });
 assert.equal(node.paramMeta.release.min, -300); assert.equal(owner.paramMeta.mx_release.min, -300);
 assert.equal(node.paramMeta.release.max, 7000);
-console.log("Typed range (max and HP-24 min): expansion, unchanged midpoint/default, invalid/in-range entries, choices, wrapping, resources and metadata preservation pass.");
+console.log("Typed range (max and HP-24 min): expansion, unchanged midpoint/default, invalid/in-range entries, choices, wrapping, resources, hardMax not written to paramMeta, and metadata preservation pass.");
+
+// Spawn definitions: slider max is the default saved/MOD range; hardMax is only the type-in ceiling.
+const defs = fs.readFileSync(new URL("../public/node-graph-module-definitions.js", import.meta.url), "utf8");
+function typeBlock(type) {
+  const m = defs.match(new RegExp(`\\n  ${type}: \\{[\\s\\S]*?\\n  \\w+: \\{`));
+  return m ? m[0] : "";
+}
+function paramBlock(type, key) {
+  const m = typeBlock(type).match(new RegExp(`\\{[^{}]*key: "${key}"[^{}]*\\}`));
+  return m ? m[0] : "";
+}
+function field(block, name) {
+  const m = block.match(new RegExp(`${name}: "([^"]*)"`));
+  return m ? m[1] : null;
+}
+const darkness = paramBlock("hyperpluck", "darkness");
+assert.ok(darkness, "hyperpluck darkness param found");
+assert.equal(field(darkness, "max"), "64");
+assert.equal(field(darkness, "hardMax"), "1024");
+const metaSrc = fs.readFileSync(new URL("../public/node-graph-parameter-metadata.js", import.meta.url), "utf8");
+assert.match(metaSrc, /Never use hardMax here/);
+assert.match(metaSrc, /source\.max/);
+console.log("Definition spawn max stays the slider max (Hyperpluck Darkness 64 / hardMax 1024); comments document hardMax is not the default range.");
