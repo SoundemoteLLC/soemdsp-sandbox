@@ -107,6 +107,38 @@ function nodeGraphAnalogDistortionClock(face, p) {
   };
 }
 
+/**
+ * This frame's AnalogDistortion Step options without the picture or the publish id. The face draw and the module's per-display
+ * lanes (node-graph-display-lanes.js) both read it; clockHost keeps the module's clocks (the face, or one chain stage).
+ */
+function nodeGraphAnalogDistortionStepOptions(nodeId, clockHost) {
+  // Bounds come from the parameter definitions (the reader folds MOD cables and clips to them).
+  const read = (key, fallback) => nodeGraphAnalogDistortionReadParam(nodeId, key, fallback);
+  const clock = nodeGraphAnalogDistortionClock(clockHost, {
+    humSpeed: read("humSpeed", 0.15),
+    wiggleRate: read("wiggleRate", 0.5),
+    instability: read("instability", 0.25),
+    hum: read("hum", 0.35),
+    wiggle: read("wiggle", 0.25),
+    magnet: read("magnet", 0),
+  });
+  return {
+    hum: clock.hum,
+    humBars: read("humBars", 1),
+    humWidth: read("humWidth", 0.4),
+    wiggle: clock.wiggle,
+    magnet: clock.magnet,
+    magX: nodeGraphAnalogDistortionClamp(read("magX", 0) + clock.magX, -1, 1),
+    magY: nodeGraphAnalogDistortionClamp(read("magY", 0) + clock.magY, -1, 1),
+    magPull: read("magPull", 0.5),
+    magSwirl: read("magSwirl", 0),
+    magSize: read("magSize", 0.35),
+    magPurity: read("magPurity", 0.3),
+    hp: clock.hp,
+    wig: clock.wig,
+  };
+}
+
 function drawNodeGraphAnalogDistortionFaceItem(_renderer, item) {
   const slot = item?.slot;
   const face = item?.screenElement || slot?.scopeElement;
@@ -133,33 +165,7 @@ function drawNodeGraphAnalogDistortionFaceItem(_renderer, item) {
     return;
   }
   if (nodeGraphAnalogDistortionCircuitLive() && typeof nodeGraphAnalogDistortionGlStep === "function") {
-    // Bounds come from the parameter definitions (the reader folds MOD cables and clips to them).
-    const read = (key, fallback) => nodeGraphAnalogDistortionReadParam(nodeId, key, fallback);
-    const clock = nodeGraphAnalogDistortionClock(face, {
-      humSpeed: read("humSpeed", 0.15),
-      wiggleRate: read("wiggleRate", 0.5),
-      instability: read("instability", 0.25),
-      hum: read("hum", 0.35),
-      wiggle: read("wiggle", 0.25),
-      magnet: read("magnet", 0),
-    });
-    nodeGraphAnalogDistortionGlStep(canvas, {
-      nodeId,
-      hum: clock.hum,
-      humBars: read("humBars", 1),
-      humWidth: read("humWidth", 0.4),
-      wiggle: clock.wiggle,
-      magnet: clock.magnet,
-      magX: nodeGraphAnalogDistortionClamp(read("magX", 0) + clock.magX, -1, 1),
-      magY: nodeGraphAnalogDistortionClamp(read("magY", 0) + clock.magY, -1, 1),
-      magPull: read("magPull", 0.5),
-      magSwirl: read("magSwirl", 0),
-      magSize: read("magSize", 0.35),
-      magPurity: read("magPurity", 0.3),
-      hp: clock.hp,
-      wig: clock.wig,
-      picture,
-    });
+    nodeGraphAnalogDistortionGlStep(canvas, { ...nodeGraphAnalogDistortionStepOptions(nodeId, face), nodeId, picture });
   }
   if (typeof nodeGraphAnalogDistortionGlPresent === "function") {
     nodeGraphAnalogDistortionGlPresent(canvas, ctx, canvas.width, canvas.height);
@@ -181,4 +187,7 @@ if (typeof nodeGraphModuleScopeRegisterFaceWipe === "function") {
   nodeGraphModuleScopeRegisterFaceWipe("analogDistortionFace", (canvas) => {
     wipeNodeGraphAnalogDistortionScreensToColdBoot(canvas);
   });
+}
+if (typeof nodeGraphDisplayLaneRegister === "function") {
+  nodeGraphDisplayLaneRegister("analogDistortion", { options: nodeGraphAnalogDistortionStepOptions, gl: "AnalogDistortion", key: "_analogDistortionGl" });
 }

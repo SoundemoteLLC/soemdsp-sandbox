@@ -7,6 +7,8 @@
 //  4. Dirty skip: static displays under a static chain cost 0 lane runs; one knob move re-runs each lane once.
 //  5. Preview follows the last selected display module, survives a deselect, falls back to the first plain display.
 //  6. A display that leaves the workspace frees its lane.
+//  7. Every stateless adapter in one chain: each stage is that module run on the previous stage, at the display's size.
+//  8. Screen Space Shader: uResolution is the display's own size.
 import assert from "node:assert/strict";
 import { openPage, loadPatch, laneReport } from "./lib/display-lanes-page.mjs";
 
@@ -273,6 +275,93 @@ try {
   assert.ok(!freed.keys.some((k) => k.startsWith("w2#")), `off-workspace display freed: ${freed.keys}`);
   assert.ok(freed.keys.some((k) => k.startsWith("w1#")));
   console.log("free on leave ok");
+
+  // ---- 7. Every stateless adapter, one long chain: each stage = that module run on the previous stage, at the display's size ----
+  const chainTypes = ["brightnessContrast", "chromaColor", "screenBend", "place", "aberration", "crtRaster", "screenShake", "bloomGlow", "analogSignal", "analogDistortion", "kaleidoscope", "subpixel"];
+  const chainNodes = [{ id: "din", type: "displayIn", gx: 2, gy: 2 }];
+  chainTypes.forEach((type, i) => chainNodes.push({ id: `s${i}`, type, gx: 2 + (i % 6) * 14, gy: 30 + Math.floor(i / 6) * 22 }));
+  chainNodes.push({ id: "dout", type: "displayOut", gx: 90, gy: 2 }, { id: "w1", type: "rgbaHsla", gx: 2, gy: 10 });
+  const chainEdges = [["din", "s0"], ...chainTypes.slice(1).map((_, i) => [`s${i}`, `s${i + 1}`]), [`s${chainTypes.length - 1}`, "dout"]];
+  await loadPatch(page, chainNodes, chainEdges);
+  await page.evaluate(() => {
+    const exp = nodeGraphPatchNode("s0");
+    exp.params = { ...(exp.params || {}), exposure: 0.5 };
+    nodeGraphSharedGlFaceFill(document.querySelector('[data-node="w1"] .node-display-face'), [0.85, 0.55, 0.2, 1]);
+  });
+  await settle();
+  rep = await laneReport(page);
+  assert.deepEqual(rep.stages, chainTypes, `chain order: ${rep.stages}`);
+  const stageCheck = await page.evaluate((chainTypes) => {
+    const L = nodeGraphDisplayLaneState;
+    const lane = [...L.lanes.values()].find((l) => l.key.startsWith("w1#"));
+    const gl = nodeGraphPictureDevice().gl;
+    const read = (tex, w, h) => {
+      const fbo = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      const d = new Uint8Array(w * h * 4);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, d);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.deleteFramebuffer(fbo);
+      return d;
+    };
+    const out = [];
+    let prev = { texture: lane.input.texture, width: lane.w, height: lane.h };
+    chainTypes.forEach((type, i) => {
+      const id = `s${i}`;
+      const adapter = nodeGraphDisplayLaneAdapters.get(type);
+      const stage = lane.stages.get(id);
+      const got = nodeGraphDisplayLaneOutput(adapter, stage.host);
+      const host = {};
+      const P = adapter.gl;
+      window[`nodeGraph${P}GlEnsure`](host, lane.w, lane.h);
+      window[`nodeGraph${P}GlStep`](host, { ...L.options.get(id), nodeId: "", picture: prev });
+      const ref = nodeGraphDisplayLaneOutput(adapter, host);
+      const a = read(got.texture, got.width, got.height);
+      const b = read(ref.texture, ref.width, ref.height);
+      let maxDiff = 0;
+      for (let k = 0; k < a.length; k += 1) maxDiff = Math.max(maxDiff, Math.abs(a[k] - b[k]));
+      window[`nodeGraph${P}GlDispose`](host);
+      out.push({ type, w: got.width, h: got.height, maxDiff });
+      prev = got;
+    });
+    const first = read(lane.input.texture, lane.w, lane.h);
+    const last = read(lane.out, lane.w, lane.h);
+    let changed = 0;
+    for (let k = 0; k < first.length; k += 1) if (first[k] !== last[k]) changed += 1;
+    return { lane: [lane.w, lane.h], stages: out, changedFraction: changed / first.length };
+  }, chainTypes);
+  for (const st of stageCheck.stages) {
+    assert.equal(st.w, stageCheck.lane[0], `${st.type}: runs at the display's own width`);
+    assert.equal(st.h, stageCheck.lane[1], `${st.type}: runs at the display's own height`);
+    // Kaleidoscope feeds back its own last frame: a fresh host has no history, so only its size is compared.
+    if (st.type !== "kaleidoscope") assert.equal(st.maxDiff, 0, `${st.type}: lane stage = the module on the previous stage`);
+  }
+  assert.ok(stageCheck.changedFraction > 0.05, "the chain changed the display");
+  console.log("stateless adapters ok", JSON.stringify(stageCheck));
+
+  // ---- 8. Screen Space Shader: lane-keyed output, uResolution = the display's size ----
+  await loadPatch(page, [
+    { id: "din", type: "displayIn", gx: 2, gy: 2 },
+    { id: "sss", type: "screenSpaceShader", gx: 12, gy: 2 },
+    { id: "dout", type: "displayOut", gx: 40, gy: 2 },
+    { id: "w1", type: "rgbaHsla", gx: 2, gy: 30 },
+  ], [["din", "sss"], ["sss", "dout"]]);
+  await page.evaluate(() => {
+    const p = cloneNodeGraphPatch(nodeGraphMvp.patch);
+    p.nodes.find((n) => n.id === "sss").screenSpaceShader = { source: "vec4 effect(vec2 uv) { return vec4(uResolution.x / 1024.0, uResolution.y / 1024.0, scene(uv).r, 1.0); }", enabled: true };
+    commitNodeGraphPatch(p, { autosaveWorkingPatch: false });
+  });
+  await settle();
+  const sss = await page.evaluate(() => {
+    const lane = [...nodeGraphDisplayLaneState.lanes.values()].find((l) => l.key.startsWith("w1#"));
+    const px = nodeGraphDisplayLanePixels(lane.key, "out");
+    return { w: lane.w, h: lane.h, r: px.data[0], g: px.data[1], status: nodeGraphDisplayLaneState.status };
+  });
+  assert.equal(sss.status, "");
+  assert.ok(Math.abs(sss.r - Math.round((sss.w / 1024) * 255)) <= 1, `uResolution.x is the display width: ${JSON.stringify(sss)}`);
+  assert.ok(Math.abs(sss.g - Math.round((sss.h / 1024) * 255)) <= 1, `uResolution.y is the display height: ${JSON.stringify(sss)}`);
+  console.log("screen space shader lane ok", JSON.stringify(sss));
 
   assert.deepEqual(pageErrors, [], `no page errors: ${pageErrors.join("\n")}`);
   console.log("test_display_io_lanes_browser: ok");

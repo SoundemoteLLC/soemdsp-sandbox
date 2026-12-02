@@ -53,6 +53,28 @@ function nodeGraphScreenBendCircuitLive() {
   return true;
 }
 
+/**
+ * This frame's ScreenBend Step options without the picture or the publish id. The face draw and the module's per-display
+ * lanes (node-graph-display-lanes.js) both read it; clockHost keeps the module's clocks (the face, or one chain stage).
+ */
+function nodeGraphScreenBendStepOptions(nodeId, clockHost) {
+  return {
+    width: nodeGraphScreenBendReadParam(nodeId, "width", 0.55),
+    height: nodeGraphScreenBendReadParam(nodeId, "height", 0.55),
+    round: nodeGraphScreenBendReadParam(nodeId, "round", 0.4),
+    vignette: nodeGraphScreenBendReadParam(nodeId, "vignette", 0.35),
+    glare: nodeGraphScreenBendReadParam(nodeId, "glare", 0.15),
+    glareX: nodeGraphScreenBendReadParam(nodeId, "glareX", -0.42),
+    glareY: nodeGraphScreenBendReadParam(nodeId, "glareY", 0.5),
+    glareSize: nodeGraphScreenBendReadParam(nodeId, "glareSize", 0.5),
+    vigReach: nodeGraphScreenBendReadParam(nodeId, "vigReach", 0.4),
+    vigCurve: nodeGraphScreenBendReadParam(nodeId, "vigCurve", 0.3),
+    vigShape: nodeGraphScreenBendReadParam(nodeId, "vigShape", 1),
+    shadowAlpha: nodeGraphScreenBendReadParam(nodeId, "shadowAlpha", 0),
+    shadowThick: nodeGraphScreenBendReadParam(nodeId, "shadowThick", 0.3),
+  };
+}
+
 function drawNodeGraphScreenBendFaceItem(_renderer, item) {
   const slot = item?.slot;
   const face = item?.screenElement || slot?.scopeElement;
@@ -79,23 +101,7 @@ function drawNodeGraphScreenBendFaceItem(_renderer, item) {
     return;
   }
   if (nodeGraphScreenBendCircuitLive() && typeof nodeGraphScreenBendGlStep === "function") {
-    nodeGraphScreenBendGlStep(canvas, {
-      nodeId,
-      width: nodeGraphScreenBendReadParam(nodeId, "width", 0.55),
-      height: nodeGraphScreenBendReadParam(nodeId, "height", 0.55),
-      round: nodeGraphScreenBendReadParam(nodeId, "round", 0.4),
-      vignette: nodeGraphScreenBendReadParam(nodeId, "vignette", 0.35),
-      glare: nodeGraphScreenBendReadParam(nodeId, "glare", 0.15),
-      glareX: nodeGraphScreenBendReadParam(nodeId, "glareX", -0.42),
-      glareY: nodeGraphScreenBendReadParam(nodeId, "glareY", 0.5),
-      glareSize: nodeGraphScreenBendReadParam(nodeId, "glareSize", 0.5),
-      vigReach: nodeGraphScreenBendReadParam(nodeId, "vigReach", 0.4),
-      vigCurve: nodeGraphScreenBendReadParam(nodeId, "vigCurve", 0.3),
-      vigShape: nodeGraphScreenBendReadParam(nodeId, "vigShape", 1),
-      shadowAlpha: nodeGraphScreenBendReadParam(nodeId, "shadowAlpha", 0),
-      shadowThick: nodeGraphScreenBendReadParam(nodeId, "shadowThick", 0.3),
-      picture,
-    });
+    nodeGraphScreenBendGlStep(canvas, { ...nodeGraphScreenBendStepOptions(nodeId, face), nodeId, picture });
   }
   if (typeof nodeGraphScreenBendGlPresent === "function") {
     nodeGraphScreenBendGlPresent(canvas, ctx, canvas.width, canvas.height);
@@ -117,4 +123,7 @@ if (typeof nodeGraphModuleScopeRegisterFaceWipe === "function") {
   nodeGraphModuleScopeRegisterFaceWipe("screenBendFace", (canvas) => {
     wipeNodeGraphScreenBendScreensToColdBoot(canvas);
   });
+}
+if (typeof nodeGraphDisplayLaneRegister === "function") {
+  nodeGraphDisplayLaneRegister("screenBend", { options: nodeGraphScreenBendStepOptions, gl: "ScreenBend", key: "_screenBendGl" });
 }

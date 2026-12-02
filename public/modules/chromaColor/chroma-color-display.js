@@ -73,6 +73,31 @@ function nodeGraphChromaColorDrift(face, drift) {
   return c.phase;
 }
 
+/**
+ * This frame's ChromaColor Step options without the picture or the publish id. The face draw and the module's per-display
+ * lanes (node-graph-display-lanes.js) both read it; clockHost keeps the module's clocks (the face, or one chain stage).
+ */
+function nodeGraphChromaColorStepOptions(nodeId, clockHost) {
+  // Bounds come from the parameter definitions (the reader folds MOD cables and clips to them).
+  const read = (key, fallback) => nodeGraphChromaColorReadParam(nodeId, key, fallback);
+  return {
+    red: read("red", 1),
+    green: read("green", 1),
+    blue: read("blue", 1),
+    // Hue and Tint Hue are in degrees; the shader works in whole turns.
+    hue: read("hue", 0) / 360,
+    saturation: read("saturation", 0),
+    lightness: read("lightness", 0),
+    contrast: read("contrast", 0),
+    gamma: read("gamma", 1),
+    tintHue: read("tintHue", 208.8) / 360,
+    tint: read("tint", 0),
+    invert: read("invert", 0),
+    spread: read("spread", 0),
+    drift: nodeGraphChromaColorDrift(clockHost, read("drift", 0)),
+  };
+}
+
 function drawNodeGraphChromaColorFaceItem(_renderer, item) {
   const slot = item?.slot;
   const face = item?.screenElement || slot?.scopeElement;
@@ -99,26 +124,7 @@ function drawNodeGraphChromaColorFaceItem(_renderer, item) {
     return;
   }
   if (nodeGraphChromaColorCircuitLive() && typeof nodeGraphChromaColorGlStep === "function") {
-    // Bounds come from the parameter definitions (the reader folds MOD cables and clips to them).
-    const read = (key, fallback) => nodeGraphChromaColorReadParam(nodeId, key, fallback);
-    nodeGraphChromaColorGlStep(canvas, {
-      nodeId,
-      red: read("red", 1),
-      green: read("green", 1),
-      blue: read("blue", 1),
-      // Hue and Tint Hue are in degrees; the shader works in whole turns.
-      hue: read("hue", 0) / 360,
-      saturation: read("saturation", 0),
-      lightness: read("lightness", 0),
-      contrast: read("contrast", 0),
-      gamma: read("gamma", 1),
-      tintHue: read("tintHue", 208.8) / 360,
-      tint: read("tint", 0),
-      invert: read("invert", 0),
-      spread: read("spread", 0),
-      drift: nodeGraphChromaColorDrift(face, read("drift", 0)),
-      picture,
-    });
+    nodeGraphChromaColorGlStep(canvas, { ...nodeGraphChromaColorStepOptions(nodeId, face), nodeId, picture });
   }
   if (typeof nodeGraphChromaColorGlPresent === "function") {
     nodeGraphChromaColorGlPresent(canvas, ctx, canvas.width, canvas.height);
@@ -140,4 +146,7 @@ if (typeof nodeGraphModuleScopeRegisterFaceWipe === "function") {
   nodeGraphModuleScopeRegisterFaceWipe("chromaColorFace", (canvas) => {
     wipeNodeGraphChromaColorScreensToColdBoot(canvas);
   });
+}
+if (typeof nodeGraphDisplayLaneRegister === "function") {
+  nodeGraphDisplayLaneRegister("chromaColor", { options: nodeGraphChromaColorStepOptions, gl: "ChromaColor", key: "_chromaColorGl" });
 }

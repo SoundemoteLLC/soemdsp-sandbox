@@ -25,6 +25,7 @@ const nodeGraphDisplayLaneState = {
   lanes: new Map(), // face key -> lane
   chainKey: "",
   stages: [],
+  options: new Map(), // stage node id -> this frame's options (what every lane ran with)
   sigs: new Map(), // stage node id -> options signature
   clocks: new Map(), // stage node id -> clock host (module clocks advance once per frame, shared by every lane)
   epoch: 0,
@@ -327,6 +328,7 @@ function nodeGraphDisplayLanesRun(kit, nodes) {
     if (chainKey !== L.chainKey || staged.changed) L.epoch += 1;
     L.chainKey = chainKey;
     L.stages = chain.stages;
+    L.options = staged.options;
     // Work list: the faces drawn now (included ones), then the preview lane even when its display is scrolled off.
     const work = new Map();
     const candidates = [];

@@ -38,6 +38,20 @@ function nodeGraphCrtRasterCircuitLive() {
   return true;
 }
 
+/**
+ * This frame's CrtRaster Step options without the picture or the publish id. The face draw and the module's per-display
+ * lanes (node-graph-display-lanes.js) both read it; clockHost keeps the module's clocks (the face, or one chain stage).
+ */
+function nodeGraphCrtRasterStepOptions(nodeId, clockHost) {
+  // This frame's values: knob + MOD, limited only by the definitions (Pitch is a whole number of rows with a GPU limit).
+  const p = nodeGraphPictureParams(nodeId, nodeGraphPictureParamKeys("crtRaster"));
+  return {
+    pitch: p.pitch,
+    depth: p.depth,
+    beam: p.beam,
+  };
+}
+
 function drawNodeGraphCrtRasterFaceItem(_renderer, item) {
   const slot = item?.slot;
   const face = item?.screenElement || slot?.scopeElement;
@@ -64,15 +78,7 @@ function drawNodeGraphCrtRasterFaceItem(_renderer, item) {
     return;
   }
   if (nodeGraphCrtRasterCircuitLive() && typeof nodeGraphCrtRasterGlStep === "function") {
-    // This frame's values: knob + MOD, limited only by the definitions (Pitch is a whole number of rows with a GPU limit).
-    const p = nodeGraphPictureParams(nodeId, nodeGraphPictureParamKeys("crtRaster"));
-    nodeGraphCrtRasterGlStep(canvas, {
-      nodeId,
-      pitch: p.pitch,
-      depth: p.depth,
-      beam: p.beam,
-      picture,
-    });
+    nodeGraphCrtRasterGlStep(canvas, { ...nodeGraphCrtRasterStepOptions(nodeId, face), nodeId, picture });
   }
   if (typeof nodeGraphCrtRasterGlPresent === "function") {
     nodeGraphCrtRasterGlPresent(canvas, ctx, canvas.width, canvas.height);
@@ -94,4 +100,7 @@ if (typeof nodeGraphModuleScopeRegisterFaceWipe === "function") {
   nodeGraphModuleScopeRegisterFaceWipe("crtRasterFace", (canvas) => {
     wipeNodeGraphCrtRasterScreensToColdBoot(canvas);
   });
+}
+if (typeof nodeGraphDisplayLaneRegister === "function") {
+  nodeGraphDisplayLaneRegister("crtRaster", { options: nodeGraphCrtRasterStepOptions, gl: "CrtRaster", key: "_crtRasterGl" });
 }

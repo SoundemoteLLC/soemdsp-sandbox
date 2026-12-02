@@ -53,6 +53,23 @@ function nodeGraphBloomGlowCircuitLive() {
   return true;
 }
 
+/**
+ * This frame's BloomGlow Step options without the picture or the publish id. The face draw and the module's per-display
+ * lanes (node-graph-display-lanes.js) both read it; clockHost keeps the module's clocks (the face, or one chain stage).
+ */
+function nodeGraphBloomGlowStepOptions(nodeId, clockHost) {
+  // Bounds come from the parameter definitions (the reader folds MOD cables and clips to them).
+  const read = (key, fallback) => nodeGraphBloomGlowReadParam(nodeId, key, fallback);
+  return {
+    threshold: read("threshold", 0.6),
+    bloom: read("bloom", 0.6),
+    spread: read("spread", 0.4),
+    glow: read("glow", 0.3),
+    glowSize: read("glowSize", 0.6),
+    dim: read("dim", 0),
+  };
+}
+
 function drawNodeGraphBloomGlowFaceItem(_renderer, item) {
   const slot = item?.slot;
   const face = item?.screenElement || slot?.scopeElement;
@@ -79,18 +96,7 @@ function drawNodeGraphBloomGlowFaceItem(_renderer, item) {
     return;
   }
   if (nodeGraphBloomGlowCircuitLive() && typeof nodeGraphBloomGlowGlStep === "function") {
-    // Bounds come from the parameter definitions (the reader folds MOD cables and clips to them).
-    const read = (key, fallback) => nodeGraphBloomGlowReadParam(nodeId, key, fallback);
-    nodeGraphBloomGlowGlStep(canvas, {
-      nodeId,
-      threshold: read("threshold", 0.6),
-      bloom: read("bloom", 0.6),
-      spread: read("spread", 0.4),
-      glow: read("glow", 0.3),
-      glowSize: read("glowSize", 0.6),
-      dim: read("dim", 0),
-      picture,
-    });
+    nodeGraphBloomGlowGlStep(canvas, { ...nodeGraphBloomGlowStepOptions(nodeId, face), nodeId, picture });
   }
   if (typeof nodeGraphBloomGlowGlPresent === "function") {
     nodeGraphBloomGlowGlPresent(canvas, ctx, canvas.width, canvas.height);
@@ -112,4 +118,7 @@ if (typeof nodeGraphModuleScopeRegisterFaceWipe === "function") {
   nodeGraphModuleScopeRegisterFaceWipe("bloomGlowFace", (canvas) => {
     wipeNodeGraphBloomGlowScreensToColdBoot(canvas);
   });
+}
+if (typeof nodeGraphDisplayLaneRegister === "function") {
+  nodeGraphDisplayLaneRegister("bloomGlow", { options: nodeGraphBloomGlowStepOptions, gl: "BloomGlow", key: "_bloomGlowGl" });
 }

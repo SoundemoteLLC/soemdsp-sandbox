@@ -53,6 +53,20 @@ function nodeGraphPlaceCircuitLive() {
   return true;
 }
 
+/**
+ * This frame's Place Step options without the picture or the publish id. The face draw and the module's per-display
+ * lanes (node-graph-display-lanes.js) both read it; clockHost keeps the module's clocks (the face, or one chain stage).
+ */
+function nodeGraphPlaceStepOptions(nodeId, clockHost) {
+  return {
+    x: nodeGraphPlaceReadParam(nodeId, "x", 0),
+    y: nodeGraphPlaceReadParam(nodeId, "y", 0),
+    // Rotate is in degrees; the shader takes half turns (x pi).
+    rotate: nodeGraphPlaceReadParam(nodeId, "rotate", 0) / 180,
+    zoom: nodeGraphPlaceReadParam(nodeId, "zoom", 0),
+  };
+}
+
 function drawNodeGraphPlaceFaceItem(_renderer, item) {
   const slot = item?.slot;
   const face = item?.screenElement || slot?.scopeElement;
@@ -79,15 +93,7 @@ function drawNodeGraphPlaceFaceItem(_renderer, item) {
     return;
   }
   if (nodeGraphPlaceCircuitLive() && typeof nodeGraphPlaceGlStep === "function") {
-    nodeGraphPlaceGlStep(canvas, {
-      nodeId,
-      x: nodeGraphPlaceReadParam(nodeId, "x", 0),
-      y: nodeGraphPlaceReadParam(nodeId, "y", 0),
-      // Rotate is in degrees; the shader takes half turns (x pi).
-      rotate: nodeGraphPlaceReadParam(nodeId, "rotate", 0) / 180,
-      zoom: nodeGraphPlaceReadParam(nodeId, "zoom", 0),
-      picture,
-    });
+    nodeGraphPlaceGlStep(canvas, { ...nodeGraphPlaceStepOptions(nodeId, face), nodeId, picture });
   }
   if (typeof nodeGraphPlaceGlPresent === "function") {
     nodeGraphPlaceGlPresent(canvas, ctx, canvas.width, canvas.height);
@@ -109,4 +115,7 @@ if (typeof nodeGraphModuleScopeRegisterFaceWipe === "function") {
   nodeGraphModuleScopeRegisterFaceWipe("placeFace", (canvas) => {
     wipeNodeGraphPlaceScreensToColdBoot(canvas);
   });
+}
+if (typeof nodeGraphDisplayLaneRegister === "function") {
+  nodeGraphDisplayLaneRegister("place", { options: nodeGraphPlaceStepOptions, gl: "Place", key: "_placeGl" });
 }

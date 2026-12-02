@@ -41,6 +41,40 @@ function nodeGraphKaleidoscopeCircuitLive() {
   return true;
 }
 
+/**
+ * This frame's Kaleidoscope Step options without the picture or the publish id. The face draw and the module's per-display
+ * lanes (node-graph-display-lanes.js) both read it; clockHost keeps the module's clocks (the face, or one chain stage).
+ */
+function nodeGraphKaleidoscopeStepOptions(nodeId, clockHost) {
+  // This frame's values: knob + MOD (the mean of each cable over the frame), limited only by the definitions
+  // (nodeGraphPictureParams). Below are unit conversions only: degrees to radians, percent to a fraction, degrees of hue to turns.
+  const p = nodeGraphPictureParams(nodeId, nodeGraphPictureParamKeys("kaleidoscope"));
+  return {
+    segments: p.segments,
+    angle: p.angle * NODE_GRAPH_KALEIDOSCOPE_RAD_PER_DEG,
+    mirror: p.mirror,
+    centerX: p.centerX,
+    centerY: p.centerY,
+    input: p.input,
+    decay: p.decay,
+    // Per frame steps (the feedback runs once per frame): Zoom in % a frame, Rotate in degrees a frame, Shift in % of the picture a frame.
+    zoom: 1 + p.zoom / 100,
+    rotate: p.rotate * NODE_GRAPH_KALEIDOSCOPE_RAD_PER_DEG,
+    shiftX: p.shiftX / 100,
+    shiftY: p.shiftY / 100,
+    blend: p.blend,
+    // Hue turns the previous frame's colours by this many degrees each frame (the shader takes turns).
+    hue: p.hue / 360,
+    blur: p.blur,
+    saturation: p.saturation,
+    punch: p.punch,
+    srcX: p.srcX,
+    srcY: p.srcY,
+    srcZoom: p.srcZoom,
+    frame: (clockHost._kaleidoscopeFrame = ((clockHost._kaleidoscopeFrame || 0) + 1) % 65536),
+  };
+}
+
 function drawNodeGraphKaleidoscopeFaceItem(_renderer, item) {
   const slot = item?.slot;
   const face = item?.screenElement || slot?.scopeElement;
@@ -67,35 +101,7 @@ function drawNodeGraphKaleidoscopeFaceItem(_renderer, item) {
     return;
   }
   if (nodeGraphKaleidoscopeCircuitLive() && typeof nodeGraphKaleidoscopeGlStep === "function") {
-    // This frame's values: knob + MOD (the mean of each cable over the frame), limited only by the definitions
-    // (nodeGraphPictureParams). Below are unit conversions only: degrees to radians, percent to a fraction, degrees of hue to turns.
-    const p = nodeGraphPictureParams(nodeId, nodeGraphPictureParamKeys("kaleidoscope"));
-    nodeGraphKaleidoscopeGlStep(canvas, {
-      nodeId,
-      segments: p.segments,
-      angle: p.angle * NODE_GRAPH_KALEIDOSCOPE_RAD_PER_DEG,
-      mirror: p.mirror,
-      centerX: p.centerX,
-      centerY: p.centerY,
-      input: p.input,
-      decay: p.decay,
-      // Per frame steps (the feedback runs once per frame): Zoom in % a frame, Rotate in degrees a frame, Shift in % of the picture a frame.
-      zoom: 1 + p.zoom / 100,
-      rotate: p.rotate * NODE_GRAPH_KALEIDOSCOPE_RAD_PER_DEG,
-      shiftX: p.shiftX / 100,
-      shiftY: p.shiftY / 100,
-      blend: p.blend,
-      // Hue turns the previous frame's colours by this many degrees each frame (the shader takes turns).
-      hue: p.hue / 360,
-      blur: p.blur,
-      saturation: p.saturation,
-      punch: p.punch,
-      srcX: p.srcX,
-      srcY: p.srcY,
-      srcZoom: p.srcZoom,
-      frame: (face._kaleidoscopeFrame = ((face._kaleidoscopeFrame || 0) + 1) % 65536),
-      picture,
-    });
+    nodeGraphKaleidoscopeGlStep(canvas, { ...nodeGraphKaleidoscopeStepOptions(nodeId, face), nodeId, picture });
   }
   if (typeof nodeGraphKaleidoscopeGlPresent === "function") {
     nodeGraphKaleidoscopeGlPresent(canvas, ctx, canvas.width, canvas.height);
@@ -117,4 +123,7 @@ if (typeof nodeGraphModuleScopeRegisterFaceWipe === "function") {
   nodeGraphModuleScopeRegisterFaceWipe("kaleidoscopeFace", (canvas) => {
     wipeNodeGraphKaleidoscopeScreensToColdBoot(canvas);
   });
+}
+if (typeof nodeGraphDisplayLaneRegister === "function") {
+  nodeGraphDisplayLaneRegister("kaleidoscope", { options: nodeGraphKaleidoscopeStepOptions, gl: "Kaleidoscope", key: "_kaleidoscopeGl" });
 }

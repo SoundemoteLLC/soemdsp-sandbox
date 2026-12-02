@@ -108,6 +108,37 @@ function nodeGraphAnalogSignalClock(face, p) {
   };
 }
 
+/**
+ * This frame's AnalogSignal Step options without the picture or the publish id. The face draw and the module's per-display
+ * lanes (node-graph-display-lanes.js) both read it; clockHost keeps the module's clocks (the face, or one chain stage).
+ */
+function nodeGraphAnalogSignalStepOptions(nodeId, clockHost) {
+  // Bounds come from the parameter definitions (the reader folds MOD cables and clips to them).
+  const read = (key, fallback) => nodeGraphAnalogSignalReadParam(nodeId, key, fallback);
+  const clock = nodeGraphAnalogSignalClock(clockHost, {
+    jitter: read("jitter", 0.1),
+    wobble: read("wobble", 0.15),
+    jitterRate: read("jitterRate", 0.5),
+    wobbleRate: read("wobbleRate", 0.5),
+    instability: read("instability", 0.3),
+  });
+  return {
+    jitter: clock.jitter,
+    roughness: read("roughness", 0.15),
+    wobble: clock.wobble,
+    noise: read("noise", 0.08),
+    ringing: read("ringing", 0.15),
+    ringX: read("ringX", 1),
+    ringY: read("ringY", 0),
+    bleed: read("bleed", 0.2),
+    jA: clock.jA,
+    jB: clock.jB,
+    jTick: clock.jTick,
+    wAng: clock.wAng,
+    tick: clock.tick,
+  };
+}
+
 function drawNodeGraphAnalogSignalFaceItem(_renderer, item) {
   const slot = item?.slot;
   const face = item?.screenElement || slot?.scopeElement;
@@ -134,32 +165,7 @@ function drawNodeGraphAnalogSignalFaceItem(_renderer, item) {
     return;
   }
   if (nodeGraphAnalogSignalCircuitLive() && typeof nodeGraphAnalogSignalGlStep === "function") {
-    // Bounds come from the parameter definitions (the reader folds MOD cables and clips to them).
-    const read = (key, fallback) => nodeGraphAnalogSignalReadParam(nodeId, key, fallback);
-    const clock = nodeGraphAnalogSignalClock(face, {
-      jitter: read("jitter", 0.1),
-      wobble: read("wobble", 0.15),
-      jitterRate: read("jitterRate", 0.5),
-      wobbleRate: read("wobbleRate", 0.5),
-      instability: read("instability", 0.3),
-    });
-    nodeGraphAnalogSignalGlStep(canvas, {
-      nodeId,
-      jitter: clock.jitter,
-      roughness: read("roughness", 0.15),
-      wobble: clock.wobble,
-      noise: read("noise", 0.08),
-      ringing: read("ringing", 0.15),
-      ringX: read("ringX", 1),
-      ringY: read("ringY", 0),
-      bleed: read("bleed", 0.2),
-      jA: clock.jA,
-      jB: clock.jB,
-      jTick: clock.jTick,
-      wAng: clock.wAng,
-      tick: clock.tick,
-      picture,
-    });
+    nodeGraphAnalogSignalGlStep(canvas, { ...nodeGraphAnalogSignalStepOptions(nodeId, face), nodeId, picture });
   }
   if (typeof nodeGraphAnalogSignalGlPresent === "function") {
     nodeGraphAnalogSignalGlPresent(canvas, ctx, canvas.width, canvas.height);
@@ -181,4 +187,7 @@ if (typeof nodeGraphModuleScopeRegisterFaceWipe === "function") {
   nodeGraphModuleScopeRegisterFaceWipe("analogSignalFace", (canvas) => {
     wipeNodeGraphAnalogSignalScreensToColdBoot(canvas);
   });
+}
+if (typeof nodeGraphDisplayLaneRegister === "function") {
+  nodeGraphDisplayLaneRegister("analogSignal", { options: nodeGraphAnalogSignalStepOptions, gl: "AnalogSignal", key: "_analogSignalGl" });
 }

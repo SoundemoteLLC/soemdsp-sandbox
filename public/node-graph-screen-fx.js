@@ -374,6 +374,98 @@ function nodeGraphScreenFxRunShader(kit, id, script, w, h, now) {
 }
 
 /**
+ * Screen Space Shader in the Display chain (node-graph-display-lanes.js): the node's own compiled program (shared, per node
+ * id), a lane-owned output pair, uResolution = the lane (display) size, 📺 in = the lane's picture. Extra sampler inputs read
+ * the normal published pictures of their sources. A disabled shader passes the picture through.
+ */
+const NODE_GRAPH_SCREEN_FX_LANE_KEY = "_screenSpaceShaderLane";
+
+function nodeGraphScreenFxLaneOptions(nodeId) {
+  const node = typeof nodeGraphPatchNode === "function" ? nodeGraphPatchNode(nodeId) : null;
+  const script = normalizeNodeGraphScreenSpaceShader(node?.screenSpaceShader);
+  const floats = {};
+  for (const name of script.floats) {
+    const v = typeof nodeGraphVideoGraphAudioLatest === "function" ? nodeGraphVideoGraphAudioLatest(nodeId, name) : 0;
+    floats[name] = Number.isFinite(v) ? v : 0;
+  }
+  // uTime makes the shader change every frame; without it the lane re-runs only when its display or the source changes.
+  const time = /\buTime\b/.test(script.source) ? performance.now() / 1000 : 0;
+  return { id: String(nodeId), script, floats, time };
+}
+
+function nodeGraphScreenFxLaneEnsure(host, w, h) {
+  const kit = nodeGraphScreenFxState.kit;
+  if (!kit || !host) return null;
+  const old = host[NODE_GRAPH_SCREEN_FX_LANE_KEY];
+  const pair = old?.pair || [null, null];
+  pair[0] = nodeGraphScreenFxSurface(kit.gl, w, h, pair[0]);
+  pair[1] = nodeGraphScreenFxSurface(kit.gl, w, h, pair[1]);
+  host[NODE_GRAPH_SCREEN_FX_LANE_KEY] = { pair, w, h, gl: kit.gl };
+  return host[NODE_GRAPH_SCREEN_FX_LANE_KEY];
+}
+
+function nodeGraphScreenFxLaneStep(host, o) {
+  const kit = nodeGraphScreenFxState.kit;
+  const r = host?.[NODE_GRAPH_SCREEN_FX_LANE_KEY];
+  if (!kit || !r) return false;
+  const gl = kit.gl;
+  const target = r.pair[1];
+  const input = o.picture?.texture || kit.black;
+  if (!o.script.enabled) {
+    gl.useProgram(kit.copy);
+    gl.uniform1i(kit.copyTex, 0);
+    nodeGraphScreenFxDraw(kit, target, kit.copy, [input]);
+  } else {
+    const entry = nodeGraphScreenFxProgram(gl, o.id, o.script);
+    if (!entry.program) {
+      nodeGraphScreenFxSetStatus(o.id, entry.error);
+      return false;
+    }
+    gl.useProgram(entry.program);
+    gl.uniform1i(entry.uScene, 0);
+    gl.uniform2f(entry.uResolution, r.w, r.h);
+    gl.uniform1f(entry.uTime, o.time);
+    for (const [name, loc] of entry.floats) gl.uniform1f(loc, o.floats[name] || 0);
+    const textures = [input];
+    entry.samplers.forEach(([name, loc], i) => {
+      const pic = typeof nodeGraphPictureRead === "function" ? nodeGraphPictureRead(o.id, name) : null;
+      gl.uniform1i(loc, i + 1);
+      textures.push(pic?.texture || kit.black);
+    });
+    nodeGraphScreenFxDraw(kit, target, entry.program, textures);
+  }
+  r.pair[1] = r.pair[0];
+  r.pair[0] = target;
+  return true;
+}
+
+function nodeGraphScreenFxLaneDispose(host) {
+  const r = host?.[NODE_GRAPH_SCREEN_FX_LANE_KEY];
+  if (!r) return;
+  if (!r.gl.isContextLost()) {
+    for (const surface of r.pair) {
+      if (!surface) continue;
+      r.gl.deleteFramebuffer(surface.fbo);
+      r.gl.deleteTexture(surface.texture);
+    }
+  }
+  host[NODE_GRAPH_SCREEN_FX_LANE_KEY] = null;
+}
+
+if (typeof nodeGraphDisplayLaneRegister === "function") {
+  nodeGraphDisplayLaneRegister("screenSpaceShader", {
+    options: nodeGraphScreenFxLaneOptions,
+    ensure: nodeGraphScreenFxLaneEnsure,
+    step: nodeGraphScreenFxLaneStep,
+    dispose: nodeGraphScreenFxLaneDispose,
+    output: (host) => {
+      const r = host?.[NODE_GRAPH_SCREEN_FX_LANE_KEY];
+      return r?.pair[0] ? { texture: r.pair[0].texture, width: r.w, height: r.h } : null;
+    },
+  });
+}
+
+/**
  * True when the picture chain behind this node is fed all the way back: every effect on the way has its 📺 in connected to a
  * live source (Viewport In, a Vector RGB, ...; not a disabled one). An effect with nothing plugged in only makes black, so Viewport Out ignores
  * such a chain and the plain circuit shows (the shaders are off).

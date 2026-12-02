@@ -53,6 +53,20 @@ function nodeGraphBrightnessContrastCircuitLive() {
   return true;
 }
 
+/**
+ * This frame's BrightnessContrast Step options without the picture or the publish id. The face draw and the module's per-display
+ * lanes (node-graph-display-lanes.js) both read it; clockHost keeps the module's clocks (the face, or one chain stage).
+ */
+function nodeGraphBrightnessContrastStepOptions(nodeId, clockHost) {
+  // Bounds come from the parameter definitions (the reader folds MOD cables and clips to them).
+  return {
+    space: nodeGraphBrightnessContrastReadParam(nodeId, "space", 0),
+    exposure: nodeGraphBrightnessContrastReadParam(nodeId, "exposure", 0),
+    contrast: nodeGraphBrightnessContrastReadParam(nodeId, "contrast", 0),
+    pivot: nodeGraphBrightnessContrastReadParam(nodeId, "pivot", 0.5),
+  };
+}
+
 function drawNodeGraphBrightnessContrastFaceItem(_renderer, item) {
   const slot = item?.slot;
   const face = item?.screenElement || slot?.scopeElement;
@@ -79,15 +93,7 @@ function drawNodeGraphBrightnessContrastFaceItem(_renderer, item) {
     return;
   }
   if (nodeGraphBrightnessContrastCircuitLive() && typeof nodeGraphBrightnessContrastGlStep === "function") {
-    // Bounds come from the parameter definitions (the reader folds MOD cables and clips to them).
-    nodeGraphBrightnessContrastGlStep(canvas, {
-      nodeId,
-      space: nodeGraphBrightnessContrastReadParam(nodeId, "space", 0),
-      exposure: nodeGraphBrightnessContrastReadParam(nodeId, "exposure", 0),
-      contrast: nodeGraphBrightnessContrastReadParam(nodeId, "contrast", 0),
-      pivot: nodeGraphBrightnessContrastReadParam(nodeId, "pivot", 0.5),
-      picture,
-    });
+    nodeGraphBrightnessContrastGlStep(canvas, { ...nodeGraphBrightnessContrastStepOptions(nodeId, face), nodeId, picture });
   }
   if (typeof nodeGraphBrightnessContrastGlPresent === "function") {
     nodeGraphBrightnessContrastGlPresent(canvas, ctx, canvas.width, canvas.height);
@@ -109,4 +115,7 @@ if (typeof nodeGraphModuleScopeRegisterFaceWipe === "function") {
   nodeGraphModuleScopeRegisterFaceWipe("brightnessContrastFace", (canvas) => {
     wipeNodeGraphBrightnessContrastScreensToColdBoot(canvas);
   });
+}
+if (typeof nodeGraphDisplayLaneRegister === "function") {
+  nodeGraphDisplayLaneRegister("brightnessContrast", { options: nodeGraphBrightnessContrastStepOptions, gl: "BrightnessContrast", key: "_brightnessContrastGl" });
 }

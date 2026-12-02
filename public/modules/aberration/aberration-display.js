@@ -70,6 +70,22 @@ function nodeGraphAberrationChannel(nodeId, key) {
   };
 }
 
+/**
+ * This frame's Aberration Step options without the picture or the publish id. The face draw and the module's per-display
+ * lanes (node-graph-display-lanes.js) both read it; clockHost keeps the module's clocks (the face, or one chain stage).
+ */
+function nodeGraphAberrationStepOptions(nodeId, clockHost) {
+  return {
+    mode: nodeGraphAberrationReadParam(nodeId, "mode", 0) >= 0.5 ? 1 : 0,
+    blend: nodeGraphAberrationReadParam(nodeId, "blend", 0) >= 0.5 ? 1 : 0,
+    // Hue is in degrees; the shader turns by whole turns.
+    hue: nodeGraphAberrationReadParam(nodeId, "hue", 0) / 360,
+    ch1: nodeGraphAberrationChannel(nodeId, "ch1"),
+    ch2: nodeGraphAberrationChannel(nodeId, "ch2"),
+    ch3: nodeGraphAberrationChannel(nodeId, "ch3"),
+  };
+}
+
 function drawNodeGraphAberrationFaceItem(_renderer, item) {
   const slot = item?.slot;
   const face = item?.screenElement || slot?.scopeElement;
@@ -98,17 +114,7 @@ function drawNodeGraphAberrationFaceItem(_renderer, item) {
     return;
   }
   if (nodeGraphAberrationCircuitLive() && typeof nodeGraphAberrationGlStep === "function") {
-    nodeGraphAberrationGlStep(canvas, {
-      nodeId,
-      mode: nodeGraphAberrationReadParam(nodeId, "mode", 0) >= 0.5 ? 1 : 0,
-      blend: nodeGraphAberrationReadParam(nodeId, "blend", 0) >= 0.5 ? 1 : 0,
-      // Hue is in degrees; the shader turns by whole turns.
-      hue: nodeGraphAberrationReadParam(nodeId, "hue", 0) / 360,
-      ch1: nodeGraphAberrationChannel(nodeId, "ch1"),
-      ch2: nodeGraphAberrationChannel(nodeId, "ch2"),
-      ch3: nodeGraphAberrationChannel(nodeId, "ch3"),
-      picture,
-    });
+    nodeGraphAberrationGlStep(canvas, { ...nodeGraphAberrationStepOptions(nodeId, face), nodeId, picture });
   }
   if (typeof nodeGraphAberrationGlPresent === "function") {
     nodeGraphAberrationGlPresent(canvas, ctx, canvas.width, canvas.height);
@@ -134,4 +140,7 @@ if (typeof nodeGraphModuleScopeRegisterFaceWipe === "function") {
   nodeGraphModuleScopeRegisterFaceWipe("aberrationFace", (canvas) => {
     wipeNodeGraphAberrationScreensToColdBoot(canvas);
   });
+}
+if (typeof nodeGraphDisplayLaneRegister === "function") {
+  nodeGraphDisplayLaneRegister("aberration", { options: nodeGraphAberrationStepOptions, gl: "Aberration", key: "_aberrationGl" });
 }

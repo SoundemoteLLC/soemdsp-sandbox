@@ -67,6 +67,17 @@ function nodeGraphScreenShakeCircuitLive() {
   return true;
 }
 
+/**
+ * This frame's ScreenShake Step options without the picture or the publish id. The face draw and the module's per-display
+ * lanes (node-graph-display-lanes.js) both read it; clockHost keeps the module's clocks (the face, or one chain stage).
+ */
+function nodeGraphScreenShakeStepOptions(nodeId, clockHost) {
+  return {
+    amount: nodeGraphScreenShakeReadParam(nodeId, "amount", 0.25),
+    time: nodeGraphScreenShakeAdvance(clockHost, nodeGraphScreenShakeReadParam(nodeId, "rate", 6.94)),
+  };
+}
+
 function drawNodeGraphScreenShakeFaceItem(_renderer, item) {
   const slot = item?.slot;
   const face = item?.screenElement || slot?.scopeElement;
@@ -93,12 +104,7 @@ function drawNodeGraphScreenShakeFaceItem(_renderer, item) {
     return;
   }
   if (nodeGraphScreenShakeCircuitLive() && typeof nodeGraphScreenShakeGlStep === "function") {
-    nodeGraphScreenShakeGlStep(canvas, {
-      nodeId,
-      amount: nodeGraphScreenShakeReadParam(nodeId, "amount", 0.25),
-      time: nodeGraphScreenShakeAdvance(face, nodeGraphScreenShakeReadParam(nodeId, "rate", 6.94)),
-      picture,
-    });
+    nodeGraphScreenShakeGlStep(canvas, { ...nodeGraphScreenShakeStepOptions(nodeId, face), nodeId, picture });
   }
   if (typeof nodeGraphScreenShakeGlPresent === "function") {
     nodeGraphScreenShakeGlPresent(canvas, ctx, canvas.width, canvas.height);
@@ -120,4 +126,7 @@ if (typeof nodeGraphModuleScopeRegisterFaceWipe === "function") {
   nodeGraphModuleScopeRegisterFaceWipe("screenShakeFace", (canvas) => {
     wipeNodeGraphScreenShakeScreensToColdBoot(canvas);
   });
+}
+if (typeof nodeGraphDisplayLaneRegister === "function") {
+  nodeGraphDisplayLaneRegister("screenShake", { options: nodeGraphScreenShakeStepOptions, gl: "ScreenShake", key: "_screenShakeGl" });
 }
