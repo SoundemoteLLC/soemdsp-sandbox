@@ -77,8 +77,13 @@ extern "C" void soemdsp_henon_map_sample(
       s.phase -= 1.0;
       const double nextX = 1.0 - safeA * s.x * s.x + s.y;
       const double nextY = safeB * s.x;
-      s.x = clamp(safe_bounded(nextX), -4.0, 4.0);  // SAFETY: divergence guard: the map escapes to infinity for some A / B; keeps the state finite
-      s.y = clamp(safe_bounded(nextY), -4.0, 4.0);  // SAFETY: divergence guard: the map escapes to infinity for some A / B; keeps the state finite
+      if (!__builtin_isfinite(nextX) || !__builtin_isfinite(nextY)) {  // SAFETY: non-finite (the map escapes to infinity for some A / B); restart from the seed
+        s.x = safe_bounded(seedX);
+        s.y = safe_bounded(seedY);
+      } else {
+        s.x = nextX;
+        s.y = nextY;
+      }
       iterations++;
     }
     if (s.phase >= 1.0) {
