@@ -3465,8 +3465,6 @@ static double morph_zoh_hold(Circuit& g, Node& node, bool liveMorph, bool additi
     if (!(cv == cv)) cv = 0.0;
     m = additiveCv ? (m + cv) : cv;
   }
-  if (m < 0.0) m = 0.0;
-  if (m > 1.0) m = 1.0;
   return m;
 }
 
@@ -3502,8 +3500,6 @@ static inline bool node_needs_sample_accurate_controls(
 
 static double shape_param_01(const Node& node) {
   double m = control_effective(node.shape);
-  if (m < 0.0) m = 0.0;
-  if (m > 1.0) m = 1.0;
   return m;
 }
 
@@ -14691,11 +14687,6 @@ static void process_theremin(Circuit& g, Node& node, int frames) {
 
     double unitX = control_audio(g, node.offset, f);
     double unitY = control_audio(g, node.mix, f);
-    if (unitX < 0.0) unitX = 0.0;
-    if (unitX > 1.0) unitX = 1.0;
-    if (unitY < 0.0) unitY = 0.0;
-    if (unitY > 1.0) unitY = 1.0;
-
     const bool pauseOnLift = control_effective(node.oversample) > 0.5;
     const double gate = control_audio(g, node.mode, f) > 0.5 ? 1.0 : 0.0;
     if (pauseOnLift && gate < 0.5) {
@@ -14709,7 +14700,6 @@ static void process_theremin(Circuit& g, Node& node, int frames) {
 
     double centerHz = control_audio(g, node.frequency, f);
     double rangeOct = control_audio(g, node.width, f);
-    if (!(rangeOct == rangeOct) || rangeOct < 0.01) rangeOct = 1.0;
     // X=0 → −range/2 oct; X=1 → +range/2 oct around center.
     const double oct = (unitX - 0.5) * rangeOct;
     double hz = centerHz * soemdsp_maths::dsp_exp2(oct);
@@ -14719,15 +14709,9 @@ static void process_theremin(Circuit& g, Node& node, int frames) {
     if (hz < -ny) hz = -ny;
 
     double volume = control_audio(g, node.level, f);
-    if (volume < 0.0) volume = 0.0;
-    if (volume > 1.0) volume = 1.0;
     double level = unitY * volume;
-    if (level < 0.0) level = 0.0;
-    if (level > 1.0) level = 1.0;
 
     double morph = control_audio(g, node.shape, f);
-    if (morph < 0.0) morph = 0.0;
-    if (morph > 1.0) morph = 1.0;
     const double phaseOff = control_audio(g, node.phaseParam, f);
     const double waveV = control_effective(node.waveform);
 
@@ -14773,6 +14757,8 @@ static double xy_pad_quantize_unit(double value, double quantize) {
 }
 
 static double xy_pad_quantize_bipolar(double bipolar, double quantizeAmt) {
+  // SAFETY: invalid bipolar modulation is silence, not the unipolar zero mapped to -1.
+  if (!__builtin_isfinite(bipolar)) return 0.0;
   if (!(quantizeAmt == quantizeAmt) || quantizeAmt <= 0.0) return bipolar;
   const double unit = xy_pad_quantize_unit((bipolar + 1.0) * 0.5, quantizeAmt);
   return unit * 2.0 - 1.0;

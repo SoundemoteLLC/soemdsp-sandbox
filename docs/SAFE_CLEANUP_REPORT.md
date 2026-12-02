@@ -34,6 +34,70 @@ Separate native oscillator internals still contain ceiling substitutions,
 as previously reported. They are outside the named graph call sites and
 remain unchanged in this bounded round.
 
+### Task 3: Clear Engine Re-Clamps
+
+Removed the four hard 0..1 comparisons in the shared morph readers, and the
+Theremin's X/Y, Volume, derived amplitude, and Morph clipping. Their spawn
+domains remain defined by theremin-register.js; the graph no longer silently
+clips extended parameter ranges. Removed the Range < 0.01 -> 1 octave swap:
+Range now participates directly in the pitch formula, including zero and
+negative finite values. A bipolar XY NaN guard explicitly returns numeric
+silence before unipolar conversion can turn it into -1.
+
+The inspected engine checker count is now 431 (486 baseline, 446 after Task 1).
+The remaining warnings were not bulk-tagged as safety.
+
+### Inspected Clamps Left Unchanged
+
+The candidate review covered the early checker findings and the Theremin
+definition/implementation together. These were not clear alternate limits
+on an ordinary user parameter, or need a separate algorithm-specific proof:
+
+- control_effective result/minV/maxV: uses the actual parameter domain for
+  unit-band modulation, not a second hardcoded domain.
+- edge-history frame count and frames/kMaxBlockFrames: buffer capacity.
+- globalTimeSamples/c.timeSamples positive tests: internal smoothing-time
+  selection and off/default semantics; not changed in this round.
+- clamp_hz_nyquist: sampling/antialiasing protection; negative Hz preserved.
+- Rectifier's clamped Soft/Shape expression: transformed square-root rounding
+  coefficient; left pending a focused extended-domain rectifier proof, not
+  declared legitimate parameter safety.
+- Divide clamp_planck_range: singular-division protection.
+- Gradient lastIndex 1..10 / 0..10, idx bounds, i0/i1 bounds, and clamp11:
+  LUT capacity and lookup-coordinate handling.
+- FM frames > 128: fixed-size scratch buffer bound.
+- segment segLen < 2: interpolation denominator / minimum segment length.
+- ring-copy n > kMaxBlockFrames: sample-buffer capacity.
+- step-register generic integer clamp helper: mixed call sites need individual
+  range/bit-width checks, not blanket deletion.
+- pulse-width pwq/minW and duty/minDuty: edge spacing / antialiasing math.
+- stepRegTickIdx display floor: internal history index display.
+- EQ isolate k 0..1 and n 1..4: internal wet/dry interpolation and cascade
+  algorithm, not safely removable as ordinary parameter clamps without proof.
+- EQ mode lookup 0..10: fixed eleven-entry map index protection.
+- Additive partial-reset scale's ri/r0-or-1 expression remains: derived
+  graph-ratio/reset behavior, not a Control default; requires a separate
+  malformed-graph/reset test. It is not newly tagged as legitimate safety.
+
+### Round 2 Proof And Build
+
+- Focused native control probe passed: finite initialization, normal/negative
+  values, signed zero, NaN and Infinity last-valid hold, recovery after bad
+  modulation, discrete snap behavior, and an extended 1.5 morph value.
+- Two null tests passed, baseline 6f51ad90 versus the final rebuilt combined
+  engine: PolyBLEP sine -> Soft Clipper and Theremin -> Soft Clipper, both
+  48 kHz, 2,048 finite, non-silent samples. Every output byte matched, including
+  signed zero. The changes to valid in-range audio are behavior-neutral in
+  these fixtures; out-of-range unclamping and invalid-input hold are intentional.
+- Production graph_engine.wasm and soemdsp_combined.wasm were rebuilt once,
+  at the end, from a clean committed temporary worktree. The small diagnostic
+  control-probe WASM was separate, also compiled from that temporary source tree.
+- No full sweeps, plugins, tooltip changes, legacy aliases, protected patch
+  edits, or server restarts. Cache URLs retain reachfix1/sa1 and append nan2.
+- Source checks before engine commits reported the remaining warnings above.
+  Artifact-only amend checks scan zero source files and are not a green source
+  claim. Diagnostic harnesses and baseline backup are under the user's TEMP.
+
 Date: 2026-12-02. Local commits only; nothing pushed.
 
 ## Item Outcomes
