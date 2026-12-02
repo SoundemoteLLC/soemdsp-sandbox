@@ -325,11 +325,11 @@ function syncNodeGraphPatchParameterFromSlider(slider, options = {}) {
 }
 
 /**
- * Typing past either end of a slider extends that end (HP-24: the min mirrors the max exactly), except when the param
- * has a type-in hardMax above the slider max (or hardMin below the min). Those ceilings still accept the typed value,
- * but must not be written into paramMeta.min/max (the slider and unit-band MOD range). Returns the slider's metadata
+ * Typing past either end of a slider extends that end to the typed value (HP-24: the min mirrors the max exactly).
+ * A type-in hardMax / hardMin caps how far that end can grow: the typed value is written, not the ceiling itself
+ * (so typing 80 on a 1-64 slider with hardMax 1024 saves max 80, not 1024). Returns the slider's metadata
  * with the extended end, or null when the value is inside the range or the param cannot extend (choices, seeds,
- * wrapping, or a hardMax/hardMin type-in cap). A hard-clamped param without a wider hardMax still cannot extend past its clamp.
+ * wrapping, a hard clamp with no room past the current end, or a ceiling that already equals the current end).
  */
 function nodeSliderMetadataForTypedRange(slider, value) {
   const metadata = nodeSliderMetadata(slider);
@@ -337,35 +337,29 @@ function nodeSliderMetadataForTypedRange(slider, value) {
   const above = Number.isFinite(metadata.max) && value > metadata.max;
   const below = Number.isFinite(metadata.min) && value < metadata.min;
   if (!above && !below) return null;
-  // hardMax / hardMin are the type-in ceiling, not the default saved slider
-  // or unit-band MOD range. Typing past the spawn max must still store the
-  // value (up to that ceiling) but must not write the ceiling into
-  // paramMeta.max (a 0-1 CV would then span 1-1024 on Hyperpluck Darkness).
-  // Parameter Settings can still edit min/max. Existing saved ranges stay.
-  if (above) {
-    const hardMax = Number(slider.dataset.hardMax);
-    if (Number.isFinite(hardMax) && hardMax > metadata.max) return null;
-  }
-  if (below) {
-    const hardMin = Number(slider.dataset.hardMin);
-    if (Number.isFinite(hardMin) && hardMin < metadata.min) return null;
-  }
+  // hardMax / hardMin cap the extension. Write the typed value (clamped to
+  // that ceiling), not the ceiling itself, so a unit-band CV follows the
+  // new slider end instead of jumping to the full type-in limit.
   const constraint = String(slider.dataset.constraint || "").toLowerCase();
   const hard = slider.dataset.hardClamp === "true" || ["cpu", "gpu", "ram", "memory"].includes(constraint);
   if (above) {
     let max = value;
-    if (hard) {
-      const limit = Number(slider.dataset.hardMax);
-      if (!Number.isFinite(limit) || limit <= metadata.max) return null;
+    const limit = Number(slider.dataset.hardMax);
+    if (Number.isFinite(limit)) {
+      if (limit <= metadata.max) return null;
       max = Math.min(max, limit);
+    } else if (hard) {
+      return null;
     }
     return { ...metadata, max };
   }
   let min = value;
-  if (hard) {
-    const limit = Number(slider.dataset.hardMin);
-    if (!Number.isFinite(limit) || limit >= metadata.min) return null;
+  const limit = Number(slider.dataset.hardMin);
+  if (Number.isFinite(limit)) {
+    if (limit >= metadata.min) return null;
     min = Math.max(min, limit);
+  } else if (hard) {
+    return null;
   }
   return { ...metadata, min };
 }

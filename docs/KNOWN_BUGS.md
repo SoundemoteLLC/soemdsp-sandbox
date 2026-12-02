@@ -4,6 +4,12 @@ This is the shared list of bugs Argi has reported, kept here for every bot and h
 
 ## Open
 
+### Clock Rate typing above max does not raise the parameter max
+
+- **Reported:** 2026-12-02, by the owner
+- **Symptoms:** Typing a Clock Rate value above the current parameter max leaves the max unchanged. Other parameters raise their max to fit the typed value.
+- **Notes:** Clock Rate uses the shared typed-range path, but a type-in hardMax (999 Hz) made that path skip the extension entirely. Other Rate parameters (oscillators, sequencers) have no hardMax, so they already extend.
+
 ### Display chain status shows only in the console
 
 Reported 2026-12-01 by DISPLAY-IO-2 (not by the owner). A Display chain that cannot run ("not per-display yet: <Label>", "cycle in Display chain", "Display chain: N displays not processed, memory") leaves the displays raw and reports through `nodeGraphDisplayLaneStatus()` and `console.warn` only. Display Out has no face, so nothing on the module says why. Area: `public/node-graph-display-lanes.js` (`nodeGraphDisplayLaneSetStatus`), Display Out in `public/node-graph-module-definitions.js`.

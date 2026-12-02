@@ -13,17 +13,28 @@ assert.equal(expand(-250).mid, 100); assert.equal(expand(-250).def, 100);
 for (const m of [{ choices: ["Off", "On"] }, { kind: "seed" }, { wraparound: true }]) assert.equal(expand(-5, m), null);
 for (const c of ["cpu", "gpu", "ram", "memory"]) assert.equal(expand(-5, {}, { constraint: c }), null);
 assert.equal(expand(-5, {}, { hardClamp: "true" }), null);
-// Type-in hardMin/hardMax are value ceilings, not the saved slider or unit-band MOD range.
-assert.equal(expand(-50, {}, { hardClamp: "true", hardMin: "-20" }), null);
-assert.equal(expand(-10, {}, { constraint: "cpu", hardMin: "-20" }), null);
+// Type-in hardMin/hardMax cap how far a typed value can extend the saved slider / unit-band MOD range.
 for (const m of [{ choices: ["Off", "On"] }, { kind: "seed" }, { wraparound: true }]) assert.equal(expand(5000, m), null);
 for (const c of ["cpu", "gpu", "ram", "memory"]) assert.equal(expand(5000, {}, { constraint: c }), null);
 assert.equal(expand(5000, {}, { hardClamp: "true" }), null);
-assert.equal(expand(5000, {}, { hardClamp: "true", hardMax: "2000" }), null);
-assert.equal(expand(1500, {}, { constraint: "cpu", hardMax: "2000" }), null);
-assert.equal(expand(1024, { min: 1, max: 64, mid: 2, def: 1 }, { hardMax: "1024" }), null);
-assert.equal(expand(80, { min: 1, max: 64, mid: 2, def: 1 }, { hardMax: "1024" }), null);
-assert.equal(expand(0, { min: 1, max: 64, mid: 2, def: 1 }, { hardMin: "0" }), null);
+// A wider type-in ceiling caps the extension at the typed value (or the
+// ceiling if the typed value is past it). It must not skip the extend path,
+// and it must not jump paramMeta.max all the way to the ceiling.
+assert.equal(expand(5000, {}, { hardClamp: "true", hardMax: "2000" }).max, 2000);
+assert.equal(expand(1500, {}, { constraint: "cpu", hardMax: "2000" }).max, 1500);
+assert.equal(expand(1024, { min: 1, max: 64, mid: 2, def: 1 }, { hardMax: "1024" }).max, 1024);
+assert.equal(expand(80, { min: 1, max: 64, mid: 2, def: 1 }, { hardMax: "1024" }).max, 80);
+assert.equal(expand(80, { min: 1, max: 64, mid: 2, def: 1 }, { hardMax: "1024" }).mid, 2);
+assert.equal(expand(0, { min: 1, max: 64, mid: 2, def: 1 }, { hardMin: "0" }).min, 0);
+assert.equal(expand(-50, {}, { hardClamp: "true", hardMin: "-20" }).min, -20);
+assert.equal(expand(-10, {}, { constraint: "cpu", hardMin: "-20" }).min, -10);
+// Clock Rate: spawn max 68, type-in hardMax 999. Typing 100 raises max to 100, not 999.
+const clockRate = { min: 0, max: 68, mid: 10, def: 2 };
+assert.equal(expand(100, clockRate, { hardMax: "999" }).max, 100);
+assert.equal(expand(100, clockRate, { hardMax: "999" }).mid, 10);
+assert.equal(expand(999, clockRate, { hardMax: "999" }).max, 999);
+assert.equal(expand(2000, clockRate, { hardMax: "999" }).max, 999);
+assert.equal(expand(50, clockRate, { hardMax: "999" }), null);
 const node = { id: "child", type: "test", paramMeta: { release: { max: 1000, mid: 100, alias: "kept", domainOffset: 42 } } };
 context.nodeGraphMvp = { patch: { nodes: [node] } };
 context.normalizeNodeGraphPatchParameterMetadata = (_type, _key, m) => ({ ...m });
@@ -51,7 +62,7 @@ assert.equal(node.paramMeta.release.max, 7000); assert.equal(owner.paramMeta.mx_
 context.nodeGraphApplyTypedSliderRange({ dataset: { param: "release" } }, node, { min: -300, max: 7000 });
 assert.equal(node.paramMeta.release.min, -300); assert.equal(owner.paramMeta.mx_release.min, -300);
 assert.equal(node.paramMeta.release.max, 7000);
-console.log("Typed range (max and HP-24 min): expansion, unchanged midpoint/default, invalid/in-range entries, choices, wrapping, resources, hardMax not written to paramMeta, and metadata preservation pass.");
+console.log("Typed range (max and HP-24 min): expansion, unchanged midpoint/default, invalid/in-range entries, choices, wrapping, resources, hardMax caps extension at the typed value, Clock Rate raises max, and metadata preservation pass.");
 
 // Spawn definitions: slider max is the default saved/MOD range; hardMax is only the type-in ceiling.
 const defs = fs.readFileSync(new URL("../public/node-graph-module-definitions.js", import.meta.url), "utf8");
