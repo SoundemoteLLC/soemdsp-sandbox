@@ -83,7 +83,7 @@ struct Core {
     for (int v = 0; v < kMaxVoices; ++v) for (int k = 0; k < bins; ++k) cloudSide[v][k] = 0;
     ++link.epoch;
     position = hop = 0; right = lastRate = 0; rng = seed * 2654435761u ^ 0x9e3779b9u; sideRng = seed * 2246822519u ^ 0xC2B2AE35u; // seed 0 keeps the original constants
-    if (!rng) rng = 0x9e3779b9u; if (!sideRng) sideRng = 0xC2B2AE35u; // safety: xorshift never leaves 0
+    if (!rng) rng = 0x9e3779b9u; if (!sideRng) sideRng = 0xC2B2AE35u; // SAFETY: xorshift never leaves 0
     seedCloud();
     seedWarble();
   }
@@ -94,9 +94,9 @@ struct Core {
       cloudRng[v] = (seed + (unsigned int)v) * 2654435761u ^ 0x68E31DA4u;
       cloudSideRng[v] = (seed + (unsigned int)v) * 2246822519u ^ 0x2C1B3C6Du;
       cloudGrainRng[v] = (seed + (unsigned int)v) * 3266489917u ^ 0x297A2D39u;
-      if (!cloudRng[v]) cloudRng[v] = 0x1B873593u; // safety: xorshift never leaves 0
-      if (!cloudSideRng[v]) cloudSideRng[v] = 0x2545F491u; // safety: xorshift never leaves 0
-      if (!cloudGrainRng[v]) cloudGrainRng[v] = 0x6C078965u; // safety: xorshift never leaves 0
+      if (!cloudRng[v]) cloudRng[v] = 0x1B873593u; // SAFETY: xorshift never leaves 0
+      if (!cloudSideRng[v]) cloudSideRng[v] = 0x2545F491u; // SAFETY: xorshift never leaves 0
+      if (!cloudGrainRng[v]) cloudGrainRng[v] = 0x6C078965u; // SAFETY: xorshift never leaves 0
     }
   }
   static double xorshiftUniform(unsigned int& s) { // uniform on [-1, 1]
@@ -114,7 +114,7 @@ struct Core {
   void seedWarble() {
     for (int v = 0; v < kMaxVoices; ++v) {
       warbleRng[v] = (seed + (unsigned int)v) * 2246822519u ^ 0x7F4A7C15u;
-      if (!warbleRng[v]) warbleRng[v] = 0x2545F491u; // safety: xorshift never leaves 0
+      if (!warbleRng[v]) warbleRng[v] = 0x2545F491u; // SAFETY: xorshift never leaves 0
       for (int n = 0; n < kWarbleKnots; ++n) {
         for (int st = 0; st < 3; ++st) { wRate[st][v][n] = (float)warbleRandom(v); wPhase[st][v][n] = (float)(twoPi * 0.5 * (warbleRandom(v) + 1.0)); wG1[st][v][n] = wG2[st][v][n] = wX[st][v][n] = 0; }
       }
@@ -140,7 +140,7 @@ struct Core {
     };
     for (int k = 0; k < bins; ++k) {
       const double half = 0.5 * (radiusBins + k * centsRatio), lo = k - half, hi = k + 1 + half;
-      dst[k] = (cumulative(hi) - cumulative(lo < 0 ? 0 : lo)) / ((hi > bins ? bins : hi) - (lo < 0 ? 0 : lo));
+      dst[k] = (cumulative(hi) - cumulative(lo < 0 ? 0 : lo)) / ((hi > bins ? bins : hi) - (lo < 0 ? 0 : lo));  // SAFETY: bin range bounds: the window stays inside 0..bins so the divisor is positive
     }
   }
   // Frequency Blur (Hz) plus Pitch Blur (cents): a triangular kernel (two box passes, so no hard edges and no sinc ripple on a partial), its
@@ -181,10 +181,10 @@ struct Core {
     const double pole = seconds > 0 ? soemdsp_maths::dsp_exp(-hopSize / (rate * seconds)) : 0;
     const double radius = widthHz * size / rate; // boxMean handles a kernel wider than the spectrum, so there is no cap
     const double widthCents = cloud ? cloudFuzz : blurCents; // Cloud's Fuzz is the cents width of the magnitude kernel
-    const double centsRatio = widthCents > 0 ? soemdsp_maths::dsp_exp(widthCents * 0.6931471805599453 / 1200.0) - 1.0 : 0.0; // safety: a negative width has no meaning
+    const double centsRatio = widthCents > 0 ? soemdsp_maths::dsp_exp(widthCents * 0.6931471805599453 / 1200.0) - 1.0 : 0.0; // SAFETY: a negative width has no meaning
     // Keep the phase walk unwrapped: scaling a wrapped angle would jump at pi.
     // Diffusion Speed (Hz) is the half-width of the phase-diffusion line per bin: a uniform step of +-jitter per hop has variance 4 pi Speed H / sr.
-    const double jitter = __builtin_sqrt(12.0 * 3.141592653589793 * (diffusionSpeed > 0 ? diffusionSpeed : 0) * hopSize / rate); // safety: a negative speed is the square root of a negative number
+    const double jitter = __builtin_sqrt(12.0 * 3.141592653589793 * (diffusionSpeed > 0 ? diffusionSpeed : 0) * hopSize / rate); // SAFETY: a negative speed is the square root of a negative number
     const double phasePole = phaseSmoothMs > 0 ? soemdsp_maths::dsp_exp(-hopSize / (rate * phaseSmoothMs * 0.001)) : 0;
     const double amplitudePole = amplitudeSmoothMs > 0 ? soemdsp_maths::dsp_exp(-hopSize / (rate * amplitudeSmoothMs * 0.001)) : 0;
     for (int k = 1; k < bins - 1; ++k) {
@@ -201,7 +201,7 @@ struct Core {
         if (monoBassHz > 0) {
           const double hz = k * rate / size;
           double t = soemdsp_maths::dsp_ln(hz / (monoBassHz * 0.7071067811865476)) * 1.4426950408889634;
-          t = t < 0 ? 0 : t > 1 ? 1 : t; // the shape of the one-octave ramp, not a parameter limit
+          t = t < 0 ? 0 : t > 1 ? 1 : t; // SAFETY: the shape of the one-octave ramp (0..1 domain), not a parameter limit
           double sn, cs; soemdsp_maths::dsp_sin_cos(wrapTurns(3.141592653589793 * t), &sn, &cs);
           ramp = 0.5 - 0.5 * cs;
         }
@@ -230,7 +230,7 @@ struct Core {
         double ramp = 1.0; // Mono Bass: Spread rises from 0 at MonoBass / sqrt(2) to full at MonoBass sqrt(2) over one octave (raised cosine); 0 = off
         if (monoBassHz > 0 && hz > 0) {
           double t = soemdsp_maths::dsp_ln(hz / (monoBassHz * 0.7071067811865476)) * 1.4426950408889634;
-          t = t < 0 ? 0 : t > 1 ? 1 : t; // the shape of the one-octave ramp, not a parameter limit
+          t = t < 0 ? 0 : t > 1 ? 1 : t; // SAFETY: the shape of the one-octave ramp (0..1 domain), not a parameter limit
           double sn, cs; soemdsp_maths::dsp_sin_cos(wrapTurns(3.141592653589793 * t), &sn, &cs);
           ramp = 0.5 - 0.5 * cs;
         }
@@ -281,7 +281,7 @@ struct Core {
             const double step = twoPi * knotRate * hopSeconds;
             const double a = soemdsp_maths::dsp_exp(-step); // the one-pole coefficient of the noise path
             const double variance = (1.0 - a) * (1.0 + a * a) / ((1.0 + a) * (1.0 + a) * (1.0 + a)) / 3.0; // two cascaded one-poles on uniform noise
-            const double scale = variance > 1e-30 ? 1.0 / __builtin_sqrt(variance) : 0.0; // safety: a zero rate has no noise path and would divide by zero
+            const double scale = variance > 1e-30 ? 1.0 / __builtin_sqrt(variance) : 0.0; // SAFETY: a zero rate has no noise path and would divide by zero
             double phi = wPhase[st][v][n] + step;
             phi -= twoPi * (double)(long long)(phi / twoPi);
             wPhase[st][v][n] = (float)phi;
@@ -302,7 +302,7 @@ struct Core {
         if (monoBassHz > 0) {
           const double hz = (n * kWarbleKnot + 0.5 * kWarbleKnot) * rate / size;
           double t = hz > 0 ? soemdsp_maths::dsp_ln(hz / (monoBassHz * 0.7071067811865476)) * 1.4426950408889634 : 0.0;
-          t = t < 0 ? 0 : t > 1 ? 1 : t; // the shape of the one-octave ramp, not a parameter limit
+          t = t < 0 ? 0 : t > 1 ? 1 : t; // SAFETY: the shape of the one-octave ramp (0..1 domain), not a parameter limit
           double sn, cs; soemdsp_maths::dsp_sin_cos(wrapTurns(3.141592653589793 * t), &sn, &cs);
           ramp = 0.5 - 0.5 * cs;
         }
@@ -318,7 +318,7 @@ struct Core {
         // never from the signal (the per-frame level match that used to do this is gone).
         double sumL = 0, sumR = 0;
         for (int v = 0; v < voices; ++v) { sumL += fanL[v][n]; sumR += fanR[v][n]; }
-        const double normL = sumL > 1e-12 ? voices / sumL : 1.0, normR = sumR > 1e-12 ? voices / sumR : 1.0; // safety: a zero sum (no voices) keeps the gains
+        const double normL = sumL > 1e-12 ? voices / sumL : 1.0, normR = sumR > 1e-12 ? voices / sumR : 1.0; // SAFETY: a zero sum (no voices) keeps the gains
         for (int v = 0; v < voices; ++v) { fanL[v][n] *= normL; fanR[v][n] *= normR; }
       }
       for (int c = 0; c < channels; ++c) {
@@ -339,7 +339,7 @@ struct Core {
             const double cents = warbleDepth * w;
             double delta = pk * (soemdsp_maths::dsp_exp(cents * centsToRatio) - 1.0);
             double t = k + delta;
-            if (t < 2.0 || t > bins - 3.0 - 1e-9) { t = k; delta = 0; } // safety: too near DC / Nyquist for the four-bin move, so it stays where it is
+            if (t < 2.0 || t > bins - 3.0 - 1e-9) { t = k; delta = 0; } // SAFETY: too near DC / Nyquist for the four-bin move, so it stays where it is
             const int t0 = (int)t;
             const double frac = t - t0;
             // The phase gained over the hop is the integral of the shift; the mean of last hop's and this hop's shift (trapezoid rule) is second-order
@@ -396,11 +396,11 @@ struct Core {
         if (engine == kSmear) {
           // Live versus smeared phase: where the input is really present (c = 1) the phase is the input's; smeared tails and spread energy (c -> 0)
           // continue the bin's held phase advance instead of taking noise-floor phase, so tails neither crackle nor freeze into steady tones.
-          const double a = re[c][k], b = im[c][k], magnitude2 = a * a + b * b, pOut = blurred[k] > 0 ? blurred[k] : 0;
+          const double a = re[c][k], b = im[c][k], magnitude2 = a * a + b * b, pOut = blurred[k] > 0 ? blurred[k] : 0;  // SAFETY: power is non-negative (sqrt domain)
           double pr = phaseR[c][k], pi = phaseI[c][k];
           const double vr = velocityR[c][k], vi = velocityI[c][k];
           double cr = pr * vr - pi * vi, ci = pr * vi + pi * vr; // the continued phase
-          const double cn = cr * cr + ci * ci; if (cn > 1e-30) { const double inv = 1.0 / __builtin_sqrt(cn); cr *= inv; ci *= inv; } else { cr = 1; ci = 0; } // safety: renormalise, never divide by zero
+          const double cn = cr * cr + ci * ci; if (cn > 1e-30) { const double inv = 1.0 / __builtin_sqrt(cn); cr *= inv; ci *= inv; } else { cr = 1; ci = 0; } // SAFETY: renormalise, never divide by zero
           if (magnitude2 > 1e-24) {
             const double magnitude = __builtin_sqrt(magnitude2), ar = a / magnitude, ai = b / magnitude;
             const double pIn = (k == 0 || k == bins - 1 ? 1.0 : 2.0) * magnitude2; // the input power in the same one-sided units as blurred[]
@@ -410,16 +410,16 @@ struct Core {
               const double norm = __builtin_sqrt(old * magnitude2);
               const double mr = (a * prevR[c][k] + b * prevI[c][k]) / norm, mi = (b * prevR[c][k] - a * prevI[c][k]) / norm;
               double nr = vr + weight * (mr - vr), ni = vi + weight * (mi - vi); // the held advance follows the measured one by the blend weight
-              const double nn = nr * nr + ni * ni; if (nn > 1e-30) { const double inv = 1.0 / __builtin_sqrt(nn); nr *= inv; ni *= inv; } else { nr = vr; ni = vi; } // safety: renormalise
+              const double nn = nr * nr + ni * ni; if (nn > 1e-30) { const double inv = 1.0 / __builtin_sqrt(nn); nr *= inv; ni *= inv; } else { nr = vr; ni = vi; } // SAFETY: renormalise
               velocityR[c][k] = nr; velocityI[c][k] = ni;
             }
             double nr = cr + weight * (ar - cr), ni = ci + weight * (ai - ci);
-            const double nn = nr * nr + ni * ni; if (nn > 1e-30) { const double inv = 1.0 / __builtin_sqrt(nn); nr *= inv; ni *= inv; } else { nr = ar; ni = ai; } // safety: opposite vectors cancel; take the input's
+            const double nn = nr * nr + ni * ni; if (nn > 1e-30) { const double inv = 1.0 / __builtin_sqrt(nn); nr *= inv; ni *= inv; } else { nr = ar; ni = ai; } // SAFETY: opposite vectors cancel; take the input's
             phaseR[c][k] = nr; phaseI[c][k] = ni; liveWeight = weight;
           } else { phaseR[c][k] = cr; phaseI[c][k] = ci; liveWeight = 0.0; }
           prevR[c][k] = a; prevI[c][k] = b;
         }
-        const double targetMagnitude = __builtin_sqrt((blurred[k] > 0 ? blurred[k] : 0) / (edge ? 1 : 2));
+        const double targetMagnitude = __builtin_sqrt((blurred[k] > 0 ? blurred[k] : 0) / (edge ? 1 : 2));  // SAFETY: power is non-negative (sqrt domain)
         magnitudeState[c][k] = targetMagnitude + amplitudePole * (magnitudeState[c][k] - targetMagnitude);
         const double diffusionHere = engine == kSmear ? diffusion * liveWeight + (1.0 - liveWeight) : diffusion;
         const double magnitude = magnitudeState[c][k];
@@ -504,7 +504,7 @@ struct Core {
       hop = 0;
       // Parameters are used as given; their ranges live in the parameter definitions. Only a negative Time Smear / Frequency Blur is
       // refused (a negative smear time makes the one-pole coefficient exceed 1 and blow up; a negative width has no meaning).
-      if (!frame(seconds > 0 ? seconds : 0, width > 0 ? width : 0, diffusion, rate)) { reset(); return 0; }
+      if (!frame(seconds > 0 ? seconds : 0, width > 0 ? width : 0, diffusion, rate)) { reset(); return 0; }  // SAFETY: a negative time or width has no meaning (the knob min is 0)
     }
     position = (position + 1) % size;
     right = dryR + mix * (wetR - dryR);
@@ -524,7 +524,7 @@ struct Core {
     lastRate = rate;
     const double wetL = ola[0][position], wetR = ola[1][position];
     ola[0][position] = ola[1][position] = 0;
-    if (frameNow && !frame(seconds > 0 ? seconds : 0, width > 0 ? width : 0, diffusion, rate)) { reset(); return 0; }
+    if (frameNow && !frame(seconds > 0 ? seconds : 0, width > 0 ? width : 0, diffusion, rate)) { reset(); return 0; }  // SAFETY: a negative time or width has no meaning (the knob min is 0)
     position = (position + 1) % size;
     right = wetR;
     if (!__builtin_isfinite(wetL) || !__builtin_isfinite(right)) { reset(); return 0; }

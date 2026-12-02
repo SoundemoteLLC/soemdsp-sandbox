@@ -7,7 +7,7 @@
 
 namespace {
 State* pool[capacity]{};
-State* get(int h) { return h > 0 && h <= capacity ? pool[h - 1] : nullptr; } // safety: a handle outside the pool is no module
+State* get(int h) { return h > 0 && h <= capacity ? pool[h - 1] : nullptr; } // SAFETY: a handle outside the pool is no module
 // voiceStorage: how many voices the engine holds; a definition's Voices max above it would be held to it, so a test fails if one is.
 const char metadata[] = R"json({"module":"spectral_blur","targetType":"spectralBlur","label":"Spectral Cloud","kind":"effect","inputs":["In","Left","Right"],"outputs":["Mono","Left","Right"],"voiceStorage":4,"parameters":[
 )json" SOEMDSP_SPEC_META_FFT_SIZE("4096") R"json("Analysis window and processing delay in samples. At 48 kHz: 512 = 10.67 ms, 4096 = 85.33 ms, 8192 = 170.67 ms, 16384 = 341.33 ms. Smaller is tighter; larger resolves lower frequencies and costs more memory and peak CPU. Edits warm and crossfade, but intentionally change delay. Plugin-host compensation is not yet verified."},
@@ -37,7 +37,7 @@ extern "C" void soemdsp_spectral_blur_destroy(int h) {
 }
 extern "C" void soemdsp_spectral_blur_reset(int h) { if (auto* s = get(h)) s->reset(); }
 extern "C" int soemdsp_spectral_blur_set_fft_size(int h, int length) {
-  auto* s = get(h); if (!s || !soemdsp::spectral::valid_size(length)) return -1; // safety: only these sizes have transforms and buffers
+  auto* s = get(h); if (!s || !soemdsp::spectral::valid_size(length)) return -1; // SAFETY: only these sizes have transforms and buffers
   s->desired = length; return 0;
 }
 // Overlap (frames per window): the hop is N / overlap. safety: only a power of two from 2 to 16 divides every window size and keeps the
@@ -51,17 +51,17 @@ extern "C" int soemdsp_spectral_blur_fft_size(int h) { auto* s = get(h); return 
 // The input ghost of a chain member: the spectrum that came in on the cable (spec_chain.h); 0 when not a member.
 extern "C" float* soemdsp_spectral_blur_display_in(int h, int displaySize, int points) { auto* s = get(h); return s ? soemdsp::spectral::chain_in_display_db(s->cores[s->current].link, s->cores[s->current].windowSize, displaySize, points) : nullptr; }
 // Fuzz in cents, Grain in dB, Voices, Seed. Cheap to call every sample; a changed Seed reseeds both cores.
-// safety: a non-finite value becomes 0 (1 for Voices); a negative Fuzz would put the square root of a negative number in the walk step and a
+// SAFETY: a non-finite value becomes 0 (1 for Voices); a negative Fuzz would put the square root of a negative number in the walk step and a
 // negative kernel width, so it is 0; Voices is rounded to a whole number and held to the per-voice storage (kMaxVoices, also in the metadata as
 // voiceStorage). Grain is used as given at any value (its unity mean power comes from grainNorm).
 extern "C" void soemdsp_spectral_blur_set_cloud(int h, double fuzzCents, double grainDb, double voices, double seed) {
   if (auto* s = get(h)) {
-    const unsigned int sd = __builtin_isfinite(seed) && seed > 0 ? (seed >= 4294967295.0 ? 4294967295u : (unsigned int)seed) : 0u; // safety: the storage type is uint32
+    const unsigned int sd = __builtin_isfinite(seed) && seed > 0 ? (seed >= 4294967295.0 ? 4294967295u : (unsigned int)seed) : 0u; // SAFETY: the storage type is uint32
     for (auto& core : s->cores) {
-      core.cloudFuzz = __builtin_isfinite(fuzzCents) && fuzzCents > 0 ? fuzzCents : 0; // safety: a negative width has no meaning
+      core.cloudFuzz = __builtin_isfinite(fuzzCents) && fuzzCents > 0 ? fuzzCents : 0; // SAFETY: a negative width has no meaning
       core.cloudGrain = __builtin_isfinite(grainDb) ? grainDb : 0;
       const double v = __builtin_isfinite(voices) ? voices : 1;
-      core.cloudVoices = v < 1 ? 1 : v > kMaxVoices ? kMaxVoices : (int)(v + 0.5); // safety: below 1 divides by zero, above kMaxVoices is past the arrays
+      core.cloudVoices = v < 1 ? 1 : v > kMaxVoices ? kMaxVoices : (int)(v + 0.5); // SAFETY: below 1 divides by zero, above kMaxVoices is past the arrays
       if (sd != core.seed) { core.seed = sd; core.seedCloud(); }
     }
   }
@@ -83,7 +83,7 @@ extern "C" void soemdsp_spectral_blur_chain_out(int h, soemdsp::spectral::SpecBu
 extern "C" void soemdsp_spectral_blur_chain_buffers(int h, float* block) { if (auto* s = get(h)) soemdsp::spectral::chain_attach(s->cores, block); }
 extern "C" double soemdsp_spectral_blur_chain_sample(int h, const soemdsp::spectral::SpecBus* inA, int chA,
   const soemdsp::spectral::SpecBus* inB, int chB, int f, double mix, double rate, int bypass) {
-  auto* s = get(h); if (!s || !inA || f < 0 || f >= soemdsp::spectral::kSpecMaxQuantum) return 0; // safety: a sample outside the quantum has no frame slot
+  auto* s = get(h); if (!s || !inA || f < 0 || f >= soemdsp::spectral::kSpecMaxQuantum) return 0; // SAFETY: a sample outside the quantum has no frame slot
   return s->chainSample(*inA, chA & 1, inB, chB & 1, f, 0, 0, 0, mix, rate, bypass != 0);
 }
 extern "C" double soemdsp_spectral_blur_right(int h) { auto* s = get(h); return s ? s->right : 0; }
