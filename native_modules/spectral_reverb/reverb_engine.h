@@ -6,9 +6,12 @@
 // (one ERB is about one critical band; 0 is the limit of a vanishingly small width: each bin keeps its own energy), then gives every frame a fresh random phase, so a
 // tone decays as a band of hiss rather than a warbling sinusoid and noise does not ring at the window length. Width
 // offsets the right channel's phase from the left. The smear is energy-preserving (source-normalised).
-// Diffusion: a spectral diffuser inside the resynthesis (not a time-domain allpass). The knob scales a per-bin
+// A single broadband wet gain, computed from the Decay knob (not per bin, so damping
+// and timbre stay untouched), evens the loudness across Decay. Not a compressor.
+// Blur: a spectral diffuser inside the resynthesis (not a time-domain allpass). The knob scales a per-bin
 // random phase-drift step and a one-pole temporal smear of each bin's power across neighbouring STFT frames
-// (DC gain 1, so energy is preserved over time; no compressor). 0 is off. Split: a smoothed, hysteretic tonal/noisy
+// (DC gain 1, so energy is preserved over time; no compressor). It adds a soft white wash underneath the tail.
+// 0 is off. Split: a smoothed, hysteretic tonal/noisy
 // classifier; tonal energy is resynthesised phase-continuously (tracked instantaneous frequency, no Spread) and noisy
 // energy keeps Spread + random phase; the last decision is held once input goes quiet, so a harmonic keeps ringing in
 // the tail. 0 is all-noisy (the current behaviour). The cost does not grow with Decay: the state is a fixed set of per-bin arrays.
@@ -40,11 +43,11 @@ constexpr int gainSteps = 16;
 inline double erb_number(double f) { return 21.4 * soemdsp_maths::dsp_ln(0.00437 * f + 1.0) / ln10; }
 
 struct Settings {
-  double decay = 4, damping = .6, dampHz = 2500, preDelayMs = 0, buildMs = 60, width = 1, spread = 1, diffusion = 0, split = 0, rate = 48000;
+  double decay = 4, damping = .6, dampHz = 2500, preDelayMs = 0, buildMs = 60, width = 1, spread = 1, blur = 0, split = 0, rate = 48000;
   bool hold = false;
   bool operator==(const Settings& o) const {
     return decay == o.decay && damping == o.damping && dampHz == o.dampHz && preDelayMs == o.preDelayMs && buildMs == o.buildMs
-      && width == o.width && spread == o.spread && diffusion == o.diffusion && split == o.split && rate == o.rate && hold == o.hold;
+      && width == o.width && spread == o.spread && blur == o.blur && split == o.split && rate == o.rate && hold == o.hold;
   }
 };
 
@@ -56,9 +59,13 @@ inline double damping_multiplier(double f, double damping, double fc) {
   const double m = 1 - damping * s;
   return m < .02 ? .02 : m; // SAFETY: keep a bin's decay time positive so it does not mute in one hop
 }
+// Shortest decay time hop_keep can evaluate. Below this, exp(-6 ln10 hop / t)
+// is the same underflow-to-0 keep (a one-hop tail). Decay 0 uses this floor,
+// so it is the continuous limit of a vanishing decay, not a mute or a special path.
+constexpr double minDecaySeconds = 1e-18;
 // Power kept per hop for a 60 dB decay over t seconds.
 inline double hop_keep(double hopSeconds, double t) {
-  if (!(t > 1e-18)) t = 1e-18; // SAFETY: hop keep divides by the decay time
+  if (!(t > minDecaySeconds)) t = minDecaySeconds; // SAFETY: hop keep divides by the decay time
   return soemdsp_maths::dsp_exp(-6 * ln10 * hopSeconds / t);
 }
 
@@ -78,8 +85,8 @@ struct Core {
   float smeared[2][maxBins]; // resynthesis: energy after the Spread smear (the store itself is unsmeared)
   float noisy[2][maxBins];   // Split: the noisy share of the store, smeared into smeared[]
   float phaseBase[maxBins];  // the shared random phase of this frame, in turns
-  float diffPow[2][maxBins], diffTonal[2][maxBins]; // Diffusion: one-pole temporal smear of resynthesis power
-  float diffDrift[maxBins];  // Diffusion: per-bin random phase walk (turns)
+  float diffPow[2][maxBins], diffTonal[2][maxBins]; // Blur: one-pole temporal smear of resynthesis power
+  float diffDrift[maxBins];  // Blur: per-bin random phase walk (turns)
   float cam[maxCam], camOut[maxCam]; // Spread: scatter / blurred energy on the ERB-number grid
   float smearK[maxCam];      // unnormalised Gaussian taps, index = |delta cam|
   int scatterI[maxBins];     // bin k -> cam index + fraction (scatter and gather share this map)
@@ -258,7 +265,7 @@ struct Core {
   }
 
   // Temporal smear of a per-bin power row. DC gain is 1, so a pulse's energy is spread
-  // across neighbouring frames rather than gained or compressed. Diffusion 0 is a copy.
+  // across neighbouring frames rather than gained or compressed. Blur 0 is a copy.
   void temporalSmear(float* pow, float* hist, int count) {
     if (!diffOn) {
       for (int k = 0; k < count; ++k) hist[k] = pow[k];
@@ -283,13 +290,20 @@ struct Core {
     }
     if (s.hold && !holding) // entering Hold: the 60 s store starts from the tail as it is
       for (int c = 0; c < 2; ++c) for (int k = 0; k < count; ++k) holdAcc[c][k] = energy[c][k];
-    // Injection: a sustained input reaches its own power at Decay 1 s (every doubling of Decay adds 3 dB); one hit's tail
-    // starts at the same level whatever the Decay.
+    // Injection stays the 1 s decay share, so the store and the damping tilt are unchanged.
     inject = (float)(1 - hop_keep(hopSeconds, 1.0));
     buildCoef = s.buildMs <= 0 ? 1.0f : (float)(1 - soemdsp_maths::dsp_exp(-hopSeconds * 1000 / s.buildMs));
     // Random-phase frames add up as power across the overlap: the overlap-add of `overlap` of them has 1 / overlap of the
     // power the frames carry, so the magnitude is scaled by sqrt(overlap) (white noise in = the same power out at Decay 1 s).
-    outScale = (float)__builtin_sqrt((double)overlap);
+    // Broadband Decay gain: steady store power grows as 1/(1-keep(Decay)). One scalar for every
+    // bin, referenced to Decay 1 s, so loudness evens out and the damping shape is untouched.
+    const double keepD = hop_keep(hopSeconds, s.decay);
+    const double keep1 = hop_keep(hopSeconds, 1.0);
+    double decayGain = 1.0;
+    const double den = 1.0 - keep1;
+    if (den > 1e-18) decayGain = __builtin_sqrt((1.0 - keepD) / den); // SAFETY: Decay 1 s keep is < 1 at legal hops
+    if (!(decayGain >= 0) || !__builtin_isfinite(decayGain)) decayGain = 1.0; // SAFETY: non-finite gain would poison the wet
+    outScale = (float)(__builtin_sqrt((double)overlap) * decayGain);
     width = (float)s.width;
     averaging = 1.0f / (trackWindows * overlap);
     tonalSmoothCoef = (float)(1.0 - soemdsp_maths::dsp_exp(-hopSeconds / 0.2)); // ~200 ms, so Split does not flip on a steady saw
@@ -297,16 +311,17 @@ struct Core {
     splitOn = s.split > 1e-6;
     // Rebuild the Spread kernel only when the width or the frequency map changed. The tail store is not touched.
     if (dirty || applied.spread != s.spread || applied.rate != s.rate) prepareSmear(s);
-    // Spectral Diffusion: tau up to 100 ms, phase drift up to a few turns/s. The store itself is unchanged.
-    diffOn = s.diffusion > 1e-6;
+    // Blur: tau up to 100 ms, phase drift up to a few turns/s. The store itself is unchanged.
+    // The smear is DC-gain-1, so sustained energy is preserved (no compressor).
+    diffOn = s.blur > 1e-6;
     if (!diffOn) { diffCoef = 1; diffStep = 0; }
     else {
-      const double tau = 0.1 * s.diffusion; // 0 .. 100 ms
+      const double tau = 0.1 * s.blur; // 0 .. 100 ms
       const double a = 1.0 - soemdsp_maths::dsp_exp(-hopSeconds / tau);
       diffCoef = (float)a;
       if (diffCoef < 0) diffCoef = 0; // SAFETY: one-pole coef in 0-1
       if (diffCoef > 1) diffCoef = 1; // SAFETY: one-pole coef in 0-1
-      diffStep = (float)(s.diffusion * hopSeconds * 8.0); // +/- 8 turns/s at 100%
+      diffStep = (float)(s.blur * hopSeconds * 8.0); // +/- 8 turns/s at 100%
     }
     // A random-phase frame spreads its energy over the whole window, centred on the window's middle, so the wet path waits
     // half a window (Overlap / 2 hops) more: Pre-Delay 0 starts the tail with the dry signal instead of half a window early.

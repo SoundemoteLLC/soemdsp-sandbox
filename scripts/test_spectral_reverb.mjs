@@ -7,20 +7,22 @@ const wasm = process.argv[2] || new URL('../native_modules/spectral_reverb/spect
 const x = (await WebAssembly.instantiate(fs.readFileSync(wasm), {})).instance.exports;
 const call = (k, ...a) => x['soemdsp_spectral_reverb_' + k](...a);
 const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(x.memory.buffer, call('metadata_json'), call('metadata_json_size'))));
-assert.deepEqual(meta.parameters.map(p => p.key), ['fftSize', 'hopMode', 'hold', 'decaySeconds', 'damping', 'dampingHz', 'preDelayMs', 'buildMs', 'width', 'spread', 'diffusion', 'split', 'mix']);
+assert.deepEqual(meta.parameters.map(p => p.key), ['fftSize', 'hopMode', 'hold', 'decaySeconds', 'damping', 'dampingHz', 'preDelayMs', 'buildMs', 'width', 'spread', 'blur', 'split', 'mix']);
 assert.ok(meta.parameters.every(p => p.tooltip && p.tooltip.length > 40), 'every parameter has a tips-panel description');
 assert.equal(meta.parameters.find(p => p.key === 'preDelayMs').defaultValue, '0');
-assert.equal(call('version'), 9);
-assert.equal(meta.parameters.find(p => p.key === 'diffusion').defaultValue, '0');
+assert.equal(call('version'), 10);
+assert.equal(meta.parameters.find(p => p.key === 'blur').defaultValue, '0');
+assert.ok(!meta.parameters.some(p => p.key === 'diffusion'));
+assert.equal(meta.parameters.find(p => p.key === 'decaySeconds').min, '0');
 assert.equal(meta.parameters.find(p => p.key === 'split').defaultValue, '0');
 assert.equal(meta.parameters.find(p => p.key === 'spread').defaultValue, '1');
 assert.equal(meta.parameters.find(p => p.key === 'spread').unit, 'ERB');
 assert.ok(!meta.parameters.some(p => p.key === 'motionHz'));
 const sr = 48000;
-const defaults = {size: 2048, decay: 4, damping: .6, dampHz: 2500, pre: 0, build: 60, width: 1, spread: 1, diffusion: 0, split: 0, hold: 0};
+const defaults = {size: 2048, decay: 4, damping: .6, dampHz: 2500, pre: 0, build: 60, width: 1, spread: 1, blur: 0, split: 0, hold: 0};
 function setup(h, o) {
   const p = {...defaults, ...o};
-  assert.equal(call('configure', h, p.size, p.decay, p.damping, p.dampHz, p.pre, p.build, p.width, p.spread, p.diffusion, p.split, p.hold, sr), 0);
+  assert.equal(call('configure', h, p.size, p.decay, p.damping, p.dampHz, p.pre, p.build, p.width, p.spread, p.blur, p.split, p.hold, sr), 0);
   if (p.overlap) assert.equal(call('set_overlap', h, p.overlap), 0);
   return p;
 }
@@ -244,8 +246,8 @@ report.spread = {};
     assert.ok(tone.index > .25 && tone.index < .7, `Spread ${spread}: tone index is a random-phase / band envelope (${tone.index})`);
     assert.ok(nz.index > .3 && nz.index < .7, `Spread ${spread}: noise index ${nz.index}`);
     assert.ok(nz.ringing < .06, `Spread ${spread}: noise is not metallic (${nz.ringing})`);
-    assert.ok(Math.abs(tone.levelDb - 6) < 2.5 && Math.abs(nz.levelDb - 6) < 2,
-      `Spread ${spread}: tail levels keep the calibration at Decay 4 s (${tone.levelDb}, ${nz.levelDb} dB, expected 6.0)`);
+    assert.ok(Math.abs(tone.levelDb - 0) < 2.5 && Math.abs(nz.levelDb - 0) < 2,
+      `Spread ${spread}: tail levels keep the calibration at Decay 4 s (${tone.levelDb}, ${nz.levelDb} dB, expected 0.0)`);
   }
   const s0 = report.spread[0], s1 = report.spread[1], s3 = report.spread[3];
   assert.ok(s1.tone.medianHz > 30, `default Spread 1 is not a slow 10 Hz warble (${s1.tone.medianHz} Hz)`);
@@ -288,15 +290,15 @@ report.spread = {};
   assert.ok(first2 >= 0, 'input returning after silence starts a new tail');
 }
 
-// 10c. Warble fixes on a band-limited 110 Hz saw (Spread 1, Decay 4 s). Baseline is Diffusion 0 and Split 0.
-// A is Diffusion 60%. B is Split 100%. A+B is both. Envelope modulation of the wet saw, plus noise ringing.
+// 10c. Warble fixes on a band-limited 110 Hz saw (Spread 1, Decay 4 s). Baseline is Blur 0 and Split 0.
+// A is Blur 60%. B is Split 100%. A+B is both. Envelope modulation of the wet saw, plus noise ringing.
 function saw110(i) {
   const f = 110; let y = 0;
   for (let n = 1; n * f < sr * 0.45; ++n) y += Math.sin(2 * Math.PI * n * f * i / sr) / n;
   return y * .3;
 }
 function wetCustom(o, gen) {
-  setup(h, {decay: 4, damping: 0, pre: 0, build: 0, spread: 1, diffusion: 0, split: 0, ...o}); settle(h); call('reset', h);
+  setup(h, {decay: 4, damping: 0, pre: 0, build: 0, spread: 1, blur: 0, split: 0, ...o}); settle(h); call('reset', h);
   const warm = sr * 6, n = 1 << 18, out = new Float64Array(n);
   let wet = 0, dry = 0;
   for (let i = 0; i < warm + n; ++i) { const v = gen(i), y = call('sample', h, v, v, 1); if (i >= warm) { out[i - warm] = y; wet += y * y; dry += v * v; } }
@@ -312,10 +314,10 @@ function wetCustom(o, gen) {
 report.saw = {};
 {
   const packs = [
-    ['baseline', {diffusion: 0, split: 0}],
-    ['A', {diffusion: .6, split: 0}],
-    ['B', {diffusion: 0, split: 1}],
-    ['AB', {diffusion: .6, split: 1}],
+    ['baseline', {blur: 0, split: 0}],
+    ['A', {blur: .6, split: 0}],
+    ['B', {blur: 0, split: 1}],
+    ['AB', {blur: .6, split: 1}],
   ];
   for (const [name, o] of packs) {
     const saw = wetCustom(o, saw110), nz = wetCustom({...o, noise: true}, () => noise() * .3);
@@ -335,7 +337,7 @@ report.saw = {};
 // 10b. Spread 0 is the identity limit of a tiny width (no bypass that changes character).
 {
   function renderSpread(spread) {
-    setup(h, {decay: 4, damping: 0, pre: 0, build: 0, spread, diffusion: 0, split: 0, width: 0});
+    setup(h, {decay: 4, damping: 0, pre: 0, build: 0, spread, blur: 0, split: 0, width: 0});
     settle(h); call('reset', h);
     const n = 1 << 16;
     const out = new Float64Array(n);
@@ -362,7 +364,7 @@ report.saw = {};
 // Feed a 110 Hz saw, then silence; measure the 8th harmonic in the late tail (after the analysis window has emptied).
 {
   function splitTail(split) {
-    setup(h, {decay: 4, damping: 0, pre: 0, build: 0, spread: 1, diffusion: 0, split, width: 0});
+    setup(h, {decay: 4, damping: 0, pre: 0, build: 0, spread: 1, blur: 0, split, width: 0});
     settle(h); call('reset', h);
     const feed = sr * 2, gap = Math.round(sr * 0.15), tail = 1 << 16;
     const out = new Float64Array(tail);
@@ -385,17 +387,17 @@ report.saw = {};
   assert.ok(on.medianHz < 10 && on.medianHz < off.medianHz * 0.5, `Split tail stays tonal (on ${on.medianHz} Hz, off ${off.medianHz} Hz)`);
 }
 
-// 10e. Diffusion is wired through configure and changes the wet tail measurably (how much / how long).
+// 10e. Blur is wired through configure and changes the wet tail measurably (how much / how long).
 {
   function corr(a, b) {
     let ab = 0, aa = 0, bb = 0;
     for (let i = 0; i < a.length; ++i) { ab += a[i] * b[i]; aa += a[i] * a[i]; bb += b[i] * b[i]; }
     return ab / Math.sqrt(aa * bb + 1e-30);
   }
-  function impulseTail(diffusion) {
-    setup(h, {decay: 2, damping: 0, pre: 0, build: 0, spread: 1, diffusion, split: 0, width: 1});
+  function impulseTail(blur) {
+    setup(h, {decay: 2, damping: 0, pre: 0, build: 0, spread: 1, blur, split: 0, width: 1});
     settle(h); call('reset', h);
-    assert.ok(Math.abs(call('diffusion', h) - diffusion) < 1e-6, `diffusion getter is ${call('diffusion', h)}, expected ${diffusion}`);
+    assert.ok(Math.abs(call('blur', h) - blur) < 1e-6, `blur getter is ${call('blur', h)}, expected ${blur}`);
     const n = 1 << 15;
     const out = new Float64Array(n);
     for (let i = 0; i < n; ++i) out[i] = call('sample', h, i === 0 ? 1 : 0, i === 0 ? 1 : 0, 1);
@@ -406,25 +408,25 @@ report.saw = {};
   const d0 = impulseTail(0), dA = impulseTail(.6), d1 = impulseTail(1);
   const corr0A = corr(d0.out, dA.out), corr01 = corr(d0.out, d1.out);
   const levelDb = (a, b) => 20 * Math.log10((a + 1e-30) / (b + 1e-30));
-  report.diffusion = {
+  report.blur = {
     getterOk: true,
     corr0vs60: round(corr0A, 3),
     corr0vs100: round(corr01, 3),
     centroidMs: {0: round(d0.centroidMs, 1), 0.6: round(dA.centroidMs, 1), 1: round(d1.centroidMs, 1)},
     levelDbVs0: {0.6: round(levelDb(dA.rms, d0.rms), 2), 1: round(levelDb(d1.rms, d0.rms), 2)},
   };
-  assert.ok(corr01 < 0.9, `Diffusion 0 and 100% tails differ (corr ${corr01})`);
-  assert.ok(corr0A < 0.97, `Diffusion 0 and 60% tails differ (corr ${corr0A})`);
-  assert.ok(d1.centroidMs > d0.centroidMs + 8, `higher Diffusion delays energy (0: ${d0.centroidMs} ms, 100%: ${d1.centroidMs} ms)`);
-  assert.ok(dA.centroidMs > d0.centroidMs + 3, `default Diffusion delays energy (0: ${d0.centroidMs} ms, 60%: ${dA.centroidMs} ms)`);
-  assert.ok(Math.abs(levelDb(d1.rms, d0.rms)) < 4 && Math.abs(levelDb(dA.rms, d0.rms)) < 4, `Diffusion level stays sane (${report.diffusion.levelDbVs0[0.6]} / ${report.diffusion.levelDbVs0[1]} dB)`);
+  assert.ok(corr01 < 0.9, `Blur 0 and 100% tails differ (corr ${corr01})`);
+  assert.ok(corr0A < 0.97, `Blur 0 and 60% tails differ (corr ${corr0A})`);
+  assert.ok(d1.centroidMs > d0.centroidMs + 8, `higher Blur delays energy (0: ${d0.centroidMs} ms, 100%: ${d1.centroidMs} ms)`);
+  assert.ok(dA.centroidMs > d0.centroidMs + 3, `default Blur delays energy (0: ${d0.centroidMs} ms, 60%: ${dA.centroidMs} ms)`);
+  assert.ok(Math.abs(levelDb(d1.rms, d0.rms)) < 4 && Math.abs(levelDb(dA.rms, d0.rms)) < 4, `Blur level stays sane (${report.blur.levelDbVs0[0.6]} / ${report.blur.levelDbVs0[1]} dB)`);
 }
 
-// 10g. Diffusion must not add metallic ringing. A noise-burst tail's peak
+// 10g. Blur must not add metallic ringing. A noise-burst tail's peak
 // autocorrelation over 8 .. 200 ms catches a time-domain allpass comb (the
 // old 11-140 ms, g up to 0.75 chain peaked at ~80-90 ms). Spectral peak-to-median
 // and flatness are reported too. 60% (the old default) and 100% are judged
-// against the Diffusion 0 baseline of the same input.
+// against the Blur 0 baseline of the same input.
 {
   function spectrumShape(sig) {
     const n = sig.length, re = Float64Array.from(sig, (v, i) => v * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / n))), im = new Float64Array(n);
@@ -461,8 +463,8 @@ report.saw = {};
     }
     return {ringing: best, bestMs: bestLag / sr * 1000};
   }
-  function noiseBurstTail(diffusion) {
-    setup(h, {decay: 2, damping: 0, pre: 0, build: 0, spread: 1, diffusion, split: 0, width: 1});
+  function noiseBurstTail(blur) {
+    setup(h, {decay: 2, damping: 0, pre: 0, build: 0, spread: 1, blur, split: 0, width: 1});
     settle(h); call('reset', h);
     const burst = Math.round(sr * 0.05), n = 1 << 16;
     const out = new Float64Array(n);
@@ -479,26 +481,121 @@ report.saw = {};
   }
   const d0 = noiseBurstTail(0), dA = noiseBurstTail(0.6), d1 = noiseBurstTail(1);
   const pack = (m) => ({ringing: round(m.ringing, 4), bestMs: round(m.bestMs, 1), peakToMedian: round(m.peakToMedian, 3), flatness: round(m.flatness, 3)});
-  report.diffusionMetal = {0: pack(d0), 0.6: pack(dA), 1: pack(d1)};
+  report.blurMetal = {0: pack(d0), 0.6: pack(dA), 1: pack(d1)};
   // The old 8-stage 11-140 ms allpass measured ~0.123 at 60% and ~0.217 at 100%
   // (baseline ~0.038), with the peak lag on the long delay set (~80-90 ms).
   const metalLimit = Math.max(0.08, d0.ringing * 2 + 0.02);
-  assert.ok(dA.ringing < metalLimit, `Diffusion 60% is metallic (ringing ${dA.ringing.toFixed(4)} at ${dA.bestMs.toFixed(1)} ms, baseline ${d0.ringing.toFixed(4)}, limit ${metalLimit.toFixed(4)})`);
-  assert.ok(d1.ringing < metalLimit, `Diffusion 100% is metallic (ringing ${d1.ringing.toFixed(4)} at ${d1.bestMs.toFixed(1)} ms, baseline ${d0.ringing.toFixed(4)}, limit ${metalLimit.toFixed(4)})`);
+  assert.ok(dA.ringing < metalLimit, `Blur 60% is metallic (ringing ${dA.ringing.toFixed(4)} at ${dA.bestMs.toFixed(1)} ms, baseline ${d0.ringing.toFixed(4)}, limit ${metalLimit.toFixed(4)})`);
+  assert.ok(d1.ringing < metalLimit, `Blur 100% is metallic (ringing ${d1.ringing.toFixed(4)} at ${d1.bestMs.toFixed(1)} ms, baseline ${d0.ringing.toFixed(4)}, limit ${metalLimit.toFixed(4)})`);
+}
+
+// 10h. Decay 0 is the continuous limit of a vanishing decay: finite, a near-instant
+// tail, and close to a tiny Decay. No NaN, not a mute-special-case.
+{
+  function corr(a, b) {
+    let ab = 0, aa = 0, bb = 0;
+    for (let i = 0; i < a.length; ++i) { ab += a[i] * b[i]; aa += a[i] * a[i]; bb += b[i] * b[i]; }
+    return ab / Math.sqrt(aa * bb + 1e-30);
+  }
+  function impulseDecay(decay) {
+    setup(h, {decay, damping: 0, pre: 0, build: 0, spread: 1, blur: 0, split: 0, width: 1});
+    settle(h); call('reset', h);
+    const n = 1 << 15;
+    const out = new Float64Array(n);
+    for (let i = 0; i < n; ++i) {
+      const y = call('sample', h, i === 0 ? 1 : 0, i === 0 ? 1 : 0, 1);
+      assert.ok(Number.isFinite(y) && Number.isFinite(call('right', h)) && call('error', h) === 0, `Decay ${decay} produced a non-finite sample`);
+      out[i] = y;
+    }
+    const start = 2048;
+    let early = 0, late = 0, e = 0, c = 0;
+    for (let i = 0; i < n; ++i) {
+      const p = out[i] * out[i]; e += p; c += i * p;
+      if (i >= start && i < start + 2048) early += p;
+      if (i >= start + Math.round(sr * 0.2)) late += p;
+    }
+    return {out, centroidMs: e > 0 ? c / e / sr * 1000 : 0, early, late, rms: Math.sqrt(e / n)};
+  }
+  const z = impulseDecay(0), tiny = impulseDecay(1e-6), long = impulseDecay(2);
+  const corrZT = corr(z.out, tiny.out);
+  report.decayZero = {
+    corrVsTiny: round(corrZT, 6),
+    centroidMs: {0: round(z.centroidMs, 2), tiny: round(tiny.centroidMs, 2), '2s': round(long.centroidMs, 1)},
+    lateVsEarlyDb: {0: round(10 * Math.log10((z.late + 1e-30) / (z.early + 1e-30)), 1), '2s': round(10 * Math.log10((long.late + 1e-30) / (long.early + 1e-30)), 1)},
+  };
+  assert.ok(corrZT > 0.99, `Decay 0 and 1e-6 are near-identical (corr ${corrZT})`);
+  assert.ok(z.early > 0, 'Decay 0 still has a near-instant tail after the analysis latency');
+  assert.ok(z.late / (z.early + 1e-30) < 0.02, `Decay 0 tail is near-instant (late/early ${z.late / (z.early + 1e-30)})`);
+  assert.ok(long.late / (long.early + 1e-30) > 0.1, `Decay 2 s still has a late tail (late/early ${long.late / (long.early + 1e-30)})`);
+}
+
+
+// 10i. Wet RMS stays roughly even across Decay and Blur (one broadband
+// output gain from the Decay knob; Blur's smear is already DC-gain-1).
+// With Damping 0 the math should land within ~3 dB. Default Damping keeps
+// the tilt, so overall RMS can still move a few dB; it must stay a clear
+// improvement over the uncompensated ~20 dB Decay span.
+{
+  function wetRms(gen, warmSec) {
+    const warm = Math.round(sr * (warmSec || 2)), n = sr;
+    let e = 0;
+    for (let i = 0; i < warm + n; ++i) {
+      const v = gen(i);
+      const y = call('sample', h, v, v, 1);
+      if (i >= warm) e += y * y;
+    }
+    return Math.sqrt(e / n);
+  }
+  function db(a, b) { return 20 * Math.log10((a + 1e-30) / (b + 1e-30)); }
+  function series(kind, values, gen, extra) {
+    const rows = [];
+    for (const v of values) {
+      call('reset', h);
+      setup(h, Object.assign(kind === 'decay' ? {decay: v, blur: 0} : {decay: 4, blur: v}, extra));
+      settle(h);
+      const warmSec = kind === 'decay' ? Math.max(2, Math.min(v * 3, 2.5)) : 2;
+      rows.push({v, rms: wetRms(gen, warmSec)});
+    }
+    const ref = rows.find(r => r.v === (kind === 'decay' ? 4 : 0)) || rows[0];
+    for (const r of rows) r.vsRefDb = db(r.rms, ref.rms);
+    const xs = rows.map(r => r.vsRefDb);
+    return {rows: rows.map(r => ({v: r.v, vsRefDb: round(r.vsRefDb, 2)})), min: +Math.min(...xs).toFixed(2), max: +Math.max(...xs).toFixed(2), range: +(Math.max(...xs) - Math.min(...xs)).toFixed(2)};
+  }
+  const nz = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 * 0.6 - 0.3; };
+  const saw = (i) => { const p = (i * 110 / sr) % 1; return (2 * p - 1) * 0.3; };
+  const decays = [0, 0.25, 1, 4]; // 16/60 s cannot settle in a short test; the gain is the same formula
+  const blurs = [0, 0.5, 1];
+  report.levelFlat = {
+    decayNoise: series('decay', decays, nz, {damping: 0}),
+    decaySaw: series('decay', decays, saw, {damping: 0}),
+    blurNoise: series('blur', blurs, nz, {damping: 0}),
+    blurSaw: series('blur', blurs, saw, {damping: 0}),
+    decayNoiseDefaultDamping: series('decay', decays, nz, {damping: .6}),
+    decaySawDefaultDamping: series('decay', decays, saw, {damping: .6}),
+  };
+  for (const name of ['decayNoise', 'decaySaw', 'blurNoise', 'blurSaw']) {
+    const pack = report.levelFlat[name];
+    assert.ok(pack.range < 3.5, `${name} wet RMS span ${pack.range.toFixed(2)} dB (target roughly within ~3 dB, Damping 0)`);
+  }
+  // Default Damping preserves the tilt, so total RMS still moves a little. Must stay far under the old ~21 dB span.
+  for (const name of ['decayNoiseDefaultDamping', 'decaySawDefaultDamping']) {
+    const pack = report.levelFlat[name];
+    assert.ok(pack.range < 8, `${name} wet RMS span ${pack.range.toFixed(2)} dB (must stay a clear improvement over ~21 dB uncompensated)`);
+  }
 }
 
 // 10f. Smoothed per-sample sweeps of every knob over a sustained signal must not drop out or produce NaN.
 {
-  const mid = {decay: 4, damping: .6, dampHz: 2500, pre: 0, build: 60, width: 1, spread: 1, diffusion: .6, split: 0, hold: 0};
+  const mid = {decay: 4, damping: .6, dampHz: 2500, pre: 0, build: 60, width: 1, spread: 1, blur: .6, split: 0, hold: 0};
   const sweeps = [
-    ['decay', 0.1, 60],
+    ['decay', 0, 60],
     ['damping', 0, 1],
     ['dampHz', 200, 16000],
     ['pre', 0, 300],
     ['build', 0, 2000],
     ['width', 0, 1],
     ['spread', 0, 4],
-    ['diffusion', 0, 1],
+    ['blur', 0, 1],
     ['split', 0, 1],
     ['hold', 0, 1],
   ];
@@ -523,12 +620,12 @@ report.saw = {};
   }
   const refRms = Math.sqrt(refE / hop);
   assert.ok(refRms > 1e-4, `sweep reference level is audible (${refRms})`);
-  const floor = refRms * 10 ** (-30 / 20); // 30 dB below the settled wet; Decay 0.1 is only ~16 dB down
+  const floor = refRms * 10 ** (-30 / 20); // 30 dB below the settled wet; Decay 0 of a sustained tone is still the 1 s inject, about 23 dB down from Decay 4 s
   const per = {};
   let t = 0;
   function apply(p) {
     const hold = p.hold >= 0.5 ? 1 : 0;
-    assert.equal(call('configure', h, 2048, p.decay, p.damping, p.dampHz, p.pre, p.build, p.width, p.spread, p.diffusion, p.split, hold, sr), 0);
+    assert.equal(call('configure', h, 2048, p.decay, p.damping, p.dampHz, p.pre, p.build, p.width, p.spread, p.blur, p.split, hold, sr), 0);
   }
   function run(n, paramAt) {
     let silent = 0, worst = 0, block = 0, blockE = 0, nan = 0;
@@ -577,7 +674,7 @@ for (const [size, overlap] of [[2048, 4], [4096, 4], [2048, 8], [16384, 4], [512
   report.cpuPercentOneCore[`${size}/${overlap}x`] = +(sec / 4 * 100).toFixed(2);
 }
 report.cpuPercentWarbleFixes = {};
-for (const [name, o] of [['baseline', {diffusion: 0, split: 0}], ['A', {diffusion: .6, split: 0}], ['B', {diffusion: 0, split: 1}], ['AB', {diffusion: .6, split: 1}]]) {
+for (const [name, o] of [['baseline', {blur: 0, split: 0}], ['A', {blur: .6, split: 0}], ['B', {blur: 0, split: 1}], ['AB', {blur: .6, split: 1}]]) {
   setup(h, {size: 2048, overlap: 4, ...o}); settle(h);
   const n = sr * 4; let s = 0; const t0 = performance.now();
   for (let i = 0; i < n; ++i) { s += call('sample', h, noise() * .1, noise() * .1, .5); call('right', h); }

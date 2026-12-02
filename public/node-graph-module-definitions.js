@@ -8839,7 +8839,7 @@ const nodeGraphModuleDefinitions = (
       { kind: "cells", params: [["hold", "Hold", "button", { onLabel: "Hold" }]], h: 26 },
       { kind: "cells", params: [["buildMs", "Build"], ["decaySeconds", "Decay"], ["damping", "Damping"]], h: 40 },
       { kind: "cells", params: [["dampingHz", "Damping Frequency"], ["preDelayMs", "Pre-Delay"]], h: 40 },
-      { kind: "cells", params: [["spread", "Spread"], ["diffusion", "Diffusion"], ["split", "Split"]], h: 40 },
+      { kind: "cells", params: [["spread", "Spread"], ["blur", "Blur"], ["split", "Split"]], h: 40 },
       { kind: "cells", params: [["width", "Width"], ["mix", "Mix"]], h: 40 },
     ],
     parameters: [
@@ -8866,13 +8866,13 @@ const nodeGraphModuleDefinitions = (
         "label": "Decay",
         "kind": "time",
         "defaultValue": "4",
-        "min": "0.1",
+        "min": "0",
         "mid": "4",
         "max": "60",
         "unit": "s",
         "step": "any",
         "nonlinearSlider": true,
-        "tooltip": "Time for the tail to fall 60 dB below the Damping Frequency. Each band's energy decays on its own, with no feedback loop, so long decays cost no more CPU. A sustained sound reaches its own level at 1 s; every doubling of Decay adds 3 dB to the steady tail (as in a real room), while a single hit's tail starts at the same level at any Decay."
+        "tooltip": "Time for the tail to fall 60 dB below the Damping Frequency. Each band's energy decays on its own, with no feedback loop, so long decays cost no more CPU. A sustained sound's wet level stays about the same at any Decay (one broadband gain from the Decay setting, so damping and timbre stay untouched; not a compressor). 0 is the shortest tail the decay can compute (the continuous limit of a vanishing time), not a mute."
       },
       {
         "key": "damping",
@@ -8948,15 +8948,15 @@ const nodeGraphModuleDefinitions = (
         "tooltip": "How wide each band of the tail is smeared, in ERBs (one ERB is about one critical band). 0 keeps each bin's energy in place (a tiny amount above 0 sounds the same): a held tone has a little grain from the random phase each frame, but noise is a smooth wash with no metallic repeat at the FFT Size. 1 (the default) spreads each band by about one critical band, so a tone decays as a soft hiss instead of a slow warble. Higher values, up to 4, make a wider, more diffuse wash. The energy store and the decay times stay the same; only the resynthesis is smeared, and the smear preserves energy. Every frame uses a new random phase; Width still sets Left/Right decorrelation."
       },
       {
-        "key": "diffusion",
-        "label": "Diffusion",
+        "key": "blur",
+        "label": "Blur",
         "defaultValue": "0",
         "min": "0",
         "mid": "0.6",
         "max": "1",
         "step": "any",
         "unit": "%",
-        "tooltip": "A spectral diffuser on the tail: each band's energy is smeared across neighbouring STFT frames (a one-pole in time, energy preserved) and each bin gets a random phase-drift step, both scaled by the knob. 0 (the default) is off, the tail as it is. Higher values thicken the wash in time without a metallic allpass ring. Decay times stay the same."
+        "tooltip": "Adds a soft white wash underneath the tail. Each band's energy is smeared across neighbouring STFT frames and each bin gets a random phase-drift step, both scaled by the knob. 0 (the default) is off. Decay times stay the same."
       },
       {
         "key": "split",

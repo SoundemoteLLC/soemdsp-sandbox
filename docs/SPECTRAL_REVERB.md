@@ -1,6 +1,6 @@
 # Spectral Reverb
 
-Module Browser: Spectral. Native `spectral_reverb` version 9, graph type 298
+Module Browser: Spectral. Native `spectral_reverb` version 10, graph type 298
 (`spectralReverb`). A long, diffuse tail with no feedback delay network.
 
 ## How it works
@@ -16,14 +16,14 @@ Every STFT frame, per channel and bin:
 4. Resynthesis: the store is smeared across frequency (Spread, below). By default
    each bin is given a fresh random phase, magnitude `sqrt(E) * sqrt(Overlap)`,
    inverse FFT and Hann overlap-add. With Split up, stable harmonics skip the smear
-   and keep a continuous phase instead. The store itself is not smeared. Diffusion (default off) then smears each bin's
-   power across neighbouring STFT frames and adds a random phase-drift step.
+   and keep a continuous phase instead. The store itself is not smeared. Blur (default off) then smears each bin's
+   power across neighbouring STFT frames and adds a random phase-drift step (Blur).
 
 Damping lives inside the decay, not after it: `m(f) = 1 - Damping x f^2 / (f^2 +
 fc^2)` (floor 2%), fc = Damping Frequency. The highs' decay times are shorter,
 so the tail darkens as it rings (air-absorption shape).
 
-## Phase, Spread, Diffusion and Split (version 5)
+## Phase, Spread, Blur and Split
 
 Version 1 gave every bin a fresh random phase every frame. For noise that is the
 smooth, grainless wash. For a steady tone it is a warble at about the bin spacing,
@@ -62,12 +62,13 @@ random-phase band), but the median rate sits well above the 5 .. 15 Hz warble
 range (about 53 Hz at the default Spread 1, 2048/4x, this build). Noise does not
 ring at the window length (autocorrelation about 0.008).
 
-- Diffusion: a spectral diffuser on the resynthesis, not a time-domain allpass.
-  At 0 (the default) it is off. The knob scales a one-pole temporal smear of each
-  bin's power across neighbouring STFT frames (up to about 100 ms at 100%, DC gain 1
-  so energy is preserved over time, no compressor) and a per-bin random phase-drift
-  step (up to a few turns/s). The energy store and the decay times are unchanged.
-  The earlier 8-stage 11-140 ms allpass is gone: it rang metallic.
+- Blur: a spectral diffuser on the resynthesis, not a time-domain allpass.
+  It adds a soft white wash underneath the tail. At 0 (the default) it is off. The
+  knob scales a one-pole temporal smear of each bin's power across neighbouring
+  STFT frames (up to about 100 ms at 100%, DC gain 1 so energy is preserved over
+  time, no compressor) and a per-bin random phase-drift step (up to a few turns/s).
+  The energy store, decay times and damping tilt are unchanged. The earlier
+  8-stage 11-140 ms allpass (then called Diffusion) is gone: it rang metallic.
 - Split: per bin, a consistency measure (phase-advance vs the expected
   instantaneous frequency, averaged over about 12 windows) is gated by a local
   spectral peak and by amplitude stability, then smoothed over about 200 ms with
@@ -92,10 +93,14 @@ the tail as it is and keeps running as a 60 s decay (with Damping); each band is
 raised to it, never lowered. Input layers onto a held tail and settles at what a
 60 s decay sustains: no unbounded growth.
 
-Level: a sustained sound's tail reaches its own power at Decay 1 s; every
-doubling of Decay adds 3 dB (energy proportional to decay time, as in a room).
-A single hit's tail starts at the same level at any Decay. No leveling, no
-compressor. The smear is scaled so total energy is kept.
+Level: a sustained sound's tail reaches its own power at Decay 1 s. The wet
+output is then scaled by one broadband gain computed from the Decay knob
+(the inverse square-root of the undamped store's steady-state growth relative
+to Decay 1 s) so loudness stays roughly even across 0 .. 60 s. The gain is the
+same for every bin, so damping and timbre are untouched. It is static math
+from the parameter, not a compressor. Blur's temporal smear already has DC
+gain 1, so its sustained level stays put. The smear is scaled so total energy
+is kept.
 
 FFT Size / Overlap changes carry the tail over: the new core takes the old
 core's energy and swell, read at the same frequencies (scaled by the size
@@ -115,19 +120,19 @@ input. Latency is the FFT Size (one window), reported for delay compensation.
 | FFT Size | 512 .. 16384 | 2048 | delay = size |
 | Overlap | 1x .. 16x | 4x | |
 | Hold | Decay / Hold | Decay | button |
-| Decay | 0.1 .. 60 s | 4 s | 60 dB time below Damping Frequency |
+| Decay | 0 .. 60 s | 4 s | 60 dB time below Damping Frequency; 0 is the continuous limit of a vanishing decay (engine SAFETY floor 1e-18 s). Wet loudness is evened by one broadband output gain from the Decay setting (damping and timbre stay untouched). |
 | Damping | 0 .. 100% | 60% | highs decay up to (1 - Damping) x faster |
 | Damping Frequency | 200 .. 16000 Hz | 2500 Hz | |
 | Pre-Delay | 0 .. 300 ms | 0 ms | whole hops |
 | Build | 0 .. 2000 ms | 60 ms | swell, energy kept |
 | Width | 0 .. 100% | 100% | L/R phase decorrelation |
 | Spread | 0 .. 4 ERB | 1 ERB | FWHM of the Gaussian smear in critical bands; 0 is unsmeared (the limit of a tiny width) |
-| Diffusion | 0 .. 100% | 0% | spectral temporal smear + phase drift of the tail; 0 = off (the default) |
+| Blur | 0 .. 100% | 0% | soft white wash under the tail (spectral temporal smear + phase drift); 0 = off (the default) |
 | Split | 0 .. 100% | 0% | tonal/noisy split (held through the tail); 0 = all bands smeared + random phase |
 | Mix | 0 .. 100% | 40% | dry delayed by FFT Size |
 
 Face: FFT Size / Overlap row, Hold button, then Build / Decay / Damping, Damping
-Frequency / Pre-Delay, Spread / Diffusion / Split, and Width / Mix (at most four
+Frequency / Pre-Delay, Spread / Blur / Split, and Width / Mix (at most four
 on a row). Tips live in the docked tips panel from each param's description.
 Display: the shared WebGL spectral style face (Mini Waterfall default).
 
@@ -143,23 +148,24 @@ Display: the shared WebGL spectral style face (Mini Waterfall default).
 - Width 0 / 50 / 100%: L/R correlation 1.00 / 0.626 / -0.029 (mono source).
 - Spread, a steady 1 kHz tone (envelope modulation index = std / mean; median = the frequency below which half the modulation power
   lies) and steady noise (700 .. 1400 Hz band) at 2048/4x, Decay 4 s:
-  - Spread 0: tone index 0.485, median 18.6 Hz, level 5.7 dB; noise index 0.464, median 143 Hz, ringing 0.008, level 5.8 dB.
-  - Spread 1 (default): tone index 0.508, median 52.5 Hz, level 6.0 dB; noise index 0.462, median 144 Hz, ringing 0.008, level 5.8 dB.
-  - Spread 3: tone index 0.479, median 127.9 Hz, level 5.9 dB; noise index 0.460, median 145 Hz, ringing 0.009, level 5.8 dB.
-  The index stays in the random-phase / Rayleigh range; Spread raises the tone's median rate out of the 5 .. 15 Hz warble band. Noise is not metallic at any of these settings. Tail levels stay on the Decay 4 s calibration (+6.0 dB expected).
+  - Spread 0: tone index 0.485, median 18.6 Hz, level 0.0 dB; noise index 0.464, median 143 Hz, ringing 0.008, level 0.0 dB.
+  - Spread 1 (default): tone index 0.508, median 52.5 Hz, level 0.2 dB; noise index 0.462, median 144 Hz, ringing 0.008, level 0.0 dB.
+  - Spread 3: tone index 0.479, median 127.9 Hz, level 0.1 dB; noise index 0.460, median 145 Hz, ringing 0.009, level 0.0 dB.
+  The index stays in the random-phase / Rayleigh range; Spread raises the tone's median rate out of the 5 .. 15 Hz warble band. Noise is not metallic at any of these settings. Tail levels stay on the Decay 1 s calibration (0 dB expected), because a broadband output gain evens loudness across Decay.
 - Warble fixes, a band-limited 110 Hz saw (8th harmonic envelope 820-940 Hz) and
   noise ringing, at 2048/4x, Decay 4 s, Spread 1:
-  - Baseline (Diffusion 0, Split 0): saw index 0.510, median 39.8 Hz, level 5.8 dB, quarters 0.486 / 0.503 / 0.534 / 0.558; noise ringing 0.009, level 5.9 dB.
-  - A (Diffusion 60%, Split 0): saw index 0.520, median 36.4 Hz, level 5.9 dB; noise ringing 0.009, level 5.9 dB.
-  - B (Diffusion 0, Split 100%): saw index 0.296, median 35.4 Hz, level 5.9 dB, quarters 0.287 / 0.318 / 0.278 / 0.296 (no flip); noise ringing 0.009, level 5.9 dB.
-  - A+B (Diffusion 60%, Split 100%): saw index 0.488, median 29.1 Hz, level 5.4 dB; noise ringing 0.009, level 5.9 dB.
+  - Baseline (Blur 0, Split 0): saw index 0.511, median 39.3 Hz, level -0.1 dB, quarters 0.486 / 0.504 / 0.536 / 0.558; noise ringing 0.009, level 0.0 dB.
+  - A (Blur 60%, Split 0): saw index 0.520, median 36.4 Hz, level 0.0 dB; noise ringing 0.009, level 0.0 dB.
+  - B (Blur 0, Split 100%): saw index 0.295, median 35.4 Hz, level 0.0 dB, quarters 0.286 / 0.317 / 0.277 / 0.295 (no flip); noise ringing 0.009, level 0.0 dB.
+  - A+B (Blur 60%, Split 100%): saw index 0.488, median 29.1 Hz, level -0.5 dB; noise ringing 0.009, level 0.0 dB.
 - Split, after a 2 s 110 Hz saw stops (150 ms gap, then 1.4 s of tail, 820-940 Hz): Split 0 ringing 0.25, median 29.3 Hz; Split 100% ringing 0.722, median 2.0 Hz. Harmonics keep a continuous phase in the tail; the envelope index is high in both cases because the tail is decaying.
-- Diffusion, an impulse at Decay 2 s, 2048/4x: the getter follows configure. Correlation of the wet tail vs Diffusion 0 is 0.004 at 60% and 0.007 at 100% (the temporal smear changes the envelope). Energy centroid 198.7 / 248.9 / 280.7 ms at 0 / 60% / 100%. Level vs 0 is +0.01 dB at 60% and -0.05 dB at 100% (DC-gain-1 smear, no compressor).
-- Diffusion metallic ringing (noise-burst tail, peak autocorrelation 8-200 ms): the old 8-stage 11-140 ms allpass was 0.0331 / 0.1073 / 0.2317 at 0 / 60% / 100% (peaks at 89.5 and 97.3 ms) and failed the regression (limit 0.0863). The spectral diffuser is 0.0331 / 0.0407 / 0.0387 (peaks at 26.9 and 33.7 ms).
-- CPU (one core, JS per-sample calls included): 3.23% at 2048/4x, 3.35% 4096/4x, 4.51% 2048/8x, 4.08% 16384/4x, 9.55% 512/16x. At 2048/4x the four warble-fix combos were 3.33% (baseline), 3.37% (A), 3.32% (B), 4.12% (A+B).
-  combos were 3.23% (baseline), 3.83% (A), 4.09% (B), 3.79% (A+B).
+- Blur, an impulse at Decay 2 s, 2048/4x: the getter follows configure. Correlation of the wet tail vs Blur 0 is 0.004 at 60% and 0.007 at 100% (the temporal smear changes the envelope). Energy centroid 198.7 / 248.9 / 280.7 ms at 0 / 60% / 100%. Level vs 0 is +0.01 dB at 60% and -0.05 dB at 100% (DC-gain-1 smear, no compressor).
+- Blur metallic ringing (noise-burst tail, peak autocorrelation 8-200 ms): the old 8-stage 11-140 ms allpass was 0.0331 / 0.1073 / 0.2317 at 0 / 60% / 100% (peaks at 89.5 and 97.3 ms) and failed the regression (limit 0.0863). The spectral Blur is 0.0331 / 0.0407 / 0.0387 (peaks at 26.9 and 33.7 ms).
+- Decay 0 (impulse, 2048/4x, Damping 0): finite, correlation 1.000 with Decay 1e-6, centroid 63.65 ms (vs 198.7 ms at Decay 2 s). The late tail after 200 ms is gone (near-instant).
+- Wet RMS vs Decay 4, 2048/4x, Mix 100%, 2 s warm: with Damping 0, Decay 0 / 0.25 / 1 / 4 is within 0.07 dB (noise) and 0.19 dB (held saw). Blur 0 / 50% / 100% is within 0.08 dB (noise) and 0.30 dB (saw). With default Damping 60%, Decay 0..4 is 3.06 dB (noise; the preserved high-frequency tilt) and 0.32 dB (saw). Uncompensated this Decay span was about 21 dB.
+- CPU (one core, JS per-sample calls included): 3.43% at 2048/4x, 3.37% 4096/4x, 4.51% 2048/8x, 4.00% 16384/4x, 10.00% 512/16x. At 2048/4x the four Blur/Split combos were 3.48% (baseline), 2.51% (A), 4.57% (B), 3.43% (A+B).
 - Spread continuity (2048/4x, a short 110 Hz saw then silence): Spread 0 vs 1e-5 correlation 1.000000, peak absolute difference 2.4e-7 (1e-6 of RMS).
-- Smoothed per-sample sweeps of every knob (Decay, Damping, Damping Frequency, Pre-Delay, Build, Width, Spread, Diffusion, Split, Hold) over a sustained 110 Hz tone at 2048/4x, Mix 100%: no NaN and no near-silent hops. Worst hop vs the settled wet level was 5.35 dB (Damping); others were 1.38 .. 5.27 dB.
+- Smoothed per-sample sweeps of every knob (Decay, Damping, Damping Frequency, Pre-Delay, Build, Width, Spread, Blur, Split, Hold) over a sustained 110 Hz tone at 2048/4x, Mix 100%: no NaN and no near-silent hops. Worst hop vs the settled wet level was 20.08 dB (Decay; the broadband output gain moves with the knob in one hop); others were 5.78 .. 13.16 dB, all under the 30 dB floor.
 - Memory: 11.47 MB per instance from the memory pool (two cores; the pre-delay history is most of it). The old 4 MB allpass delay lines are gone. Fixed: it does not grow with Decay.
 Graph: scripts/test_spectral_chain_engine.mjs (head publishes, member joins with
 one latency, bypassed member passes frames, other Overlap runs).
@@ -176,3 +182,4 @@ only when the width changes, and does not clear the tail or the diffusion buffer
 while dragging (a real Diffusion 0	o on crossing clears stale delay lines once).
 Smoothed knob moves no longer drop out.
 Version 9 replaces the time-domain allpass diffuser with a spectral one (temporal smear of each bin's power plus a random phase-drift step); the default is 0 so the pre-diffusion character is back. The allpass chain and its delay buffers are gone.
+Version 10 sets Decay's parameter minimum to 0 (hop_keep SAFETY floor 1e-18 s, so 0 is the continuous limit of a vanishing decay). Wet loudness is evened across Decay by one broadband output gain (not per-bin, so timbre and damping stay untouched). Diffusion is renamed Blur: a soft white wash underneath the tail (no legacy alias). The time-domain allpass remains gone.
