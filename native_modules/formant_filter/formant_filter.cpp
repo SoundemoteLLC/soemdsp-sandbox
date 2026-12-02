@@ -293,8 +293,8 @@ void evalSweep(
     if (i0 < 0) i0 = 0;
     if (i0 > n - 2) i0 = n - 2;
     double frac = x - static_cast<double>(i0);
-    if (frac < 0.0) frac = 0.0; // the nasal amount does not extrapolate past the path
-    if (frac > 1.0) frac = 1.0;
+    if (frac < 0.0) frac = 0.0; // the nasal amount does not extrapolate past the path  // SAFETY: interpolation fraction along the vowel path (index math)
+    if (frac > 1.0) frac = 1.0;  // SAFETY: interpolation fraction along the vowel path (index math)
     const double n0 = kVowelNasal[sp.v[i0]], n1 = kVowelNasal[sp.v[i0 + 1]];
     const double z0 = dsp_ln(kVowelZeroHz[sp.v[i0]]), z1 = dsp_ln(kVowelZeroHz[sp.v[i0 + 1]]);
     *outNasal = n0 + (n1 - n0) * frac;
@@ -452,7 +452,7 @@ double blitImpulse(double x, double p, double lo, double frac) {
 double blitPulseCore(double& phase, double& state, double period, double w) {
   const double p = period > 1.0e-6 ? period : 1.0e-6;
   double harmonics = 0.5 * p - 1.0;
-  if (harmonics < 1.0) harmonics = 1.0;
+  if (harmonics < 1.0) harmonics = 1.0;  // SAFETY: the BLIT needs at least one harmonic
   const double lo = dsp_floor(harmonics);
   const double frac = harmonics - lo;
   const double c = phase;
@@ -481,7 +481,7 @@ double blitPulse(FormantFilterState& s, double period, double w) {
 double glottalWave(FormantFilterState& s, double period, double oq, double sr) {
   const double p = period > 1.0e-6 ? period : 1.0e-6;
   double harmonics = 0.5 * p - 1.0;
-  if (harmonics < 1.0) harmonics = 1.0;
+  if (harmonics < 1.0) harmonics = 1.0;  // SAFETY: the BLIT needs at least one harmonic
   const double lo = dsp_floor(harmonics);
   const double frac = harmonics - lo;
   if (!(oq > 1.0e-3)) oq = 1.0e-3; // stability: hump height divides by OQ
@@ -498,7 +498,7 @@ double glottalWave(FormantFilterState& s, double period, double oq, double sr) {
   // closing peak sits near kGlottalGain at any sample rate. A pulse train
   // has a high crest factor: peaks near 2.5 give the bank the saw's level,
   // so the guard is +-3 (never reached by the measured wave).
-  return clamp(s.glotLp * (kGlottalGain / a), -3.0, 3.0);
+  return clamp(s.glotLp * (kGlottalGain / a), -3.0, 3.0);  // SAFETY: glottal guard, never reached by the measured wave; Argi to confirm the +-3 bound
 }
 
 struct Voiced {
@@ -551,7 +551,7 @@ Voiced voicedSource(
     const double period = 1.0 / inc;
     // Saw and pulse both tick (same phase) so switching Wave never jumps.
     const double halfW = kPi / period;
-    const double sawOut = clamp(s.saw.update(period) * (soemdsp_blit::sinApprox(halfW) / halfW) * kSawGain, -1.0, 1.0);
+    const double sawOut = clamp(s.saw.update(period) * (soemdsp_blit::sinApprox(halfW) / halfW) * kSawGain, -1.0, 1.0);  // SAFETY: saw output guard (BLIT overshoot); Argi to confirm the +-1 bound
     const double pulseOut = blitPulse(s, period, w);
     const double glotOut = glottalWave(s, period, w, sr);
     const int wv = waveIndex(wave, 3);
