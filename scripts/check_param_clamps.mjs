@@ -79,6 +79,12 @@ function shouldSkipDir(name) {
   return SKIP_DIR_NAMES.has(name);
 }
 
+function isArchivedOriginalSource(rel) {
+  const n = rel.split(path.sep).join("/");
+  return n.startsWith("native_modules/") && n.includes("/originalcode/")
+    && n !== "native_modules/flower_child_filter/originalcode/FlowerChildFilterCore.h";
+}
+
 function listAllEngineFiles() {
   const out = [];
   function walk(abs) {
@@ -96,7 +102,7 @@ function listAllEngineFiles() {
         continue;
       }
       if (ent.isFile() && EXTENSIONS.has(path.extname(ent.name).toLowerCase())) {
-        out.push(next);
+        if (!isArchivedOriginalSource(path.relative(root, next))) out.push(next);
       }
     }
   }
@@ -137,6 +143,7 @@ function listChangedEngineFiles() {
     const rel = parseGitName(line);
     if (!rel) continue;
     if (!inScanRoots(rel)) continue;
+    if (isArchivedOriginalSource(rel)) continue;
     if (!EXTENSIONS.has(path.extname(rel).toLowerCase())) continue;
     const abs = path.join(root, rel);
     if (fs.existsSync(abs) && fs.statSync(abs).isFile()) names.add(abs);
