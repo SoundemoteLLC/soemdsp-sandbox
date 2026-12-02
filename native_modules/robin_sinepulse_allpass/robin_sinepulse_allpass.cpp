@@ -122,7 +122,7 @@ static double shape_map(double x, double shapeParam) {
 }
 
 static double clamp_freq(double f, double sr) {
-  return clamp(f, kMinFreq, kMaxFreqRatio * sr);
+  return clamp(f, kMinFreq, kMaxFreqRatio * sr);  // SAFETY: Nyquist (and ln domain): the stage frequency stays between 0.01 Hz and 0.4999 x the sample rate
 }
 
 // Shared Robin-compatible coefficient design; instrument states remain DF1.
@@ -145,11 +145,11 @@ static void update_coeffs(State& s) {
   if (n == 1) {
     const double f = clamp_freq(s.pLo, sr);
     if (s.mode == kModeOnePole) setup_one_pole_stage(s, 0, f, fsR);
-    else setup_biquad_stage(s, 0, f, clamp(s.pQLo, kMinQ, kMaxQ), fsR);
+    else setup_biquad_stage(s, 0, f, clamp(s.pQLo, kMinQ, kMaxQ), fsR);  // SAFETY: Q stays in a stable design range (1e-3..1e3, far outside the Q knob range 0.125..8)
     return;
   }
-  const double fLo = maxd(s.pLo, kMinFreq);
-  const double fHi = maxd(s.pHi, kMinFreq);
+  const double fLo = maxd(s.pLo, kMinFreq);  // SAFETY: ln domain: the frequency ratio needs a positive frequency (0.01 Hz floor, far below the 1 Hz knob min)
+  const double fHi = maxd(s.pHi, kMinFreq);  // SAFETY: ln domain: the frequency ratio needs a positive frequency (0.01 Hz floor, far below the 10 Hz knob min)
   const double lnF = dsp_ln(fHi / fLo);
   const double scaler = 1.0 / (double)(n - 1);
   if (s.mode == kModeOnePole) {
@@ -160,13 +160,13 @@ static void update_coeffs(State& s) {
     }
     return;
   }
-  const double qLo = clamp(s.pQLo, kMinQ, kMaxQ);
-  const double qHi = clamp(s.pQHi, kMinQ, kMaxQ);
+  const double qLo = clamp(s.pQLo, kMinQ, kMaxQ);  // SAFETY: Q stays in a stable design range (1e-3..1e3, far outside the Q knob range 0.125..8)
+  const double qHi = clamp(s.pQHi, kMinQ, kMaxQ);  // SAFETY: Q stays in a stable design range (1e-3..1e3, far outside the Q knob range 0.125..8)
   const double lnQ = dsp_ln(qHi / qLo);
   for (int i = 0; i < n; i++) {
     const double p = scaler * (double)i;
     const double f = clamp_freq(fLo * dsp_exp(shape_map(p, s.pFShape) * lnF), sr);
-    const double q = clamp(qLo * dsp_exp(shape_map(p, s.pQShape) * lnQ), kMinQ, kMaxQ);
+    const double q = clamp(qLo * dsp_exp(shape_map(p, s.pQShape) * lnQ), kMinQ, kMaxQ);  // SAFETY: Q stays in a stable design range (1e-3..1e3, far outside the Q knob range 0.125..8)
     setup_biquad_stage(s, i, f, q, fsR);
   }
 }
@@ -291,7 +291,7 @@ extern "C" int soemdsp_robin_sinepulse_allpass_set_params(
 ) {
   if (!valid_handle(handle)) return 0;
   State& s = gPool[handle - 1];
-  const double st = clamp(safe(stages), 0.0, (double)kMaxStages);
+  const double st = clamp(safe(stages), 0.0, (double)kMaxStages);  // SAFETY: the stage count indexes the stage arrays (equals the Stages range)
   const int n = (int)(st + 0.5);
   const int m = safe(mode) < 0.5 ? kModeOnePole : kModeBiquad;
   const double lo = safe(lowFreq);
@@ -344,11 +344,11 @@ extern "C" double soemdsp_robin_sinepulse_allpass_dry(
   return dry;
 }
 
-// Output mix: amplitude * (mix * chain + (1 - mix) * dry), mix clamped to 0..1.
+// Output mix: amplitude * (mix * chain + (1 - mix) * dry); the Mix range decides, nothing clamps it.
 extern "C" double soemdsp_robin_sinepulse_allpass_out(
   double dry, double wet, double mix, double amplitude
 ) {
-  const double mx = clamp(safe(mix), 0.0, 1.0);
+  const double mx = safe(mix);
   const double out = safe(amplitude) * (mx * wet + (1.0 - mx) * dry);
   return (out * 0.0 == 0.0) ? out : 0.0;
 }
