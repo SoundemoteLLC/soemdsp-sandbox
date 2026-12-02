@@ -89,7 +89,7 @@ static double ladderTapStep(double y[5], double input, double a, int mode, int s
 
 static inline double ladderCoefficient(double cutoffHz, double sampleRate) {
   double rawWc = kTwoPi * cutoffHz / sampleRate;
-  double wc = clamp(rawWc, 1e-9, kPi * 0.98);
+  double wc = clamp(rawWc, 1e-9, kPi * 0.98);  // SAFETY: filter coefficient stays stable (0 < wc < pi)
   double s = dsp_sin_0_pi(wc);
   double c = dsp_cos_0_pi(wc);
   double t = dsp_tan_neg_halfquarter(0.25 * (wc - kPi));
@@ -110,7 +110,7 @@ static double svfBellStep(SvfState* st, double input, double gainDb, double samp
   if (!(centerHz > 1.0)) centerHz = 1.0;
   const double Q = 1.0;
   const double A = db_to_amp(gainDb);
-  const double w = clamp(kTwoPi * centerHz / sampleRate, 1e-9, kPi * 0.98);
+  const double w = clamp(kTwoPi * centerHz / sampleRate, 1e-9, kPi * 0.98);  // SAFETY: filter coefficient stays stable (0 < w < pi)
   const double r = 1.0 / (Q * A);
   const double g = dsp_tan_0_halfpi(0.5 * w);
   const double c = g + r;
@@ -175,10 +175,10 @@ extern "C" double soemdsp_human_filter_sample(
   HumanState& s = gPool[handle - 1];
 
   const double safeRate = sampleRate < 1.0 ? 44100.0 : sampleRate;
-  const double freqNorm = clamp(frequency, 0.0, 1.0);
-  const double reso = clamp(resonance, 0.0, 1.0);
-  const double chaos = clamp(chaosAmount, 0.0, 1.0);
-  const int safeMode = mode < 0 ? 0 : (mode > 2 ? 2 : mode);
+  const double freqNorm = frequency;
+  const double reso = resonance;
+  const double chaos = chaosAmount;
+  const int safeMode = mode < 0 ? 0 : (mode > 2 ? 2 : mode);  // SAFETY: Mode is a choice index
 
   double maxPitch, resDropPoint, chaosMax;
   if (safeRate <= 44100.0) { maxPitch = 115.57; resDropPoint = 0.78; chaosMax = 0.64; }
