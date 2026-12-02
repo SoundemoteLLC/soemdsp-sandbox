@@ -18365,8 +18365,8 @@ static void process_robin_supersaw(Circuit& g, Node& node, int frames) {
       g, frameIndexForHz, liveF, livePitch, node.frequency, referenceVoltage, srD
     );
     double maxHz = g.speedLimitHz;
-    if (!(maxHz > 0.0)) maxHz = 20000.0;
     const double nyq = 0.5 * srD;
+    // SAFETY: the oscillator's antialiasing ceiling cannot exceed Nyquist.
     if (maxHz > nyq) maxHz = nyq;
     soemdsp_robin_supersaw_process_block(
       node.nativeHandle, freq, srD, detune, voicesExact, amp, phaseSpread, stereoMode,
@@ -18446,8 +18446,8 @@ static void process_hyperpluck(Circuit& g, Node& node, int frames) {
       g, frameIndexForHz, liveF, livePitch, node.frequency, referenceVoltage, srD
     );
     double maxHz = g.speedLimitHz;
-    if (!(maxHz > 0.0)) maxHz = 20000.0;
     const double nyq = 0.5 * srD;
+    // SAFETY: the oscillator's antialiasing ceiling cannot exceed Nyquist.
     if (maxHz > nyq) maxHz = nyq;
     soemdsp_hyperpluck_process_block(
       node.nativeHandle, freq, srD, detune, voicesExact, amp, stereoMode,
@@ -19007,8 +19007,8 @@ extern "C" void soemdsp_graph_set_pitch_reference(int handle, double midiNote) {
 extern "C" void soemdsp_graph_set_speed_limit(int handle, double hz) {
   Circuit* g = get(handle);
   if (!g) return;
-  if (!(hz == hz) || !(hz > 0.0)) hz = 20000.0;
-  if (hz < 1.0) hz = 1.0;
+  // SAFETY: NaN cannot be used as an oscillator antialiasing ceiling.
+  if (!(hz == hz)) hz = 0.0;
   g->speedLimitHz = hz;
 }
 
