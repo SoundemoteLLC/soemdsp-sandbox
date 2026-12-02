@@ -20,9 +20,10 @@ This is the shared list of bugs Argi has reported, kept here for every bot and h
 - **Symptoms:** In the Sturmian Grid, grid lines disappear and some gridlines are missing, depending on the workspace zoom (and screen scaling). Strokes are not uniform.
 - **Notes:** `1b57e918` sized the face texture to the quad's device pixels but lines still drop out at some zooms, so texture pixels, the quad's device-pixel rect and the cell pitch still disagree somewhere. Wanted: a pixel-perfect fix with an integer pixel pitch and an integer line width (at least 1 device px) at every zoom and device scale. The display does not need to stretch to fill its whole area (uneven outer edges are fine) so every line and cell is drawn. See `public/modules/sturmianGrid/sturmian-grid-ui.js` (`sturmianGridLayout`, `sturmianScreenSize`) and `sturmian-grid.glsl` (gutters only when the cell is at least 16 px).
 
-### Music Player stopped working
+### Music Player stopped working — FIXED
 
 - **Reported:** 2026-12-01
+- **Fixed:** 2026-12-01, `2b8b0414`, confirmed solved by the owner
 - **Symptoms:** The Music Player module no longer plays.
 - **Notes:** Repro patch is `patches/bugs/music player stopped working.json`. Check the Music Player script includes in `public/index.html` and `public/perform.html` (those pages were rebuilt from a 1:26 PM snapshot during `7f353428`), the audio decoding and streaming path, unipolar trigger changes in `7f353428`, shared playback code, and whether worktree wasm is leftover from a verification build.
 
@@ -42,9 +43,10 @@ This is the shared list of bugs Argi has reported, kept here for every bot and h
 - **Symptoms:** When dragging a wire onto a collapsed IO, the drop target (hover/snap) appears and disappears if the pointer is over the part of the IO circle that sticks out past the module edge. The inner part (the inlet/outlet plus its label, inside the module) works fine.
 - **Notes:** Looks like two hitboxes: one inside the module (port plus label) and one for the outer half of the circle. The outer half probably fails or alternates with the module-body hit test, so the target toggles every move. The port hit area should cover the whole visible circle, including the part outside the module, and win over the empty workspace. Check the port hit test in `node-graph-wires.js` / `node-graph-gl-graph.js` for collapsed-IO geometry.
 
-### Dangling wire end dot renders pixelated and opaque while dragging (regression)
+### Dangling wire end dot renders pixelated and opaque while dragging (regression) — FIXED
 
 - **Reported:** 2026-11-27, by Argi
+- **Fixed:** 2026-12-01, confirmed solved by the owner
 - **Symptoms:** While dragging a wire, the dot at the loose (unconnected) end has no antialiasing and no alpha. It looks pixelated, with hard edges, fully opaque.
 - **Notes:** Regression, probably from the recent wire-drag gesture and perf changes (`82380fa0` / `fdfda54f`, `node-graph-wires.js`, gesture-only cable updates). The dot may now be drawn through a different path (a hard-edged quad, or with blending off) instead of the usual smooth, alpha-blended dot shader.
 
@@ -111,6 +113,8 @@ This is the shared list of bugs Argi has reported, kept here for every bot and h
 
 These reports probably share a root cause: text in the GL text and label rendering rebuilds or re-renders when it shouldn't. MasterBot owns the viewport, text, and culling rendering code and is partway through a module display rewrite (`docs/MODULE_DISPLAY_REWRITE_PLAN.md`).
 
+- **Notes:** The owner's theory (2026-12-01): text recalculates its size on every redraw instead of remembering it, even when the size has not changed (no zoom). A pan can trigger this because the text re-quantizes to the pixel grid, and in doing so throws away its last size.
+
 #### Module drag redraws text on every pixel - FIXED
 
 - **Reported:** 2026-11-25, by Argi
@@ -144,9 +148,10 @@ These reports probably share a root cause: text in the GL text and label renderi
 - **Symptoms:** Dragging a wire is slow, with a low framerate. This may be caused by the constant text redraws in this group.
 - **Notes:** Grouped with the other text-redraw reports above. Measure frame time while dragging a wire, before and after a text-redraw fix.
 
-### Deleting Viewport Out dims or hides the workspace grid
+### Deleting Viewport Out dims or hides the workspace grid — FIXED
 
 - **Reported:** 2026-11-25, by Argi
+- **Fixed:** 2026-12-01, confirmed solved by the owner
 - **Symptoms:** Deleting the Viewport Out module makes the circuit builder grid lines dim until they seem to disappear, as if Viewport Out has to exist for the workspace background to render correctly.
 - **Notes:** MasterBot owns viewport and workspace rendering. See also the module display rewrite in `docs/MODULE_DISPLAY_REWRITE_PLAN.md`. Rechecked directly on 2026-11-27 by adding Viewport In → Viewport Out, then deleting Out and comparing the workspace screenshots; the grid did not visibly dim in this run. No fix was indicated, so this remains open.
 
@@ -171,14 +176,14 @@ These were already on the earlier bug log. Fixed items include their commit hash
 - **Fixed in:** `6bd82f17`
 - **Notes:** Previously logged 2026-11-20 (via MasterBot from Argi). Screen Glass effects like screen fringe rendered unevenly: a rectangular aspect made horizontal edges sharper or softer than vertical ones. Likely needed aspect-correct distances so all sides match.
 
-### MIDI Listen dropdowns
+### MIDI Listen dropdowns — FIXED
 
-- **Status:** open
+- **Fixed:** 2026-12-01, confirmed solved by the owner
 - **Notes:** Logged earlier. No detail recorded yet.
 
-### Monitor DOM graphics
+### Monitor DOM graphics — FIXED
 
-- **Status:** open
+- **Fixed:** 2026-12-01, confirmed solved by the owner
 - **Notes:** Logged earlier. No detail recorded yet.
 
 ### Elan's `cursor: move` breaks the no-arrow-cursor lint
