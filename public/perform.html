@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>soemdsp perform</title>
   <link rel="icon" href="./public/favicon.svg?v=ico-1" type="image/svg+xml">
-  <link rel="stylesheet" href="./public/styles.css?v=gradient-stop-selection1-sampledrag1-iohit1-sampledrag2-cursor-minmax1-ccscroll1-gsnap3-clkdiv1-cursor-minmax2-cc-pdc-transport1-hpstginact1-triglaw2-cccanvaspages1">
+  <link rel="stylesheet" href="./public/styles.css?v=gradient-stop-selection1-sampledrag1-iohit1-sampledrag2-cursor-minmax1-ccscroll1-gsnap3-clkdiv1-cursor-minmax2-cc-pdc-transport1-hpstginact1-triglaw2-cccanvaspages1-trigrow1">
   <link rel="stylesheet" href="./public/modules/pitchModWheel/pitch-mod-wheel-face.css?v=wheel-gl-1">
   <link rel="stylesheet" href="./public/perform.css?v=perform-param-io-1">
   <link rel="stylesheet" href="./public/modules/portal/portal-ui.css?v=portal-thru-1">
@@ -2459,7 +2459,7 @@
               <span id="nodeSceneDelayCompensationTotal" class="scene-context-global-smoothing-unit"></span>
             </div>
             <div id="nodeSceneTriggerLawControl" class="scene-context-global-smoothing-control scene-context-pdc-control scene-context-trigger-law-control" role="group" aria-label="Trigger law" title="Trigger law for every Trigger, Clock and Reset input in this patch. Unipolar: any rise of |x|, or an upward zero crossing. Rising only: only rises above zero. Bipolar: rises above zero and falls below zero (negative hits reset the long way). Absolute: Unipolar's hits, always a positive height (a reset takes the short way).">
-              <span class="scene-context-global-smoothing-label">Trig</span>
+              <span class="scene-context-global-smoothing-label" aria-label="Trigger">&#x238D;</span>
               <button id="nodeSceneTriggerLaw-unipolar" class="scene-context-pdc-toggle" type="button" data-trigger-law="unipolar" aria-pressed="true" aria-label="Trigger law Unipolar" title="Unipolar (default): any rise of |x|, or an upward zero crossing">Uni</button>
               <button id="nodeSceneTriggerLaw-risingOnly" class="scene-context-pdc-toggle" type="button" data-trigger-law="risingOnly" aria-pressed="false" aria-label="Trigger law Rising only" title="Rising only: an upward zero crossing or a rise above zero; falls never fire">Rise</button>
               <button id="nodeSceneTriggerLaw-bipolar" class="scene-context-pdc-toggle" type="button" data-trigger-law="bipolar" aria-pressed="false" aria-label="Trigger law Bipolar" title="Bipolar: rises above zero fire up, falls below zero fire down (long-way reset)">Bi</button>
