@@ -6066,7 +6066,7 @@ Built against the dynamic_trigger_* API (a056a8d0, c40bf9b2); no trigger.h edits
 | robin_supersaw | 56c664bc | 48 -> 2 | +-1.5 output limit removed; Morph and Portamento Style clamps removed; the two jitter-walk limits left alone (Argi to confirm) |
 | robin_sinepulse | fe0a2b4f | 44 -> 0 | Wave Shape, Chirp, Chirp Shape clamps removed |
 
-Whole tree now: see the soem_reverb row (added after). Not reached: softpop_oscillator/softpop_filter remaining 3 each, spectral_delay remaining 3.
+Whole tree now: 1864 unmarked lines (after soem_reverb, below). Not reached: softpop_oscillator/softpop_filter remaining 3 each, spectral_delay remaining 3.
 
 Left for Argi's call: robin_supersaw jitter-walk limits (lines ~370, ~383, same family as hypersaw2); fbm_field Scale floor kept off (no division by Scale); filter_morph_oscillator cutoff cap at 20 kHz (marked, equals the Frequency max); dispersion `spreadOct < 0` rejects the sample (returns 0 with error) rather than clamping.
 
