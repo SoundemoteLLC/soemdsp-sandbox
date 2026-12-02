@@ -302,7 +302,7 @@ static const int kLayoutThinned = 4;     // fewer taps play than Taps asks: they
 static const double kDefaultMinGapMs = 1.0; // the Min Gap definition default (48 samples at 48 kHz)
 static inline double clean_min_gap_ms(double ms) {
   if (!(ms == ms)) return kDefaultMinGapMs;
-  return ms > 0.0 ? ms : 0.0;
+  return ms;
 }
 // 4096 sections keep the rational warp well resolved up to a contour of
 // about +-0.995 (the soft cap used at Skew +-1). 1024 was only comfortable
@@ -319,16 +319,12 @@ static double gWarpN[kWarpSteps + 1]; // taps kept up to each edge (running sum)
 
 static inline double clean_tail_random(double r) {
   if (!(r == r)) return 1.0; // default = the previous (fully random) widths
-  if (r < 0.0) return 0.0;
-  if (r > 1.0) return 1.0;
   return r;
 }
 
 // Tail Curve: Step Graph rational contour, -1..+1 (NaN -> 0, the neutral curve).
 static inline double clean_tail_curve(double c) {
   if (!(c == c)) return 0.0;
-  if (c > 1.0) return 1.0;
-  if (c < -1.0) return -1.0;
   return c;
 }
 
@@ -336,11 +332,9 @@ static inline double clean_tail_curve(double c) {
 // curve is soft-capped just inside +-1 (see kMaxWarpContour).
 static inline double warp_contour(double densitySkew) {
   double s = densitySkew == densitySkew ? densitySkew : 0.0;
-  if (s > 1.0) s = 1.0;
-  if (s < -1.0) s = -1.0;
   double c = -s;
-  if (c > kMaxWarpContour) c = kMaxWarpContour;
-  if (c < -kMaxWarpContour) c = -kMaxWarpContour;
+  if (c > kMaxWarpContour) c = kMaxWarpContour;  // SAFETY: the rational warp is a step at contour +-1; the soft cap keeps it finite (see kMaxWarpContour)
+  if (c < -kMaxWarpContour) c = -kMaxWarpContour;  // SAFETY: the rational warp is a step at contour +-1; the soft cap keeps it finite (see kMaxWarpContour)
   return c;
 }
 
@@ -491,8 +485,8 @@ static void build_table(
   } else {
     lastPart = 1.0;
   }
-  if (count > kMaxTaps) { count = kMaxTaps; lastPart = 1.0; }
-  if (count < 1) { count = 1; lastPart = 1.0; }
+  if (count > kMaxTaps) { count = kMaxTaps; lastPart = 1.0; }  // SAFETY: tap-table bounds
+  if (count < 1) { count = 1; lastPart = 1.0; }  // SAFETY: tap-table bounds
 
   // Amp Decay: level falls exponentially from 0 dB at the input to ampDecayDb at
   // the end of the tail (per sample in nepers).
@@ -646,8 +640,6 @@ static inline double clean_tail(double tailDarkness) {
 }
 static inline double clean_spread(double stereoSpread) {
   double spread = (stereoSpread == stereoSpread) ? stereoSpread : 1.0;
-  if (spread < 0.0) spread = 0.0;
-  if (spread > 1.0) spread = 1.0;
   return spread;
 }
 
