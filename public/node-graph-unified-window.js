@@ -22,7 +22,7 @@
 // Screen Shader is intentionally NOT in this set.
 
 // The 📄 Presets page is empty until the Preset Explorer (PASTE-2) lands: its nav icon stays hidden. Set true to bring it back.
-const NODE_GRAPH_PRESETS_PAGE_IN_NAV = false;
+const NODE_GRAPH_PRESETS_PAGE_IN_NAV = true;
 
 const nodeGraphUnifiedWindowPages = Object.freeze({
   commandCenter: Object.freeze({

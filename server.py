@@ -8,6 +8,7 @@ import mimetypes
 import os
 import re
 import secrets
+import shutil
 import subprocess
 import tempfile
 from datetime import datetime, timezone
@@ -15,6 +16,20 @@ from email.utils import formatdate
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
+
+from preset_variations import (
+    find_variation_file,
+    iter_factory_variation_dirs,
+    list_variation_names,
+    merge_variation_listings,
+    next_auto_variation_name,
+    rename_variation_files,
+    sanitize_preset_name,
+    user_preset_file,
+    validate_existing_stem,
+    variation_file,
+    variations_dir,
+)
 
 
 ROOT = Path(__file__).resolve().parent
@@ -101,10 +116,15 @@ DEFAULT_UI_SETTINGS = PUBLIC / "presets" / "useruisettings.json"
 DEFAULT_UI_SETTINGS_SCRIPT = PUBLIC / "presets" / "useruisettings.js"
 DEFAULT_UI_SETTINGS_TEMPLATE = PUBLIC / "presets" / "useruisettings.default.json"
 # Sole Init SSOT. Confirm Init writes here; default.json is only a legacy mirror.
-PAGE_PATCHES = ROOT / "patches"
+def _env_path(name: str, default: Path) -> Path:
+    raw = os.environ.get(name, "").strip()
+    return Path(raw).expanduser().resolve() if raw else default
+
+
+PAGE_PATCHES = _env_path("SOEMDSP_PAGE_PATCHES", ROOT / "patches")
 PAGE_INIT_PATCH = PAGE_PATCHES / "init.json"
 NATIVE_MODULES = ROOT / "native_modules"
-SAVED_PATCHES = ROOT / "saved-patches"
+SAVED_PATCHES = _env_path("SOEMDSP_SAVED_PATCHES", ROOT / "saved-patches")
 MAX_PRESET_BYTES = 512 * 1024
 MAX_AUDIO_FILE_BYTES = 128 * 1024 * 1024
 MAX_AUDIO_UPLOAD_JSON_BYTES = 192 * 1024 * 1024
@@ -430,6 +450,24 @@ class SandboxServer(BaseHTTPRequestHandler):
         if parsed.path == "/api/patches/overwrite":
             self.overwrite_patch_file()
             return
+        if parsed.path == "/api/patches/rename":
+            self.rename_user_preset()
+            return
+        if parsed.path == "/api/patches/remove":
+            self.remove_user_preset()
+            return
+        if parsed.path == "/api/patches/save-named":
+            self.save_named_user_preset()
+            return
+        if parsed.path == "/api/variations/save":
+            self.save_variation()
+            return
+        if parsed.path == "/api/variations/rename":
+            self.rename_variation()
+            return
+        if parsed.path == "/api/variations/remove":
+            self.remove_variation()
+            return
         if parsed.path == "/api/presets/useruisettings":
             self.save_default_ui_settings()
             return
@@ -553,6 +591,20 @@ class SandboxServer(BaseHTTPRequestHandler):
                 self.send_error(405, "Method not allowed")
                 return
             self.serve_demo_patch_file(parsed.query)
+            return
+
+        if parsed.path == "/api/variations":
+            if not send_body:
+                self.send_error(405, "Method not allowed")
+                return
+            self.serve_variations(parsed.query)
+            return
+
+        if parsed.path == "/api/variations/file":
+            if not send_body:
+                self.send_error(405, "Method not allowed")
+                return
+            self.serve_variation_file(parsed.query)
             return
 
         if parsed.path == "/artifact":
@@ -980,6 +1032,429 @@ class SandboxServer(BaseHTTPRequestHandler):
             },
         )
 
+    def utc_iso_from_stat(self, stat) -> str:
+        return (
+            datetime.fromtimestamp(stat.st_mtime, timezone.utc)
+            .replace(microsecond=0)
+            .isoformat()
+            .replace("+00:00", "Z")
+        )
+
+    def variation_items_from_folder(self, folder: Path, stem: str, source: str) -> list[dict]:
+        items = []
+        for name in list_variation_names(folder, stem):
+            path = find_variation_file(folder, stem, name)
+            if path is None:
+                continue
+            stat = path.stat()
+            items.append(
+                {
+                    "name": name,
+                    "source": source,
+                    "bytes": int(stat.st_size),
+                    "modifiedUtc": self.utc_iso_from_stat(stat),
+                }
+            )
+        return items
+
+    def require_variation_base(self, raw: object) -> str:
+        stem = validate_existing_stem(unquote(str(raw or "")).strip())
+        if not stem:
+            self.send_json({"ok": False, "error": "invalid base"}, status=400)
+            return ""
+        return stem
+
+    def require_variation_name(self, raw: object, *, allow_empty: bool = False) -> str | None:
+        text = unquote(str(raw or "")).strip()
+        if allow_empty and not text:
+            return ""
+        name = sanitize_preset_name(text)
+        if not name:
+            self.send_json({"ok": False, "error": "invalid name"}, status=400)
+            return None
+        return name
+
+    def check_overwrite_conflict(self, target: Path, params: dict) -> bool:
+        """Return True if the write may proceed. Sends the error response otherwise."""
+        expected_raw = str(params.get("expectedMtimeMs", [""])[0] or "").strip()
+        if not expected_raw:
+            self.send_json(
+                {
+                    "ok": False,
+                    "conflict": True,
+                    "error": "expectedMtimeMs required to overwrite (file may have changed in another tab)",
+                },
+                status=409,
+            )
+            return False
+        try:
+            expected_ms = int(round(float(expected_raw)))
+        except (TypeError, ValueError):
+            self.send_json({"ok": False, "error": "expectedMtimeMs must be a number"}, status=400)
+            return False
+        actual_ms = int(round(target.stat().st_mtime * 1000.0))
+        if abs(actual_ms - expected_ms) > 1000:
+            self.send_json(
+                {
+                    "ok": False,
+                    "conflict": True,
+                    "error": "original file changed since this tab loaded or saved",
+                    "mtimeMs": actual_ms,
+                    "bytes": target.stat().st_size,
+                },
+                status=409,
+            )
+            return False
+        expected_size_raw = str(params.get("expectedSize", [""])[0] or "").strip()
+        if expected_size_raw:
+            try:
+                expected_size = int(round(float(expected_size_raw)))
+            except (TypeError, ValueError):
+                self.send_json({"ok": False, "error": "expectedSize must be a number"}, status=400)
+                return False
+            actual_size = int(target.stat().st_size)
+            if actual_size != expected_size:
+                self.send_json(
+                    {
+                        "ok": False,
+                        "conflict": True,
+                        "error": "original file changed since this tab loaded or saved",
+                        "mtimeMs": actual_ms,
+                        "bytes": actual_size,
+                    },
+                    status=409,
+                )
+                return False
+        return True
+
+    def serve_variations(self, query: str) -> None:
+        params = parse_qs(query)
+        stem = self.require_variation_base(params.get("base", [""])[0])
+        if not stem:
+            return
+        factory_items: list[dict] = []
+        for folder in iter_factory_variation_dirs(PAGE_PATCHES, stem):
+            factory_items.extend(self.variation_items_from_folder(folder, stem, "factory"))
+        user_items = self.variation_items_from_folder(
+            variations_dir(SAVED_PATCHES, stem),
+            stem,
+            "user",
+        )
+        self.send_json(
+            {
+                "ok": True,
+                "base": stem,
+                "variations": merge_variation_listings(
+                    factory_items=factory_items,
+                    user_items=user_items,
+                ),
+            }
+        )
+
+    def serve_variation_file(self, query: str) -> None:
+        params = parse_qs(query)
+        stem = self.require_variation_base(params.get("base", [""])[0])
+        if not stem:
+            return
+        name = self.require_variation_name(params.get("name", [""])[0])
+        if name is None:
+            return
+        user_path = find_variation_file(variations_dir(SAVED_PATCHES, stem), stem, name)
+        if user_path is not None:
+            self.serve_file(user_path)
+            return
+        for folder in iter_factory_variation_dirs(PAGE_PATCHES, stem):
+            factory_path = find_variation_file(folder, stem, name)
+            if factory_path is not None:
+                self.serve_file(factory_path)
+                return
+        self.send_json({"ok": False, "error": "variation not found"}, status=404)
+
+    def save_variation(self) -> None:
+        parsed = urlparse(self.path)
+        params = parse_qs(parsed.query)
+        stem = self.require_variation_base(params.get("base", [""])[0])
+        if not stem:
+            return
+        requested = unquote(str(params.get("name", [""])[0] or "")).strip()
+        existing_names = list_variation_names(variations_dir(SAVED_PATCHES, stem), stem)
+        for folder in iter_factory_variation_dirs(PAGE_PATCHES, stem):
+            existing_names.extend(list_variation_names(folder, stem))
+        if requested:
+            name = self.require_variation_name(requested)
+            if name is None:
+                return
+        else:
+            name = next_auto_variation_name(existing_names)
+        payload = self.read_json_preset_payload("variation")
+        if payload is None:
+            return
+        if not self.validate_node_patch_payload(payload, "variation"):
+            return
+        folder = variations_dir(SAVED_PATCHES, stem)
+        existing = find_variation_file(folder, stem, name)
+        overwrite = str(params.get("overwrite", [""])[0] or "").strip() == "1"
+        if existing is not None and not overwrite:
+            self.send_json(
+                {
+                    "ok": False,
+                    "error": "variation already exists",
+                    "name": name,
+                },
+                status=409,
+            )
+            return
+        if existing is not None and not self.check_overwrite_conflict(existing, params):
+            return
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            path = existing if existing is not None else variation_file(SAVED_PATCHES, stem, name)
+            if not path.resolve().is_relative_to(SAVED_PATCHES.resolve()):
+                self.send_json({"ok": False, "error": "invalid variation path"}, status=400)
+                return
+            path.write_text(
+                f"{json.dumps(payload, indent=2, sort_keys=False)}\n",
+                encoding="utf-8",
+            )
+        except OSError as exc:
+            self.send_json({"ok": False, "error": f"variation save failed: {exc}"}, status=500)
+            return
+        stat = path.stat()
+        self.send_json(
+            {
+                "ok": True,
+                "base": stem,
+                "name": name,
+                "filename": path.name,
+                "bytes": int(stat.st_size),
+                "mtimeMs": int(round(stat.st_mtime * 1000.0)),
+            }
+        )
+
+    def rename_variation(self) -> None:
+        parsed = urlparse(self.path)
+        params = parse_qs(parsed.query)
+        stem = self.require_variation_base(params.get("base", [""])[0])
+        if not stem:
+            return
+        name = self.require_variation_name(params.get("name", [""])[0])
+        new_name = self.require_variation_name(params.get("newName", [""])[0])
+        if name is None or new_name is None:
+            return
+        folder = variations_dir(SAVED_PATCHES, stem)
+        source = find_variation_file(folder, stem, name)
+        if source is None:
+            self.send_json(
+                {"ok": False, "error": "variation not found in the user folder"},
+                status=404,
+            )
+            return
+        if source.resolve() == variation_file(SAVED_PATCHES, stem, new_name).resolve() and name == new_name:
+            self.send_json({"ok": True, "base": stem, "name": new_name, "filename": source.name})
+            return
+        dest = find_variation_file(folder, stem, new_name)
+        if dest is not None and dest.resolve() != source.resolve():
+            self.send_json({"ok": False, "error": "variation already exists", "name": new_name}, status=409)
+            return
+        target = variation_file(SAVED_PATCHES, stem, new_name)
+        try:
+            if not target.resolve().is_relative_to(SAVED_PATCHES.resolve()):
+                self.send_json({"ok": False, "error": "invalid variation path"}, status=400)
+                return
+            if target.resolve() != source.resolve():
+                source.rename(target)
+            else:
+                target = source
+        except OSError as exc:
+            self.send_json({"ok": False, "error": f"variation rename failed: {exc}"}, status=500)
+            return
+        self.send_json({"ok": True, "base": stem, "name": new_name, "filename": target.name})
+
+    def remove_variation(self) -> None:
+        parsed = urlparse(self.path)
+        params = parse_qs(parsed.query)
+        stem = self.require_variation_base(params.get("base", [""])[0])
+        if not stem:
+            return
+        name = self.require_variation_name(params.get("name", [""])[0])
+        if name is None:
+            return
+        source = find_variation_file(variations_dir(SAVED_PATCHES, stem), stem, name)
+        if source is None:
+            self.send_json(
+                {"ok": False, "error": "variation not found in the user folder"},
+                status=404,
+            )
+            return
+        try:
+            source.unlink()
+        except OSError as exc:
+            self.send_json({"ok": False, "error": f"variation remove failed: {exc}"}, status=500)
+            return
+        folder = variations_dir(SAVED_PATCHES, stem)
+        try:
+            if folder.is_dir() and not any(folder.iterdir()):
+                folder.rmdir()
+        except OSError:
+            pass
+        self.send_json({"ok": True, "base": stem, "name": name})
+
+    def save_named_user_preset(self) -> None:
+        parsed = urlparse(self.path)
+        params = parse_qs(parsed.query)
+        name = sanitize_preset_name(unquote(str(params.get("name", [""])[0] or "")).strip())
+        if not name:
+            self.send_json({"ok": False, "error": "invalid name"}, status=400)
+            return
+        payload = self.read_json_preset_payload("patch")
+        if payload is None:
+            return
+        if not self.validate_node_patch_payload(payload, "patch"):
+            return
+        if not isinstance(payload.get("info"), dict):
+            payload["info"] = {}
+        if not str(payload["info"].get("name") or "").strip():
+            payload["info"]["name"] = name
+        SAVED_PATCHES.mkdir(parents=True, exist_ok=True)
+        existing = None
+        wanted = f"{name}.json".lower()
+        for path in SAVED_PATCHES.glob("*.json"):
+            if path.name.lower() == wanted:
+                existing = path
+                break
+        overwrite = str(params.get("overwrite", [""])[0] or "").strip() == "1"
+        if existing is not None and not overwrite:
+            self.send_json(
+                {"ok": False, "error": "preset already exists", "name": existing.stem},
+                status=409,
+            )
+            return
+        if existing is not None and not self.check_overwrite_conflict(existing, params):
+            return
+        try:
+            path = existing if existing is not None else (SAVED_PATCHES / f"{name}.json")
+            if not path.resolve().is_relative_to(SAVED_PATCHES.resolve()):
+                self.send_json({"ok": False, "error": "invalid preset path"}, status=400)
+                return
+            path.write_text(
+                f"{json.dumps(payload, indent=2, sort_keys=False)}\n",
+                encoding="utf-8",
+            )
+        except OSError as exc:
+            self.send_json({"ok": False, "error": f"preset save failed: {exc}"}, status=500)
+            return
+        stat = path.stat()
+        self.send_json(
+            {
+                "ok": True,
+                "filename": path.name,
+                "name": name,
+                "bytes": int(stat.st_size),
+                "mtimeMs": int(round(stat.st_mtime * 1000.0)),
+            }
+        )
+
+    def update_user_preset_info_name(self, path: Path, name: str) -> None:
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, TypeError):
+            return
+        if not isinstance(payload, dict):
+            return
+        info = payload.get("info")
+        if not isinstance(info, dict):
+            payload["info"] = {"name": name}
+        else:
+            info["name"] = name
+        try:
+            path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        except OSError:
+            return
+
+    def rename_user_preset(self) -> None:
+
+        parsed = urlparse(self.path)
+        params = parse_qs(parsed.query)
+        raw_name = str(params.get("filename", [""])[0] or "").strip()
+        filename = Path(unquote(raw_name)).name
+        source_path = user_preset_file(SAVED_PATCHES, filename)
+        if source_path is None:
+            self.send_json({"ok": False, "error": "filename must be a .json basename"}, status=400)
+            return
+        if not source_path.is_file():
+            self.send_json({"ok": False, "error": "preset not found"}, status=404)
+            return
+        new_stem = sanitize_preset_name(unquote(str(params.get("name", [""])[0] or "")).strip())
+        if not new_stem:
+            self.send_json({"ok": False, "error": "invalid name"}, status=400)
+            return
+        dest_path = (SAVED_PATCHES / f"{new_stem}.json").resolve()
+        if not dest_path.is_relative_to(SAVED_PATCHES.resolve()):
+            self.send_json({"ok": False, "error": "invalid preset path"}, status=400)
+            return
+        old_stem = source_path.stem
+        dest_existing = None
+        if SAVED_PATCHES.is_dir():
+            wanted = f"{new_stem}.json".lower()
+            for path in SAVED_PATCHES.glob("*.json"):
+                if path.name.lower() == wanted:
+                    dest_existing = path
+                    break
+        if dest_existing is not None and dest_existing.resolve() != source_path.resolve():
+            self.send_json({"ok": False, "error": "preset already exists", "name": new_stem}, status=409)
+            return
+        old_folder = variations_dir(SAVED_PATCHES, old_stem)
+        new_folder = variations_dir(SAVED_PATCHES, new_stem)
+        try:
+            if old_folder.is_dir() and old_folder.resolve() != new_folder.resolve():
+                if new_folder.exists():
+                    self.send_json(
+                        {"ok": False, "error": "variations folder already exists", "name": new_stem},
+                        status=409,
+                    )
+                    return
+                old_folder.rename(new_folder)
+                rename_variation_files(new_folder, old_stem, new_stem)
+            elif old_folder.is_dir() and old_stem.lower() == new_stem.lower() and old_stem != new_stem:
+                rename_variation_files(old_folder, old_stem, new_stem)
+                old_folder.rename(new_folder)
+            if dest_path.resolve() != source_path.resolve():
+                source_path.rename(dest_path)
+        except OSError as exc:
+            self.send_json({"ok": False, "error": f"preset rename failed: {exc}"}, status=500)
+            return
+        self.update_user_preset_info_name(dest_path, new_stem)
+        self.send_json(
+            {
+                "ok": True,
+                "filename": dest_path.name,
+                "name": new_stem,
+                "oldFilename": filename,
+            }
+        )
+
+    def remove_user_preset(self) -> None:
+        parsed = urlparse(self.path)
+        params = parse_qs(parsed.query)
+        raw_name = str(params.get("filename", [""])[0] or "").strip()
+        filename = Path(unquote(raw_name)).name
+        source_path = user_preset_file(SAVED_PATCHES, filename)
+        if source_path is None:
+            self.send_json({"ok": False, "error": "filename must be a .json basename"}, status=400)
+            return
+        if not source_path.is_file():
+            self.send_json({"ok": False, "error": "preset not found"}, status=404)
+            return
+        folder = variations_dir(SAVED_PATCHES, source_path.stem)
+        try:
+            source_path.unlink()
+            if folder.is_dir() and folder.resolve().is_relative_to(SAVED_PATCHES.resolve()):
+                shutil.rmtree(folder)
+        except OSError as exc:
+            self.send_json({"ok": False, "error": f"preset remove failed: {exc}"}, status=500)
+            return
+        self.send_json({"ok": True, "filename": filename})
+
     def normalized_patch_bank(self, value: object) -> int:
         try:
             number = round(float(value))
@@ -1020,7 +1495,7 @@ class SandboxServer(BaseHTTPRequestHandler):
                 status=400,
             )
             return False
-        if patch_format.get("version") != 1:
+        if patch_format.get("version") not in (1, 2):
             self.send_json(
                 {"ok": False, "error": f"{label} format version mismatch"},
                 status=400,
