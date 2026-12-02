@@ -8132,13 +8132,14 @@ static void process_pitch_hz(Circuit& g, Node& node, int frames) {
     control_frame(g, node, f);
     const double mode = control_audio(g, node.mode, f);
     const double tuning = control_audio(g, node.frequency, f);
-    const double tun = (tuning > 1e-12 && tuning == tuning) ? tuning : 440.0;
+    const double tun = tuning;
     const bool toHz = !(mode >= 0.5);
     const double in = g.mixMono[f] + g.mixLeft[f] + g.mixRight[f];
     double out;
     if (toHz) {
       out = tun * dsp_exp(((in - 69.0) / 12.0) * 0.6931471805599453);
-    } else if (!(in > 0.0) || !(in == in)) {
+    // SAFETY: inverse pitch needs nonzero tuning and a positive logarithm argument.
+    } else if (tun == 0.0 || !(in / tun > 0.0)) {
       out = 0.0;
     } else {
       out = 69.0 + 12.0 * (dsp_ln(in / tun) * k1zLN2);
