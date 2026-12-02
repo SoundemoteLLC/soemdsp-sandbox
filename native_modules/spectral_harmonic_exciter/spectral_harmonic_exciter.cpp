@@ -57,8 +57,8 @@ inline double frac(double v) { return v - dsp_floor(v); }
 // Centred periodic-Hann spectrum at x bins from a sinusoid, per unit of N: 0.5 sinc(x) + 0.25 sinc(x - 1) + 0.25 sinc(x + 1).
 // s = sin(pi x) (passed in, so a run of whole-bin steps needs one sine: sin(pi (x + 1)) = -sin(pi x)).
 inline double hann_kernel(double x, double s) {
-  if (x > -1e-7 && x < 1e-7) return 0.5;
-  if ((x > 1 - 1e-7 && x < 1 + 1e-7) || (x > -1 - 1e-7 && x < -1 + 1e-7)) return 0.25;
+  if (x > -1e-7 && x < 1e-7) return 0.5; // SAFETY: Hann kernel has a 1/x pole at 0; use the analytic limit
+  if ((x > 1 - 1e-7 && x < 1 + 1e-7) || (x > -1 - 1e-7 && x < -1 + 1e-7)) return 0.25; // SAFETY: Hann kernel has poles at x = +-1; use the analytic limits
   return s / kPiD * (0.5 / x - 0.25 / (x - 1) - 0.25 / (x + 1));
 }
 inline double hann_kernel(double x) { return hann_kernel(x, dsp_sin_turns(0.5 * x)); }
@@ -109,9 +109,9 @@ struct Core {
     const double sign = (k & 1) ? -1.0 : 1.0;  // window-centre phase: bin phase + pi k
     for (int c = 0; c < 2; ++c) {
       const double xr = re[c][k], xi = im[c][k], mag = __builtin_sqrt(xr * xr + xi * xi);
-      srcAmp[c][slot] = kernel > 1e-6 ? mag / kernel : 0;
-      srcRe[c][slot] = mag > 0 ? sign * xr / mag : 1;
-      srcIm[c][slot] = mag > 0 ? sign * xi / mag : 0;
+      srcAmp[c][slot] = kernel > 1e-6 ? mag / kernel : 0; // SAFETY: a vanishing Hann kernel would make peak amplitude infinite
+      srcRe[c][slot] = mag > 0 ? sign * xr / mag : 1; // SAFETY: a zero-magnitude bin has no defined unit phasor; use 1+0i
+      srcIm[c][slot] = mag > 0 ? sign * xi / mag : 0; // SAFETY: a zero-magnitude bin has no defined unit phasor; use 1+0i
     }
   }
 
@@ -160,7 +160,8 @@ struct Core {
     const double tilt = __builtin_isfinite(s.tilt) ? s.tilt : 0; // SAFETY: non-finite Tilt would poison partial gains
     const double oe = __builtin_isfinite(s.oddEven) ? s.oddEven : 0; // SAFETY: non-finite Odd/Even would poison partial gains
     const double p = 1.25 - 1.75 * tilt;
-    const double gEven = oe < 0 ? 1 + oe : 1, gOdd = oe > 0 ? 1 - oe : 1;
+    // Odd/Even law (not a range clamp): even slots fade when oe < 0, odd slots when oe > 0; both full at 0. Values outside +-1 keep following the math.
+    const double gEven = 1 + 0.5 * (oe - __builtin_fabs(oe)), gOdd = 1 - 0.5 * (oe + __builtin_fabs(oe));
     const double drive = __builtin_isfinite(s.drive) ? s.drive : 0; // SAFETY: non-finite Drive would poison partial gains
     const double stereo = __builtin_isfinite(s.stereo) ? s.stereo : 0; // SAFETY: non-finite Stereo would poison per-channel gains
     const bool inharm = s.mode == 1, octave = s.mode == 2, free = s.phaseFree != 0;
@@ -203,7 +204,7 @@ struct Core {
           const double v = 0.25 * g * g * (srcAmp[0][q] * srcAmp[0][q] + srcAmp[1][q] * srcAmp[1][q]);
           const double pw = soemdsp::spectral::bin_power_lr_sum(v, bc, size);
           partialHz[partialCount] = fk;
-          partialDb[partialCount] = pw > 1e-30 ? 4.342944819032518 * dsp_ln(pw) : -300;
+          partialDb[partialCount] = pw > 1e-30 ? 4.342944819032518 * dsp_ln(pw) : -300; // SAFETY: ln of a zero or denormal power is not finite; -300 dB is the display floor
           ++partialCount;
         }
         // Mid-preserving pan: L+R is independent of Stereo (phase-only width would cancel in mono). panPos is a fixed golden-angle
