@@ -1,5 +1,5 @@
 // Darkness 1 is bit-identical to the pre-Darkness Hyperpluck bank.
-// Also reports spectral centroid over time for Darkness 1 vs 16 (32-voice exponential).
+// Also reports spectral centroid over time for Darkness 1 vs 16 vs 64 (3 cascaded boxcars, 32-voice exponential).
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,8 +12,8 @@ const mod = await WebAssembly.compile(fs.readFileSync(wasmPath));
 const x = (await WebAssembly.instantiate(mod, {})).exports;
 if (typeof x.soemdsp_hyperpluck_version === "function") {
   const ver = x.soemdsp_hyperpluck_version();
-  if (ver < 4) {
-    throw new Error(`expected hyperpluck version >= 4, got ${ver}`);
+  if (ver < 5) {
+    throw new Error(`expected hyperpluck version >= 5, got ${ver}`);
   }
 }
 
@@ -206,10 +206,9 @@ function renderLong(darkness, voices, detuneHz) {
 console.log("\nSpectral centroid, 32 voices, exponential, 100 Hz saw, 4 s, 48 kHz:");
 for (const detune of [5, 20]) {
   console.log(`=== Detune ${detune} Hz ===`);
-  const a = renderLong(1, 32, detune);
-  const b = renderLong(16, 32, detune);
-  summarize(`exp, Darkness 1`, a);
-  summarize(`exp, Darkness 16`, b);
+  for (const d of [1, 16, 64]) {
+    summarize(`exp, Darkness ${d}`, renderLong(d, 32, detune));
+  }
 }
 
 console.log("\nAll Hyperpluck Darkness checks passed.");

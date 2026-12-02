@@ -25,6 +25,10 @@ constexpr int kMaxBlockFrames = 2048;
 // sizes the buffer (hardMax 1024 + 2 for a fractional end).
 constexpr int kDarknessMaxWidth = 1024;
 constexpr int kDarknessHist = kDarknessMaxWidth + 2;
+// Three same-width boxcars in series (sinc^3): much steeper rolloff and
+// smaller sidelobes than one stage, still O(1) per sample. DC gain stays 1
+// because each stage is already gain 1/width. Width 1 bypasses every stage.
+constexpr int kDarknessStages = 3;
 constexpr int kWaveformTrisaw = 0;
 constexpr int kWaveformSaw = 1;
 constexpr int kWaveformRamp = 2;
@@ -401,20 +405,26 @@ void resetDarknessChan(DarknessChan& c) {
 }
 
 // Width 1 is an exact no-op so existing patches stay bit-identical.
-double applyDarkness(DarknessChan& c, double x, double darkness) {
+double applyDarkness(DarknessChan* stages, double x, double darkness) {
   const double w = soemdsp_dvn_clean_width(darkness, (double)kDarknessMaxWidth);
-  c.integral = soemdsp_dvn_integrate(c.integral, x);
-  c.write += 1;
-  if (c.write >= kDarknessHist) c.write = 0;
-  c.hist[c.write] = c.integral;
-  if (!(w > 1.0)) return x;
+  const bool bypass = !(w > 1.0);
   SoemdspDvnPulseCoeffs coeff;
-  soemdsp_dvn_pulse_coeffs(w, 1.0, &coeff);
-  int mid = c.write - coeff.midOffset;
-  int end = c.write - coeff.endOffset;
-  if (mid < 0) mid += kDarknessHist;
-  if (end < 0) end += kDarknessHist;
-  return soemdsp_dvn_apply(c.hist[c.write], c.hist[mid], c.hist[end], coeff);
+  if (!bypass) soemdsp_dvn_pulse_coeffs(w, 1.0, &coeff);
+  double y = x;
+  for (int s = 0; s < kDarknessStages; s++) {
+    DarknessChan& c = stages[s];
+    c.integral = soemdsp_dvn_integrate(c.integral, y);
+    c.write += 1;
+    if (c.write >= kDarknessHist) c.write = 0;
+    c.hist[c.write] = c.integral;
+    if (bypass) continue;
+    int mid = c.write - coeff.midOffset;
+    int end = c.write - coeff.endOffset;
+    if (mid < 0) mid += kDarknessHist;
+    if (end < 0) end += kDarknessHist;
+    y = soemdsp_dvn_apply(c.hist[c.write], c.hist[mid], c.hist[end], coeff);
+  }
+  return bypass ? x : y;
 }
 
 double playbackPhase(const VoiceState& v, double multiply) {
@@ -449,8 +459,8 @@ struct HyperpluckState {
   int layoutCount;
   unsigned int rng;
   unsigned int seed;  // module Seed (seed_param_u32)
-  DarknessChan darkL;
-  DarknessChan darkR;
+  DarknessChan darkL[kDarknessStages];
+  DarknessChan darkR[kDarknessStages];
 };
 
 static HyperpluckState gPool[kMaxInstances];
@@ -473,8 +483,10 @@ void resetPhases(HyperpluckState& s) {
     s.voices[v].phase = 0.0;
     s.voices[v].sawmorphAccumulator = 0.0;
   }
-  resetDarknessChan(s.darkL);
-  resetDarknessChan(s.darkR);
+  for (int st = 0; st < kDarknessStages; st++) {
+    resetDarknessChan(s.darkL[st]);
+    resetDarknessChan(s.darkR[st]);
+  }
 }
 
 void publishVoicesMono(HyperpluckState& s, int voiceCount, double lastFrac, double multiply) {
@@ -792,5 +804,5 @@ extern "C" double soemdsp_hyperpluck_voice_amp(int handle, int index) {
 }
 
 extern "C" int soemdsp_hyperpluck_version() {
-  return 4; // Darkness: Dark Velvet boxcar on the mixed bank (width 1 = off)
+  return 5; // Darkness: 3 cascaded Dark Velvet boxcars (width 1 = off)
 }
