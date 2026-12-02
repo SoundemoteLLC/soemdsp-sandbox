@@ -92,8 +92,43 @@ static inline double unipolar_trigger_height(double now) {
   const double x = soemdsp::debug::safe(now);
   double h = unipolar_trigger_velocity_slot();
   if (x < 0.0) h = -h;
+  // SAFETY: a reset moves at most 100% of the way (a hit can rise by more than 1)
   if (h > 1.0) h = 1.0;
-  if (h < -1.0) h = -1.0;
+  if (h < -1.0) h = -1.0;  // SAFETY: a reset moves at most 100% of the way, either direction
+  return h;
+}
+
+// Trigger laws. Unipolar (above) is the active law: every call site uses
+// unipolar_trigger_hit / unipolar_trigger_height. Rising only is a second,
+// selectable law (docs/TRIGGER_RISING_ONLY_PLAN.md); the switch that picks it
+// is planned in docs/handoffs/ready/TRIGGER-LAW-SWITCH-1.md.
+enum class TriggerLaw : int { Unipolar = 1, RisingOnly = 2 };
+
+// Rising only: every rise of the positive part fires, in proportion to the
+// rise; falling or downward movement never fires, so there are no negative
+// heights and no long-way resets.
+//   hit      = upward zero crossing (x[n-1] <= 0 < x[n]), or x[n-1] > 0 and x[n] > x[n-1]
+//   velocity = x[n] on an upward zero crossing, else x[n] - x[n-1]
+// Examples: 0.1 -> 0.2 hits with 0.1; -0.2 -> 0.5 hits with 0.5 (the crossing);
+// 0.5 -> 0.2, -0.1 -> -0.2, 0 -> -1 and -1 -> -0.5 do not hit. An antialiased
+// -1..1 square fires only on its rising edge, never on its falling BLEP.
+// Shares the velocity slot with unipolar_trigger_hit (one law per module).
+static inline bool rising_only_trigger_hit(double now, double* prev) {
+  if (!prev) return false;
+  const double x = soemdsp::debug::safe(now);
+  const double p = soemdsp::debug::safe(*prev);
+  const bool crossUp = p <= 0.0 && x > 0.0;
+  const bool hit = crossUp || (p > 0.0 && x > p);
+  unipolar_trigger_velocity_slot() = crossUp ? x : (hit ? x - p : 0.0);
+  *prev = x;
+  return hit;
+}
+
+// Height of the rising_only_trigger_hit just reported: its velocity, 0..1.
+static inline double rising_only_trigger_height() {
+  double h = unipolar_trigger_velocity_slot();
+  if (!(h > 0.0)) return 0.0;
+  if (h > 1.0) h = 1.0;  // SAFETY: a reset moves at most 100% of the way (a hit can rise by more than 1)
   return h;
 }
 
@@ -104,8 +139,9 @@ static inline double unipolar_trigger_height(double now) {
 // wrapped into [0, period).
 static inline double partial_reset_phase(double phase, double target, double h, double period = 1.0) {
   if (!(h == h) || !(period > 0.0)) return phase;
+  // SAFETY: a reset moves at most 100% of the way, either direction
   if (h > 1.0) h = 1.0;
-  if (h < -1.0) h = -1.0;
+  if (h < -1.0) h = -1.0;  // SAFETY: a reset moves at most 100% of the way, either direction
   if (h == 0.0) return phase;
   auto wrap = [period](double p) {
     p /= period;
@@ -128,8 +164,9 @@ static inline double partial_reset_phase(double phase, double target, double h, 
 // phases (additive partials) shift together, each by delta * its ratio.
 static inline double partial_reset_delta(double phase, double target, double h, double period = 1.0) {
   if (!(h == h) || !(period > 0.0)) return 0.0;
+  // SAFETY: a reset moves at most 100% of the way, either direction
   if (h > 1.0) h = 1.0;
-  if (h < -1.0) h = -1.0;
+  if (h < -1.0) h = -1.0;  // SAFETY: a reset moves at most 100% of the way, either direction
   if (h == 0.0) return 0.0;
   double d = (target - phase) / period;
   d -= __builtin_floor(d + 0.5);  // shortest signed distance, [-0.5, 0.5)
@@ -158,5 +195,8 @@ using soemdsp::math::gate_on;
 using soemdsp::math::unipolar_trigger_hit;
 using soemdsp::math::unipolar_trigger_velocity;
 using soemdsp::math::unipolar_trigger_height;
+using soemdsp::math::TriggerLaw;
+using soemdsp::math::rising_only_trigger_hit;
+using soemdsp::math::rising_only_trigger_height;
 using soemdsp::math::partial_reset_phase;
 }  // namespace soemdsp_maths

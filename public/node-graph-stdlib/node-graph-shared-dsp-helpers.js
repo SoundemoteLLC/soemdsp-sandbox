@@ -17,6 +17,13 @@ function createNodeGraphTriggerDividerState() {
   };
 }
 
+// Rising-only trigger law, the JS twin of native rising_only_trigger_hit (trigger.h). A selectable
+// second law, not active yet: absHit in nodeGraphTriggerDividerSample is the Unipolar law every caller
+// uses. Fires on an upward zero crossing or a rise above zero; falling or downward movement never fires.
+function nodeGraphRisingOnlyTriggerHit(now, prev) {
+  return (prev <= 0 && now > 0) || (prev > 0 && now > prev);
+}
+
 function nodeGraphTriggerDividerSample(state, trigger, reset, params, sampleRate, runtime = null, nodeId = "") {
   const safeTrigger = nodeGraphSafeFilterNumber(trigger, runtime, nodeId, null, "trigger divider trigger");
   const safeReset = nodeGraphSafeFilterNumber(reset, runtime, nodeId, null, "trigger divider reset");
