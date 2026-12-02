@@ -58,7 +58,7 @@ static double next_bipolar(RandomWalkState& s) {
 }
 
 static double one_pole_lowpass(double& outputBuffer, double input, double frequency, double rate) {
-  double safeRate = maxd(1.0, rate);
+  double safeRate = maxd(1.0, rate);  // SAFETY: div-by-zero (sample rate)
   double w = mind(kTwoPi / safeRate, kTauOver44100) * maxd(0.0, frequency);
   double a1 = dsp_exp(-w);
   double b0 = 1.0 - a1;
@@ -93,7 +93,7 @@ extern "C" void soemdsp_random_walk_destroy(int handle) {
 extern "C" void soemdsp_random_walk_reset_seed(int handle, double seed) {
   if (handle < 1 || handle > kMaxInstances) return;
   RandomWalkState& s = gPool[handle - 1];
-  const double clamped = !(seed > 0.0) ? 0.0 : (seed > 4294967295.0 ? 4294967295.0 : seed);
+  const double clamped = !(seed > 0.0) ? 0.0 : (seed > 4294967295.0 ? 4294967295.0 : seed);  // SAFETY: seed is a 32-bit unsigned value; the cast stays defined
   s.seed = (unsigned int)clamped;
   s.out = 0.0;
   s.lowpassOutput = 0.0;
@@ -110,16 +110,16 @@ extern "C" double soemdsp_random_walk_sample(
   if (handle < 1 || handle > kMaxInstances) return 0.0;
   RandomWalkState& s = gPool[handle - 1];
 
-  const double rate = sampleRate < 1.0 ? 1.0 : sampleRate;
-  const int safeMethod = (int)clamp((double)(long long)(method + 0.5), 0.0, 3.0);
-  const double safeFrequency = maxd(0.0, safe(frequency));
-  const double safeJitter = maxd(0.0, safe(jitter));
+  const double rate = sampleRate < 1.0 ? 1.0 : sampleRate;  // SAFETY: div-by-zero (sample rate)
+  const int safeMethod = (int)clamp((double)(long long)(method + 0.5), 0.0, 3.0);  // SAFETY: Method is a choice index
+  const double safeFrequency = safe(frequency);
+  const double safeJitter = safe(jitter);
   const double safeLevel = safe(level);
 
   const double noise = next_bipolar(s);
-  const double increment = clamp(safeFrequency / rate, 0.0, 1.0);
-  const double jitterInc = clamp(safeJitter / rate, 0.0, 1.0);
-  const double stepSize = clamp(increment + rational_curve01(jitterInc, 0.99), 0.0, 1.0);
+  const double increment = clamp(safeFrequency / rate, 0.0, 1.0);  // SAFETY: per-sample phase step stays within 0..1 cycle (Nyquist)
+  const double jitterInc = clamp(safeJitter / rate, 0.0, 1.0);  // SAFETY: per-sample phase step stays within 0..1 cycle (Nyquist)
+  const double stepSize = clamp(increment + rational_curve01(jitterInc, 0.99), 0.0, 1.0);  // SAFETY: per-sample phase step stays within 0..1 cycle (Nyquist)
   const double averageIncrement = (jitterInc + increment) * 0.5;
   const double whiteNoiseMix = averageIncrement >= 0.9
     ? rational_curve01((averageIncrement - 0.9) / 0.1, -0.7)
@@ -133,7 +133,7 @@ extern "C" double soemdsp_random_walk_sample(
     return one_pole_lowpass(s.lowpassOutput, noise, safeFrequency, rate) * safeLevel;
   }
   const double step = safeMethod == 3 ? (noise > 0.0 ? stepSize : -stepSize) : noise * stepSize;
-  s.out = clamp11(s.out + step);
+  s.out = clamp11(s.out + step);  // SAFETY: the walk is a bipolar -1..1 signal (not a knob)
   const double mixed = s.out * randomMix + noise * whiteNoiseMix;
   return safe(one_pole_lowpass(s.lowpassOutput, mixed, safeFrequency, rate) * safeLevel);
 }
