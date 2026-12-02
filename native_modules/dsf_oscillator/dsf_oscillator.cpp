@@ -78,7 +78,7 @@ double polySinHi(double x) {
 void kernelSinCosTurns(double turns, double* sOut, double* cOut) {
   double p = turns - dsp_floor(turns);
   int q = static_cast<int>(p * 4.0);
-  if (q > 3) q = 3;
+  if (q > 3) q = 3;  // SAFETY: quadrant index bound (p can round to 1.0)
   const double r = p - 0.25 * static_cast<double>(q);
   const double sx = polySinHi(r * kTwoPi);
   const double sy = polySinHi((0.25 - r) * kTwoPi);
@@ -96,8 +96,8 @@ void kernelSinCosTurns(double turns, double* sOut, double* cOut) {
 constexpr double kMaxPartials = 1048576.0;
 double sawPartials(double nyquist, double freq) {
   double n = nyquist / freq - 1.0;
-  if (n < 1.0) n = 1.0;
-  if (n > kMaxPartials) n = kMaxPartials;
+  if (n < 1.0) n = 1.0;  // SAFETY: partial count is at least 1
+  if (n > kMaxPartials) n = kMaxPartials;  // SAFETY: int-cast ceiling at near-zero Hz (equals the Partials max); not a spectrum limiter
   return n;
 }
 
@@ -115,7 +115,7 @@ struct DsfKernelCoeffs {
 
 void prepareSawCoeffs(DsfKernelCoeffs& c, double morph, double n) {
   if (c.ready && c.morph == morph && c.n == n) return;
-  const double m = clamp(morph, 0.0, 1.0);
+  const double m = morph;
   const double k = (1.0 - dsfPow(m, 0.14)) * 4.0;
   const double k2 = k * k;
   c.morph = morph;
@@ -135,14 +135,14 @@ void prepareSawCoeffs(DsfKernelCoeffs& c, double morph, double n) {
 // sin(n x/2)/sin(x/2) (same removable-pole limit BLIT uses). No O(N) loop.
 void dsfGeoSumUnitCS(double turns, double a, double nCount, double& C, double& S) {
   double n = nCount;
-  if (n < 0.0) n = 0.0;
-  if (n > kMaxPartials) n = kMaxPartials;
+  if (n < 0.0) n = 0.0;  // SAFETY: a partial count is never negative
+  if (n > kMaxPartials) n = kMaxPartials;  // SAFETY: int-cast ceiling (equals the Partials max)
   if (n < 1.0e-12) {
     C = 0.0;
     S = 0.0;
     return;
   }
-  if (a < 0.0) a = 0.0;
+  if (a < 0.0) a = 0.0;  // SAFETY: geometric ratio stays non-negative (dsfPow domain)
 
   double sinx = 0.0, cosx = 0.0;
   kernelSinCosTurns(turns, &sinx, &cosx);
@@ -206,7 +206,7 @@ int seriesCount(double start, double step, double end) {
   if (absStep < 1.0e-12) return 0;
   double n = (end - start) / absStep + 1.0;
   if (n < 1.0) return 0;
-  if (n > kMaxPartials) n = kMaxPartials;
+  if (n > kMaxPartials) n = kMaxPartials;  // SAFETY: int-cast ceiling (equals the Partials max)
   return static_cast<int>(dsp_floor(n + 1.0e-12));
 }
 
@@ -243,7 +243,7 @@ void geoSeriesCS(
   double sinHalf = 0.0, cosHalf = 0.0;
   kernelSinCosTurns(0.5 * turns * step, &sinHalf, &cosHalf);
   double den2 = (1.0 - r) * (1.0 - r) + 4.0 * r * sinHalf * sinHalf;
-  if (den2 < 0.0) den2 = 0.0;
+  if (den2 < 0.0) den2 = 0.0;  // SAFETY: rounding can push a squared denominator below 0
 
   if (den2 < 1.0e-30) {
     C = static_cast<double>(count) * cosA;
@@ -301,9 +301,9 @@ double morphImpulse(
   double oddEven
 ) {
   if (end < start) return 0.0;
-  const double w = clamp(width, 0.0, 1.0);
-  const double sym = clamp(symmetry, 0.0, 1.0);
-  const double oe = clamp(oddEven, 0.0, 1.0);
+  const double w = width;
+  const double sym = symmetry;
+  const double oe = oddEven;
   double sp = spacing;
   if (!(sp > 1.0e-9) && !(sp < -1.0e-9)) sp = 1.0;
   const double startD = static_cast<double>(start);
@@ -340,7 +340,7 @@ constexpr int kMaxInstances = 128;
 
 void prepareSawCoeffsMul(DsfKernelCoeffs& c, double morph, double n, double mult) {
   if (c.ready && c.morph == morph && c.n == n) return;
-  const double m = clamp(morph, 0.0, 1.0);
+  const double m = morph;
   const double k = (1.0 - dsfPow(m, 0.14)) * 4.0;
   const double k2 = k * k * mult;
   c.morph = morph;
@@ -465,7 +465,7 @@ constexpr int kDsfInitTerms = 256;
 void idealIntegrals(double turns, const DsfKernelCoeffs& c, double& I, double& J) {
   const double a = c.twoK2 > 0.0 ? 1.0 / c.twoK2 : 1.0;
   int n = static_cast<int>(c.n);
-  if (n > kDsfInitTerms) n = kDsfInitTerms;
+  if (n > kDsfInitTerms) n = kDsfInitTerms;  // SAFETY: fixed-size init loop bound
   I = 0.0;
   J = 0.0;
   double w = 1.0;
@@ -489,7 +489,7 @@ void idealIntegrals(double turns, const DsfKernelCoeffs& c, double& I, double& J
 void leakyIntegrals(double turns, const DsfKernelCoeffs& c, double alpha, double& I, double& Q) {
   const double a = c.twoK2 > 0.0 ? 1.0 / c.twoK2 : 1.0;
   int n = static_cast<int>(c.n);
-  if (n > kDsfInitTerms) n = kDsfInitTerms;
+  if (n > kDsfInitTerms) n = kDsfInitTerms;  // SAFETY: fixed-size init loop bound
   I = 0.0;
   Q = 0.0;
   double amp = 1.0;
@@ -543,7 +543,7 @@ double rotatedPeak(double a, double gibbs, double cosR, double sinR) {
     double sn = 0.0, cs = 0.0;
     kernelSinCosTurns(wrap01(turns), &sn, &cs);
     const double q = 1.0 - 2.0 * a * cs + a * a;
-    const double f = cosR * gibbs * dsfAtan2(a * sn, 1.0 - a * cs) - sinR * 0.5 * dsp_ln(q > 1.0e-300 ? q : 1.0e-300);
+    const double f = cosR * gibbs * dsfAtan2(a * sn, 1.0 - a * cs) - sinR * 0.5 * dsp_ln(q > 1.0e-300 ? q : 1.0e-300);  // SAFETY: ln domain (q must be positive)
     const double m = f < 0.0 ? -f : f;
     if (m > peak) peak = m;
   };
@@ -561,8 +561,8 @@ double rotatedPeak(double a, double gibbs, double cosR, double sinR) {
 
 double rotateGain(DsfOscillatorRotateCache& c, double a, double n, double rotTurns) {
   double aEff = a;
-  const double cap = 1.0 - 0.5615 / (n > 1.0 ? n : 1.0);
-  if (aEff > cap) aEff = cap;
+  const double cap = 1.0 - 0.5615 / (n > 1.0 ? n : 1.0);  // SAFETY: div-by-zero (n below 1)
+  if (aEff > cap) aEff = cap;  // SAFETY: derived stability cap for the rotate gain (not a knob)
   if (aEff < 1.0e-6) return 1.0;
   double r = wrap01(rotTurns);
   if (r > 0.5) r -= 1.0;
@@ -625,9 +625,9 @@ inline void addLeakyTerm(double amp, double phaseTurns, double rate, double alph
 // (1 - Odd/Even), Width mixes in the odd-partial series, Rotate adds a phase.
 void morphHarmonicLeaky(double at, double a, int start, int end, double rotTurns, double width,
                         double symmetry, double oddEven, double alpha, double weight, double& I, double& Q) {
-  const double w = clamp(width, 0.0, 1.0);
-  const double sym = clamp(symmetry, 0.0, 1.0);
-  const double oe = clamp(oddEven, 0.0, 1.0);
+  const double w = width;
+  const double sym = symmetry;
+  const double oe = oddEven;
   const double rs[2] = {a, -a};
   const double rw[2] = {1.0 - sym, sym};
   for (int side = 0; side < 2; side++) {
@@ -660,7 +660,7 @@ void morphHarmonicLeaky(double at, double a, int start, int end, double rotTurns
 // phase ct + j mt, amplitude a^j (odd j times 1 - Odd/Even).
 void morphSpacedLeaky(double ct, double mt, double a, int count, double spacing, double oddEven,
                       double alpha, double weight, double& I, double& Q) {
-  const double oe = clamp(oddEven, 0.0, 1.0);
+  const double oe = oddEven;
   double aj = 1.0;
   for (int j = 0; j < count && j < kDsfInitTerms; j++) {
     const double amp = weight * aj * ((j & 1) ? 1.0 - oe : 1.0);
@@ -713,19 +713,19 @@ void preparePartials(
     nf = sawPartials(nyquist, freq);
   } else {
     nf = (nyquist / freq - 2.0) / absS + 1.0;
-    if (nf < 1.0) nf = 1.0;
-    if (nf > kMaxPartials) nf = kMaxPartials;
+    if (nf < 1.0) nf = 1.0;  // SAFETY: partial count is at least 1
+    if (nf > kMaxPartials) nf = kMaxPartials;  // SAFETY: int-cast ceiling (equals the Partials max)
   }
   // Partials user cap. No sentinel: max == kMaxPartials is effectively unlimited.
   // Existing nLo/nHi fade crossfades the top partial when the cap is fractional.
   {
     double cap = partials;
-    if (cap < 1.0) cap = 1.0;
-    if (cap > kMaxPartials) cap = kMaxPartials;
+    if (cap < 1.0) cap = 1.0;  // SAFETY: partial count is at least 1 (equals the Partials min)
+    if (cap > kMaxPartials) cap = kMaxPartials;  // SAFETY: int-cast ceiling (equals the Partials max)
     if (nf > cap) nf = cap;
   }
   double nLo = dsp_floor(nf);
-  if (nLo < 1.0) nLo = 1.0;
+  if (nLo < 1.0) nLo = 1.0;  // SAFETY: partial count is at least 1
   const double nHi = nLo < kMaxPartials ? nLo + 1.0 : nLo;
   s.frac = (nHi > nLo) ? (nf - nLo) : 0.0;
   prepareSawCoeffs(s.kernelLo, morph, nLo);
@@ -733,11 +733,11 @@ void preparePartials(
 }
 
 int sliceStart(double slice, double n) {
-  double a = 1.0 + clamp(slice, 0.0, 1.0) * (n - 1.0);
+  double a = 1.0 + slice * (n - 1.0);
   int start = static_cast<int>(dsp_floor(a + 1.0e-12));
-  if (start < 1) start = 1;
+  if (start < 1) start = 1;  // SAFETY: harmonic index bound
   const int nI = static_cast<int>(n);
-  if (start > nI) start = nI < 1 ? 1 : nI;
+  if (start > nI) start = nI < 1 ? 1 : nI;  // SAFETY: harmonic index bound
   return start;
 }
 
@@ -811,8 +811,8 @@ extern "C" void soemdsp_dsf_oscillator_sample(
 
   const double safeSampleRate = sampleRate > 1.0 ? sampleRate : 48000.0;
   const double absFrequency = frequencyHz < 0.0 ? -frequencyHz : frequencyHz;
-  const double safeAbsFrequency = absFrequency > 1.0e-6 ? absFrequency : 1.0e-6;
-  const double dt = clamp(frequencyHz / safeSampleRate, -0.5, 0.5);
+  const double safeAbsFrequency = absFrequency > 1.0e-6 ? absFrequency : 1.0e-6;  // SAFETY: div-by-zero (frequency 0)
+  const double dt = clamp(frequencyHz / safeSampleRate, -0.5, 0.5);  // SAFETY: phase step stays within Nyquist (+-0.5 cycle/sample)
   const double phaseOffset = wrap01(phase);
 
   double sample;
@@ -887,7 +887,7 @@ extern "C" void soemdsp_dsf_oscillator_sample(
         s.blendSqAcc += (i1 - i0) - (h1 - h0);
         s.blendSqJ += (q1 - q0) - (r1 - r0);
         if (s.chainB) {
-          const double pwNow = clamp(pulseWidth, 0.01, 0.99);
+          const double pwNow = pulseWidth;
           double b0, c0, b1, c1;
           leakyIntegrals(wrap01(x0 - pwNow), s.kernelLo, alpha, b0, c0);
           leakyIntegrals(wrap01(x1 - pwNow), s.kernelLo, alpha, b1, c1);
@@ -916,10 +916,10 @@ extern "C" void soemdsp_dsf_oscillator_sample(
       s.blendSqAcc = s.blendSqAcc * retention + rawBlendSquare * dt;
       s.blendSqJ = s.blendSqJ * retention + s.leak * s.blendSqAcc;
       const double blendOut = s.blendSqAcc + s.blendSqJ;
-      const double b = clamp(blend, 0.0, 1.0);
+      const double b = blend;
       sample = (sawOut * (1.0 - b) + blendOut * b) * ampAdjust;
     } else {
-      const double pw = clamp(pulseWidth, 0.01, 0.99);
+      const double pw = pulseWidth;
       // Chain B's phase step: the oscillator step minus how far Morph moved.
       if (!s.chainB) {
         s.chainB = true;
@@ -961,7 +961,7 @@ extern "C" void soemdsp_dsf_oscillator_sample(
         // Trapezoid rule (v34): no half-sample lead in the second integral.
         s.triA = s.triA * retention + 0.5 * (s.sawAcc + prevSawAcc) * dt;
         s.triB = s.triB * retention + 0.5 * (s.sawB + prevSawB) * dtB;
-        const double tri = (s.triA - s.triB) * ampAdjust * kTrimorphGain / (pw * (1.0 - pw));
+        const double tri = (s.triA - s.triB) * ampAdjust * kTrimorphGain / ((pw * (1.0 - pw)) > 1.0e-9 ? (pw * (1.0 - pw)) : 1.0e-9);  // SAFETY: div-by-zero (Morph at 0 or 1)
         if (s.triDcPrime) {
           s.triDcPrime = false;
           s.triDcIn = tri;
@@ -976,7 +976,7 @@ extern "C" void soemdsp_dsf_oscillator_sample(
 
   const bool finite = sample * 0.0 == 0.0;
   if (!finite) sample = 0.0;
-  s.out = clamp(sample, -1.5, 1.5) * level;
+  s.out = clamp(sample, -1.5, 1.5) * level;  // SAFETY: output peak guard before Level (kernel overshoot), not a parameter limit
 }
 
 extern "C" void soemdsp_dsf_oscillator_sample_morph(
@@ -998,21 +998,21 @@ extern "C" void soemdsp_dsf_oscillator_sample_morph(
 
   const double safeSampleRate = sampleRate > 1.0 ? sampleRate : 48000.0;
   const double absFrequency = frequencyHz < 0.0 ? -frequencyHz : frequencyHz;
-  const double safeAbsFrequency = absFrequency > 1.0e-6 ? absFrequency : 1.0e-6;
-  const double dt = clamp(frequencyHz / safeSampleRate, -0.5, 0.5);
+  const double safeAbsFrequency = absFrequency > 1.0e-6 ? absFrequency : 1.0e-6;  // SAFETY: div-by-zero (frequency 0)
+  const double dt = clamp(frequencyHz / safeSampleRate, -0.5, 0.5);  // SAFETY: phase step stays within Nyquist (+-0.5 cycle/sample)
   const double phaseOffset = wrap01(phase);
   const double nyquist = safeSampleRate * 0.5;
   double sp = spacing;
   if (!(sp > 1.0e-9) && !(sp < -1.0e-9)) sp = 1.0;
   preparePartials(s, morph, nyquist, safeAbsFrequency, sp);
 
-  const double m = clamp(morph, 0.0, 1.0);
+  const double m = morph;
   const double k = (1.0 - dsfPow(m, 0.14)) * 4.0;
   const double a = dsfPow(0.5, k * k);
   const int startLo = sliceStart(slice, s.kernelLo.n);
   const int startHi = s.frac > 0.0 ? sliceStart(slice, s.kernelHi.n) : startLo;
   const double rotTurns = wrap01(rotate);
-  const double oe = clamp(oddEven, 0.0, 1.0);
+  const double oe = oddEven;
   const bool harmonic = (sp > 0.999999 && sp < 1.000001);
 
   const double step = dt * 0.9999;
@@ -1106,7 +1106,7 @@ extern "C" void soemdsp_dsf_oscillator_sample_morph(
 
   const bool finite = sample * 0.0 == 0.0;
   if (!finite) sample = 0.0;
-  s.out = clamp(sample, -1.5, 1.5) * level;
+  s.out = clamp(sample, -1.5, 1.5) * level;  // SAFETY: output peak guard before Level (kernel overshoot), not a parameter limit
 }
 
 extern "C" double soemdsp_dsf_oscillator_out(int handle) {
