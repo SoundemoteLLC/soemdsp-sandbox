@@ -284,7 +284,7 @@ struct ModulatedDelay {
       : 0.0;
     const double randomMix = 1.0 - whiteNoiseMix;
     const double step = noise > 0.0 ? stepSize : -stepSize;
-    walkOut = clamp11(walkOut + step);
+    walkOut = reflect11(walkOut + step);  // SAFETY: walk reflects within -1..1 (Argi rule)
     const double mixed = walkOut * randomMix + noise * whiteNoiseMix;
     const double w = mind(kTwoPi / rate, kTauOver44100) * maxd(0.0, walkFreqHz);  // SAFETY: one-pole coefficient scale is capped at the 44.1 kHz value (design constant); a negative cutoff is meaningless
     const double a1 = dsp_exp(-w);
