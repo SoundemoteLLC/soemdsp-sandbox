@@ -48,8 +48,8 @@ static inline double next_bipolar(unsigned int& seed) {
 }
 
 static inline double one_pole_lowpass(double& outputBuffer, double input, double frequency, double rate) {
-  double safeRate = maxd(1.0, rate);
-  double w = mind(kTwoPi / safeRate, kTauOver44100) * maxd(0.0, frequency);
+  double safeRate = maxd(1.0, rate);  // SAFETY: sample-rate guard (div-by-zero)
+  double w = mind(kTwoPi / safeRate, kTauOver44100) * maxd(0.0, frequency);  // SAFETY: one-pole coefficient scale is capped at the 44.1 kHz value (design constant); a negative cutoff is meaningless
   double a1 = dsp_exp(-w);
   double b0 = 1.0 - a1;
   outputBuffer = safe(b0 * input + a1 * outputBuffer);
@@ -63,20 +63,20 @@ static inline double flutter_fixed_steps(
   double jitter,
   double sampleRate
 ) {
-  const double rate = sampleRate < 1.0 ? 1.0 : sampleRate;
-  const double safeFrequency = maxd(0.0, safe(frequency));
-  const double safeJitter = maxd(0.0, safe(jitter));
+  const double rate = sampleRate < 1.0 ? 1.0 : sampleRate;  // SAFETY: sample-rate guard (div-by-zero)
+  const double safeFrequency = maxd(0.0, safe(frequency));  // SAFETY: a negative rate is meaningless (the Frequency min is 0)
+  const double safeJitter = maxd(0.0, safe(jitter));  // SAFETY: a negative jitter is meaningless (the Jitter min is 0)
   const double noise = next_bipolar(s.flutterSeed);
-  const double increment = clamp(safeFrequency / rate, 0.0, 1.0);
-  const double jitterInc = clamp(safeJitter / rate, 0.0, 1.0);
-  const double stepSize = clamp(increment + rational_curve01(jitterInc, 0.99), 0.0, 1.0);
+  const double increment = clamp(safeFrequency / rate, 0.0, 1.0);  // SAFETY: Nyquist: a step probability cannot exceed once per sample
+  const double jitterInc = clamp(safeJitter / rate, 0.0, 1.0);  // SAFETY: Nyquist: a step probability cannot exceed once per sample
+  const double stepSize = clamp(increment + rational_curve01(jitterInc, 0.99), 0.0, 1.0);  // SAFETY: derived step size stays 0..1
   const double averageIncrement = (jitterInc + increment) * 0.5;
   const double whiteNoiseMix = averageIncrement >= 0.9
     ? rational_curve01((averageIncrement - 0.9) / 0.1, -0.7)
     : 0.0;
   const double randomMix = 1.0 - whiteNoiseMix;
   const double step = noise > 0.0 ? stepSize : -stepSize;
-  s.flutterOut = clamp11(s.flutterOut + step);
+  s.flutterOut = clamp11(s.flutterOut + step);  // SAFETY: the flutter walk is a bipolar -1..1 signal (not a knob); Argi to confirm
   const double mixed = s.flutterOut * randomMix + noise * whiteNoiseMix;
   return one_pole_lowpass(s.flutterLp, mixed, safeFrequency, rate);
 }
