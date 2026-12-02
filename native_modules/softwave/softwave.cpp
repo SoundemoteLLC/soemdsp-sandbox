@@ -47,7 +47,7 @@ static double soft_tanh(double v) {
 
 static double soft_log10(double x) {
   // ln(x)/ln(10)
-  return dsp_ln(x > 1.0e-300 ? x : 1.0e-300) * 0.4342944819032518;
+  return dsp_ln(x > 1.0e-300 ? x : 1.0e-300) * 0.4342944819032518;  // SAFETY: ln domain
 }
 
 static double parabol_sine(double x) {
@@ -61,7 +61,7 @@ static double parabol_sine(double x) {
 
 
 static double sine_amp(double frequencyHz, double sampleRate) {
-  const double f = frequencyHz > 1.0 ? frequencyHz : 1.0;
+  const double f = frequencyHz > 1.0 ? frequencyHz : 1.0;  // SAFETY: div-by-zero: log10(f) is 0 at 1 Hz and below (documented 1 Hz floor in sine_amp)
   const double sr = sampleRate > 1.0 ? sampleRate : 44100.0;
   const double quarter = sr * 0.25;
   const double denom = soft_log10(f) * f;
@@ -70,7 +70,7 @@ static double sine_amp(double frequencyHz, double sampleRate) {
 }
 
 static double morph_factor(double morph) {
-  const double m = clamp(morph, 0.0, 1.0);
+  const double m = morph;
   const double m2 = m * m;
   const double m4 = m2 * m2;
   return m4 * 0.999 + 0.001;
@@ -93,7 +93,7 @@ static double run_shape(double finalPhase, int shape, double sa, double mf, doub
     case 2: {
       const double a = soft_tanh(dsp_sin(p * kPi * 2.0) * sa * mf)
         * dsp_sin(wrap01(p + 0.25) * kPi * 2.0);
-      return soft_acos(clamp11(a)) / (kPi * 0.5) - 1.0;
+      return soft_acos(clamp11(a)) / (kPi * 0.5) - 1.0;  // SAFETY: acos domain
     }
     case 3: {
       const double bow = parabol_sine(p);
@@ -103,10 +103,10 @@ static double run_shape(double finalPhase, int shape, double sa, double mf, doub
     case 4:
       return soft_tanh(parabol_sine(p) * sa * mf);
     case 5: {
-      const double t = clamp(mf, 0.0, 1.0);
+      const double t = clamp(mf, 0.0, 1.0);  // SAFETY: internal 0..1 mix of waveform 5 (derived from Morph, not a knob limit; Morph 1..4 does not move waveform 5); Argi to confirm
       const double adjusted = 0.15 + (1.0 - 0.15) * t;
       const double scaling = soft_tanh((1.0 - (hz_to_midi(frequencyHz) / 127.0)) * 9.0);
-      return soft_acos(clamp11(dsp_sin(p * kPi * 2.0) * adjusted * scaling))
+      return soft_acos(clamp11(dsp_sin(p * kPi * 2.0) * adjusted * scaling))  // SAFETY: acos domain
         / kPi * 2.0 - 1.0;
     }
     case 6: {
@@ -177,14 +177,14 @@ extern "C" double soemdsp_softwave_sample(
   // incrementIn is cycles/sample, same unit as f/rate.
   const double incIn = (incrementIn == incrementIn) ? incrementIn : 0.0;
   int shape = (int)dsp_floor(waveform + 0.5);
-  if (shape < 0) shape = 0;
-  if (shape > 9) shape = 9;
+  if (shape < 0) shape = 0;  // SAFETY: waveform index
+  if (shape > 9) shape = 9;  // SAFETY: waveform index
   // Halve phasor increment only. Morph / sine_amp / MIDI maps keep user ƒ.
   double increment = f / rate + incIn;
   if (shape_double_period(shape)) increment *= 0.5;
   s.phase = wrap01(s.phase + increment);
   const double po = wrap01(phaseOffset);
-  const double aa = antialias > 0.0 ? antialias : 0.0;
+  const double aa = antialias > 0.0 ? antialias : 0.0;  // SAFETY: a negative Antialias is meaningless (the Antialias min is 0)
   double finalPhase = wrap01(s.phase + po);
   if (aa > 0.0) {
     finalPhase = wrap01(finalPhase + aa * 0.0005 * dsp_sin(s.phase * 97.13));
