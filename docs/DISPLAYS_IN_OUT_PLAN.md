@@ -1,6 +1,6 @@
 # Display In / Display Out — plan
 
-Status: **phases 0, 1, 2 and 4 built (2026-11-30); phase 3 (Per Display tile map) not built yet.** Asked for by Argi on 2026-11-24: modules
+Status: **superseded by `docs/handoffs/ready/DISPLAY-IO-2.md` (built 2026-12-01).** The screen-sized faces layer, its capture, Mask to Tiles and Phase 3 (Per Display tile map) are gone: each display now runs the Display chain on its own, at its own size (see that plan, §0). The sections below on the faces layer, Mask to Tiles and Cost describe the old design. Phases 0, 1, 2 and 4 were built 2026-11-30. Asked for by Argi on 2026-11-24: modules
 like Viewport In / Viewport Out, but they would affect only module
 displays, not the whole circuit view. He also wants to see what happens
 when shader displays are allowed to affect themselves, and asked whether
@@ -469,14 +469,9 @@ leaves picture-module faces honest; mask on clips each tile to itself
 breaking overlap z-order; offscreen tiles join and leave the layer
 cleanly.
 
-### Phase 3 — Per Display on spatial picture modules
+### Phase 3 — removed
 
-Tile map available to shaders in a Display chain. Per Display switch
-on Screen Glass, Place, Kaleidoscope, Screen Shake, Aberration, and
-CRT Raster. One pass over the layer, local UV per tile, reads clamped
-to that tile. Measure the budget on ArchIV (the VG plan's usual
-machine): added passes stay in the table above, and a patch with many
-displays must not cost a chain per tile.
+Replaced by `docs/handoffs/ready/DISPLAY-IO-2.md`: no tile map, every display runs the chain in its own lane.
 
 ### Phase 4 — Performance view
 

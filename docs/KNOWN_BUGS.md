@@ -4,7 +4,9 @@ This is the shared list of bugs Argi has reported, kept here for every bot and h
 
 ## Open
 
-No open bugs right now.
+### Display chain status shows only in the console
+
+Reported 2026-12-01 by DISPLAY-IO-2 (not by the owner). A Display chain that cannot run ("not per-display yet: <Label>", "cycle in Display chain", "Display chain: N displays not processed, memory") leaves the displays raw and reports through `nodeGraphDisplayLaneStatus()` and `console.warn` only. Display Out has no face, so nothing on the module says why. Area: `public/node-graph-display-lanes.js` (`nodeGraphDisplayLaneSetStatus`), Display Out in `public/node-graph-module-definitions.js`.
 
 ## Fixed
 

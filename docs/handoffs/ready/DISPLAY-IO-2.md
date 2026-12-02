@@ -1,10 +1,33 @@
 # DISPLAY-IO-2: Display In / Display Out, one chain per display
 
-Status: plan, not built. Decisions from Argi, 2026-12-01 (t59u). Origin: Argi, 2026-12-01 ("this needs to edit the displays of every display pre-rendering... it can't be thrown on top like viewport io. it needs to be organically done per display, and efficiently ideally."). Written by Badger from a read of the current `master` tree. No code was changed.
+Status: built 2026-12-01, not pushed, for retest in the sandbox app (see §0 "As built"). Plan text below is the original plan. Decisions from Argi, 2026-12-01 (t59u). Origin: Argi, 2026-12-01 ("this needs to edit the displays of every display pre-rendering... it can't be thrown on top like viewport io. it needs to be organically done per display, and efficiently ideally."). Written by Badger from a read of the current `master` tree. No code was changed.
 
 Supersedes the screen-layer design in `docs/DISPLAYS_IN_OUT_PLAN.md` (built in `543d7a36`): its "faces layer", Phase 3 "tile map / Per Display" and "Mask to tiles" are replaced by this plan. Fixes the known limit written into `docs/handoffs/ready/RGB-SUBPIXEL-1.md` (second follow-up, `60b54c20`): "Anchoring the grid to each tile would need a world-space Display In layer; that is a separate core change." This is that change, done the other way round: no layer at all.
 
 Related: `docs/VIDEO_GRAPH_PLAN.md`, `docs/DISPLAY_SCALE_REWRITE.md` and `docs/APP_POLICY.md` §1, §3, §15, §16, §23, §24.
+
+## 0. As built (2026-12-01)
+
+Commits (local, not pushed): `00007a51` step 1 (lane registry, pure test), `75ef01e9` step 2 (lanes switched in, the screen-sized layer, its capture and Mask to Tiles deleted), `a8671e19` step 3 (Subpixel per display, browser test), `3fb13251` steps 4 and 5 (every stateless picture effect and Screen Space Shader), `64f38568` (took back two unrelated `?v=` bumps swept into `3fb13251`), `f68f8544` step 9 (Video Delay and Image Ghost, cost probe).
+
+- Lanes live in `public/node-graph-display-lanes.js`. Each module registers `nodeGraphDisplayLaneRegister(type, { options: nodeGraph<P>StepOptions, gl: "<P>", key })`; its face and its lanes read the same options function.
+- Chain modules: Subpixel, Brightness Contrast, Chroma Color, Screen Glass, Place, Aberration, Kaleidoscope, CRT Raster, Screen Shake, Bloom Glow, Analog Signal, Analog Distortion, Screen Space Shader (own adapter in `node-graph-screen-fx.js`, `uResolution` = the display's size), Video Delay and Image Ghost (one history per display, run every frame). Anything else in the chain gives the status "not per-display yet: <Label>" and raw displays.
+- Video Feedback is now Spectrum Circle and has no 📺 in, so it cannot sit in the chain; nothing to adapt.
+- Kaleidoscope feeds back its own last frame and its options carry a frame counter, so its lanes re-run every frame (each display keeps its own history), like the stateful modules.
+- Preview (step 6) differs from the plan: Display In publishes the preview lane's input by reference, so every chain module's own face runs on that display with no per-module early return. It costs one duplicate run of the chain for the preview display.
+- Status ("cycle in Display chain", "not per-display yet: ...", memory budget) goes to `nodeGraphDisplayLaneStatus()` and `console.warn`; Display Out has no face, so it is not shown on the module yet.
+- With Include Picture Modules on, the chain modules' own faces are lanes too; they repaint every frame, so they re-run every frame even when the displays are static (3 lane runs per frame for a 3-stage chain in the probe below).
+- Step 7 (Perform) was not tested. Step 8 (stage-major batching) was not built: the measured cost below did not call for it.
+
+Measured (`scripts/probe_display_lanes_perf.mjs`, ArchIV, headless Chrome on SwiftShader at DPR 1, chain Subpixel -> Screen Glass -> Brightness Contrast, 184 x 69 px displays, 20 frames each, lane pass time). "Dirty" forces every lane to re-run every frame. 50 displays put 40 on screen (only visible displays get lanes), plus the 3 chain module faces.
+
+| Displays | Lanes | Static, ms per frame | Dirty, ms per frame | Stage steps per frame (dirty) | Lane memory |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 4 | 0.36 | 0.35 | 12 | 3.2 MB |
+| 10 | 13 | 0.39 | 0.57 | 39 | 6.2 MB |
+| 50 (40 visible) | 43 | 0.38 | 1.12 | 129 | 16.4 MB |
+
+The times are CPU submit time; with `gl.finish()` around the pass the numbers were the same on SwiftShader, so GPU fill on a real GPU is not measured here.
 
 ## 1. The problem in one paragraph
 
@@ -95,7 +118,7 @@ The quad redraw is dirty-driven too: today the plates batch replays every frame 
 - **Always native resolution (Decision 4).** Lane size is the face texture size at every zoom. A zoomed-out view of 50 displays still costs 50 native-size runs when they are dirty. A half / quarter zoom-out size is not in this plan; only revisit later if the step-3 numbers on ArchIV show a real problem.
 - **Memory.** Per display, per stage: two RGBA8 surfaces (about 8 bytes per pixel), plus the input (4) and nothing extra for the output (it is a stage texture). Estimate with 3 stages for a 320 x 200 CSS display: 1x DPR about 2 MB, 2x DPR about 7 MB. 50 visible displays: roughly 100 MB at 1x, 350 MB at 2x. Hidden lanes are freed, so this is only the visible set. A later optimisation shares scratch surfaces between stateless stages by size class (only `out` must persist per lane). Over budget is a loud status on Display Out ("Display chain: 12 displays not processed, memory"), never a silent skip (APP_POLICY §23).
 
-## 5. Efficiency (estimates, not measured yet; step 3 adds the probe)
+## 5. Efficiency (estimates from the plan; measured numbers are in §0)
 
 Assumptions: a 320 x 200 CSS display; chain = Subpixel -> Screen Glass -> Brightness Contrast (3 stages); v1 calls each module's existing `Step` per lane (about 15 to 25 GL calls, roughly 0.05 ms CPU each, which is the usual WebGL cost per small draw) plus 0.02 ms for the ingest blit. GPU fill is small: one run at 2x DPR is about 0.25 Mpx per pass.
 

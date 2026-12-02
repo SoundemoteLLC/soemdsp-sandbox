@@ -45,12 +45,10 @@ or read from the graph camera, `gl_FragCoord`, element rects or
 `devicePixelRatio`. **Pan X / Y removed** (it only existed to inspect a
 magnified corner); no alias.
 
-Known limit, in shared code and not changed: the Display In layer is
-screen-sized by design (`nodeGraphDisplayFxFor` records face rects in
-screen pixels), so the grid is anchored to screen pixels and a tile's
-content slides under it when the graph pans or zooms, exactly like Screen
-Glass bends the whole layer. Anchoring the grid to each tile would need a
-world-space Display In layer; that is a separate core change.
+~~Known limit: the Display In layer is screen-sized, so the grid is
+anchored to screen pixels.~~ Fixed by DISPLAY-IO-2 (`a8671e19`): Subpixel
+in a Display chain runs on each display on its own, its grid anchored at
+that display's top-left, and pan or zoom changes nothing.
 
 ## Decisions (Argi, 2026-11-30)
 
