@@ -50,8 +50,16 @@ constexpr int kCapacity = 32;
 using soemdsp::spectral::transform;
 using soemdsp::spectral::valid_size;
 
+// SAFETY: helper for internal derived ranges (never a knob limit); non-finite input maps to lo.
 inline double clampd(double v, double lo, double hi) { return !(v == v) ? lo : v < lo ? lo : v > hi ? hi : v; }
+// SAFETY: non-finite guard for parameter values: a NaN keeps the fallback; any finite value passes through unchanged.
+inline double finite_or(double v, double fallback) { return __builtin_isfinite(v) ? v : fallback; }
+// SAFETY: the log needs a positive frequency; only a non-positive / tiny value is raised, there is no musical range.
+inline double positive_hz(double hz) { return hz > 1e-3 ? hz : 1e-3; }
+// SAFETY: slot count for the notch loop: >= 0 so the wrap span n + 1 is positive, <= kSlots so the double-to-int cast is defined.
+inline int notch_slots(double count) { return count > 0 ? (count < kSlots ? (int)dsp_ceil(count) : kSlots) : 0; }
 inline double frac(double v) { return v - dsp_floor(v); }
+// SAFETY: smoothstep domain is 0..1 (internal, not a knob).
 inline double smooth01(double t) { t = clampd(t, 0, 1); return t * t * (3 - 2 * t); }
 
 struct Settings {
@@ -98,26 +106,31 @@ struct Core {
     switch (s.mode) {
       case 0: return pitch * (1 + q);
       case 1: {
-        const double a = clampd(s.stretch, -1, 1);
+        const double a = s.stretch;
         const double e = (a < 0 ? -1.0 : 1.0) * (0.05 + 0.75 * (a < 0 ? -a : a));
         const double base = 1 + q;
         return base <= 0 ? 0 : pitch * dsp_exp((1 + e) * dsp_ln(base));
       }
-      case 2: return clampd(s.baseHz, 1, 20000) * dsp_exp2(q / clampd(s.perOctave, 0.25, 48));
+      case 2: {
+        const double perOct = s.perOctave != 0 ? s.perOctave : 1;  // SAFETY: div-by-zero (Per Oct 0 is outside its definition)
+        return s.baseHz * dsp_exp2(q / perOct);
+      }
       default: return s.offsetHz + q * s.spacingHz;
     }
   }
 
   void place(int ch, double pitch, double envAmount) {
-    const double count = clampd(s.count, 1, kMaxNotches);
-    const int n = (int)dsp_ceil(count);
+    const double count = s.count;
+    const int n = notch_slots(count);
     const double fracCount = count - dsp_floor(count);
     const double span = n + 1;
-    const double gamma = dsp_exp2(1.5 * clampd(s.spreadCurve, -1, 1));
-    const double stereo = (ch == 0 ? 0.5 : -0.5) * clampd(s.stereo, -1, 1);
-    const double spread = clampd(s.spread, 0, 1);
+    const double gamma = dsp_exp2(1.5 * s.spreadCurve);
+    const double stereo = (ch == 0 ? 0.5 : -0.5) * s.stereo;
+    const double spread = s.spread;
     const double nyquist = 0.5 * rate, binHz = rate / size;
-    const double width = clampd(s.width, 0.25, 256), depth0 = clampd(s.depth + envAmount, 0, 1);
+    const double width = s.width;
+    // SAFETY: derived depth (Depth + Env) must stay 0..1 so the per-bin gain 1 - d p cannot go negative; Depth itself is limited only by its definition.
+    const double depth0 = clampd(s.depth + envAmount, 0, 1);
     double* g = gain[ch];
     for (int k = 0; k < bins; ++k) { g[k] = 1; shoulder[k] = 1; }
     for (int i = 0; i < kSlots; ++i) {
@@ -127,19 +140,24 @@ struct Core {
       double w = q < 0 ? smooth01(q + 1) : (q > n - 1 ? smooth01(n - q) : 1);
       if (i == n - 1 && fracCount > 0) w *= fracCount;  // Count morph: the newest notch fades in
       const double u = (q + 1) / span;                  // 0..1 along the index
+      // SAFETY: the log needs u > 0.
       const double qw = gamma == 1.0 ? q : span * dsp_exp(gamma * dsp_ln(u > 1e-12 ? u : 1e-12)) - 1;
       const double hz = law(qw, pitch);
+      // SAFETY: u is the internal index fraction, kept 0..1 (not a knob).
       const double x = clampd(u, 0, 1) * 2 - 1;         // -1 low .. +1 high notch
-      const double tilt = clampd(1 - clampd(s.tiltCurve, -1, 1) * dsp_ln(hz > 1 ? hz / 632.0 : 1 / 632.0) / (5 * 0.6931471805599453), 0, 1);
-      const double d = depth0 * clampd(1 + clampd(s.depthCurve, -1, 1) * x, 0, 1) * tilt * w;
+      // SAFETY: derived tilt weight is a 0..1 attenuation of depth, not a knob limit.
+      const double tilt = clampd(1 - s.tiltCurve * dsp_ln(hz > 1 ? hz / 632.0 : 1 / 632.0) / (5 * 0.6931471805599453), 0, 1);
+      // SAFETY: derived per-notch depth weight is 0..1 so the notch gain cannot go negative.
+      const double d = depth0 * clampd(1 + s.depthCurve * x, 0, 1) * tilt * w;
       if (ch == 0) { notchHz[i] = hz; notchWeight[i] = d; }
       if (!(hz > 0) || hz >= nyquist || !(d > 0)) continue;
-      const double wi = width * dsp_exp2(1.5 * clampd(s.widthCurve, -1, 1) * x);
+      const double wi = width * dsp_exp2(1.5 * s.widthCurve * x);
       const double half = wi * 0.5 > 0.5 ? wi * 0.5 : 0.5;
       const double center = hz / binHz;
-      const int k0 = (int)dsp_floor(center - 2.3 * half), k1 = (int)dsp_ceil(center + 2.3 * half);
-      const double shape = clampd(s.shape, 0, 1), edge = clampd(s.edge, 0, 1);
-      for (int k = k0 < 0 ? 0 : k0; k <= k1 && k < bins; ++k) {
+      // SAFETY: bin index bounds (the double-to-int cast must not overflow and k must stay inside the spectrum).
+      const int k0 = (int)clampd(dsp_floor(center - 2.3 * half), 0, bins), k1 = (int)clampd(dsp_ceil(center + 2.3 * half), 0, bins);
+      const double shape = s.shape, edge = s.edge;
+      for (int k = k0; k <= k1 && k < bins; ++k) {
         const double dist = (k > center ? k - center : center - k) / half;
         const double hard = dist <= 1 ? 1 : 0;
         const double soft = dist < 2 ? 0.5 + 0.5 * dsp_cos_turns(dist * 0.25) : 0;
@@ -152,9 +170,9 @@ struct Core {
         }
       }
     }
-    const double v = clampd(s.invert, -1, 1), av = v < 0 ? -v : v;
+    const double v = s.invert, av = v < 0 ? -v : v;
     for (int k = 0; k < bins; ++k) {
-      const double pass = g[k] < 0 ? 0 : g[k];
+      const double pass = g[k] < 0 ? 0 : g[k];  // SAFETY: a notch gain never goes negative
       double out = v < 0 ? 1 + av * (pass - 1) : 1 - v * pass;
       out *= 1 + av * (shoulder[k] - 1);
       g[k] = out;
@@ -191,24 +209,26 @@ struct Core {
     if (time > 1e6) time -= 1e6;
     // ƒ / Pitch / Frequency, or estimate; Glide smooths in log frequency.
     if (f0Forced || pitchHz > 0) f0Raw = pitchHz; else estimate_f0();
-    const double glide = clampd(s.glide, 0, 1);
+    const double glide = s.glide;
     const double tau = glide * glide * 1.5;
     const double a = tau > 1e-4 ? dsp_exp(-dt / tau) : 0;
-    const double target = dsp_ln(clampd(f0Raw, 10, 20000));
-    f0 = a > 0 ? dsp_exp(target + a * (dsp_ln(clampd(f0, 10, 20000)) - target)) : clampd(f0Raw, 10, 20000);
+    const double target = dsp_ln(positive_hz(f0Raw));
+    f0 = a > 0 ? dsp_exp(target + a * (dsp_ln(positive_hz(f0)) - target)) : positive_hz(f0Raw);
     // Envelope: frame RMS, -50 dBFS -> 0 .. -6 dBFS -> 1, 10 ms attack / 200 ms release.
+    // SAFETY: the envelope level is a derived 0..1 signal measure (-50 dBFS .. -6 dBFS), not a knob.
     const double lvl = clampd((4.342944819032518 * dsp_ln(ms / (2.0 * size) + 1e-20) + 50) / 44, 0, 1);
     const double pole = dsp_exp(-dt / (lvl > env ? 0.010 : 0.200));
     env = lvl + pole * (env - lvl);
-    const double envAmount = clampd(s.envFollow, -1, 1) * env;
+    const double envAmount = s.envFollow * env;
     // Endless Drift: per-notch rate (Drift curve along the index, Spread detunes).
-    const double drift = clampd(s.drift, -1, 1);
+    const double drift = s.drift;
     const double speed = drift * (drift < 0 ? -drift : drift) * 3.0;  // spacing units per second
-    const int n = (int)dsp_ceil(clampd(s.count, 1, kMaxNotches));
+    const int n = notch_slots(s.count);
     for (int i = 0; i < kSlots; ++i) {
       const double x = (double)i / (n > 0 ? n : 1) * 2 - 1;
-      double r = speed * clampd(1 + clampd(s.driftCurve, -1, 1) * x, 0, 2);
-      r *= 1 + clampd(s.spread, 0, 1) * (frac(i * 0.7548776662) - 0.5);
+      // SAFETY: derived per-notch drift-rate factor is 0..2 (a rate scale, not a knob limit).
+      double r = speed * clampd(1 + s.driftCurve * x, 0, 2);
+      r *= 1 + s.spread * (frac(i * 0.7548776662) - 0.5);
       driftPhase[i] = frac((driftPhase[i] + r * dt) / (n + 1)) * (n + 1);  // the wrap period: no jump
     }
     const double pitch = f0;
@@ -289,7 +309,7 @@ struct State {
       pitchHz = __builtin_isfinite(freqIn) ? freqIn : 0;
       f0Forced = true;
     } else {
-      pitchHz = __builtin_isfinite(pitch) && pitch > 0 ? pitch : 0;
+      pitchHz = __builtin_isfinite(pitch) && pitch > 0 ? pitch : 0;  // SAFETY: non-finite / non-positive Pitch input means "no pitch"
       f0Forced = false;
     }
   }
@@ -300,7 +320,7 @@ struct State {
     if (chain) reset();  // leaving a chain starts this module's own analysis afresh
     if (rate != sr) { reset(); rate = sr; }
     applySources(pitch, fIn, freqIn, sourceFlags);
-    const double m = clampd(mix, 0, 1);
+    const double m = finite_or(mix, 1);
     if (!changing && (cores[current].size != desired || cores[current].overlap != desiredOverlap)) {
       Core& to = cores[1 - current];
       to.overlap = desiredOverlap; to.reset(desired); to.follow(cores[current]);
@@ -342,7 +362,7 @@ struct State {
     }
     applySources(pitch, fIn, freqIn, sourceFlags);
     const Core& before = cores[current];
-    double y = chain_member_sample(cores, slotEpoch, slotSize, slotOverlap, out, inA, chA, inB, chB, f, clampd(mix, 0, 1), bypass, right,
+    double y = chain_member_sample(cores, slotEpoch, slotSize, slotOverlap, out, inA, chA, inB, chB, f, mix, bypass, right,
       [&before](Core& c, int n, int ov) {
         // Keep the running analysis when the other core has it (the head changed size); a core restarting itself starts afresh.
         const bool other = &c != &before;
@@ -399,24 +419,24 @@ extern "C" double soemdsp_spectral_notcher_chain_sample(int h, const soemdsp::sp
 }
 extern "C" void soemdsp_spectral_notcher_set_spacing(int h, double mode, double stretch, double baseHz, double perOctave, double offsetHz, double spacingHz) {
   auto* p = get(h); if (!p) return;
-  const double m = clampd(mode, 0, 3);
-  p->s.mode = (int)(m + 0.5); p->s.stretch = clampd(stretch, -1, 1); p->s.baseHz = clampd(baseHz, 1, 20000);
-  p->s.perOctave = clampd(perOctave, 0.25, 48); p->s.offsetHz = clampd(offsetHz, -20000, 20000); p->s.spacingHz = clampd(spacingHz, 1, 20000);
+  Settings& s = p->s;
+  s.mode = (int)(finite_or(mode, 0) + 0.5); s.stretch = finite_or(stretch, s.stretch); s.baseHz = finite_or(baseHz, s.baseHz);
+  s.perOctave = finite_or(perOctave, s.perOctave); s.offsetHz = finite_or(offsetHz, s.offsetHz); s.spacingHz = finite_or(spacingHz, s.spacingHz);
 }
 extern "C" void soemdsp_spectral_notcher_set_notches(int h, double sweep, double count, double width, double depth, double shape, double invert) {
   auto* p = get(h); if (!p) return;
-  p->s.sweep = __builtin_isfinite(sweep) ? sweep : 0; p->s.count = clampd(count, 1, kMaxNotches); p->s.width = clampd(width, 0.25, 256);
-  p->s.depth = clampd(depth, 0, 1); p->s.shape = clampd(shape, 0, 1); p->s.invert = clampd(invert, -1, 1);
+  p->s.sweep = __builtin_isfinite(sweep) ? sweep : 0; p->s.count = finite_or(count, p->s.count); p->s.width = finite_or(width, p->s.width);
+  p->s.depth = finite_or(depth, p->s.depth); p->s.shape = finite_or(shape, p->s.shape); p->s.invert = finite_or(invert, p->s.invert);
 }
 extern "C" void soemdsp_spectral_notcher_set_motion(int h, double spread, double drift, double glide, double stereo, double envFollow, double edge) {
   auto* p = get(h); if (!p) return;
-  p->s.spread = clampd(spread, 0, 1); p->s.drift = clampd(drift, -1, 1); p->s.glide = clampd(glide, 0, 1);
-  p->s.stereo = clampd(stereo, -1, 1); p->s.envFollow = clampd(envFollow, -1, 1); p->s.edge = clampd(edge, 0, 1);
+  p->s.spread = finite_or(spread, p->s.spread); p->s.drift = finite_or(drift, p->s.drift); p->s.glide = finite_or(glide, p->s.glide);
+  p->s.stereo = finite_or(stereo, p->s.stereo); p->s.envFollow = finite_or(envFollow, p->s.envFollow); p->s.edge = finite_or(edge, p->s.edge);
 }
 extern "C" void soemdsp_spectral_notcher_set_curves(int h, double spreadCurve, double depthCurve, double widthCurve, double tiltCurve, double driftCurve) {
   auto* p = get(h); if (!p) return;
-  p->s.spreadCurve = clampd(spreadCurve, -1, 1); p->s.depthCurve = clampd(depthCurve, -1, 1); p->s.widthCurve = clampd(widthCurve, -1, 1);
-  p->s.tiltCurve = clampd(tiltCurve, -1, 1); p->s.driftCurve = clampd(driftCurve, -1, 1);
+  p->s.spreadCurve = finite_or(spreadCurve, p->s.spreadCurve); p->s.depthCurve = finite_or(depthCurve, p->s.depthCurve); p->s.widthCurve = finite_or(widthCurve, p->s.widthCurve);
+  p->s.tiltCurve = finite_or(tiltCurve, p->s.tiltCurve); p->s.driftCurve = finite_or(driftCurve, p->s.driftCurve);
 }
 // One stereo sample: returns Left, Right via _right.
 // flags 0: pitchHz > 0 is a legacy explicit Hz, else estimate. flags bit0 = use fHz (ƒ),
@@ -437,6 +457,7 @@ extern "C" int soemdsp_spectral_notcher_display_bins(int h) { auto* p = get(h); 
 extern "C" double soemdsp_spectral_notcher_display_size(int h) { auto* p = get(h); return p ? p->cores[p->current].size : 0; }
 extern "C" const double* soemdsp_spectral_notcher_display_power(int h) { auto* p = get(h); return p ? p->cores[p->current].power : nullptr; }
 extern "C" const double* soemdsp_spectral_notcher_display_gain(int h) { auto* p = get(h); return p ? p->cores[p->current].gainDb : nullptr; }
+// SAFETY: display tap, an unset rate reads 0.
 extern "C" double soemdsp_spectral_notcher_display_rate(int h) { auto* p = get(h); return p && p->rate > 0 ? p->rate : 0; }
 extern "C" double soemdsp_spectral_notcher_display_frames(int h) {
   auto* p = get(h); if (!p) return 0;
