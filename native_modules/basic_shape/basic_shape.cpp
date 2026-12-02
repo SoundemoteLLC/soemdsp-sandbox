@@ -35,10 +35,8 @@ static State gPool[kMaxInstances];
 // edges grow left and right from center (not dual top/bottom steps).
 static double center_square_exact(double cycle, double morph) {
   double width = (morph * 0.0 == 0.0) ? morph : 0.5;
-  if (width < 0.0) width = 0.0;
-  if (width > 1.0) width = 1.0;
   if (width <= 0.0) return -1.0;
-  if (width >= 1.0) return 1.0;
+  if (width >= 1.0) return 1.0;  // SAFETY: width 1 is the full-high pulse (edge of the Width range; avoids a zero-length low part)
   const double c = wrap01(cycle);
   const double half = width * 0.5;
   return (c >= (0.5 - half) && c < (0.5 + half)) ? 1.0 : -1.0;
@@ -46,8 +44,8 @@ static double center_square_exact(double cycle, double morph) {
 
 static double trisaw(double cycle, double warp) {
   double w = (warp * 0.0 == 0.0) ? warp : 0.5;
-  if (w < 1.0e-4) w = 1.0e-4;
-  if (w > 1.0 - 1.0e-4) w = 1.0 - 1.0e-4;
+  if (w < 1.0e-4) w = 1.0e-4;  // SAFETY: div-by-zero (Trisaw warp at 0 or 1)
+  if (w > 1.0 - 1.0e-4) w = 1.0 - 1.0e-4;  // SAFETY: div-by-zero (Trisaw warp at 0 or 1)
   if (cycle < w) return 2.0 * (cycle / w) - 1.0;
   return 2.0 * ((1.0 - cycle) / (1.0 - w)) - 1.0;
 }
@@ -127,11 +125,11 @@ extern "C" double soemdsp_basic_shape_sample(
   const int uni = ((int)(safe(polarity) + (safe(polarity) >= 0.0 ? 0.5 : -0.5)) >= 1) ? 1 : 0;
 
   int waveI = (int)(safe(waveform) + (safe(waveform) >= 0.0 ? 0.5 : -0.5));
-  if (waveI < 0) waveI = 0;
-  if (waveI > 6) waveI = 6;
+  if (waveI < 0) waveI = 0;  // SAFETY: waveform index
+  if (waveI > 6) waveI = 6;  // SAFETY: waveform index
   int motionI = (int)(safe(motion) + (safe(motion) >= 0.0 ? 0.5 : -0.5));
-  if (motionI < 0) motionI = 0;
-  if (motionI > 3) motionI = 3;
+  if (motionI < 0) motionI = 0;  // SAFETY: motion index
+  if (motionI > 3) motionI = 3;  // SAFETY: motion index
 
   const bool resetEdge = unipolar_trigger_hit(rv, &s.lastReset);
   s.lastReset = rv;
@@ -161,8 +159,6 @@ extern "C" double soemdsp_basic_shape_sample(
   const double saw = 1.0 - cycle * 2.0;
   const double ramp = cycle * 2.0 - 1.0;
   double width = pulse;
-  if (width < 0.0) width = 0.0;
-  if (width > 1.0) width = 1.0;
   const double square = cycle < width ? 1.0 : -1.0;
   const double trisawV = trisaw(cycle, width);
   const double centerSq = center_square_exact(cycle, width);
