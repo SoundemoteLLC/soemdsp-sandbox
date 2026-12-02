@@ -12117,8 +12117,6 @@ NodeLiveAudioProcessor.prototype.publishNativeGraphScopeTaps = function publishN
   if (!this.nativeGraphCompiled || !this.nativeGraphHandle || frames < 1) return;
   if (this.nodeLevelsEnabled) this.accumulateNativeGraphNodeLevels(frames);
   const fillRings = options.fillRings !== false;
-  const needModStrips = typeof this.processAdditiveYellowGraphSidecar === "function"
-    && !this.nativeYellowGraphFullyNative?.();
   const protectedLeft = options.protectedLeft || null;
   const protectedRight = options.protectedRight || protectedLeft;
   const frameOffset = Math.max(0, nodeGraphFiniteNumber(options.frameOffset));
@@ -12211,45 +12209,6 @@ NodeLiveAudioProcessor.prototype.publishNativeGraphScopeTaps = function publishN
     if (tapId !== id) {
       const out = this.nodeOutputs.get(tapId);
       if (out) this.nodeOutputs.set(id, out);
-    }
-    // Publish full-quantum Mono as an Additive mod strip (native DSP only).
-    if (needModStrips
-      && (
-        type === "curveEnvelopeMod"
-        || type === "expAdsr"
-        || type === "linearEnvelope"
-        || type === "wavetableAdsr"
-        || type === "pingEnvelope"
-        || type === "powerDecay"
-        || type === "exponentialSkew"
-        || type === "hyperbolicDecay"
-        || type === "robinLeakyEnvelope"
-        || type === "exponentialMix"
-        || type === "ellipsoidDecay"
-        || type === "curveAttackRelease"
-        || type === "linearAttackRelease"
-      )) {
-      const envHash = this.fnv1aHash32(tapId);
-      const monoView = this.bindNativeGraphNodePortView(
-        envHash,
-        P.NATIVE_GRAPH_PORT_MONO,
-        frames,
-      );
-      if (monoView && monoView.length) {
-        if (!this.additiveModStrips) this.additiveModStrips = new Map();
-        const strip = new Float32Array(frames);
-        strip.set(monoView.subarray(0, frames));
-        this.additiveModStrips.set(id, strip);
-        const last = strip[frames - 1] || 0;
-        const prev = this.nodeOutputs.get(id) || Object.create(null);
-        this.nodeOutputs.set(id, {
-          ...prev,
-          Out: last,
-          Bias: last,
-          value: last,
-          modStrip: strip,
-        });
-      }
     }
   }
 
@@ -12795,28 +12754,14 @@ NodeLiveAudioProcessor.prototype.processNativeGraphQuantum = function processNat
   try {
     this.syncNativeMetaPolyphonyVoiceGates?.();
   } catch (_e) { /* keep audio */ }
-  const useYellowSidecar = typeof this.processAdditiveYellowGraphSidecar === "function"
-    && !this.nativeYellowGraphFullyNative?.();
-  if (useYellowSidecar) {
-    this.syncNativeYellowCutoffStrips?.(frames);
-  }
   // Upload / refresh Music Player PCM when sample id or length changes.
   this.syncNativeAudioPlayerPcm?.();
   // Upload Smooth/Step Graph curve points when face nodes change.
   this.syncNativeGraphCurvePoints?.();
 
-  // Yellow Graph: skip JS sidecar when all additive* DSP nodes are native A1+A2.
-  if (useYellowSidecar) {
-    try {
-      this.processAdditiveYellowGraphSidecar(output, frames);
-    } catch (_e) {
-      // Keep native audio if Yellow Graph sidecar throws.
-    }
-  } else {
-    // Native Out writes Mono/L/R into the graph — clear leftover scratch.
-    this._additiveScratchL?.fill?.(0);
-    this._additiveScratchR?.fill?.(0);
-  }
+  // Native Out writes Mono/L/R into the graph - clear leftover scratch.
+  this._additiveScratchL?.fill?.(0);
+  this._additiveScratchR?.fill?.(0);
 
   const native = this.nativeGraph;
   const maxBlock = Math.max(1, nodeGraphFiniteNumber(native.soemdsp_graph_max_block_frames(), 128));
