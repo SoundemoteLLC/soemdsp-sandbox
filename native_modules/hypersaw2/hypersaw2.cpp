@@ -211,7 +211,7 @@ static inline double hypersaw_walk(
     // Uniform bipolar |n| averages 1/2; ×2 so the same Speed Hz wanders like Fixed.
     j.out += noise * (stepSize + stepSize);
   }
-  j.out = clamp11(j.out);  // SAFETY: the jitter walk is a bipolar -1..1 signal (not a knob); Argi to confirm
+  j.out = reflect11(j.out);  // SAFETY: walk reflects within -1..1 (Argi rule)
 
   const double tauZSr = kTwoPi / sr;
   const double wScale = tauZSr < kTauOver44100 ? tauZSr : kTauOver44100;
