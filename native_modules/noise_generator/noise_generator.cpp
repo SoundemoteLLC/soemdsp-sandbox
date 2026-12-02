@@ -222,8 +222,8 @@ static void channelSamplePairSimd(NoiseColorChannel& chanL, NoiseColorExt& extL,
 // latency -- unlike Sabrina, which was deliberately kept native-only.
 static void noiseProcessBlockScalar(NoiseGenState& s, int mode, double mean, double deviation, double shape, double level, int frameCount) {
   for (int frame = 0; frame < frameCount; frame += 1) {
-    const double l = clamp11(noise_color_sample_ext(s.left, s.leftExt, mode, mean, deviation, shape)) * level;  // SAFETY: output guard keeps the generator inside the +-1 signal range (Gaussian is unbounded); not a knob limit, Argi to confirm
-    const double r = clamp11(noise_color_sample_ext(s.right, s.rightExt, mode, mean, deviation, shape)) * level;  // SAFETY: output guard keeps the generator inside the +-1 signal range (Gaussian is unbounded); not a knob limit, Argi to confirm
+    const double l = noise_color_sample_ext(s.left, s.leftExt, mode, mean, deviation, shape) * level;
+    const double r = noise_color_sample_ext(s.right, s.rightExt, mode, mean, deviation, shape) * level;
     s.blockOutLeft[frame] = l;
     s.blockOutRight[frame] = r;
   }
@@ -235,8 +235,8 @@ static void noiseProcessBlockSimd(NoiseGenState& s, int mode, double mean, doubl
   for (int frame = 0; frame < frameCount; frame += 1) {
     double l, r;
     channelSamplePairSimd(s.left, s.leftExt, s.right, s.rightExt, mode, mean, deviation, shape, l, r);
-    l = clamp11(l) * level;  // SAFETY: output guard keeps the generator inside the +-1 signal range (Gaussian is unbounded); not a knob limit, Argi to confirm
-    r = clamp11(r) * level;  // SAFETY: output guard keeps the generator inside the +-1 signal range (Gaussian is unbounded); not a knob limit, Argi to confirm
+    l = l * level;
+    r = r * level;
     s.blockOutLeft[frame] = l;
     s.blockOutRight[frame] = r;
   }
@@ -285,8 +285,8 @@ extern "C" void soemdsp_noise_generator_sample(
   const int safeMode = mode < 0 ? 0 : (mode > 6 ? 6 : mode);  // SAFETY: Mode is a choice index; keeps the switch inside the defined modes
   const double safeDev = deviation;
   const double safeShape = shape;
-  s.lastLeft  = clamp11(noise_color_sample_ext(s.left,  s.leftExt,  safeMode, mean, safeDev, safeShape)) * level;  // SAFETY: output guard keeps the generator inside the +-1 signal range (Gaussian is unbounded); not a knob limit, Argi to confirm
-  s.lastRight = clamp11(noise_color_sample_ext(s.right, s.rightExt, safeMode, mean, safeDev, safeShape)) * level;  // SAFETY: output guard keeps the generator inside the +-1 signal range (Gaussian is unbounded); not a knob limit, Argi to confirm
+  s.lastLeft  = noise_color_sample_ext(s.left,  s.leftExt,  safeMode, mean, safeDev, safeShape) * level;
+  s.lastRight = noise_color_sample_ext(s.right, s.rightExt, safeMode, mean, safeDev, safeShape) * level;
 }
 
 extern "C" double soemdsp_noise_generator_left(int handle) {
