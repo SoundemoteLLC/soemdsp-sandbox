@@ -138,12 +138,15 @@ function nodeGraphRasterRgbGridSize(node) {
 }
 
 /** Line Rate param: lines drawn per second (Hz). */
+function nodeGraphRasterRgbParameterValue(node, key) {
+  const value = Number(node?.params?.[key]);
+  if (Number.isFinite(value)) return value;
+  const parameter = nodeGraphModuleDefinition("rasterRgb").parameters.find((entry) => entry.key === key);
+  return Number(parameter?.defaultValue);
+}
+
 function nodeGraphRasterRgbLineRate(node) {
-  const raw = Number(node?.params?.lineRate);
-  if (!Number.isFinite(raw) || raw <= 0) {
-    return 3675;
-  }
-  return SoemMath.clamp(raw, 0.1, 500000);
+  return nodeGraphRasterRgbParameterValue(node, "lineRate");
 }
 
 /**
@@ -179,16 +182,14 @@ function nodeGraphRasterRgbHueParam(value) {
 function nodeGraphRasterRgbGrade(node) {
   const params = node?.params && typeof node.params === "object" ? node.params : {};
   const invert = nodeGraphRasterRgbUnit01(params.invert, 0);
-  const contrastRaw = Number(params.contrast);
-  const brightnessRaw = Number(params.brightness);
-  const contrast = Number.isFinite(contrastRaw) ? SoemMath.clamp(contrastRaw, -4, 4) : 1;
-  const brightness = Number.isFinite(brightnessRaw) ? SoemMath.clamp(brightnessRaw, -4, 4) : 1;
+  const contrast = nodeGraphRasterRgbParameterValue(node, "contrast");
+  const brightness = nodeGraphRasterRgbParameterValue(node, "brightness");
   const blur = nodeGraphRasterRgbUnit01(params.blur, 0);
   const glow = nodeGraphRasterRgbUnit01(params.glow, 0);
   return {
     invert,
-    contrast: Number.isFinite(contrast) ? contrast : 1,
-    brightness: Number.isFinite(brightness) ? brightness : 1,
+    contrast,
+    brightness,
     hue: nodeGraphRasterRgbHueParam(params.hue),
     blur,
     glow,

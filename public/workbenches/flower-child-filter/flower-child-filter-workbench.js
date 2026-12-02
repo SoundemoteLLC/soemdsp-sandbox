@@ -21,7 +21,7 @@ let noiseSeed = 845;
 let state = createFlowerChildRev1State();
 
 function clamp(value, min, max) {
-  return globalThis.SoemMath.clamp(value, min, max, 0);
+  return globalThis.SoemMath.clamp(globalThis.SoemMath.finiteOr(value, globalThis.SoemMath.finiteOr(0, min)), min, max);
 }
 
 function lerp(a, b, t) {

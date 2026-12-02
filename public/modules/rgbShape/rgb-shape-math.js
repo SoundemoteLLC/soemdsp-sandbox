@@ -3,11 +3,11 @@
 
 (function initRgbShapeMath(global) {
   function clamp01(value, fallback = 0) {
-    return globalThis.SoemMath.clamp01(value, fallback);
+    return globalThis.SoemMath.clamp01(globalThis.SoemMath.finiteOr(value, globalThis.SoemMath.finiteOr(fallback, 0)));
   }
 
   function clamp(n, lo, hi, fallback = 0) {
-    return globalThis.SoemMath.clamp(n, lo, hi, fallback);
+    return globalThis.SoemMath.clamp(globalThis.SoemMath.finiteOr(n, globalThis.SoemMath.finiteOr(fallback, lo)), lo, hi);
   }
 
   function shapeIdFromIndex(index) {

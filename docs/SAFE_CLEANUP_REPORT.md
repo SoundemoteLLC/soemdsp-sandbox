@@ -216,3 +216,86 @@ this bounded pass, not a complete numerical-substitution audit.
 - Remaining hidden substitutions require their own scoped audio-behavior fixes;
   this cleanup intentionally does not alter them.
 
+## Round 3
+
+Baseline: clean master at 548eacc4. Local commits only; no push.
+
+### Task 1: Native Oscillator Ceilings
+
+Commit b1eafb6c removes the fixed 20000 Hz substitutions in Robin Supersaw
+and Hyperpluck, including the Robin per-voice copies. Finite positive supplied
+ceilings are retained and intersected with Nyquist. A non-finite ceiling uses
+Nyquist from the supplied engine sample rate, explicitly marked SAFETY.
+An explicit zero/nonpositive ceiling writes silent block and scalar outputs
+before cycle-length division. Robin's pre-processing ceiling initializes to
+zero, not a hidden 20 kHz value.
+
+Existing antialiasing, buffer, algorithm-index, and cycle-length protections
+were retained. In particular, Robin's existing positive cycle-frequency floor
+remains; this round does not redesign its historical negative-frequency
+cycling behavior. That is a remaining algorithm limitation, not a new clamp.
+
+Both standalone modules and the combined WASM were rebuilt once in the clean
+committed TEMP worktree. No main-tree compiler invocation or plugin build.
+Checker counts for the touched files: Robin 37 -> 35; Hyperpluck 62 -> 59;
+total 99 -> 94. graph_engine.cpp remains unchanged at 431 warnings. These are
+remaining findings, not a green scan. Artifact-only checks scanned zero C++
+files and do not replace the source counts.
+
+### Task 2: UI Tooltips
+
+Commit aa169314 removes DOM title writes, literal/template HTML title and
+tooltip attributes, tooltip-text properties, and the custom hover/touch tip
+renderer. The unused public/tooltips.json resource was backed up to TEMP and
+deleted. The tooltip script retains only the independently used platform
+helpers; no tooltip compatibility stubs or aliases were added. Contextual
+hover instruction producers were removed; unrelated status messages and
+visible control labels remain.
+
+The mechanical edit used Acorn and parse5 rather than stripping JS with a
+quote-based regex. Source backups are in TEMP/sandbox-round3-backup. A source
+search found no remaining title= attributes, DOM .title writes, or tooltip:
+properties in public JS/HTML (one comment still mentions title=). Existing
+metadata-editor field labels and native C++ metadata declarations were not
+renamed; this task removed UI tooltip producers rather than rewriting every
+native module's declaration ABI.
+
+### Task 3: JS Parameter Limits And Explicit Defaults
+
+SoemMath.clamp/clamp01 no longer have a hidden fallback argument: NaN stays
+NaN. Twenty existing caller defaults are now explicit finiteOr operations,
+including the tile-layout defaults and visual-setting wrappers, preserving
+their intended missing-setting behavior without concealing it inside clamp.
+No legacy overload or alias was retained.
+
+Scan Grid now reads missing Line Rate, Contrast and Brightness values from
+its module definition. Finite values pass through as supplied. Removed the
+Line Rate <= 0 -> 3675 swap, the 0.1..500000 display-side limiter, and the
+second +/-4 Contrast/Brightness limiter. Explicit zero Line Rate remains
+zero; extended and negative finite values are not substituted by this reader.
+
+Left unchanged: color/alpha unit conversions, pixel/dimension and texture
+capacity bounds, shape/choice indexes, keyboard geometry constraints,
+shader-coordinate bounds, and slider clamps using the actual metaparameter
+domain. These are not clear alternate engine limits; removing them needs
+individual rendering/indexing proofs. Explicit missing visual-setting defaults
+remain at their callers rather than being removed blindly.
+
+### Verification
+
+- Bit-identical null tests against 548eacc4 passed for Robin Supersaw and
+  Hyperpluck: 337 Hz, 48 kHz engine rate, supplied 20 kHz ceiling, eight
+  128-sample blocks each. Both fixtures were finite and non-silent.
+- Explicit zero-ceiling tests passed: both modules emitted only zeros.
+- JS tests passed for NaN preservation, explicit defaults, signed values,
+  zero Line Rate, declared missing-value defaults, and extended Contrast.
+- Targeted Acorn syntax and parse5 HTML checks passed on 115 changed JS/HTML
+  files. HTML parse-error sets matched the baseline. Initial VM setup lacked
+  a timer stub; corrected the harness, not the app, before running assertions.
+- git diff --check passed. No full module/patch sweeps or protected patch
+  edits. No server was stopped. Cache strings preserve reachfix1, sa1 and
+  nan2 and append r3 (plus r3c3 for the later clamp edits).
+- Harness: TEMP/round3-proof.mjs. Baseline binaries and removed source/resource
+  text are under TEMP/sandbox-round3-backup. Parser dependencies live only in
+  TEMP/sandbox-cleanup-tools, not in the application or its package files.
+

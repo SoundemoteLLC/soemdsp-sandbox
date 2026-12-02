@@ -23,7 +23,7 @@ function normalizeNodeGraphKeyboardKeyLabels(value) {
 
 function normalizeNodeGraphKeyboardLayout(raw = {}) {
   const source = raw && typeof raw === "object" ? raw : {};
-  const clamp = (value, min, max, fallback) => globalThis.SoemMath.clamp(value, min, max, fallback);
+  const clamp = (value, min, max, fallback) => globalThis.SoemMath.clamp(globalThis.SoemMath.finiteOr(value, globalThis.SoemMath.finiteOr(fallback, min)), min, max);
   return {
     whiteKeyWidth: clamp(source.whiteKeyWidth, 6, 40, nodeGraphKeyboardLayoutDefaults.whiteKeyWidth),
     blackKeyWidth: clamp(source.blackKeyWidth, 4, 28, nodeGraphKeyboardLayoutDefaults.blackKeyWidth),

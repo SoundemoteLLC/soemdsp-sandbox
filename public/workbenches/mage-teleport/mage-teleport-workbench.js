@@ -17,7 +17,7 @@ let burstSerial = 0;
 let lastTime = performance.now();
 
 function clamp(value, min, max) {
-  return globalThis.SoemMath.clamp(value, min, max, 0);
+  return globalThis.SoemMath.clamp(globalThis.SoemMath.finiteOr(value, globalThis.SoemMath.finiteOr(0, min)), min, max);
 }
 
 function readSettings() {

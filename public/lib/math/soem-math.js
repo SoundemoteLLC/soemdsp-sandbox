@@ -28,28 +28,19 @@
   }
 
   /**
-   * Clamp to [0, 1]. Non-finite -> clamp01(fallback); finite 0 is valid.
-   * Ultimate fallback of a non-finite fallback is 0.
+   * Clamp to [0, 1]. NaN stays NaN; defaults must be explicit via finiteOr.
    */
-  function clamp01(value, fallback = 0) {
+  function clamp01(value) {
     const n = Number(value);
-    if (!Number.isFinite(n)) {
-      return clamp01(fallback, 0);
-    }
     return Math.max(0, Math.min(1, n));
   }
 
   /**
    * Clamp to [lo, hi]. Twin of soemdsp::math::clamp.
-   * Non-finite value -> clamp(fallback); finite 0 is valid.
-   * Ultimate fallback of a non-finite fallback is lo.
+   * NaN stays NaN; defaults must be explicit via finiteOr.
    */
-  function clamp(value, lo, hi, fallback = lo) {
-    let n = Number(value);
-    if (!Number.isFinite(n)) {
-      n = Number(fallback);
-      if (!Number.isFinite(n)) n = lo;
-    }
+  function clamp(value, lo, hi) {
+    const n = Number(value);
     return Math.max(lo, Math.min(hi, n));
   }
 
@@ -66,10 +57,10 @@
     const i = Math.max(0, Math.round(Number(index) || 0));
     const stagger = 0.08 + (i % 5) * 0.02;
     const src = raw && typeof raw === "object" ? raw : {};
-    let w = clamp01(src.w, 0.36);
-    let h = clamp01(src.h, 0.32);
-    let x = clamp01(src.x, stagger);
-    let y = clamp01(src.y, stagger);
+    let w = clamp01(finiteOr(src.w, finiteOr(0.36, 0)));
+    let h = clamp01(finiteOr(src.h, finiteOr(0.32, 0)));
+    let x = clamp01(finiteOr(src.x, finiteOr(stagger, 0)));
+    let y = clamp01(finiteOr(src.y, finiteOr(stagger, 0)));
     if (x + w > 1) {
       x = Math.max(0, 1 - w);
     }

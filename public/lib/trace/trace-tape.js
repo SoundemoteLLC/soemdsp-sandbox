@@ -7,7 +7,7 @@
   let device = null;
 
   function clamp01(value, fallback = 0) {
-    return globalThis.SoemMath.clamp01(value, fallback);
+    return globalThis.SoemMath.clamp01(globalThis.SoemMath.finiteOr(value, globalThis.SoemMath.finiteOr(fallback, 0)));
   }
 
   function link(gl, vsSrc, fsSrc) {

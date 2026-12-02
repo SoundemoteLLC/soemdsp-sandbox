@@ -22,7 +22,7 @@
   const DEPOSIT_SCALE = 1;
 
   function clamp01(value, fallback = 0) {
-    return globalThis.SoemMath.clamp01(value, fallback);
+    return globalThis.SoemMath.clamp01(globalThis.SoemMath.finiteOr(value, globalThis.SoemMath.finiteOr(fallback, 0)));
   }
 
   function normalizeBlur(value, fallback = DEFAULT_BLUR) {
