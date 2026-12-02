@@ -44,8 +44,8 @@ static ChaosflyState gPool[kMaxInstances];
 // Direct pole count 1…64 (not a power-of-two index).
 static int tapCount(double taps) {
   int n = (int)(taps + (taps >= 0.0 ? 0.5 : -0.5));
-  if (n < 1) n = 1;
-  if (n > kMaxLpStages) n = kMaxLpStages;
+  if (n < 1) n = 1;  // SAFETY: Taps indexes the LP stage array
+  if (n > kMaxLpStages) n = kMaxLpStages;  // SAFETY: Taps indexes the LP stage array (equals the Taps max)
   return n;
 }
 
@@ -62,10 +62,10 @@ static double apply_octave_offset(double baseHz, double octaves) {
 }
 
 static double onePoleLp(Pole& pole, double input, double frequencyHz, double sampleRate) {
-  const double freq = frequencyHz < 0.0 ? 0.0 : frequencyHz;
+  const double freq = frequencyHz < 0.0 ? 0.0 : frequencyHz;  // SAFETY: a negative cutoff would make the one-pole unstable
   double w = kTwoPi * freq / sampleRate;
   const double maxW = kTwoPi * 0.45;
-  if (w > maxW) w = maxW;
+  if (w > maxW) w = maxW;  // SAFETY: Nyquist
   const double a1 = dsp_exp_squaring(-w);
   const double b0 = 1.0 - a1;
   const double x = safe(input);
@@ -74,10 +74,10 @@ static double onePoleLp(Pole& pole, double input, double frequencyHz, double sam
 }
 
 static double onePoleHp(Pole& pole, double input, double frequencyHz, double sampleRate) {
-  const double freq = frequencyHz < 0.0 ? 0.0 : frequencyHz;
+  const double freq = frequencyHz < 0.0 ? 0.0 : frequencyHz;  // SAFETY: a negative cutoff would make the one-pole unstable
   double w = kTwoPi * freq / sampleRate;
   const double maxW = kTwoPi * 0.45;
-  if (w > maxW) w = maxW;
+  if (w > maxW) w = maxW;  // SAFETY: Nyquist
   const double a1 = dsp_exp_squaring(-w);
   const double b0 = 0.5 * (1.0 + a1);
   const double x = safe(input);
@@ -179,17 +179,17 @@ extern "C" void soemdsp_chaosfly_sample(
   double hpHz = apply_octave_offset(baseAbs, pitchOct + hpOct);
   if (!(lpHz == lpHz) || lpHz < 0.0) lpHz = 0.0;
   if (!(hpHz == hpHz) || hpHz < 0.0) hpHz = 0.0;
-  if (lpHz > ny) lpHz = ny;
-  if (hpHz > ny) hpHz = ny;
+  if (lpHz > ny) lpHz = ny;  // SAFETY: Nyquist
+  if (hpHz > ny) hpHz = ny;  // SAFETY: Nyquist
 
   double pitchScale = default_if_near_zero(safe(apply_octave_offset(1.0, pitchOct)), 1.0, 1e-12);
 
   int mixMode = (int)(outputMode + (outputMode >= 0.0 ? 0.5 : -0.5));
-  if (mixMode < 0) mixMode = 0;
-  if (mixMode > 6) mixMode = 6;
+  if (mixMode < 0) mixMode = 0;  // SAFETY: Output Mode is a choice index
+  if (mixMode > 6) mixMode = 6;  // SAFETY: Output Mode is a choice index
   int hpPos = (int)(hpPosition + (hpPosition >= 0.0 ? 0.5 : -0.5));
-  if (hpPos < 0) hpPos = 0;
-  if (hpPos > 2) hpPos = 2;
+  if (hpPos < 0) hpPos = 0;  // SAFETY: HP Position is a choice index
+  if (hpPos > 2) hpPos = 2;  // SAFETY: HP Position is a choice index
 
   const int taps = tapCount(tapsIndex);
   // FM/detune track Pitch so relative depth stays constant vs osc.
@@ -198,8 +198,6 @@ extern "C" void soemdsp_chaosfly_sample(
   const double det1 = osc1Detune * pitchScale;
   const double det2 = osc2Detune * pitchScale;
   double pan = (panBi + 1.0) * 0.5;
-  if (pan < 0.0) pan = 0.0;
-  if (pan > 1.0) pan = 1.0;
   // Master Volume (0…10) — same role as old Chaosfly `gain` on both outs.
   const double volume = soemdsp_signed_gain(amplitude, 0.0);
   // Phase offset (cycles) — applied at lookup so 0 Hz still modulates.
