@@ -249,7 +249,6 @@ extern "C" void soemdsp_archimedes_set_phase(int handle, double phaseRadians) {
   const double xf = (double)s.x / 65536.0;
   const double yf = (double)s.y / 65536.0;
   double amp = sqrt_newton(xf * xf + yf * yf);
-  if (amp < 0.0001) amp = 1.0;
   s.x = (int32_t)(amp * sinApprox(phaseRadians) * 65536.0);
   s.y = (int32_t)(amp * cosApprox(phaseRadians) * 65536.0);
   s.lastSign = (s.x >> 31) & 1;
