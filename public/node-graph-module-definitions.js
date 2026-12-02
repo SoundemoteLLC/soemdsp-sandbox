@@ -8957,7 +8957,7 @@ const nodeGraphModuleDefinitions = (
         "max": "1",
         "step": "any",
         "unit": "%",
-        "tooltip": "A short allpass diffuser on the wet tail only, before Mix. 0 is off. Higher values lengthen the delays (about 5-40 ms at 100%) and raise the allpass gain, which thickens and decorrelates the wash without changing the decay times. Left and Right use different delay sets when Width is up. A held pitched sound may still warble (an allpass cannot flatten a harmonic's envelope); raise Split to lock harmonics."
+        "tooltip": "An allpass diffuser on the wet tail only, before Mix. 0 is off (the spectral tail as it is). Higher values mix in more of the diffuser and lengthen its delays (about 11-140 ms at 100%) and raise the allpass feedback, so the wash gets denser and more smeared in time, without changing the decay times. Left and Right use different delay sets when Width is up. Default 60% is a clear thickening; 100% is the longest smear."
       },
       {
         "key": "split",
@@ -8968,7 +8968,7 @@ const nodeGraphModuleDefinitions = (
         "max": "1",
         "step": "any",
         "unit": "%",
-        "tooltip": "How much of each band is treated as a tone vs noise. 0 (the default) is the current behaviour: every band is smeared and given a random phase. At 100%, stable harmonics (a consistent instantaneous frequency, smoothed over many frames with hysteresis so a held saw does not flip) are resynthesised as steady sinusoids with no Spread, while noisy energy still gets Spread and a random phase. In between, the two are blended."
+        "tooltip": "How much of each band is treated as a tone vs noise. 0 (the default) is the current behaviour: every band is smeared and given a random phase. At 100%, stable harmonics (a consistent instantaneous frequency, smoothed over many frames with hysteresis so a held saw does not flip) are resynthesised as steady sinusoids with no Spread, while noisy energy still gets Spread and a random phase. Once a band is classified, that decision is held after the input stops, so a harmonic keeps ringing with a continuous phase in the tail. In between, the two are blended."
       },
 
       {

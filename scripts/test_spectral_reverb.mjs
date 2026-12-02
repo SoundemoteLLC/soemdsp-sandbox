@@ -10,7 +10,7 @@ const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(x.memory.buffer,
 assert.deepEqual(meta.parameters.map(p => p.key), ['fftSize', 'hopMode', 'hold', 'decaySeconds', 'damping', 'dampingHz', 'preDelayMs', 'buildMs', 'width', 'spread', 'diffusion', 'split', 'mix']);
 assert.ok(meta.parameters.every(p => p.tooltip && p.tooltip.length > 40), 'every parameter has a tips-panel description');
 assert.equal(meta.parameters.find(p => p.key === 'preDelayMs').defaultValue, '0');
-assert.equal(call('version'), 5);
+assert.equal(call('version'), 6);
 assert.equal(meta.parameters.find(p => p.key === 'diffusion').defaultValue, '0.6');
 assert.equal(meta.parameters.find(p => p.key === 'split').defaultValue, '0');
 assert.equal(meta.parameters.find(p => p.key === 'spread').defaultValue, '1');
@@ -329,6 +329,69 @@ report.saw = {};
   assert.ok(b.tone.index > .25, `baseline saw warbles (${b.tone.index})`);
   const q = B.tone.quarters, qMax = Math.max(...q), qMin = Math.min(...q.filter(v => v > 0), qMax);
   assert.ok(qMax < .7 && qMax / Math.max(qMin, 1e-6) < 3, `Split does not flip on a steady saw (quarters ${q})`);
+}
+
+
+// 10d. Split holds the tonal decision through the tail after the input stops.
+// Feed a 110 Hz saw, then silence; measure the 8th harmonic in the late tail (after the analysis window has emptied).
+{
+  function splitTail(split) {
+    setup(h, {decay: 4, damping: 0, pre: 0, build: 0, spread: 1, diffusion: 0, split, width: 0});
+    settle(h); call('reset', h);
+    const feed = sr * 2, gap = Math.round(sr * 0.15), tail = 1 << 16;
+    const out = new Float64Array(tail);
+    for (let i = 0; i < feed + gap + tail; ++i) {
+      const v = i < feed ? saw110(i) : 0;
+      const y = call('sample', h, v, v, 1);
+      if (i >= feed + gap) out[i - feed - gap] = y;
+    }
+    const m = modulation(envelope(out, 820, 940));
+    return {index: m.index, medianHz: m.median, ringing: peakCorrelation(out, Math.round(sr * .002), Math.round(sr * .3)), rms: Math.sqrt(out.reduce((s, v) => s + v * v, 0) / out.length)};
+  }
+  const off = splitTail(0), on = splitTail(1);
+  report.splitTail = {
+    split0: {index: round(off.index), medianHz: round(off.medianHz, 1), ringing: round(off.ringing, 3)},
+    split1: {index: round(on.index), medianHz: round(on.medianHz, 1), ringing: round(on.ringing, 3)},
+  };
+  // A decaying tail has a high envelope index from the decay itself, so the tell is periodicity (ringing)
+  // and a low envelope-modulation rate (the decay, not a 30-60 Hz warble).
+  assert.ok(on.ringing > 0.45 && on.ringing > off.ringing * 1.5, `Split keeps harmonics ringing in the tail (on ${on.ringing}, off ${off.ringing})`);
+  assert.ok(on.medianHz < 10 && on.medianHz < off.medianHz * 0.5, `Split tail stays tonal (on ${on.medianHz} Hz, off ${off.medianHz} Hz)`);
+}
+
+// 10e. Diffusion is wired through configure and changes the wet tail measurably (how much / how long).
+{
+  function corr(a, b) {
+    let ab = 0, aa = 0, bb = 0;
+    for (let i = 0; i < a.length; ++i) { ab += a[i] * b[i]; aa += a[i] * a[i]; bb += b[i] * b[i]; }
+    return ab / Math.sqrt(aa * bb + 1e-30);
+  }
+  function impulseTail(diffusion) {
+    setup(h, {decay: 2, damping: 0, pre: 0, build: 0, spread: 1, diffusion, split: 0, width: 1});
+    settle(h); call('reset', h);
+    assert.ok(Math.abs(call('diffusion', h) - diffusion) < 1e-6, `diffusion getter is ${call('diffusion', h)}, expected ${diffusion}`);
+    const n = 1 << 15;
+    const out = new Float64Array(n);
+    for (let i = 0; i < n; ++i) out[i] = call('sample', h, i === 0 ? 1 : 0, i === 0 ? 1 : 0, 1);
+    let e = 0, c = 0;
+    for (let i = 0; i < n; ++i) { const p = out[i] * out[i]; e += p; c += i * p; }
+    return {out, centroidMs: e > 0 ? c / e / sr * 1000 : 0, rms: Math.sqrt(e / n)};
+  }
+  const d0 = impulseTail(0), dA = impulseTail(.6), d1 = impulseTail(1);
+  const corr0A = corr(d0.out, dA.out), corr01 = corr(d0.out, d1.out);
+  const levelDb = (a, b) => 20 * Math.log10((a + 1e-30) / (b + 1e-30));
+  report.diffusion = {
+    getterOk: true,
+    corr0vs60: round(corr0A, 3),
+    corr0vs100: round(corr01, 3),
+    centroidMs: {0: round(d0.centroidMs, 1), 0.6: round(dA.centroidMs, 1), 1: round(d1.centroidMs, 1)},
+    levelDbVs0: {0.6: round(levelDb(dA.rms, d0.rms), 2), 1: round(levelDb(d1.rms, d0.rms), 2)},
+  };
+  assert.ok(corr01 < 0.9, `Diffusion 0 and 100% tails differ (corr ${corr01})`);
+  assert.ok(corr0A < 0.97, `Diffusion 0 and 60% tails differ (corr ${corr0A})`);
+  assert.ok(d1.centroidMs > d0.centroidMs + 8, `higher Diffusion delays energy (0: ${d0.centroidMs} ms, 100%: ${d1.centroidMs} ms)`);
+  assert.ok(dA.centroidMs > d0.centroidMs + 3, `default Diffusion delays energy (0: ${d0.centroidMs} ms, 60%: ${dA.centroidMs} ms)`);
+  assert.ok(Math.abs(levelDb(d1.rms, d0.rms)) < 4 && Math.abs(levelDb(dA.rms, d0.rms)) < 4, `Diffusion level stays sane (${report.diffusion.levelDbVs0[0.6]} / ${report.diffusion.levelDbVs0[1]} dB)`);
 }
 
 // 12. CPU (% of one core at 48 kHz) and memory.

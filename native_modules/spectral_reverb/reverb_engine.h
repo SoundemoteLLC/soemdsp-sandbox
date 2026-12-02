@@ -6,10 +6,11 @@
 // (one ERB is about one critical band; 0 leaves the bins unsmeared), then gives every frame a fresh random phase, so a
 // tone decays as a band of hiss rather than a warbling sinusoid and noise does not ring at the window length. Width
 // offsets the right channel's phase from the left. The smear is energy-preserving (source-normalised).
-// Diffusion: a short Schroeder allpass chain (6 stages, ~5-40 ms, decorrelated L/R when Width > 0) on the wet tail only,
-// before Mix; 0 skips it. Split: a smoothed, hysteretic tonal/noisy classifier; tonal energy is resynthesised
-// phase-continuously (tracked instantaneous frequency, no Spread) and noisy energy keeps Spread + random phase; 0 is
-// all-noisy (the current behaviour). The cost does not grow with Decay: the state is a fixed set of per-bin arrays.
+// Diffusion: a Schroeder allpass chain (8 stages, ~11-140 ms, decorrelated L/R when Width > 0) on the wet tail only,
+// before Mix; 0 skips it, and the knob scales both how much and how long. Split: a smoothed, hysteretic tonal/noisy
+// classifier; tonal energy is resynthesised phase-continuously (tracked instantaneous frequency, no Spread) and noisy
+// energy keeps Spread + random phase; the last decision is held once input goes quiet, so a harmonic keeps ringing in
+// the tail. 0 is all-noisy (the current behaviour). The cost does not grow with Decay: the state is a fixed set of per-bin arrays.
 #include <soemdsp/math/analog_filter_trig.h>
 #include <soemdsp/math/atan2.h>
 #include <soemdsp/math/exp_log.h>
@@ -31,10 +32,11 @@ constexpr int maxCam = 512;
 // Split: the tracked frequency of a bin is the input's phase advance per frame, averaged over this many windows.
 constexpr float trackWindows = 12;
 constexpr int gainSteps = 16;
-// Diffusion: 6 Schroeder allpasses, delays in the 5-40 ms range (coprime-ish), a second set for the right channel.
-constexpr int diffStages = 6, diffMaxDelay = 8192;
-constexpr double diffMsL[diffStages] = {5.3, 8.7, 13.1, 17.9, 23.7, 37.1};
-constexpr double diffMsR[diffStages] = {6.1, 9.7, 14.3, 19.1, 29.3, 39.7};
+// Diffusion: 8 Schroeder allpasses, delays in the ~11-140 ms range (coprime-ish), a second set for the right channel.
+// 32768 samples is 171 ms at 192 kHz, so the longest tap is not clipped at the engine's highest rate.
+constexpr int diffStages = 8, diffMaxDelay = 32768;
+constexpr double diffMsL[diffStages] = {11.3, 17.9, 29.3, 43.7, 61.3, 79.1, 97.3, 127.9};
+constexpr double diffMsR[diffStages] = {13.1, 19.7, 31.9, 47.3, 67.1, 83.9, 107.3, 139.7};
 using soemdsp::spectral::transform;
 using soemdsp::spectral::valid_size;
 
@@ -78,11 +80,12 @@ struct Diffuser {
     g = 0; wetMix = 0; on = false;
   }
   void prepare(double rate, double diffusion, double width) {
-    on = diffusion > 1e-6;
-    if (!on) { g = 0; wetMix = 0; return; }
-    g = (float)(0.55 + 0.15 * diffusion);
-    wetMix = 1.0f; // the knob sets delay length and gain; the wet tail is fully diffused
-    const double scale = (0.4 + 0.6 * diffusion) * rate * 0.001;
+    const bool next = diffusion > 1e-6;
+    if (!next) { if (on) clear(); return; }
+    on = true;
+    g = (float)(0.35 + 0.4 * diffusion); // 0.35 .. 0.75: the allpass feedback, higher = denser
+    wetMix = (float)diffusion;           // 0-100% is how much of the wet tail is diffused
+    const double scale = (0.25 + 0.75 * diffusion) * rate * 0.001; // and how long the delays run
     const double w = width < 0 ? 0 : width > 1 ? 1 : width;
     for (int s = 0; s < diffStages; ++s) {
       int dL = (int)(diffMsL[s] * scale + 0.5); if (dL < 1) dL = 1; if (dL > diffMaxDelay - 1) dL = diffMaxDelay - 1;
@@ -103,7 +106,9 @@ struct Diffuser {
     if (!on) return;
     float xL = (float)l, xR = (float)r, yL = xL, yR = xR;
     for (int s = 0; s < diffStages; ++s) { yL = stage(0, s, yL); yR = stage(1, s, yR); }
-    l = xL + wetMix * (yL - xL); r = xR + wetMix * (yR - xR);
+    // Equal-power wet/dry of two unity-gain signals (not a compressor): mid settings stay near the undiffused level.
+    const float dw = __builtin_sqrtf(1.0f - wetMix), ww = __builtin_sqrtf(wetMix);
+    l = dw * xL + ww * yL; r = dw * xR + ww * yR;
   }
 };
 
@@ -124,14 +129,14 @@ struct Core {
   float smearK[maxCam];      // unnormalised Gaussian taps, index = |delta cam|
   int scatterI[maxBins];     // bin k -> cam index + fraction (scatter and gather share this map)
   float scatterT[maxBins];
-  float inPhase[2][maxBins], prevIn[2][maxBins], prevPow[2][maxBins]; // Split: phase (turns) and power, this frame and last
+  float inPhase[2][maxBins], prevIn[2][maxBins], prevPow[2][maxBins], inputEnv[maxBins]; // Split: phase, power, and a peak-held input envelope
   float psi[maxBins];        // Split: tracked tonal phase (turns)
   float avgRe[maxBins], avgIm[maxBins]; // Split: averaged phase-advance deviation from the bin centre
   float tonalSmooth[maxBins], tonalBlend[maxBins], tonalAmt[maxBins]; // Split: smoothed consistency, hysteretic blend, split x blend
   bool tonalOn[maxBins];
   float coherentGain[gainSteps + 1];
   int size, overlap, position, hop, cursor, written, samples, preFrames, camCount, smearRadius, silentIn;
-  float inject, buildCoef, outScale, width, averaging, tonalLevelGain, tonalSmoothCoef;
+  float inject, buildCoef, outScale, width, averaging, tonalLevelGain, tonalSmoothCoef, inputEnvFall;
   bool smearOn, holding, fault, splitOn;
   Settings applied;
   bool dirty;
@@ -148,7 +153,7 @@ struct Core {
     for (int j = 0; j < maximum; ++j) input[0][j] = input[1][j] = ola[0][j] = ola[1][j] = 0;
     for (int k = 0; k < maxBins; ++k) {
       energy[0][k] = energy[1][k] = swell[0][k] = swell[1][k] = holdAcc[0][k] = holdAcc[1][k] = 0;
-      inPhase[0][k] = inPhase[1][k] = prevIn[0][k] = prevIn[1][k] = prevPow[0][k] = prevPow[1][k] = avgRe[k] = avgIm[k] = 0;
+      inPhase[0][k] = inPhase[1][k] = prevIn[0][k] = prevIn[1][k] = prevPow[0][k] = prevPow[1][k] = inputEnv[k] = avgRe[k] = avgIm[k] = 0;
       tonalSmooth[k] = tonalBlend[k] = tonalAmt[k] = 0; tonalOn[k] = false;
       psi[k] = random01(); offset[k] = random01() - .5f;
     }
@@ -290,6 +295,7 @@ struct Core {
     width = (float)soemdsp::math::clamp01(s.width);
     averaging = 1.0f / (trackWindows * overlap);
     tonalSmoothCoef = (float)(1.0 - soemdsp_maths::dsp_exp(-hopSeconds / 0.2)); // ~200 ms, so Split does not flip on a steady saw
+    inputEnvFall = (float)(1.0 - soemdsp_maths::dsp_exp(-hopSeconds / 0.15)); // peak-held input envelope, ~150 ms fall
     splitOn = s.split > 1e-6;
     prepareSmear(s);
     diffuser.prepare(s.rate, s.diffusion, s.width);
@@ -364,7 +370,13 @@ struct Core {
       const float inP = pre[lead][slot + k];
       const float share = v[lead] > 1e-30f ? add[lead] / v[lead] : 0.0f;
       const float centre = (float)(k % overlap) / overlap;
-      if (inP > 1e-24f) {
+      // Peak-hold the input envelope so a falling or silent frame is not mistaken for a live noisy bin.
+      if (inP > inputEnv[k]) inputEnv[k] = inP;
+      else inputEnv[k] += inputEnvFall * (inP - inputEnv[k]);
+      // Only (re)classify when the input is still driving this bin. Near-silent leftovers look
+      // unstable and would unlock a held harmonic, turning the tail into random-phase noise.
+      const bool live = inP > 1e-20f && inP > 0.12f * (inputEnv[k] + 1e-30f);
+      if (live) {
         const float deviation = wrap_half(inPhase[lead][k] - prevIn[lead][k] - centre);
         double sn, cs;
         soemdsp_maths::dsp_sin_cos_turns(deviation, &sn, &cs);
@@ -450,7 +462,7 @@ struct Core {
       // store does not write into OLA. A later non-zero sample resumes frame().
       if (!(silentIn >= size && storesSilent()) && !frame(s)) { reset(size); fault = true; return 0; }
     }
-    if ((dirty || !(applied == s)) && s.diffusion > 1e-6) coefficients(s);
+    if (dirty || !(applied == s)) coefficients(s);
     diffuser.process(out, right);
     if (samples < 1000000000) ++samples;
     position = (position + 1) % size; return out;
