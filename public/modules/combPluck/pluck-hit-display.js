@@ -236,8 +236,11 @@ function nodeGraphPluckHitLoopLp(damping, w) {
   return (1 - c) / Math.sqrt(Math.max(1e-30, 1 - 2 * c * Math.cos(w) + c * c));
 }
 
-// Observer math for Comb Resonator only; Comb Pluck keeps its original law.
+// Observer math for Comb Resonator only; verified against comb_lock.h.
+const nodeGraphCombLockModelCache = new Map();
 function nodeGraphCombLockModel(f, sr, damping, decay, hold, minus, ff, locked) {
+  const key = [f, sr, damping, decay, hold, minus, ff, locked].join("|");
+  if (nodeGraphCombLockModelCache.has(key)) return nodeGraphCombLockModelCache.get(key);
   f = Math.min(sr * 0.499, Math.max(10, Number.isFinite(f) ? f : 10));
   const period = sr / f, pass = period * (minus ? 0.5 : 1);
   const w = 2 * Math.PI * f / sr;
@@ -291,7 +294,10 @@ function nodeGraphCombLockModel(f, sr, damping, decay, hold, minus, ff, locked) 
     const seconds = (minus ? 0.5 : 1) / actual;
     return gain >= 1 ? Infinity : gain > 0 ? -seconds / Math.log(gain) : 0;
   };
-  return { dRead: d, pole, g, actual, response, tauAt, floor: d === 2 };
+  const result = { dRead: d, dInt: n, coefficients: c, tauLp, pole, g, actual, response, lpMag, tauAt, floor: d === 2 };
+  if (nodeGraphCombLockModelCache.size >= 128) nodeGraphCombLockModelCache.clear();
+  nodeGraphCombLockModelCache.set(key, result);
+  return result;
 }
 
 /** Everything the picture needs, from the module's parameters. */
@@ -416,6 +422,7 @@ function drawNodeGraphPluckHitFace(section) {
   const { cssWidth: w, cssHeight: h, pixelRatio } = metrics;
   const look = nodeGraphPluckHitFaceSettingsForNode(node);
   const m = nodeGraphPluckHitModel(node);
+  const combView = m.type === "combResonator" ? String(node.ui?.displayModeKey || "face") : "face";
   const now = performance.now() / 1000;
   const audioLive = typeof scopePaintIsLive === "function" ? scopePaintIsLive() : true;
   const live = nodeGraphPluckHitLive(section, node, m, look, now);
@@ -454,7 +461,7 @@ function drawNodeGraphPluckHitFace(section) {
   const elapsed = live.lastElapsed;
   const ringing = cur && audioLive && elapsed >= 0 && elapsed < Math.max(win, 0.05) * 1.5;
   const sig = [w, h, pixelRatio, look.backgroundColor, look.barColor, look.lightColor, look.textColor, look.liveTrace,
-    m.type, m.f, m.decay, m.damping, m.lowCut, m.invert, m.hold, m.feedforward, m.depth, m.level, m.shape, m.soft, m.width, m.seed, m.curve, m.tuning,
+    m.type, m.f, m.decay, m.damping, m.lowCut, m.invert, m.hold, m.feedforward, m.depth, m.level, m.shape, m.soft, m.width, m.seed, m.curve, m.tuning, combView,
     win.toPrecision(5), yMax.toPrecision(4), over.toPrecision(3), live.traces.length,
     cur ? `${cur.t.length}:${cur.vel}` : "-", ringing ? elapsed.toFixed(3) : "idle",
     live.traces.some((tr) => Number.isFinite(tr.fadeFrom)) ? now.toFixed(2) : ""].join("|");
@@ -522,7 +529,77 @@ function drawNodeGraphPluckHitFace(section) {
   // Floor line.
   nodeGraphGlLinesRect(batch, x0, floor, plotW, fine, alpha(ink, 0.35));
 
-  if (m.feedforward) {
+  if (combView !== "face" && m.lock) {
+    const lock = m.lock;
+    const hzMax = Math.min(m.sr * 0.499, Math.max(m.f * 8, 200));
+    const hzMin = Math.min(10, m.f * 0.5);
+    const xHz = (hz) => x0 + Math.log(hz / hzMin) / Math.log(hzMax / hzMin) * plotW;
+    const marker = xHz(Math.max(hzMin, Math.min(hzMax, m.f)));
+    const nSteps = Math.max(64, Math.ceil(plotW * 2));
+    if (combView === "response") {
+      const pts = [];
+      // The positive-loop DC trap is a trapezoidal moving mean, not an LP.
+      const meanResponse = (omega) => {
+        const D = m.sr / Math.max(10, m.f), N = Math.floor(D), fr = D - N;
+        const M = N + 1, half = omega / 2;
+        const sumMag = Math.abs(half) < 1e-10 ? M : Math.sin(M * half) / Math.sin(half);
+        const reAt = (k) => Math.cos(k * omega), imAt = (k) => -Math.sin(k * omega);
+        const tail = 0.5 * fr * (2 - fr), end = 0.5 * fr * fr;
+        return {
+          re: (sumMag * Math.cos((M + 1) * half) - 0.5 * (reAt(1) + reAt(M)) + tail * reAt(M) + end * reAt(M + 1)) / D,
+          im: (-sumMag * Math.sin((M + 1) * half) - 0.5 * (imAt(1) + imAt(M)) + tail * imAt(M) + end * imAt(M + 1)) / D,
+        };
+      };
+      for (let i = 0; i <= nSteps; i++) {
+        const hz = hzMin * Math.pow(hzMax / hzMin, i / nSteps), omega = 2 * Math.PI * hz / m.sr;
+        const r = lock.response(omega), lpRe = 1 - lock.pole * Math.cos(omega), lpIm = lock.pole * Math.sin(omega);
+        const denom = lpRe * lpRe + lpIm * lpIm;
+        const re = (1 - lock.pole) * (r.re * lpRe + r.im * lpIm) / denom;
+        const im = (1 - lock.pole) * (r.im * lpRe - r.re * lpIm) / denom;
+        const dc = m.invert || m.feedforward ? { re: 0, im: 0 } : meanResponse(omega);
+        const mag = m.feedforward ? Math.hypot(1 + (m.invert ? -1 : 1) * m.depth * r.re, m.depth * r.im)
+          : 1 / Math.hypot(1 - (m.invert ? -1 : 1) * lock.g * re + dc.re,
+            -(m.invert ? -1 : 1) * lock.g * im + dc.im);
+        const db = 20 * Math.log10(Math.max(1e-12, mag));
+        pts.push(x0 + plotW * i / nSteps, floor - Math.max(0, Math.min(1, (db + 30) / 90)) * plotH);
+      }
+      stroke(pts, 0.7, fg);
+      nodeGraphGlLinesRect(batch, marker, top, fine, plotH, alpha(lv, 0.7));
+      const cents = 1200 * Math.log2(lock.actual / Math.max(10, m.f));
+      text(`${cents >= 0 ? "+" : ""}${cents.toFixed(2)} ¢ · -30…60 dB`, x0 + 2, top, "left", "top", ink);
+    } else if (combView === "taps") {
+      const split = x0 + plotW * 0.56, mid = top + plotH * 0.5;
+      for (let k = 0; k < 7; k++) {
+        const x = x0 + k / 7 * (split - x0), value = Math.pow(lock.g * lock.lpMag(2 * Math.PI * lock.actual / m.sr), k);
+        stroke([x, floor, x, floor - value * plotH * 0.75], 0.6, fg);
+      }
+      nodeGraphGlLinesRect(batch, split, mid, x1 - split, fine, alpha(ink, 0.4));
+      lock.coefficients.forEach((v, j) => {
+        const x = split + (j + 0.5) / 4 * (x1 - split);
+        stroke([x, mid, x, mid - v * plotH * 0.4], 0.7, lv);
+      });
+      text(`D ${lock.dRead.toFixed(3)} · LP ${lock.tauLp.toFixed(3)} smp`, x0, top, "left", "top", ink);
+    } else if (combView === "phase") {
+      const free = nodeGraphCombLockModel(m.f, m.sr, m.damping, m.decay, m.hold, m.invert, m.feedforward, false);
+      const fixed = nodeGraphCombLockModel(m.f, m.sr, m.damping, m.decay, m.hold, m.invert, m.feedforward, true);
+      [free, fixed].forEach((s, index) => {
+        const pts = [], maxHz = Math.min(m.sr * 0.499, Math.max(10, m.f) * 2);
+        let last = 0, unwrapped = 0;
+        for (let i = 0; i <= nSteps; i++) {
+          const omega = 2 * Math.PI * maxHz / m.sr * i / nSteps, r = s.response(omega);
+          const phase = Math.atan2(r.im, r.re) - Math.atan2(s.pole * Math.sin(omega), 1 - s.pole * Math.cos(omega));
+          let delta = phase - last;
+          while (delta > Math.PI) delta -= 2 * Math.PI;
+          while (delta < -Math.PI) delta += 2 * Math.PI;
+          unwrapped += delta; last = phase;
+          pts.push(x0 + plotW * i / nSteps, top - unwrapped / (4 * Math.PI) * plotH);
+        }
+        stroke(pts, 0.65, index ? lv : fg);
+      });
+      text("Free / Locked · loop phase", x0, top, "left", "top", ink);
+    }
+    text(combView === "taps" ? "Loop passes / FIR coefficients" : `${Math.round(hzMax)} Hz`, x1, h - pad, "right", "bottom", ink);
+  } else if (m.feedforward) {
     // Feedforward: magnitude response over 0 .. 8 f (or Nyquist).
     const f = m.f > 0 ? m.f : 110;
     const D = m.sr / f;

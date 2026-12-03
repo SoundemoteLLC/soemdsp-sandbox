@@ -17235,6 +17235,9 @@ const nodeGraphModuleDefinitions = (
     spectrumCompanion: false,
     displayModes: [
       { key: "face", label: "Face", renderer: "pluckHitFace", settingsSchema: "pluckHitFace" },
+      { key: "response", label: "Response", renderer: "pluckHitFace", settingsSchema: "pluckHitFace" },
+      { key: "taps", label: "Taps", renderer: "pluckHitFace", settingsSchema: "pluckHitFace" },
+      { key: "phase", label: "Phase", renderer: "pluckHitFace", settingsSchema: "pluckHitFace" },
     ],
     defaultDisplayMode: "face",
     // Stereo per soemdsp/routing/stereo_route.h: one independent comb per
