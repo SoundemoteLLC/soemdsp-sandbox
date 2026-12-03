@@ -1599,7 +1599,7 @@ extern "C" void soemdsp_comb_resonator_destroy(int handle);
 extern "C" double soemdsp_comb_resonator_sample(
   int handle, double input, double frequencyHz, double decaySec, int hold,
   double damping, double lowCut, int topology, int invert, double depth, double amplitude,
-  double sampleRate
+  double sampleRate, int tuning
 );
 
 extern "C" int soemdsp_mode_resonator_create();
@@ -13036,7 +13036,6 @@ static void process_comb_resonator(Circuit& g, Node& node, int frames) {
   mix_node_inputs(g, node, frames);
   const bool liveF = mix_live_port(g, node, kPortF, frames, g.mixF);
   const bool livePitch = mix_live_port(g, node, kPortPitchCv, frames, g.mixPitch);
-  const double referenceVoltage = circuit_pitch_ref_v(g);
   const double sr = engine_sr(g.sampleRate);
   const bool takeSamplePath = node_has_active_chase(node)
     || node.timeNumerator.active || node.amplitude.active;
@@ -13053,9 +13052,10 @@ static void process_comb_resonator(Circuit& g, Node& node, int frames) {
     [&](int f, bool) {
       // ƒ wired: absolute Hz replaces Frequency, per sample (same law as the
       // oscillators' ƒ, resolve_osc_hz); unwired: Frequency knob + MOD.
-      freq = resolve_osc_hz(g, f, liveF, livePitch, node.frequency, referenceVoltage, sr);
+      freq = liveF ? g.mixF[f] : (livePitch
+        ? soemdsp::math::midi_to_hz(g.mixPitch[f]) : control_audio(g, node.frequency, f));
       node.effectiveHz = freq;
-      node.effectiveHzLive = liveF ? 1 : 0;
+      node.effectiveHzLive = liveF || livePitch ? 1 : 0;
       decay = control_audio(g, node.timeNumerator, f);
       damping = control_audio(g, node.shape, f);
       lowCut = control_audio(g, node.hpfFrequency, f);
@@ -13063,7 +13063,8 @@ static void process_comb_resonator(Circuit& g, Node& node, int frames) {
       amp = control_audio(g, node.amplitude, f);
     },
     [&](int h, double in, int) {
-      return soemdsp_comb_resonator_sample(h, in, freq, decay, hold, damping, lowCut, topology, invert, depth, amp, sr);
+      return soemdsp_comb_resonator_sample(h, in, freq, decay, hold, damping, lowCut, topology, invert, depth, amp, sr,
+        control_effective(node.waveform) >= 0.5 ? 1 : 0);
     });
 }
 

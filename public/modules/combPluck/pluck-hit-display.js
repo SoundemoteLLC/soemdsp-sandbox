@@ -236,6 +236,64 @@ function nodeGraphPluckHitLoopLp(damping, w) {
   return (1 - c) / Math.sqrt(Math.max(1e-30, 1 - 2 * c * Math.cos(w) + c * c));
 }
 
+// Observer math for Comb Resonator only; Comb Pluck keeps its original law.
+function nodeGraphCombLockModel(f, sr, damping, decay, hold, minus, ff, locked) {
+  f = Math.min(sr * 0.499, Math.max(10, Number.isFinite(f) ? f : 10));
+  const period = sr / f, pass = period * (minus ? 0.5 : 1);
+  const w = 2 * Math.PI * f / sr;
+  const pole = ff || damping === 0 ? 0 : Math.exp(-2 * Math.PI * Math.min(sr * 0.46,
+    Math.max(0, f * 48 * Math.exp(Math.log(1.35 / 48) * damping))) / sr);
+  const atan = (y, x) => {
+    if (x === 0 && y === 0) return 0;
+    const ax = Math.abs(x), ay = Math.abs(y), steep = ay > ax;
+    const z = steep ? ax / ay : ay / ax, z2 = z * z;
+    let a = z * (0.99997726 + z2 * (-0.33262347 + z2 * (0.19354346
+      + z2 * (-0.11643287 + z2 * (0.05265332 + z2 * -0.01172120)))));
+    if (steep) a = Math.PI / 2 - a;
+    if (x < 0) a = Math.PI - a;
+    return y < 0 ? -a : a;
+  };
+  const tauLp = atan(pole * Math.sin(w), 1 - pole * Math.cos(w)) / w;
+  const maxDelay = Math.min(23048, Math.max(64, Math.floor(sr * 0.12) + 8)) - 4;
+  let d, n, c;
+  const coefficients = (v) => {
+    d = Math.max(2, Math.min(maxDelay, v)); n = Math.floor(d);
+    const u = d - n;
+    c = [-u * (u - 1) * (u - 2) / 6, (u + 1) * (u - 1) * (u - 2) / 2,
+      -(u + 1) * u * (u - 2) / 2, (u + 1) * u * (u - 1) / 6];
+  };
+  const response = (omega) => {
+    let re = 0, im = 0;
+    c.forEach((v, j) => { re += v * Math.cos(omega * (n + j - 1)); im -= v * Math.sin(omega * (n + j - 1)); });
+    return { re, im, mag: Math.hypot(re, im) };
+  };
+  coefficients(pass - (locked ? tauLp : 0));
+  if (locked) {
+    let re = 0, im = 0;
+    c.forEach((v, j) => { re += v * Math.cos(w * (j - 1)); im -= v * Math.sin(w * (j - 1)); });
+    coefficients(d - (-atan(im, re) / w - (d - n)));
+  }
+  const g = hold ? 1 - 1e-12 : decay > 0 ? Math.exp(-Math.log(1000) * pass / (sr * decay)) : 0;
+  const lpMag = (omega) => (1 - pole) / Math.hypot(1 - pole * Math.cos(omega), pole * Math.sin(omega));
+  const target = minus ? Math.PI : 2 * Math.PI;
+  let lo = 0, hi = Math.PI;
+  for (let i = 0; i < 36; i++) {
+    const omega = (lo + hi) / 2;
+    let re = 0, im = 0;
+    c.forEach((v, j) => { re += v * Math.cos(omega * (j - 1)); im -= v * Math.sin(omega * (j - 1)); });
+    const lag = omega * n - Math.atan2(im, re) + Math.atan2(pole * Math.sin(omega), 1 - pole * Math.cos(omega));
+    if (lag < target) lo = omega; else hi = omega;
+  }
+  const actual = (lo + hi) / 2 * sr / (2 * Math.PI);
+  const tauAt = (hz) => {
+    const omega = 2 * Math.PI * hz / sr;
+    const gain = g * lpMag(omega) * response(omega).mag;
+    const seconds = (minus ? 0.5 : 1) / actual;
+    return gain >= 1 ? Infinity : gain > 0 ? -seconds / Math.log(gain) : 0;
+  };
+  return { dRead: d, pole, g, actual, response, tauAt, floor: d === 2 };
+}
+
 /** Everything the picture needs, from the module's parameters. */
 function nodeGraphPluckHitModel(node) {
   const type = String(node?.type || "");
@@ -261,7 +319,15 @@ function nodeGraphPluckHitModel(node) {
       m.depth = nodeGraphPluckHitParam(node, "depth", 1);
     }
     const f = m.f > 0 ? m.f : 0;
-    if (f > 0) {
+    if (type === "combResonator") {
+      m.tuning = nodeGraphPluckHitParam(node, "tuning", 0) >= 0.5;
+      m.lock = nodeGraphCombLockModel(m.f, sr, m.damping, m.decay, m.hold, m.invert, m.feedforward, m.tuning);
+      m.tau = m.lock.tauAt(m.lock.actual);
+      m.curves.push({ tau: m.tau, weight: 1 });
+      const top = Math.min(NODE_GRAPH_PLUCK_HIT_TOP_PARTIAL,
+        Math.floor((sr * 0.499 / m.lock.actual + (m.invert ? 1 : 0)) / (m.invert ? 2 : 1)));
+      if (top > 1) m.curves.push({ tau: m.lock.tauAt(m.lock.actual * (m.invert ? 2 * top - 1 : top)), weight: 0.55, partial: top });
+    } else if (f > 0) {
       const T = 1 / f;
       const g = m.hold ? 1 : Math.exp(-T / Math.max(1e-6, m.decay));
       const partialHz = (k) => (m.invert ? (k - 0.5) : k) * f;
@@ -388,7 +454,7 @@ function drawNodeGraphPluckHitFace(section) {
   const elapsed = live.lastElapsed;
   const ringing = cur && audioLive && elapsed >= 0 && elapsed < Math.max(win, 0.05) * 1.5;
   const sig = [w, h, pixelRatio, look.backgroundColor, look.barColor, look.lightColor, look.textColor, look.liveTrace,
-    m.type, m.f, m.decay, m.damping, m.lowCut, m.invert, m.hold, m.feedforward, m.depth, m.level, m.shape, m.soft, m.width, m.seed, m.curve,
+    m.type, m.f, m.decay, m.damping, m.lowCut, m.invert, m.hold, m.feedforward, m.depth, m.level, m.shape, m.soft, m.width, m.seed, m.curve, m.tuning,
     win.toPrecision(5), yMax.toPrecision(4), over.toPrecision(3), live.traces.length,
     cur ? `${cur.t.length}:${cur.vel}` : "-", ringing ? elapsed.toFixed(3) : "idle",
     live.traces.some((tr) => Number.isFinite(tr.fadeFrom)) ? now.toFixed(2) : ""].join("|");
@@ -467,8 +533,9 @@ function drawNodeGraphPluckHitFace(section) {
     for (let i = 0; i <= steps; i += 1) {
       const hz = (hzMax * i) / steps;
       const wv = 2 * Math.PI * hz / m.sr;
-      const re = 1 + sgn * (m.depth || 0) * Math.cos(wv * D);
-      const im = -sgn * (m.depth || 0) * Math.sin(wv * D);
+      const response = m.lock ? m.lock.response(wv) : { re: Math.cos(wv * D), im: -Math.sin(wv * D) };
+      const re = 1 + sgn * (m.depth || 0) * response.re;
+      const im = sgn * (m.depth || 0) * response.im;
       pts.push(x0 + (plotW * i) / steps, yOf(Math.abs(m.level) * Math.hypot(re, im)));
     }
     nodeGraphGlLinesFillUnder(batch, pts, floor, alpha(fg, 0.12));
@@ -552,7 +619,9 @@ function drawNodeGraphPluckHitFace(section) {
       if (over > 0) text(`peak ${(over / yMax).toFixed(2)}x`, x0 + 2, top + 1, "left", "top", alpha(lv, 0.9), 8);
     }
     // Labels.
-    const t60Label = m.hold ? "Hold: rings forever" : `T60 ${nodeGraphPluckHitFormatSeconds(t60)}`;
+    const t60Label = m.type === "combResonator"
+      ? `${m.lock.floor ? "Delay floor · " : ""}Predicted T60 ${nodeGraphPluckHitFormatSeconds(t60)}`
+      : m.hold ? "Hold: rings forever" : `T60 ${nodeGraphPluckHitFormatSeconds(t60)}`;
     text(t60Label, x1, top + 1, "right", "top", alpha(ink, 0.9));
     text("0", x0, h - pad, "left", "bottom", alpha(ink, 0.8));
     text(nodeGraphPluckHitFormatSeconds(win), x1, h - pad, "right", "bottom", alpha(ink, 0.8));

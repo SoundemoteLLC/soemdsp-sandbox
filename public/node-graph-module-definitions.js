@@ -17226,6 +17226,7 @@ const nodeGraphModuleDefinitions = (
       { kind: "choices", param: "hold", labels: ["Hold Off", "Hold On"], h: 26 },
       { kind: "choices", param: "topology", labels: ["Feedback", "Feedforward"], h: 26 },
       { kind: "choices", param: "invert", labels: ["+", "−"], h: 26 },
+      { kind: "choices", param: "tuning", labels: ["Free", "Locked"], h: 26 },
     ],
     planRole: "processor",
     customDisplayArea: true,
@@ -17239,9 +17240,9 @@ const nodeGraphModuleDefinitions = (
     // Stereo per soemdsp/routing/stereo_route.h: one independent comb per
     // running lane. Strict effect (audio in only); the triggered version is
     // Comb Pluck (docs/COMB_PLUCK_PLAN.md). ƒ = absolute Hz.
-    inputAliases: { Freq: "f", "ƒ": "f", Mono: "In" },
-    inputs: ["In", "Left", "Right", "f"],
-    inputLabels: { In: "Mono", f: "ƒ" },
+    inputAliases: { "ƒ": "f", Mono: "In", "♯/♭": "Pitch" },
+    inputs: ["In", "Left", "Right", "Pitch", "f"],
+    inputLabels: { In: "Mono", f: "ƒ", Pitch: "♯/♭" },
     inputTooltips: {
       In: "Mono audio in. Alone (or with only one side) it feeds both channels.",
       Left: "Left audio in. Alone it counts as mono; with Right wired, Left channel = Left + Mono.",
@@ -17255,6 +17256,12 @@ const nodeGraphModuleDefinitions = (
       Right: "Right channel comb.",
     },
     parameters: [
+      {
+        key: "tuning", label: "Tuning", choices: ["Free", "Locked"],
+        defaultValue: "0", min: "0", mid: "0", max: "1", step: "1",
+        displayChoices: true, divideChoicesVisibly: true, nonlinearSlider: false,
+        linearSmoothing: false, constraint: "cpu"
+      },
       {
         defaultValue: "110",
         key: "frequency",

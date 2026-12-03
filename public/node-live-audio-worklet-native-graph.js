@@ -7418,6 +7418,7 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       // decay=timeNumerator, hold=timingMode, damping=shape, lowCut=hpfFrequency, topology=mode,
       // invert=stages, depth=width.
       push("frequency", P.NATIVE_GRAPH_PARAM_FREQUENCY, cont("frequency", 110));
+      push("tuning", P.NATIVE_GRAPH_PARAM_WAVEFORM, disc("tuning", 0));
       push("decay", P.NATIVE_GRAPH_PARAM_TIME_NUMERATOR, cont("decay", 1));
       push("hold", P.NATIVE_GRAPH_PARAM_TIMING_MODE, disc("hold", 0));
       push("damping", P.NATIVE_GRAPH_PARAM_SHAPE, cont("damping", 0));

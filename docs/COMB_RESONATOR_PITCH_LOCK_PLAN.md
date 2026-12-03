@@ -1,5 +1,27 @@
 # Comb Resonator: pitch-locked mode — plan
 
+## Authoritative decision update (2026-12-03)
+
+Argi approved dropping exact damped-T60 compensation in favor of a more
+acoustically plausible, passive loop. This update supersedes conflicting
+historical requirements and acceptance criteria below:
+
+- Decay specifies the undamped loop T60 in seconds, not a promise that the
+  damped fundamental will sustain for exactly that duration. Damping and
+  interpolation losses may shorten the achieved decay; report that honestly.
+- Never divide feedback by the damping/interpolation magnitude to recover
+  lost energy. Do not add a hidden feedback cap to rescue that compensation.
+- Both Free and Locked use pitch-coupled damping: cutoff follows
+  `f0 * 48 * (1.35 / 48)^damping`, subject to the documented Nyquist guard;
+  Damping 0 bypasses the loop low-pass. Old fixed-Hz damping is not preserved.
+- Both modes use 4-point Lagrange interpolation (D7 approved). Locked
+  compensates loop phase delay; Free leaves the damping pitch shift intact.
+- Hold bypasses decay attenuation, not damping/interpolation losses. It is
+  not an infinite-sustain promise when those losses are present.
+- Tests must verify passive feedback and predicted achieved decay including
+  losses, not enforce the obsolete 3% damped-T60 agreement with Decay.
+- No plugin or Comb Pluck changes are authorized by this update.
+
 Status: **plan only, nothing built** (written 2026-12-01, MasterBot;
 decisions from Argi folded in the same day).
 Scope: the main **Comb Resonator** (`combResonator`, native type 66,
@@ -285,13 +307,20 @@ migrator (APP_POLICY §1). In Free, T60 is the wall-clock time of the
 **sounding** fundamental (the slightly flat note), not of the uncompensated
 ƒ.
 
-Per-pass gain at the sounding fundamental `f_r` that gives that T60:
+Updated passive per-pass gain (see the authoritative decision above):
 
 ```
-G = 10^( -3 / (T60 * f_r) )                 one pass takes 1/f_r s
-g = G / ( |Hlp(w_r)| * |Hinterp(w_r)| )     the loop gain we apply
-Hold: G = 1 - 1e-12                         (T60 = infinity at f_r)
+g = 10^( -3 * loopPassSeconds / Decay )
+Hold: g = 1 - 1e-12
+Actual pass magnitude = g * |Hlp| * |Hinterp|
 ```
+
+Use the actual loop traversal duration; negative polarity traverses roughly
+half a fundamental period, not a full period. Never compensate magnitude
+losses by increasing `g`. Damping can shorten the achieved T60 in both modes.
+
+The following discussion records the superseded compensation proposal only;
+it is not an implementation or acceptance requirement:
 
 In Locked, `f_r = f0`. In Free, `f_r` is the actual (possibly flat) resonance.
 This is the lab's "divide by the filter magnitude at f0". Effect: **Damping

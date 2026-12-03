@@ -16,6 +16,7 @@ When in doubt: prefer **honesty, one path, and delete over compatibility**.
 - **Keyboard `ƒ`** is concert A440 (`440 × 2^((midi−69)/12)`). Independent of Freq Ref. Wire Keyboard `ƒ` → osc `ƒ` for Hz; wire `♯/♭` into pitch utilities (quantizer, glide, transpose, Phone Tone, Pitch Manager).
 - **Keyboard `Velocity`:** gold outlet, 0…1 (`velocity01`). Legacy `Velo#/127` / `Velocity#/127` alias to `Velocity`.
 - Hz modules (oscs / most filters): Frequency knob and `Æ’` jack are **absolute Hz**. They do not track `pitch` unless a leftover consumer explicitly does.
+- Comb Resonator explicitly accepts note-number Pitch at A440, with input priority: wired ƒ, then wired Pitch, then the Frequency knob.
 
 - **Planck range:** `kPlanck` = 1e-7 (silence / floor). `kInvPlanck` = 1/`kPlanck` = 10,000,000. Use `planck_divisor` / `clamp_planck_range` on modules that can explode (Divide). Do not clamp ordinary osc/filter outs to 10M.
 
