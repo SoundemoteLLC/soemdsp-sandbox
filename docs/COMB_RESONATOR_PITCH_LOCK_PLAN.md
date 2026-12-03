@@ -22,8 +22,9 @@ historical requirements and acceptance criteria below:
   losses, not enforce the obsolete 3% damped-T60 agreement with Decay.
 - No plugin or Comb Pluck changes are authorized by this update.
 
-Status: **plan only, nothing built** (written 2026-12-01, MasterBot;
-decisions from Argi folded in the same day).
+Status: **implemented, ready for listening** (2026-12-03). The original
+2026-12-01 proposal below is historical wherever the authoritative update
+above differs.
 Scope: the main **Comb Resonator** (`combResonator`, native type 66,
 `native_modules/comb_resonator/comb_resonator.cpp`). **Comb Pluck is out of
 scope and is not touched** by any stage below (see "What Comb Pluck does and
@@ -55,6 +56,43 @@ Decided (2026-12-01), details in the sections they affect and in section 13:
 D4 (Damping law) and D7 (interpolator) are still open.
 
 ## 0. What the attachment is
+
+### Implementation checkpoint (2026-12-03)
+
+- Native v4: passive pitch-coupled damping in both modes, Free/Locked phase
+  handling, four-point Lagrange reads, polarity-minus half-period, seconds
+  as undamped T60, no magnitude compensation or added clipping.
+- Added Pitch at A440, with wired Hz taking precedence; Frequency's explicit
+  definition floor applies to zero/non-finite Hz. Mode changes retain buffers.
+- Existing decay face updated; Response, Taps and Phase are curated modes of
+  the same GPU renderer. Their static curves follow knob settings, not live
+  cables. The decay label is predicted (not a measured guarantee).
+- The solver is cached per native lane, not yet shared between the three
+  stereo-lane instances. Static controls do not repeatedly solve. No broader
+  native object ownership changes were introduced.
+- Baseline cache proof: 12 impulse/noise cases plus moving controls were
+  bit-identical; unchanged Comb Pluck / Mode Ping control renders passed.
+- Native v4 tests passed: finite moving-frequency/hold output, silent Amp 0,
+  explicit Hz floor, passive feedback and damping losses. At 440 Hz, measured
+  impulse-response frequencies were +Free 436.978, +Locked 440.230,
+  -Free 433.530, -Locked 440.087 Hz. These are not claims of sub-0.5-cent
+  measured accuracy; the existing DC trap is not included in the simple
+  fundamental phase prediction and can contribute a small residual error.
+- Real combined-graph test passed: Pitch 69 -> 440 Hz, wired Hz -> 880 Hz
+  even with Pitch connected, finite nonzero audio through the comb.
+- Display/native comparison passed for 48 settings / 384 values, maximum
+  difference 0, using the same native polynomial math conventions.
+- Chrome acceptance: Face / Response / Taps / Phase screenshots inspected,
+  all nonblank through the real workspace GPU compositor, no page errors.
+  This was an isolated in-memory test, not a saved user patch modification.
+- Graph and combined WASM rebuilt in a clean temporary worktree. No plugin
+  build, no full sweep, no patches edited by this task. Listening approval and
+  broader modulation torture tests remain manual acceptance work.
+- Clamp checker was run before the engine source commit; it flagged existing
+  whole-file debt as well as three local guards. The local guards now carry
+  explicit SAFETY reasons. The final changed-file check passed for Comb
+  Resonator (one file); that does not audit the already-committed graph file
+  or claim a clean repository-wide clamp audit.
 
 The attachment is a single-file browser lab, "Pitch-Locked Comb Resonator &
 3-Exciter DSP Lab" (HTML + a Web Audio ScriptProcessor). Argi tried it (the DSP

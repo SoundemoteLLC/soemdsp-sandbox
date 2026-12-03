@@ -5,8 +5,8 @@
 //
 // Feedback/feedforward comb with Lagrange fractional delay. Strict effect
 // (docs/COMB_PLUCK_PLAN.md): audio in only, no Trigger (Comb Pluck is the
-// triggered generator). The loop math is shared with Comb Pluck in
-// soemdsp/filter/comb_core.h.
+// triggered generator). Buffer and DC-trap utilities remain in comb_core.h;
+// this module's passive damping and tuning solve live in comb_lock.h.
 // No clip (Argi 2026-11-17: "don't let it inf but let it explode, the output
 // will mute if bad things happen"): the loop and the output are unbounded;
 // a NaN / Inf loop resets the comb to silence (comb_nonfinite_reset).

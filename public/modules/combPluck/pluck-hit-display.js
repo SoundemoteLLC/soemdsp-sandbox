@@ -241,11 +241,28 @@ const nodeGraphCombLockModelCache = new Map();
 function nodeGraphCombLockModel(f, sr, damping, decay, hold, minus, ff, locked) {
   const key = [f, sr, damping, decay, hold, minus, ff, locked].join("|");
   if (nodeGraphCombLockModelCache.has(key)) return nodeGraphCombLockModelCache.get(key);
+  // Same range-reduced polynomials as exp_log.h / analog_filter_trig.h.
+  const exp = (x) => {
+    if (x < -700) return 0;
+    if (x > 700) return 1e300;
+    const t = x * 1.4426950408889634, n = Math.floor(t), y = (t - n) * 0.6931471805599453;
+    return (1 + y * (1 + y * (0.5 + y * (1 / 6 + y * (1 / 24 + y * (1 / 120 + y * (1 / 720 + y / 5040))))))) * Math.pow(2, n);
+  };
+  const sin = (x) => {
+    let v = x - 2 * Math.PI * Math.floor(x / (2 * Math.PI)), sign = 1;
+    if (v >= Math.PI) { v -= Math.PI; sign = -1; }
+    if (v > Math.PI / 2) v = Math.PI - v;
+    const v2 = v * v;
+    return sign * v * (1 + v2 * (-1.6666666666666667e-1 + v2 * (8.3333333333333329e-3
+      + v2 * (-1.9841269841269841e-4 + v2 * (2.7557319223985888e-6
+      + v2 * (-2.5052108385441720e-8 + v2 * 1.6059043836821614e-10))))));
+  };
+  const cos = (x) => sin(x + Math.PI / 2);
   f = Math.min(sr * 0.499, Math.max(10, Number.isFinite(f) ? f : 10));
   const period = sr / f, pass = period * (minus ? 0.5 : 1);
   const w = 2 * Math.PI * f / sr;
-  const pole = ff || damping === 0 ? 0 : Math.exp(-2 * Math.PI * Math.min(sr * 0.46,
-    Math.max(0, f * 48 * Math.exp(Math.log(1.35 / 48) * damping))) / sr);
+  const pole = ff || damping === 0 ? 0 : exp(-2 * Math.PI * Math.min(sr * 0.46,
+    Math.max(0, f * 48 * exp(Math.log(1.35 / 48) * damping))) / sr);
   const atan = (y, x) => {
     if (x === 0 && y === 0) return 0;
     const ax = Math.abs(x), ay = Math.abs(y), steep = ay > ax;
@@ -256,7 +273,7 @@ function nodeGraphCombLockModel(f, sr, damping, decay, hold, minus, ff, locked) 
     if (x < 0) a = Math.PI - a;
     return y < 0 ? -a : a;
   };
-  const tauLp = atan(pole * Math.sin(w), 1 - pole * Math.cos(w)) / w;
+  const tauLp = atan(pole * sin(w), 1 - pole * cos(w)) / w;
   const maxDelay = Math.min(23048, Math.max(64, Math.floor(sr * 0.12) + 8)) - 4;
   let d, n, c;
   const coefficients = (v) => {
@@ -273,10 +290,10 @@ function nodeGraphCombLockModel(f, sr, damping, decay, hold, minus, ff, locked) 
   coefficients(pass - (locked ? tauLp : 0));
   if (locked) {
     let re = 0, im = 0;
-    c.forEach((v, j) => { re += v * Math.cos(w * (j - 1)); im -= v * Math.sin(w * (j - 1)); });
+    c.forEach((v, j) => { re += v * cos(w * (j - 1)); im -= v * sin(w * (j - 1)); });
     coefficients(d - (-atan(im, re) / w - (d - n)));
   }
-  const g = hold ? 1 - 1e-12 : decay > 0 ? Math.exp(-Math.log(1000) * pass / (sr * decay)) : 0;
+  const g = hold ? 1 - 1e-12 : decay > 0 ? exp(-6.907755278982137 * pass / (sr * decay)) : 0;
   const lpMag = (omega) => (1 - pole) / Math.hypot(1 - pole * Math.cos(omega), pole * Math.sin(omega));
   const target = minus ? Math.PI : 2 * Math.PI;
   let lo = 0, hi = Math.PI;
@@ -531,7 +548,7 @@ function drawNodeGraphPluckHitFace(section) {
 
   if (combView !== "face" && m.lock) {
     const lock = m.lock;
-    const hzMax = Math.min(m.sr * 0.499, Math.max(m.f * 8, 200));
+    const hzMax = Math.min(m.sr * 0.499, combView === "phase" ? Math.max(10, m.f) * 2 : Math.max(m.f * 8, 200));
     const hzMin = Math.min(10, m.f * 0.5);
     const xHz = (hz) => x0 + Math.log(hz / hzMin) / Math.log(hzMax / hzMin) * plotW;
     const marker = xHz(Math.max(hzMin, Math.min(hzMax, m.f)));
@@ -596,6 +613,10 @@ function drawNodeGraphPluckHitFace(section) {
         }
         stroke(pts, 0.65, index ? lv : fg);
       });
+      const pitchX = x0 + Math.max(10, m.f) / hzMax * plotW;
+      nodeGraphGlLinesRect(batch, pitchX, top, fine, plotH, alpha(ink, 0.3));
+      const targetY = top + (m.invert ? 0.25 : 0.5) * plotH;
+      nodeGraphGlLinesRect(batch, x0, targetY, plotW, fine, alpha(ink, 0.3));
       text("Free / Locked · loop phase", x0, top, "left", "top", ink);
     }
     text(combView === "taps" ? "Loop passes / FIR coefficients" : `${Math.round(hzMax)} Hz`, x1, h - pad, "right", "bottom", ink);
