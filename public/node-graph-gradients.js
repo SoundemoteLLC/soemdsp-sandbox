@@ -91,6 +91,41 @@
       .map((entry) => entry.stop);
   }
 
+  function reverseGradient(gradient) {
+    const stops = sortedStops(gradient);
+    const mirroredCurves = (curves) => Object.fromEntries(Object.entries(curves).map(([nodeId, row]) => [nodeId,
+      Object.fromEntries(Object.entries(row).map(([key, curve]) => {
+        const next = { ...curve };
+        if (Object.hasOwn(curve, "reverseSkew")) {
+          next.skew = curve.reverseSkew;
+          delete next.reverseSkew;
+        } else if (curve.shape === "hold" && curve.skew === 0) {
+          next.skew = -1;
+          next.reverseSkew = 0;
+        } else if (Object.hasOwn(curve, "skew")) {
+          next.skew = curve.skew === 0 ? 0 : -curve.skew;
+        }
+        return [key, next];
+      }))
+    ]));
+    return { ...gradient, stops: [...stops].reverse().map((stop, index) => {
+      const next = { ...stop };
+      // Retain the lost rounding bit so a saved double reverse restores exact positions.
+      if (Object.hasOwn(stop, "reversePos")) {
+        next.pos = stop.reversePos;
+        delete next.reversePos;
+      } else {
+        next.pos = 1 - stop.pos;
+        next.reversePos = stop.pos;
+      }
+      // Curves belong to outgoing segments, not to the value/color carried by a stop.
+      const source = stops[index === stops.length - 1 ? stops.length - 1 : stops.length - 2 - index];
+      if (source.curves) next.curves = mirroredCurves(source.curves);
+      else delete next.curves;
+      return next;
+    }) };
+  }
+
   // The neighbouring stops and where the position sits between them. Hold outside the ends; two stops at one position switch hard (the
   // later one wins from that position on).
   function segmentAt(stops, position) {
@@ -330,13 +365,20 @@
               if (!plain(value)) continue;
               const shape = root.nodeGraphSegmentNormalizeShape?.(value.shape) || "rational";
               const skew = Math.max(-1, Math.min(1, finite(value.skew, 0)));
-              if (shape !== "rational" || skew !== 0) row[key] = { shape, skew };
+              if (shape !== "rational" || skew !== 0) row[key] = {
+                shape, skew,
+                ...(shape === "hold" && skew === -1 && value.reverseSkew === 0 ? { reverseSkew: 0 } : {}),
+              };
             }
             if (Object.keys(row).length) curves[nodeId] = row;
           }
         }
         const color = typeof rawStop.color === "string" && /^#[0-9a-f]{6}$/i.test(rawStop.color) ? rawStop.color.toLowerCase() : "";
-        stops.push({ id: stopId, pos: normalizePosition(Number(rawStop.pos)), offsets, ...(Object.keys(curves).length ? { curves } : {}), ...(color ? { color } : {}) });
+        const pos = normalizePosition(Number(rawStop.pos));
+        const reversePos = rawStop.reversePos;
+        stops.push({ id: stopId, pos, offsets,
+          ...(typeof reversePos === "number" && Number.isFinite(reversePos) && reversePos >= 0 && reversePos <= 1 && pos === 1 - reversePos ? { reversePos } : {}),
+          ...(Object.keys(curves).length ? { curves } : {}), ...(color ? { color } : {}) });
       }
       out.push({
         id,
@@ -500,6 +542,7 @@
   }
 
   root.NodeGraphGradients = {
+    reverse: reverseGradient,
     normalize: normalizeGradients,
     metaFor,
     toSlider,

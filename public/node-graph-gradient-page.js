@@ -644,11 +644,14 @@ function nodeGraphGradientPageCard(gradient) {
   snap.innerHTML = nodeGraphGradientSnapIcon;
   snap.classList.add("node-gradient-snap");
   snap.setAttribute("aria-label", `${gradient.name} snap to stops`);
+  const reverse = nodeGraphGradientPageButton("Reverse", "reverse", gradient.id);
+  reverse.setAttribute("aria-label", `${gradient.name} reverse`);
   buttons.append(
     duplicateStop,
     deleteStop,
     rename,
     snap,
+    reverse,
     deleteGradient,
   );
   card.append(buttons);
@@ -880,6 +883,16 @@ function nodeGraphGradientPageAction(action, gradientId, button) {
   const gradient = nodeGraphGradientPageGradients().find((g) => g.id === gradientId);
   if (!gradient) return;
   nodeGraphGradientPageState.activeGradientId = gradient.id;
+  if (action === "reverse") {
+    nodeGraphGradientPageCommit(
+      nodeGraphGradientPageReplace(gradient.id, NodeGraphGradients.reverse),
+      `${gradient.name} reversed`,
+    );
+    if (typeof setNodeGraphPatchDirtyState === "function") setNodeGraphPatchDirtyState("edited");
+    if (typeof saveNodeGraphWorkingPatchToUserSettings === "function") saveNodeGraphWorkingPatchToUserSettings();
+    nodeGraphGradientEditSyncOutlines();
+    return;
+  }
   if (action === "duplicateStop") {
     const source = nodeGraphGradientPageSelectedStop(gradient);
     const position = Number(gradient.position);

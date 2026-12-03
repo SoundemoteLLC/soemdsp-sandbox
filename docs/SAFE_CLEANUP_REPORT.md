@@ -299,3 +299,30 @@ remain at their callers rather than being removed blindly.
   text are under TEMP/sandbox-round3-backup. Parser dependencies live only in
   TEMP/sandbox-cleanup-tools, not in the application or its package files.
 
+## Gradient Reverse
+
+- Added a small Reverse action beside Snap using the existing gradient button
+  style in public/node-graph-gradient-page.js. It is a one-shot data edit, not
+  a toggle or rendering/playback mode: stop positions and array order change.
+- public/node-graph-gradients.js mirrors positions, retains stop IDs, values
+  and colors, moves outgoing segment curves to their mirrored segments, and
+  reverses skew/directional Hold behavior. Small saved precision markers let
+  two reversals restore decimal positions and zero-skew Holds exactly, even
+  through serialization/normalization; the engine does not interpret them.
+- Reverse uses the existing gradient commit/parameter-sync/history path and
+  explicitly marks the patch edited and saves through the current session API.
+  No dialog, tooltip, polling, alias, DSP or WASM change.
+- HTML script cache URLs in public/index.html and public/perform.html append
+  greverse1 without dropping the existing components.
+- scripts/test_gradient_reverse.mjs passed: 3/5-stop gradients, all six curve
+  families, mirrored samples, IDs/colors/values, exact serialized double reverse,
+  no input mutation, and empty/single/coincident-stop cases.
+- scripts/test_gradient_reverse_browser.mjs passed using the existing local
+  patches/demo_patches/spectral_reverb.json: real Reverse click, visibly flipped
+  chart/strip, mirrored stops and nonempty target LUTs posted to the live
+  worklet, exactly one undo step, edited flag, serialized and saved working
+  patch. The pre-existing untracked patch was only read, not edited or committed.
+- Screenshot inspected: TEMP/gradient-reverse-acceptance.png. The browser test
+  used and stopped only its own ephemeral-port server; existing servers were
+  untouched. Both targeted tests ran once; no full sweep or plugin build.
+
