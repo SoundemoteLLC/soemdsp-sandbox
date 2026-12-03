@@ -2,6 +2,34 @@
 
 ## Authoritative decision update (2026-12-03)
 
+Latest control revision: percentage Damping is removed. Resonator has
+Cutoff in multiples of the fundamental (`cutoffMultiple`, unit x / times);
+Comb Filter has Cutoff in Hz (`cutoff`). Both use the standard mid-skew
+parameter control. The DSP takes that physical cutoff directly, without the
+old exponential percentage mapping, 0-as-bypass branch or 0.46-fs ceiling.
+The matched-Z pole approaches identity continuously as cutoff rises; zero
+cutoff is the closed end. A comb-local thirteen-term exponential avoids the
+general approximation's small step near zero, without changing other DSP.
+
+Cycles is first on the face and is the spawn default. Stored IDs remain
+0=Seconds / 1=Cycles; explicit saved modes do not change. Ring is labelled
+Cycles, unit #. The existing inactive-control table stripes Decay in Cycles
+mode and Cycles in Seconds mode, without disabling either input. Filter's
+irrelevant feedback controls are striped in Feedforward too. All updates use
+the existing parameter-change contract, not polling. Old percentage values
+are not silently reinterpreted as physical cutoff values; no patch files or
+legacy aliases were added. Set the new cutoff explicitly when revisiting an
+older percentage-based setup.
+
+Revision verification: native/display parity passed for 48 settings / 384
+values (maximum difference 0), including closed and very open cutoff values.
+Endpoint/monotonicity checks passed. Native rendering verifies multiplier/Hz
+equivalence, cycle/seconds equivalence, finite closed/open cases and stable
+Free tails. Browser checks verified face choice order [Cycles=1, Seconds=0],
+unchanged saved Seconds=0, both inactive stripe states, editable controls,
+units # / times / Hz, normal mid skew and nonblank GPU faces. Native versions
+are Resonator 6, Filter 2, graph 389. No plugin build was made.
+
 Follow-up split: Comb Resonator is feedback-only and transient-focused, with
 no Hold/Topology/Depth controls. Comb Filter owns feedforward/feedback, Depth
 and Hold for continuous-signal use. Both still accept arbitrary audio; there
