@@ -20,7 +20,7 @@ inline void comb_lock_coefficients(CombLock& s, double delay, int capacity) {
   s.c[3] = (u + 1) * u * (u - 1) / 6;
 }
 
-inline CombLock comb_lock_solve(double hz, double rate, double damping,
+inline CombLock comb_lock_solve(double hz, double rate, double cutoffHz,
     double decay, int hold, int minus, int feedforward, int capacity, int locked) {
   using namespace soemdsp_maths;
   CombLock s = {};
@@ -28,11 +28,12 @@ inline CombLock comb_lock_solve(double hz, double rate, double damping,
   const double period = rate / hz;
   s.dTrap = period;
   const double pass = period * (minus ? 0.5 : 1.0);
-  if (!feedforward && damping != 0.0) {
-    double fc = hz * 48.0 * dsp_exp(dsp_ln(1.35 / 48.0) * damping);
-    // SAFETY: a low-pass cutoff must be nonnegative and below Nyquist.
-    fc = clamp(fc, 0.0, rate * 0.46);
-    s.lpPole = dsp_exp(-kTwoPi * fc / rate);
+  if (!feedforward) {
+    // SAFETY: a low-pass pole frequency cannot be negative or NaN.
+    if (!(cutoffHz >= 0.0)) cutoffHz = 0.0;
+    // Matched-Z pole frequency: valid above Nyquist too, approaching identity
+    // continuously as cutoff rises. No special bypass value or cutoff ceiling.
+    s.lpPole = dsp_exp(-kTwoPi * cutoffHz / rate);
     s.tauLp = soemdsp::math::atan2_approx(s.lpPole * dsp_sin(w),
       1 - s.lpPole * dsp_cos(w)) / w;
   }

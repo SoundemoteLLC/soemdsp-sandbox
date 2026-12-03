@@ -1732,6 +1732,16 @@ function nodeGraphModuleFaceDrawOwnedStripes(batch, x, y, w, h, z, css = "rgba(2
  * a controlling value changes or a patch is applied, with no timer and no polling.
  */
 const NODE_GRAPH_FACE_INACTIVE_PARAMS = Object.freeze({
+  combResonator: Object.freeze({
+    decay: { anyOf: [{ when: "decayMode", values: [1] }] },
+    ringCycles: { anyOf: [{ when: "decayMode", values: [0] }] },
+  }),
+  combFilter: Object.freeze({
+    decay: { anyOf: [{ when: "topology", values: [1] }, { when: "hold", values: [1] }] },
+    cutoff: { anyOf: [{ when: "topology", values: [1] }] },
+    hold: { anyOf: [{ when: "topology", values: [1] }] },
+    depth: { anyOf: [{ when: "topology", values: [0] }] },
+  }),
   spectralSmear: Object.freeze({
     stereoSpread: { anyOf: [{ when: "diffusion", values: [0] }] },
     phaseSmoothMs: { anyOf: [{ when: "diffusion", values: [0] }] },

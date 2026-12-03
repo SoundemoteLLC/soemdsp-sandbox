@@ -7422,13 +7422,14 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       push("tuning", P.NATIVE_GRAPH_PARAM_WAVEFORM, disc("tuning", 1));
       push("decay", P.NATIVE_GRAPH_PARAM_TIME_NUMERATOR, cont("decay", 1));
       if (type === "combFilter") push("hold", P.NATIVE_GRAPH_PARAM_TIMING_MODE, disc("hold", 0));
-      push("damping", P.NATIVE_GRAPH_PARAM_SHAPE, cont("damping", 0));
+      if (type === "combFilter") push("cutoff", P.NATIVE_GRAPH_PARAM_SHAPE, cont("cutoff", 20000));
+      else push("cutoffMultiple", P.NATIVE_GRAPH_PARAM_SHAPE, cont("cutoffMultiple", 48));
       push("lowCut", P.NATIVE_GRAPH_PARAM_HPF_FREQUENCY, cont("lowCut", 1));
       if (type === "combFilter") push("topology", P.NATIVE_GRAPH_PARAM_MODE, disc("topology", 1));
       push("invert", P.NATIVE_GRAPH_PARAM_STAGES, disc("invert", 0));
       if (type === "combFilter") push("depth", P.NATIVE_GRAPH_PARAM_WIDTH, cont("depth", 1));
       else {
-        push("decayMode", P.NATIVE_GRAPH_PARAM_LFO_STYLE, disc("decayMode", 0));
+        push("decayMode", P.NATIVE_GRAPH_PARAM_LFO_STYLE, disc("decayMode", 1));
         push("ringCycles", P.NATIVE_GRAPH_PARAM_CENTER, cont("ringCycles", 220));
       }
       push("amplitude", P.NATIVE_GRAPH_PARAM_AMPLITUDE, cont("amplitude", 1));

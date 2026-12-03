@@ -887,19 +887,21 @@ function nodeGraphCombModuleDefinition(filter) {
     outputs: ["Mono", "Left", "Right"],
     face: [
       { kind: "cells", params: [["frequency", "Freq"], ["decay", "Decay"]], h: 40 },
-      { kind: "cells", params: [["damping", "Damping"], [filter ? "depth" : "ringCycles", filter ? "Depth" : "Ring"]], h: 40 },
+      { kind: "cells", params: [[filter ? "cutoff" : "cutoffMultiple", "Cutoff"], [filter ? "depth" : "ringCycles", filter ? "Depth" : "Cycles"]], h: 40 },
       { kind: "cells", params: [["amplitude", "Amp"], ["lowCut", "Low Cut"]], h: 40 },
       ...(filter ? [
         { kind: "choices", param: "topology", labels: ["Feedback", "Feedforward"], h: 26 },
         { kind: "choices", param: "hold", labels: ["Hold Off", "Hold On"], h: 26 },
-      ] : [{ kind: "choices", param: "decayMode", labels: ["Seconds", "Cycles"], h: 26 }]),
+      ] : [{ kind: "choices", param: "decayMode", labels: ["Cycles", "Seconds"], values: [1, 0], h: 26 }]),
       { kind: "choices", param: "invert", labels: ["+", "−"], h: 26 },
       { kind: "choices", param: "tuning", labels: ["Lock Off", "Lock On"], h: 26 },
     ],
     parameters: [
       param("frequency", "Frequency", 110, 10, 110, 20000, "Hz", { kind: "frequency", maxDigits: 5 }),
       param("decay", "Decay", 1, 0.001, 1, 60, "s", { kind: "time", maxDigits: 5 }),
-      param("damping", "Loop Damping", 0, 0, 0.35, 1, "%", { nonlinearSlider: false }),
+      filter
+        ? param("cutoff", "Cutoff", 20000, 0, 2000, 24000, "Hz", { kind: "frequency", nonlinearSlider: true, sliderCurve: "skew" })
+        : param("cutoffMultiple", "Cutoff", 48, 0, 8, 128, "×", { nonlinearSlider: true, sliderCurve: "skew" }),
       param("lowCut", "Low Cut", 1, 1, 100, 5000, "Hz", { kind: "frequency", maxDigits: 5 }),
       param("amplitude", "Amplitude", 1, 0, 1, 1, "", { nonlinearSlider: false }),
       choice("invert", "Polarity", ["+", "−"]),
@@ -909,8 +911,8 @@ function nodeGraphCombModuleDefinition(filter) {
         choice("topology", "Topology", ["Feedback", "Feedforward"], 1),
         choice("hold", "Hold", ["Off", "On"]),
       ] : [
-        param("ringCycles", "Ring", 220, 1, 220, 2000, "cy"),
-        choice("decayMode", "Decay Mode", ["Seconds", "Cycles"]),
+        param("ringCycles", "Cycles", 220, 1, 220, 2000, "#"),
+        choice("decayMode", "Decay Mode", ["Seconds", "Cycles"], 1),
       ]),
     ],
   };

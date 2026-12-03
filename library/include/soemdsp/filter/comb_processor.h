@@ -16,7 +16,7 @@ struct CombProcessorPool {
     void* poolBlock;
     CombCore comb;
     double hpCutoff, hpRate, hpCoefficient;
-    double solveHz, solveDamping, solveDecay, solveRate;
+    double solveHz, solveCutoff, solveDecay, solveRate;
     int solveHold, solveInvert, solveTopology, solveTuning;
     CombLock solved;
   } states[count];
@@ -46,9 +46,9 @@ struct CombProcessorPool {
   }
 
   double sample(int handle, double input, double frequencyHz, double decaySec,
-      int hold, double damping, double lowCut, int topology, int invert,
+      int hold, double cutoff, double lowCut, int topology, int invert,
       double depth, double amplitude, double sampleRate, int tuning,
-      int decayMode = 0, double ringCycles = 220) {
+      int decayMode = 0, double ringCycles = 220, bool cutoffTracksPitch = false) {
     using namespace soemdsp_maths;
     if (handle < 1 || handle > count) return 0;
     State& s = states[handle - 1];
@@ -62,12 +62,13 @@ struct CombProcessorPool {
     // SAFETY: sampled delay-line resonances cannot exceed Nyquist.
     if (hz > rate * 0.499) hz = rate * 0.499;
     const double seconds = decayMode ? ringCycles / hz : decaySec;
-    if (!s.gainReady || s.solveHz != hz || s.solveDamping != damping
+    const double cutoffHz = cutoffTracksPitch ? cutoff * hz : cutoff;
+    if (!s.gainReady || s.solveHz != hz || s.solveCutoff != cutoffHz
         || s.solveDecay != seconds || s.solveRate != rate || s.solveHold != hold
         || s.solveInvert != invert || s.solveTopology != topology || s.solveTuning != tuning) {
-      s.solved = comb_lock_solve(hz, rate, damping, seconds, hold, invert,
+      s.solved = comb_lock_solve(hz, rate, cutoffHz, seconds, hold, invert,
         topology, s.comb.capacity, tuning);
-      s.solveHz = hz; s.solveDamping = damping; s.solveDecay = seconds;
+      s.solveHz = hz; s.solveCutoff = cutoffHz; s.solveDecay = seconds;
       s.solveRate = rate; s.solveHold = hold; s.solveInvert = invert;
       s.solveTopology = topology; s.solveTuning = tuning;
       s.gainReady = true;

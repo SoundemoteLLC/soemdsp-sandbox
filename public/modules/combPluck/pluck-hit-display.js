@@ -242,8 +242,8 @@ function nodeGraphPluckHitLoopLp(damping, w) {
 
 // Observer math for Comb Resonator only; verified against comb_lock.h.
 const nodeGraphCombLockModelCache = new Map();
-function nodeGraphCombLockModel(f, sr, damping, decay, hold, minus, ff, locked) {
-  const key = [f, sr, damping, decay, hold, minus, ff, locked].join("|");
+function nodeGraphCombLockModel(f, sr, cutoffHz, decay, hold, minus, ff, locked) {
+  const key = [f, sr, cutoffHz, decay, hold, minus, ff, locked].join("|");
   if (nodeGraphCombLockModelCache.has(key)) return nodeGraphCombLockModelCache.get(key);
   // Same range-reduced polynomials as exp_log.h / analog_filter_trig.h.
   const exp = (x) => {
@@ -265,8 +265,7 @@ function nodeGraphCombLockModel(f, sr, damping, decay, hold, minus, ff, locked) 
   f = Math.min(sr * 0.499, Math.max(10, Number.isFinite(f) ? f : 10));
   const period = sr / f, pass = period * (minus ? 0.5 : 1);
   const w = 2 * Math.PI * f / sr;
-  const pole = ff || damping === 0 ? 0 : exp(-2 * Math.PI * Math.min(sr * 0.46,
-    Math.max(0, f * 48 * exp(Math.log(1.35 / 48) * damping))) / sr);
+  const pole = ff ? 0 : exp(-2 * Math.PI * (cutoffHz >= 0 ? cutoffHz : 0) / sr);
   const atan = (y, x) => {
     if (x === 0 && y === 0) return 0;
     const ax = Math.abs(x), ay = Math.abs(y), steep = ay > ax;
@@ -344,14 +343,16 @@ function nodeGraphPluckHitModel(node) {
       m.hold = type === "combFilter" && nodeGraphPluckHitParam(node, "hold", 0) >= 0.5;
       m.feedforward = type === "combFilter" && nodeGraphPluckHitParam(node, "topology", 1) >= 0.5;
       m.depth = nodeGraphPluckHitParam(node, "depth", 1);
-      if (type === "combResonator" && nodeGraphPluckHitParam(node, "decayMode", 0) >= 0.5) {
+      m.cutoffHz = type === "combFilter" ? nodeGraphPluckHitParam(node, "cutoff", 20000)
+        : nodeGraphPluckHitParam(node, "cutoffMultiple", 48) * Math.min(sr * 0.499, Math.max(10, m.f));
+      if (type === "combResonator" && nodeGraphPluckHitParam(node, "decayMode", 1) >= 0.5) {
         m.decay = nodeGraphPluckHitParam(node, "ringCycles", 220) / Math.max(10, m.f);
       }
     }
     const f = m.f > 0 ? m.f : 0;
     if (nodeGraphPluckHitIsComb(type)) {
       m.tuning = nodeGraphPluckHitParam(node, "tuning", 1) >= 0.5;
-      m.lock = nodeGraphCombLockModel(m.f, sr, m.damping, m.decay, m.hold, m.invert, m.feedforward, m.tuning);
+      m.lock = nodeGraphCombLockModel(m.f, sr, m.cutoffHz, m.decay, m.hold, m.invert, m.feedforward, m.tuning);
       m.tau = m.lock.tauAt(m.lock.actual);
       m.curves.push({ tau: m.tau, weight: 1 });
       const top = Math.min(NODE_GRAPH_PLUCK_HIT_TOP_PARTIAL,
@@ -485,7 +486,7 @@ function drawNodeGraphPluckHitFace(section) {
   const elapsed = live.lastElapsed;
   const ringing = cur && audioLive && elapsed >= 0 && elapsed < Math.max(win, 0.05) * 1.5;
   const sig = [w, h, pixelRatio, look.backgroundColor, look.barColor, look.lightColor, look.textColor, look.liveTrace,
-    m.type, m.f, m.decay, m.damping, m.lowCut, m.invert, m.hold, m.feedforward, m.depth, m.level, m.shape, m.soft, m.width, m.seed, m.curve, m.tuning, combView,
+    m.type, m.f, m.decay, m.damping, m.cutoffHz, m.lowCut, m.invert, m.hold, m.feedforward, m.depth, m.level, m.shape, m.soft, m.width, m.seed, m.curve, m.tuning, combView,
     win.toPrecision(5), yMax.toPrecision(4), over.toPrecision(3), live.traces.length,
     cur ? `${cur.t.length}:${cur.vel}` : "-", ringing ? elapsed.toFixed(3) : "idle",
     live.traces.some((tr) => Number.isFinite(tr.fadeFrom)) ? now.toFixed(2) : ""].join("|");
@@ -604,8 +605,8 @@ function drawNodeGraphPluckHitFace(section) {
       });
       text(`D ${lock.dRead.toFixed(3)} · LP ${lock.tauLp.toFixed(3)} smp`, x0, top, "left", "top", ink);
     } else if (combView === "phase") {
-      const free = nodeGraphCombLockModel(m.f, m.sr, m.damping, m.decay, m.hold, m.invert, m.feedforward, false);
-      const fixed = nodeGraphCombLockModel(m.f, m.sr, m.damping, m.decay, m.hold, m.invert, m.feedforward, true);
+      const free = nodeGraphCombLockModel(m.f, m.sr, m.cutoffHz, m.decay, m.hold, m.invert, m.feedforward, false);
+      const fixed = nodeGraphCombLockModel(m.f, m.sr, m.cutoffHz, m.decay, m.hold, m.invert, m.feedforward, true);
       [free, fixed].forEach((s, index) => {
         const pts = [], maxHz = Math.min(m.sr * 0.499, Math.max(10, m.f) * 2);
         let last = 0, unwrapped = 0;
