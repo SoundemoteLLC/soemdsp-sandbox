@@ -9,6 +9,22 @@ struct CombLock {
   int dInt;
 };
 
+// Cached control-rate pole solve. The general seven-term exp has a small
+// range-reduction step near zero; thirteen terms keep cutoff edits continuous.
+inline double comb_pole_from_cutoff(double cutoffHz, double rate) {
+  const double x = -soemdsp_maths::kTwoPi * cutoffHz / rate;
+  // SAFETY: an exponentially negligible pole may underflow to exact identity.
+  if (x < -700.0) return 0.0;
+  const double t = x * 1.4426950408889634;
+  const long long n = (long long)soemdsp_maths::dsp_floor(t);
+  const double y = (t - (double)n) * 0.6931471805599453;
+  double sum = 1, term = 1;
+  for (int k = 1; k <= 13; ++k) { term *= y / (double)k; sum += term; }
+  union { double d; unsigned long long u; } scale;
+  scale.u = (unsigned long long)(n + 1023) << 52;
+  return sum * scale.d;
+}
+
 inline void comb_lock_coefficients(CombLock& s, double delay, int capacity) {
   // SAFETY: four causal taps must stay inside the allocated delay line.
   s.dRead = soemdsp_maths::clamp(delay, 2.0, (double)(capacity - 4));
@@ -33,7 +49,7 @@ inline CombLock comb_lock_solve(double hz, double rate, double cutoffHz,
     if (!(cutoffHz >= 0.0)) cutoffHz = 0.0;
     // Matched-Z pole frequency: valid above Nyquist too, approaching identity
     // continuously as cutoff rises. No special bypass value or cutoff ceiling.
-    s.lpPole = dsp_exp(-kTwoPi * cutoffHz / rate);
+    s.lpPole = comb_pole_from_cutoff(cutoffHz, rate);
     s.tauLp = soemdsp::math::atan2_approx(s.lpPole * dsp_sin(w),
       1 - s.lpPole * dsp_cos(w)) / w;
   }

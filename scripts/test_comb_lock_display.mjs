@@ -17,4 +17,14 @@ for (const hz of [110, 440, 7040, 14000]) for (const cutoffHz of [0, 2000, 10000
       assert.ok(error < 1e-9, `${hz}/${cutoffHz}/${minus}/${locked}: field ${field}, delta ${error}`);
     });
   }
-console.log(`PASS native/display solver agreement: 48 settings, 384 values; max error ${worst}`);
+const pole = (cutoff) => native.comb_lock_probe(1, 440, cutoff, 1, 0, 0, 0, 1);
+assert.equal(pole(0), 1);
+assert.ok(Math.abs(pole(0) - pole(1e-6)) < 1e-8, "continuous closed endpoint");
+let previous = 1;
+for (const cutoff of [1e-6, 1, 100, 2000, 20000, 100000, 1000000]) {
+  const p = pole(cutoff);
+  assert.ok(p >= 0 && p <= previous, "continuous opening has no bypass switch");
+  previous = p;
+}
+assert.ok(pole(1000000) < 1e-50, "very high cutoff approaches identity");
+console.log(`PASS native/display solver agreement: 48 settings, 384 values; max error ${worst}; cutoff endpoint continuity`);

@@ -265,7 +265,15 @@ function nodeGraphCombLockModel(f, sr, cutoffHz, decay, hold, minus, ff, locked)
   f = Math.min(sr * 0.499, Math.max(10, Number.isFinite(f) ? f : 10));
   const period = sr / f, pass = period * (minus ? 0.5 : 1);
   const w = 2 * Math.PI * f / sr;
-  const pole = ff ? 0 : exp(-2 * Math.PI * (cutoffHz >= 0 ? cutoffHz : 0) / sr);
+  const poleFromCutoff = (cutoff) => {
+    const x = -2 * Math.PI * cutoff / sr;
+    if (x < -700) return 0;
+    const t = x * 1.4426950408889634, n = Math.floor(t), y = (t - n) * 0.6931471805599453;
+    let sum = 1, term = 1;
+    for (let k = 1; k <= 13; k++) { term *= y / k; sum += term; }
+    return sum * Math.pow(2, n);
+  };
+  const pole = ff ? 0 : poleFromCutoff(cutoffHz >= 0 ? cutoffHz : 0);
   const atan = (y, x) => {
     if (x === 0 && y === 0) return 0;
     const ax = Math.abs(x), ay = Math.abs(y), steep = ay > ax;
