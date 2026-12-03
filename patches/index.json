@@ -400,6 +400,15 @@
       "folder": "demo_patches"
     },
     {
+      "slug": "demo_patches/spectral_reverb",
+      "label": "spectral_reverb",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/demo_patches/spectral_reverb.json",
+      "author": "",
+      "emoji": "",
+      "folder": "demo_patches"
+    },
+    {
       "slug": "demo_patches/spectral_smear",
       "label": "spectral_smear",
       "name": "",
@@ -638,6 +647,15 @@
       "label": "acoustic_dispersion",
       "name": "",
       "url": "/soemdsp-sandbox/patches/hyperpluck/acoustic_dispersion.json",
+      "author": "",
+      "emoji": "",
+      "folder": "hyperpluck"
+    },
+    {
+      "slug": "hyperpluck/starter pluck",
+      "label": "starter pluck",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/hyperpluck/starter%20pluck.json",
       "author": "",
       "emoji": "",
       "folder": "hyperpluck"
@@ -1806,6 +1824,14 @@
       "emoji": ""
     },
     {
+      "slug": "spectral_reverb",
+      "label": "spectral_reverb",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/demo_patches/spectral_reverb.json",
+      "author": "",
+      "emoji": ""
+    },
+    {
       "slug": "spectral_smear",
       "label": "spectral_smear",
       "name": "",
@@ -1826,6 +1852,14 @@
       "label": "square_super_sync",
       "name": "",
       "url": "/soemdsp-sandbox/patches/need_for_speed/square_super_sync.json",
+      "author": "",
+      "emoji": ""
+    },
+    {
+      "slug": "starter pluck",
+      "label": "starter pluck",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/hyperpluck/starter%20pluck.json",
       "author": "",
       "emoji": ""
     },
