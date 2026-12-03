@@ -10,11 +10,11 @@ const module = await WebAssembly.compile(fs.readFileSync("native_modules/combine
 const imports = {};
 for (const i of WebAssembly.Module.imports(module)) { imports[i.module] ??= {}; imports[i.module][i.name] = () => 0; }
 const x = (await WebAssembly.instantiate(module, imports)).exports;
-for (const source of ["knob", "pitch", "both"]) {
+for (const type of ["combResonator", "combFilter"]) for (const source of ["knob", "pitch", "both"]) {
   const h = x.soemdsp_graph_create();
   x.soemdsp_graph_set_sample_rate(h, 48000);
-  for (const [id, type] of [[1, "polyBlep"], [2, "combResonator"], [3, "bias"], [4, "bias"], [9, "output"]])
-    assert.equal(x.soemdsp_graph_add_node(h, id, P.NATIVE_GRAPH_TYPE_IDS[type]), 0);
+  for (const [id, nodeType] of [[1, "polyBlep"], [2, type], [3, "bias"], [4, "bias"], [9, "output"]])
+    assert.equal(x.soemdsp_graph_add_node(h, id, P.NATIVE_GRAPH_TYPE_IDS[nodeType]), 0);
   const set = (id, p, value) => x.soemdsp_graph_set_param(h, id, P[p], value);
   set(1, "NATIVE_GRAPH_PARAM_FREQUENCY", 220);
   set(2, "NATIVE_GRAPH_PARAM_FREQUENCY", 220);

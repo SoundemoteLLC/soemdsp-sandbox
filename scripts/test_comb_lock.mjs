@@ -43,16 +43,20 @@ for (const minus of [0, 1]) {
     const m = model(440, 48000, 0.35, 1, false, minus, false, locked);
     assert.ok(m.g > 0 && m.g < 1, "passive feedback");
     if (locked) assert.ok(Math.abs(1200 * Math.log2(m.actual / 440)) < 0.5, "locked fundamental");
-    const crossings = [];
-    for (let i = 4000; i < 12000; i++) {
-      if (out[i - 1] < 0 && out[i] >= 0)
-        crossings.push(i - out[i] / (out[i] - out[i - 1]));
+    // Rich comb tails and a decaying DC component do not have reliable zero
+    // crossings. Measure the fundamental in a narrow, Hann-windowed band.
+    const windowed = out.slice(4000, 28000).map((v, i) => v * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / 23999)));
+    let hz = m.actual, best = -1;
+    for (let j = -40; j <= 40; j++) {
+      const probe = m.actual + j * 0.1, omega = 2 * Math.PI * probe / 48000;
+      const coefficient = 2 * Math.cos(omega);
+      let a = 0, b = 0;
+      for (const v of windowed) { const next = v + coefficient * a - b; b = a; a = next; }
+      const power = a * a + b * b - coefficient * a * b;
+      if (power > best) { best = power; hz = probe; }
     }
-    if (crossings.length > 2) {
-      const hz = 48000 * (crossings.length - 1) / (crossings.at(-1) - crossings[0]);
-      assert.ok(Math.abs(1200 * Math.log2(hz / m.actual)) < 4, `rendered pitch ${hz} vs ${m.actual}`);
-      console.log(`polarity ${minus ? "-" : "+"}, ${locked ? "Locked" : "Free"}: ${hz.toFixed(3)} Hz`);
-    }
+    assert.ok(Math.abs(1200 * Math.log2(hz / m.actual)) < 4, `rendered pitch ${hz} vs ${m.actual}`);
+    console.log(`polarity ${minus ? "-" : "+"}, ${locked ? "Locked" : "Free"}: ${hz.toFixed(3)} Hz`);
   }
 }
 assert.ok(render(native, { amp: 0 }).every(v => v === 0), "amp zero stays silent");

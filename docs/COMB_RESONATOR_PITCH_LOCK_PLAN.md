@@ -11,6 +11,18 @@ default to Pitch Lock On. Existing explicit Locked Seconds audio must null
 against v4. The mismatched period-mean correction is removed from Free only;
 Locked keeps its current sound. No patches or plugin builds are changed.
 
+Split verification: six Locked Seconds impulse renders null bit-for-bit
+against v4; four Comb Filter topology/Hold combinations also null against the
+old Locked path. Cycles nulls against its equivalent seconds setting at three
+frequencies and both polarities. The reproduced Free case (440 Hz, Damping
+0.35, Decay 5 s) had a late peak above 1.35 before the fix and 0.0000387
+after it. Both types passed real native-graph Pitch/Hz routing and browser
+GPU-face checks. The main thread's default module now uses Seconds / Pitch
+Lock On; seconds and cycle counts remain separate editable values. Native
+versions: Comb Resonator 5, Comb Filter 1, graph engine 388. The native clamp
+checker still reports the existing 431 graph-file warnings; no broad clamp
+cleanup was attempted as part of this split.
+
 Argi approved dropping exact damped-T60 compensation in favor of a more
 acoustically plausible, passive loop. This update supersedes conflicting
 historical requirements and acceptance criteria below:
