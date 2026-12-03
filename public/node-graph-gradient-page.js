@@ -376,7 +376,6 @@ function nodeGraphGradientPageCurveControls(gradient, nodeId, key) {
     row.dataset.curveStop = stop.id;
     const title = document.createElement("span");
     title.textContent = `Segment ${i + 1} → ${i + 2}`;
-    row.append(title);
     const choices = document.createElement("div");
     choices.className = "node-gradient-curve-shapes";
     for (const shape of (window.NODE_GRAPH_SEGMENT_SHAPES || ["rational", "exponential", "log", "smoothstep", "smootherstep", "hold"])) {
@@ -405,7 +404,7 @@ function nodeGraphGradientPageCurveControls(gradient, nodeId, key) {
     const value = document.createElement("span");
     value.className = "node-gradient-selected-value";
     value.textContent = `Value ${nodeGraphGradientPageFormat(nodeGraphGradientPageOffsetAt(gradient, nodeId, key))}`;
-    row.append(choices, skew, value);
+    row.append(skew, title, choices, value);
     rows.append(row);
   }
   if (stops.length === 1) {
@@ -601,6 +600,7 @@ function nodeGraphGradientPageCard(gradient) {
   graph.setAttribute("role", "img");
   graph.setAttribute("aria-label", "Gradient parameter curves");
   card.append(graph);
+  if (selectedParam) card.append(nodeGraphGradientPageCurveControls(gradient, selectedParam.nodeId, selectedParam.key));
   card.append(nodeGraphGradientPageStrip(gradient));
   const playheadControl = document.createElement("div");
   playheadControl.className = "node-gradient-playhead-control";
@@ -608,7 +608,6 @@ function nodeGraphGradientPageCard(gradient) {
   playheadSlider.setAttribute("aria-label", `${gradient.name} Blend`);
   playheadSlider.style.setProperty("--gradient-playhead-progress", `${(gradient.position * 100).toFixed(3)}%`);
   playheadControl.append(playheadSlider); card.append(playheadControl);
-  if (selectedParam) card.append(nodeGraphGradientPageCurveControls(gradient, selectedParam.nodeId, selectedParam.key));
   const selectedStop = gradient.stops.find((s) => s.id === nodeGraphGradientPageState.selectedStop.get(gradient.id));
   if (selectedStop) card.append(nodeGraphGradientPageColorControls(gradient, selectedStop.id));
   // HP-05: one plain line naming the gradient's modules whose non-slider data (graph points, steps, chords) holds still.
@@ -1560,6 +1559,13 @@ function bindNodeGraphGradientPage() {
     })) }));
     nodeGraphMvp.patch.gradients = NodeGraphGradients.normalize(next);
     nodeGraphGradientsNotifyChanged(`${gradient.name} curve skew`);
+    const updated = nodeGraphGradientPageGradients().find((g) => g.id === gradientId);
+    const card = input.closest(".node-gradient-card");
+    if (updated && card) {
+      nodeGraphGradientPageDrawGraph(card, updated);
+      const value = card.querySelector(".node-gradient-selected-value");
+      if (value) value.textContent = `Value ${nodeGraphGradientPageFormat(nodeGraphGradientPageOffsetAt(updated, nodeId, paramKey))}`;
+    }
   });
   host.addEventListener("change", (event) => {
     const playhead = event.target?.closest?.("[data-gradient-playhead]");
