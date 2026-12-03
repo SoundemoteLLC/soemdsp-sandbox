@@ -32,6 +32,10 @@ struct State {
   bool active;
   void* poolBlock; // one shared-pool block with all the buffers of this instance
   CombCore comb;   // buffer lives in the pool block
+  bool hpReady, gainReady;
+  double hpCutoff, hpRate, hpCoefficient;
+  double gainDecay, gainDelay, gainRate, gainCoefficient;
+  int gainHold;
 };
 
 static State gPool[kMaxInstances];
@@ -73,6 +77,7 @@ extern "C" int soemdsp_comb_resonator_create() {
       s.comb.buffer = (float*)blk;
       s.comb.capacity = 0;
       soemdsp::comb::comb_reset_state(&s.comb);
+      s.hpReady = s.gainReady = false;
       s.active = true;
       return i + 1;
     }
@@ -112,8 +117,14 @@ extern "C" double soemdsp_comb_resonator_sample(
   const double delaySamples = soemdsp::comb::comb_delay_samples(&s.comb, frequencyHz, rate, kMinHz);
 
   const double amp = safe(amplitude);
+  if (!s.hpReady || s.hpCutoff != lowCut || s.hpRate != rate) {
+    s.hpCoefficient = soemdsp::comb::comb_hp_coef(lowCut, rate);
+    s.hpCutoff = lowCut;
+    s.hpRate = rate;
+    s.hpReady = true;
+  }
   // Low Cut: input highpass (outside the loop: shapes the excitation only).
-  const double x = soemdsp::comb::comb_highpass(&s.comb, safe(input), soemdsp::comb::comb_hp_coef(lowCut, rate))
+  const double x = soemdsp::comb::comb_highpass(&s.comb, safe(input), s.hpCoefficient)
     * ((amp * 0.0 == 0.0) ? amp : 1.0);
   const double sign = invert ? -1.0 : 1.0;
   const int isFf = topology != 0;
@@ -126,7 +137,15 @@ extern "C" double soemdsp_comb_resonator_sample(
   } else {
     const double delayed = soemdsp::comb::comb_read_frac(&s.comb, delaySamples);
     const double fb = soemdsp::comb::comb_loop_filter(&s.comb, delayed, damping);
-    const double g = soemdsp::comb::comb_feedback_gain(decaySec, delaySamples, rate, hold);
+    if (!s.gainReady || s.gainDecay != decaySec || s.gainDelay != delaySamples || s.gainRate != rate || s.gainHold != hold) {
+      s.gainCoefficient = soemdsp::comb::comb_feedback_gain(decaySec, delaySamples, rate, hold);
+      s.gainDecay = decaySec;
+      s.gainDelay = delaySamples;
+      s.gainRate = rate;
+      s.gainHold = hold;
+      s.gainReady = true;
+    }
+    const double g = s.gainCoefficient;
     y = x + sign * g * fb;
     // DC trap (+ only: with − the loop already cancels DC every pass).
     if (!invert) y -= soemdsp::comb::comb_dc_mean(&s.comb, delaySamples);
