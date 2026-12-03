@@ -241,6 +241,7 @@ NodeLiveAudioProcessor.NATIVE_GRAPH_TYPE_IDS = Object.freeze({
   humanFilter: 64,
   resonatorFilter: 65,
   combResonator: 66,
+  combFilter: 300,
   modeResonator: 67,
   combPluck: 266, // Comb Pluck (graph 359)
   chaoticPhaseLockingFilter: 68,
@@ -7414,18 +7415,22 @@ NodeLiveAudioProcessor.prototype.syncNativeGraphParams = function syncNativeGrap
       push("amplitude", P.NATIVE_GRAPH_PARAM_AMPLITUDE, cont("amplitude", 1));
       continue;
     }
-    if (type === "combResonator") {
+    if (type === "combResonator" || type === "combFilter") {
       // decay=timeNumerator, hold=timingMode, damping=shape, lowCut=hpfFrequency, topology=mode,
       // invert=stages, depth=width.
       push("frequency", P.NATIVE_GRAPH_PARAM_FREQUENCY, cont("frequency", 110));
-      push("tuning", P.NATIVE_GRAPH_PARAM_WAVEFORM, disc("tuning", 0));
+      push("tuning", P.NATIVE_GRAPH_PARAM_WAVEFORM, disc("tuning", 1));
       push("decay", P.NATIVE_GRAPH_PARAM_TIME_NUMERATOR, cont("decay", 1));
-      push("hold", P.NATIVE_GRAPH_PARAM_TIMING_MODE, disc("hold", 0));
+      if (type === "combFilter") push("hold", P.NATIVE_GRAPH_PARAM_TIMING_MODE, disc("hold", 0));
       push("damping", P.NATIVE_GRAPH_PARAM_SHAPE, cont("damping", 0));
       push("lowCut", P.NATIVE_GRAPH_PARAM_HPF_FREQUENCY, cont("lowCut", 1));
-      push("topology", P.NATIVE_GRAPH_PARAM_MODE, disc("topology", 0));
+      if (type === "combFilter") push("topology", P.NATIVE_GRAPH_PARAM_MODE, disc("topology", 1));
       push("invert", P.NATIVE_GRAPH_PARAM_STAGES, disc("invert", 0));
-      push("depth", P.NATIVE_GRAPH_PARAM_WIDTH, cont("depth", 1));
+      if (type === "combFilter") push("depth", P.NATIVE_GRAPH_PARAM_WIDTH, cont("depth", 1));
+      else {
+        push("decayMode", P.NATIVE_GRAPH_PARAM_LFO_STYLE, disc("decayMode", 0));
+        push("ringCycles", P.NATIVE_GRAPH_PARAM_CENTER, cont("ringCycles", 220));
+      }
       push("amplitude", P.NATIVE_GRAPH_PARAM_AMPLITUDE, cont("amplitude", 1));
       continue;
     }
@@ -9419,7 +9424,7 @@ NodeLiveAudioProcessor.prototype.syncNativeEnsemblePublish =
  * Relayed on the data bus as EffectiveHz. No audio math here.
  */
 NodeLiveAudioProcessor.NATIVE_GRAPH_EFFECTIVE_HZ_TYPES = new Set([
-  "ladderFilter", "tb303Filter", "modeResonator", "cookbookFilter", "butterworth", "linkwitzRiley", "bessel", "chebyshev", "elliptic", "papoulisFilter", "bandpass", "allpass", "lowpass", "highpass", "eqFilter", "combResonator", "combPluck", "passiveFilter", "activeFilter", "flowerChildFilterRev3", "formantFilter",
+  "ladderFilter", "tb303Filter", "modeResonator", "cookbookFilter", "butterworth", "linkwitzRiley", "bessel", "chebyshev", "elliptic", "papoulisFilter", "bandpass", "allpass", "lowpass", "highpass", "eqFilter", "combResonator", "combFilter", "combPluck", "passiveFilter", "activeFilter", "flowerChildFilterRev3", "formantFilter",
 ]);
 // Multi-cutoff types also publish HPF as EffectiveLoHz (EffectiveHz = LPF).
 NodeLiveAudioProcessor.NATIVE_GRAPH_EFFECTIVE_LO_HZ_TYPES = new Set(["passiveFilter", "activeFilter"]);

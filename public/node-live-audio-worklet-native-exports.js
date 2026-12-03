@@ -355,6 +355,13 @@ NodeLiveAudioProcessor.prototype.applyNativeModuleExports = function applyNative
         });
         return;
       }
+      if (name === "comb_filter" || targetType === "combFilter") {
+        this.nativeCombFilter = exports;
+        this.nativeCombFilterReady = Boolean(exports?.soemdsp_comb_filter_create && exports?.soemdsp_comb_filter_sample);
+        this.port.postMessage({ type: "nativeModuleStatus", name: "comb_filter",
+          status: this.nativeCombFilterReady ? "ready" : "missing exports" });
+        return;
+      }
       if (name === "bessel" || targetType === "bessel") {
         if (this.besselStates) {
           for (const state of this.besselStates.values()) {

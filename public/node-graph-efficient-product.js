@@ -229,6 +229,7 @@ const NODE_GRAPH_EFFICIENT_PRODUCT_AUDIO_TYPES = Object.freeze([
   "humanFilter",
   "resonatorFilter",
   "combResonator",
+  "combFilter",
   "combPluck",
   "modeResonator",
   "chaoticPhaseLockingFilter",

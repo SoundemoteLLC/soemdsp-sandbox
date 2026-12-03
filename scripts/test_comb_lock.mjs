@@ -16,12 +16,12 @@ const baseline = await load(process.argv[3]);
 const context = vm.createContext({ Math, Number });
 vm.runInContext(fs.readFileSync("public/modules/combPluck/pluck-hit-display.js", "utf8"), context);
 const model = context.nodeGraphCombLockModel;
-assert.equal(native.soemdsp_comb_resonator_version(), 4);
+assert.equal(native.soemdsp_comb_resonator_version(), 5);
 const ptr = native.soemdsp_comb_resonator_metadata_json();
 const metadata = JSON.parse(new TextDecoder().decode(new Uint8Array(native.memory.buffer,
   ptr, native.soemdsp_comb_resonator_metadata_json_size())));
 assert.ok(metadata.inputs.includes("Pitch"));
-assert.deepEqual(metadata.parameters.find(p => p.key === "tuning").choices, ["Free", "Locked"]);
+assert.deepEqual(metadata.parameters.find(p => p.key === "tuning").choices, ["Off", "On"]);
 
 function render(x, { hz = 440, damping = 0.35, minus = 0, locked = 1, moving = false, amp = 1, hold = 0 } = {}) {
   const handle = x.soemdsp_comb_resonator_create();
@@ -30,7 +30,7 @@ function render(x, { hz = 440, damping = 0.35, minus = 0, locked = 1, moving = f
   for (let i = 0; i < out.length; i++) {
     const f = moving ? (i < 12000 ? hz : hz * (1 + 0.5 * Math.sin(i / 5000))) : hz;
     out[i] = x.soemdsp_comb_resonator_sample(handle, Number(i === 0), f, 1,
-      hold, damping, 0, 0, minus, 1, amp, 48000, locked);
+      damping, 0, minus, amp, 48000, locked, 0, 220);
   }
   x.soemdsp_comb_resonator_destroy(handle);
   assert.ok(out.every(Number.isFinite), "finite audio");

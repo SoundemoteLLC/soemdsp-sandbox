@@ -2135,21 +2135,26 @@ const nodeGraphModuleStoreCatalog = Object.freeze({
   },
   combResonator: {
     category: "scientificFilter",
-    description: "Pitch-tuned comb/KS-style resonance on audio for hollow bodies and harmonic peaks (Comb Pluck is the triggered one).",
+    description: "Transient-excited ringing body with pitch lock and decay in seconds or cycles.",
     label: "Comb Resonator",
     notes: [
       "comb",
       "delay feedback",
       "fractional delay",
-      "thiran",
+      "lagrange",
       "karplus-strong",
       "pitch",
       "decay seconds",
       "damping",
-      "feedforward",
       "scientific",
       "harmonic",
     ],
+  },
+  combFilter: {
+    category: "scientificFilter",
+    description: "Feedforward or feedback comb coloration for continuous signals.",
+    label: "Comb Filter",
+    notes: ["comb", "feedforward", "feedback", "flanging", "hold", "lagrange"],
   },
   combPluck: {
     category: "scientificFilter",
@@ -3653,6 +3658,10 @@ const nodeGraphJsSourceEntriesByType = Object.freeze({
   combResonator: {
     source: "native_modules/comb_resonator/comb_resonator.cpp",
     sourceUrl: "https://github.com/SoundemoteLLC/soemdsp-sandbox/blob/master/native_modules/comb_resonator/comb_resonator.cpp",
+  },
+  combFilter: {
+    source: "native_modules/comb_filter/comb_filter.cpp",
+    sourceUrl: "https://github.com/SoundemoteLLC/soemdsp-sandbox/blob/master/native_modules/comb_filter/comb_filter.cpp",
   },
   comparator: {
     source: "native_modules/comparator/comparator.cpp",

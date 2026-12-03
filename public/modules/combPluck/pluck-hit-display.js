@@ -229,6 +229,10 @@ function nodeGraphPluckHitBurst(shape, soft, width, f, sr, lowCut = 0, seed = 0,
 // ---- ring model ----
 
 /** |H(w)| of the loop one-pole y += (1 - c)(x - y), c = d^2. */
+function nodeGraphPluckHitIsComb(type) {
+  return type === "combResonator" || type === "combFilter";
+}
+
 function nodeGraphPluckHitLoopLp(damping, w) {
   const d = Math.min(1, Math.max(0, damping));
   if (d <= 1e-9) return 1;
@@ -336,14 +340,17 @@ function nodeGraphPluckHitModel(node) {
     m.lowCut = nodeGraphPluckHitParam(node, "lowCut", 1);
     m.invert = nodeGraphPluckHitParam(node, "invert", 0) >= 0.5;
     m.level = nodeGraphPluckHitParam(node, type === "combPluck" ? "level" : "amplitude", 1);
-    if (type === "combResonator") {
-      m.hold = nodeGraphPluckHitParam(node, "hold", 0) >= 0.5;
-      m.feedforward = nodeGraphPluckHitParam(node, "topology", 0) >= 0.5;
+    if (nodeGraphPluckHitIsComb(type)) {
+      m.hold = type === "combFilter" && nodeGraphPluckHitParam(node, "hold", 0) >= 0.5;
+      m.feedforward = type === "combFilter" && nodeGraphPluckHitParam(node, "topology", 1) >= 0.5;
       m.depth = nodeGraphPluckHitParam(node, "depth", 1);
+      if (type === "combResonator" && nodeGraphPluckHitParam(node, "decayMode", 0) >= 0.5) {
+        m.decay = nodeGraphPluckHitParam(node, "ringCycles", 220) / Math.max(10, m.f);
+      }
     }
     const f = m.f > 0 ? m.f : 0;
-    if (type === "combResonator") {
-      m.tuning = nodeGraphPluckHitParam(node, "tuning", 0) >= 0.5;
+    if (nodeGraphPluckHitIsComb(type)) {
+      m.tuning = nodeGraphPluckHitParam(node, "tuning", 1) >= 0.5;
       m.lock = nodeGraphCombLockModel(m.f, sr, m.damping, m.decay, m.hold, m.invert, m.feedforward, m.tuning);
       m.tau = m.lock.tauAt(m.lock.actual);
       m.curves.push({ tau: m.tau, weight: 1 });
@@ -368,7 +375,7 @@ function nodeGraphPluckHitModel(node) {
       }
     }
   }
-  if (type !== "combResonator") {
+  if (!nodeGraphPluckHitIsComb(type)) {
     m.shape = Math.min(2, Math.max(0, Math.round(nodeGraphPluckHitParam(node, "shape", 0)) || 0));
     m.soft = nodeGraphPluckHitParam(node, "soft", type === "combPluck" ? 0.3 : 0.5);
     m.width = nodeGraphPluckHitParam(node, "width", 0.5);
@@ -391,7 +398,7 @@ function nodeGraphPluckHitFormatSeconds(s) {
 
 function nodeGraphPluckHitLive(section, node, m, look, now) {
   const st = section._pluckHitLive || (section._pluckHitLive = { hits: Number.NaN, traces: [], lastElapsed: -1 });
-  if (m.type === "combResonator" || !look.liveTrace || typeof nodeGraphModuleScopeLatestOutputValue !== "function") {
+  if (nodeGraphPluckHitIsComb(m.type) || !look.liveTrace || typeof nodeGraphModuleScopeLatestOutputValue !== "function") {
     st.traces.length = 0;
     st.hits = Number.NaN;
     return st;
@@ -439,7 +446,7 @@ function drawNodeGraphPluckHitFace(section) {
   const { cssWidth: w, cssHeight: h, pixelRatio } = metrics;
   const look = nodeGraphPluckHitFaceSettingsForNode(node);
   const m = nodeGraphPluckHitModel(node);
-  const combView = m.type === "combResonator" ? String(node.ui?.displayModeKey || "face") : "face";
+  const combView = nodeGraphPluckHitIsComb(m.type) ? String(node.ui?.displayModeKey || (m.type === "combFilter" ? "response" : "face")) : "face";
   const now = performance.now() / 1000;
   const audioLive = typeof scopePaintIsLive === "function" ? scopePaintIsLive() : true;
   const live = nodeGraphPluckHitLive(section, node, m, look, now);
@@ -510,7 +517,7 @@ function drawNodeGraphPluckHitFace(section) {
 
   const pad = 5;
   const axisH = 11;
-  const hasExciter = m.type !== "combResonator";
+  const hasExciter = !nodeGraphPluckHitIsComb(m.type);
   const stripW = hasExciter ? Math.round(Math.max(30, Math.min(84, w * 0.22))) : 0;
   const top = pad + 1;
   const floor = h - pad - axisH;
@@ -573,7 +580,7 @@ function drawNodeGraphPluckHitFace(section) {
         const denom = lpRe * lpRe + lpIm * lpIm;
         const re = (1 - lock.pole) * (r.re * lpRe + r.im * lpIm) / denom;
         const im = (1 - lock.pole) * (r.im * lpRe - r.re * lpIm) / denom;
-        const dc = m.invert || m.feedforward ? { re: 0, im: 0 } : meanResponse(omega);
+        const dc = m.invert || m.feedforward || !m.tuning ? { re: 0, im: 0 } : meanResponse(omega);
         const mag = m.feedforward ? Math.hypot(1 + (m.invert ? -1 : 1) * m.depth * r.re, m.depth * r.im)
           : 1 / Math.hypot(1 - (m.invert ? -1 : 1) * lock.g * re + dc.re,
             -(m.invert ? -1 : 1) * lock.g * im + dc.im);
@@ -717,7 +724,7 @@ function drawNodeGraphPluckHitFace(section) {
       if (over > 0) text(`peak ${(over / yMax).toFixed(2)}x`, x0 + 2, top + 1, "left", "top", alpha(lv, 0.9), 8);
     }
     // Labels.
-    const t60Label = m.type === "combResonator"
+    const t60Label = nodeGraphPluckHitIsComb(m.type)
       ? `${m.lock.floor ? "Delay floor · " : ""}Predicted T60 ${nodeGraphPluckHitFormatSeconds(t60)}`
       : m.hold ? "Hold: rings forever" : `T60 ${nodeGraphPluckHitFormatSeconds(t60)}`;
     text(t60Label, x1, top + 1, "right", "top", alpha(ink, 0.9));

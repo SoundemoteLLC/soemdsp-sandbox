@@ -565,6 +565,10 @@ $modules = @(
     "soemdsp_comb_resonator_create", "soemdsp_comb_resonator_destroy", "soemdsp_comb_resonator_sample",
     "soemdsp_comb_resonator_version", "soemdsp_comb_resonator_metadata_json", "soemdsp_comb_resonator_metadata_json_size"
   ) }
+  @{ Name = "comb_filter"; Simd = $false; Exports = @(
+    "soemdsp_comb_filter_create", "soemdsp_comb_filter_destroy", "soemdsp_comb_filter_sample",
+    "soemdsp_comb_filter_version", "soemdsp_comb_filter_metadata_json", "soemdsp_comb_filter_metadata_json_size"
+  ) },
   @{ Name = "comb_pluck"; Simd = $false; Exports = @(
     "soemdsp_comb_pluck_create", "soemdsp_comb_pluck_destroy", "soemdsp_comb_pluck_sample",
     "soemdsp_comb_pluck_elapsed", "soemdsp_comb_pluck_peak", "soemdsp_comb_pluck_velocity", "soemdsp_comb_pluck_hits",

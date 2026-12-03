@@ -204,6 +204,7 @@ const nodeGraphNodeLabels = Object.freeze({
   resonatorFilter: "Shaped Resonator Filter",
   modeResonator: "Mode Ping",
   combResonator: "Comb Resonator",
+  combFilter: "Comb Filter",
   combPluck: "Comb Pluck",
   waveguide: "Waveguide",
   phaser: "Phaser",
@@ -862,6 +863,58 @@ const NODE_GRAPH_SPECTRAL_CHAIN_FFT = {
       hopTooltip: "Analysis frames per window. 8x gives smoother gain motion at about double the CPU; it does not change the delay. Edits warm and crossfade. Match the spectral module feeding this one (FFT Size and Overlap) to continue its chain with no added delay; other settings start a new chain."
     }),
 };
+
+function nodeGraphCombModuleDefinition(filter) {
+  const choice = (key, label, choices, value = 0, extra = {}) => ({
+    key, label, choices, defaultValue: String(value), min: "0", mid: String(value),
+    max: String(choices.length - 1), step: "1", displayChoices: true,
+    divideChoicesVisibly: true, nonlinearSlider: false, linearSmoothing: false, ...extra,
+  });
+  const param = (key, label, value, min, mid, max, unit = "", extra = {}) => ({
+    key, label, defaultValue: String(value), min: String(min), mid: String(mid),
+    max: String(max), unit, step: "any", ...extra,
+  });
+  return {
+    planRole: "processor", customDisplayArea: true, displayType: "pluckHitFace",
+    displayHeightGu: 3, spectrumCompanion: false,
+    displayModes: ["face", "response", "taps", "phase"].map(key => ({
+      key, label: key[0].toUpperCase() + key.slice(1), renderer: "pluckHitFace", settingsSchema: "pluckHitFace",
+    })),
+    defaultDisplayMode: filter ? "response" : "face",
+    inputAliases: { "ƒ": "f", Mono: "In", "♯/♭": "Pitch" },
+    inputs: ["In", "Left", "Right", "Pitch", "f"],
+    inputLabels: { In: "Mono", f: "ƒ", Pitch: "♯/♭" },
+    outputs: ["Mono", "Left", "Right"],
+    face: [
+      { kind: "cells", params: [["frequency", "Freq"], ["decay", "Decay"]], h: 40 },
+      { kind: "cells", params: [["damping", "Damping"], [filter ? "depth" : "ringCycles", filter ? "Depth" : "Ring"]], h: 40 },
+      { kind: "cells", params: [["amplitude", "Amp"], ["lowCut", "Low Cut"]], h: 40 },
+      ...(filter ? [
+        { kind: "choices", param: "topology", labels: ["Feedback", "Feedforward"], h: 26 },
+        { kind: "choices", param: "hold", labels: ["Hold Off", "Hold On"], h: 26 },
+      ] : [{ kind: "choices", param: "decayMode", labels: ["Seconds", "Cycles"], h: 26 }]),
+      { kind: "choices", param: "invert", labels: ["+", "−"], h: 26 },
+      { kind: "choices", param: "tuning", labels: ["Lock Off", "Lock On"], h: 26 },
+    ],
+    parameters: [
+      param("frequency", "Frequency", 110, 10, 110, 20000, "Hz", { kind: "frequency", maxDigits: 5 }),
+      param("decay", "Decay", 1, 0.001, 1, 60, "s", { kind: "time", maxDigits: 5 }),
+      param("damping", "Loop Damping", 0, 0, 0.35, 1, "%", { nonlinearSlider: false }),
+      param("lowCut", "Low Cut", 1, 1, 100, 5000, "Hz", { kind: "frequency", maxDigits: 5 }),
+      param("amplitude", "Amplitude", 1, 0, 1, 1, "", { nonlinearSlider: false }),
+      choice("invert", "Polarity", ["+", "−"]),
+      choice("tuning", "Pitch Lock", ["Off", "On"], 1, { constraint: "cpu" }),
+      ...(filter ? [
+        param("depth", "Depth", 1, 0, 0.5, 1, "%", { nonlinearSlider: false }),
+        choice("topology", "Topology", ["Feedback", "Feedforward"], 1),
+        choice("hold", "Hold", ["Off", "On"]),
+      ] : [
+        param("ringCycles", "Ring", 220, 1, 220, 2000, "cy"),
+        choice("decayMode", "Decay Mode", ["Seconds", "Cycles"]),
+      ]),
+    ],
+  };
+}
 
 const nodeGraphModuleDefinitions = (
   typeof finalizeNodeGraphModuleDefinitionsChrome === "function"
@@ -17215,166 +17268,8 @@ const nodeGraphModuleDefinitions = (
     ]
   },
   // Delay+feedback comb: pitch from delay D=fs/f0. Sibling of Mode Ping (poles vs delay loop).
-  combResonator: {
-    // Hand-written face (node-graph-module-face.js): Freq | Decay, Damping | Depth, Amp | Low Cut,
-    // Hold, Topology, Polarity. Decay view above it (modules/combPluck/pluck-hit-display.js):
-    // the loop envelope from Decay / Damping / Hold, or the Feedforward response.
-    face: [
-      { kind: "cells", params: [["frequency", "Freq"], ["decay", "Decay"]], h: 40 },
-      { kind: "cells", params: [["damping", "Damping"], ["depth", "Depth"]], h: 40 },
-      { kind: "cells", params: [["amplitude", "Amp"], ["lowCut", "Low Cut"]], h: 40 },
-      { kind: "choices", param: "hold", labels: ["Hold Off", "Hold On"], h: 26 },
-      { kind: "choices", param: "topology", labels: ["Feedback", "Feedforward"], h: 26 },
-      { kind: "choices", param: "invert", labels: ["+", "−"], h: 26 },
-      { kind: "choices", param: "tuning", labels: ["Free", "Locked"], h: 26 },
-    ],
-    planRole: "processor",
-    customDisplayArea: true,
-    displayType: "pluckHitFace",
-    displayHeightGu: 3,
-    spectrumCompanion: false,
-    displayModes: [
-      { key: "face", label: "Face", renderer: "pluckHitFace", settingsSchema: "pluckHitFace" },
-      { key: "response", label: "Response", renderer: "pluckHitFace", settingsSchema: "pluckHitFace" },
-      { key: "taps", label: "Taps", renderer: "pluckHitFace", settingsSchema: "pluckHitFace" },
-      { key: "phase", label: "Phase", renderer: "pluckHitFace", settingsSchema: "pluckHitFace" },
-    ],
-    defaultDisplayMode: "face",
-    // Stereo per soemdsp/routing/stereo_route.h: one independent comb per
-    // running lane. Strict effect (audio in only); the triggered version is
-    // Comb Pluck (docs/COMB_PLUCK_PLAN.md). ƒ = absolute Hz.
-    inputAliases: { "ƒ": "f", Mono: "In", "♯/♭": "Pitch" },
-    inputs: ["In", "Left", "Right", "Pitch", "f"],
-    inputLabels: { In: "Mono", f: "ƒ", Pitch: "♯/♭" },
-    inputTooltips: {
-      In: "Mono audio in. Alone (or with only one side) it feeds both channels.",
-      Left: "Left audio in. Alone it counts as mono; with Right wired, Left channel = Left + Mono.",
-      Right: "Right audio in. Alone it counts as mono; with Left wired, Right channel = Right + Mono.",
-      f: "Hz cable. When wired it replaces Frequency (absolute pitch), every sample.",
-    },
-    outputs: ["Mono", "Left", "Right"],
-    outputTooltips: {
-      Mono: "Mono comb, or the average of Left and Right when the channels run separately.",
-      Left: "Left channel comb.",
-      Right: "Right channel comb.",
-    },
-    parameters: [
-      {
-        key: "tuning", label: "Tuning", choices: ["Free", "Locked"],
-        defaultValue: "0", min: "0", mid: "0", max: "1", step: "1",
-        displayChoices: true, divideChoicesVisibly: true, nonlinearSlider: false,
-        linearSmoothing: false, constraint: "cpu"
-      },
-      {
-        defaultValue: "110",
-        key: "frequency",
-        kind: "frequency",
-        label: "Frequency",
-        max: "20000",
-        maxDigits: 5,
-        mid: "110",
-        min: "10",
-        step: "any",
-        unit: "Hz"
-      },
-      {
-        defaultValue: "1",
-        key: "decay",
-        kind: "time",
-        label: "Decay",
-        max: "60",
-        maxDigits: 5,
-        mid: "1",
-        min: "0.001",
-        step: "any",
-        unit: "s"
-      },
-      {
-        choices: ["Off", "On"],
-        defaultValue: "0",
-        displayChoices: true,
-        divideChoicesVisibly: true,
-        key: "hold",
-        label: "Hold",
-        linearSmoothing: false,
-        max: "1",
-        mid: "0",
-        min: "0",
-        nonlinearSlider: false,
-        step: "1"
-      },
-      {
-        defaultValue: "0",
-        key: "damping", unit: "%",
-        label: "Damping",
-        max: "1",
-        mid: "0.35",
-        min: "0",
-        nonlinearSlider: false,
-        step: "any"
-      },
-      {
-        defaultValue: "1",
-        key: "lowCut",
-        kind: "frequency",
-        label: "Low Cut",
-        max: "5000",
-        maxDigits: 5,
-        mid: "100",
-        min: "1",
-        step: "any",
-        unit: "Hz"
-      },
-      {
-        choices: ["Feedback", "Feedforward"],
-        defaultValue: "0",
-        displayChoices: true,
-        divideChoicesVisibly: true,
-        key: "topology",
-        label: "Topology",
-        linearSmoothing: false,
-        max: "1",
-        mid: "0",
-        min: "0",
-        nonlinearSlider: false,
-        step: "1"
-      },
-      {
-        choices: ["+", "−"],
-        defaultValue: "0",
-        displayChoices: true,
-        divideChoicesVisibly: true,
-        key: "invert",
-        label: "Polarity",
-        linearSmoothing: false,
-        max: "1",
-        mid: "0",
-        min: "0",
-        nonlinearSlider: false,
-        step: "1"
-      },
-      {
-        defaultValue: "1",
-        key: "depth", unit: "%",
-        label: "Depth",
-        max: "1",
-        mid: "0.5",
-        min: "0",
-        nonlinearSlider: false,
-        step: "any"
-      },
-      {
-        defaultValue: "1",
-        key: "amplitude",
-        label: "Amplitude",
-        max: "1",
-        mid: "1",
-        min: "0",
-        nonlinearSlider: false,
-        step: "any"
-      },
-    ]
-  },
+  combResonator: nodeGraphCombModuleDefinition(false),
+  combFilter: nodeGraphCombModuleDefinition(true),
   // Comb Pluck (combPluck, native type 266, docs/COMB_PLUCK_PLAN.md): the Comb
   // Resonator loop (soemdsp/filter/comb_core.h) struck on each Trigger edge by the
   // shared pluck exciter (soemdsp/trigger/pluck_exciter.h). Mono out.

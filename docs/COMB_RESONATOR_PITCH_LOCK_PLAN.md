@@ -2,6 +2,15 @@
 
 ## Authoritative decision update (2026-12-03)
 
+Follow-up split: Comb Resonator is feedback-only and transient-focused, with
+no Hold/Topology/Depth controls. Comb Filter owns feedforward/feedback, Depth
+and Hold for continuous-signal use. Both still accept arbitrary audio; there
+is no hidden transient detector or gate. Resonator adds independent Seconds
+and Cycles decay settings (seconds remain the default), and new instances
+default to Pitch Lock On. Existing explicit Locked Seconds audio must null
+against v4. The mismatched period-mean correction is removed from Free only;
+Locked keeps its current sound. No patches or plugin builds are changed.
+
 Argi approved dropping exact damped-T60 compensation in favor of a more
 acoustically plausible, passive loop. This update supersedes conflicting
 historical requirements and acceptance criteria below:
