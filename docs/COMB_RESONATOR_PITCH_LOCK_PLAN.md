@@ -2,6 +2,41 @@
 
 ## Authoritative decision update (2026-12-03)
 
+### Deferred experiment: short symmetric FIR loop damping
+
+Status: **planned only; do not implement until Argi returns to this experiment.**
+
+Goal: audition FIR loop loss against the current IIR, keeping the current
+IIR sound available and unchanged as the reference. No automatic replacement.
+
+1. Capture a small native reference set: transient inputs, several notes,
+   both polarities and the current IIR settings. Keep this experiment inside
+   Comb Resonator; do not modify Comb Pluck or shared `comb_core.h`.
+2. Prototype a symmetric three-tap FIR `[a, 1-2a, a]`, initially with
+   `0 <= a <= 0.25`. Its known one-sample delay can be deducted from the loop;
+   the symmetric magnitude is nonnegative over the sampled band in this
+   range. This is a brightness/loss-shape control, not an invented Hz cutoff.
+3. Optionally compare a five-tap FIR formed by convolving that kernel with
+   itself. It has a known two-sample delay and stronger high-frequency loss.
+   Keep coefficient sums normalized and verify the loop filter does not
+   amplify any frequency. FIR alone is not a proof that the full feedback
+   system is stable; include the existing DC correction in that analysis.
+4. Account for the full loop delay, polarity and fractional interpolation.
+   Check high-note delay-budget limits explicitly instead of hiding them.
+   Linear phase is not zero latency, and the complete resonator remains IIR.
+5. Do not label a short-kernel brightness control as Cutoff Hz unless an
+   actual cutoff specification is implemented and verified. Establish the
+   control design through listening before adding permanent UI controls.
+6. Compare tuning, decay spectra, cost and coefficient-change transients
+   against the IIR. Test notes, glides and transient excitation. Keep both
+   options only if the FIR provides a useful sonic difference.
+
+Acceptance: one bounded native proof, one audition, one local checkpoint and
+one report. All displays remain on the existing WebGL/shader path. No plugin
+builds, automatic patch rewriting, JS audio fallback or polling timers.
+
+### Current IIR implementation
+
 Latest control revision: percentage Damping is removed. Resonator has
 Cutoff in multiples of the fundamental (`cutoffMultiple`, unit x / times);
 Comb Filter has Cutoff in Hz (`cutoff`). Both use the standard mid-skew

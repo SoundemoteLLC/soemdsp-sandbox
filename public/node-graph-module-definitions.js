@@ -886,15 +886,15 @@ function nodeGraphCombModuleDefinition(filter) {
     inputLabels: { In: "Mono", f: "ƒ", Pitch: "♯/♭" },
     outputs: ["Mono", "Left", "Right"],
     face: [
-      { kind: "cells", params: [["frequency", "Freq"], ["decay", "Decay"]], h: 40 },
-      { kind: "cells", params: [[filter ? "cutoff" : "cutoffMultiple", "Cutoff"], [filter ? "depth" : "ringCycles", filter ? "Depth" : "Cycles"]], h: 40 },
-      { kind: "cells", params: [["amplitude", "Amp"], ["lowCut", "Low Cut"]], h: 40 },
+      { kind: "cells", params: [["frequency", "Freq"], [filter ? "cutoff" : "cutoffMultiple", "Cutoff"]], h: 40 },
+      { kind: "cells", params: filter ? [["decay", "Decay"], ["depth", "Depth"]] : [["ringCycles", "Cycles"], ["decay", "Decay"]], h: 40 },
       ...(filter ? [
         { kind: "choices", param: "topology", labels: ["Feedback", "Feedforward"], h: 26 },
         { kind: "choices", param: "hold", labels: ["Hold Off", "Hold On"], h: 26 },
       ] : [{ kind: "choices", param: "decayMode", labels: ["Cycles", "Seconds"], values: [1, 0], h: 26 }]),
       { kind: "choices", param: "invert", labels: ["+", "−"], h: 26 },
-      { kind: "choices", param: "tuning", labels: ["Lock Off", "Lock On"], h: 26 },
+      { kind: "choices", param: "tuning", labels: ["Pitch Free", "Pitch Lock"], h: 26 },
+      { kind: "cells", params: [["amplitude", "Amp"], ["lowCut", "Low Cut"]], h: 40 },
     ],
     parameters: [
       param("frequency", "Frequency", 110, 10, 110, 20000, "Hz", { kind: "frequency", maxDigits: 5 }),
