@@ -28,9 +28,9 @@
 
 #include <soemdsp/soemdsp.hpp>
 #include <soemdsp/math/analog_filter_trig.h>
+#include <soemdsp/utility/memory_pool.h>
 
 #include <stddef.h>
-#include <stdint.h>
 
 namespace {
 
@@ -42,7 +42,6 @@ static const int kMaxInstances = 128;
 static const int kMaxBlockFrames = 128;
 static const double kMaxDelaySeconds = 8.0;
 static const int kMaxDelaySamples = 1536002; // hard cap @ 192 kHz × 8 s
-static const size_t kWasmPage = 65536;
 
 enum LfoStyle { LfoParabol = 0, LfoRandomWalk = 1, LfoFbm = 2 };
 
@@ -176,96 +175,24 @@ static double lfo_run(
   return lfo_parabol_bipolar(p);
 }
 
-// Growable delay RAM (APP_POLICY §2b): per-instance L/R rings via memory.grow.
-// No kMaxInstances × 8 s BSS reservation.
-struct DelayFreeNode {
-  DelayFreeNode* next;
-  int capacity;
-  float* data;
-};
-
-static DelayFreeNode* gDelayFreeList = nullptr;
-static DelayFreeNode gDelayFreeNodes[64];
-static int gDelayFreeNodeUsed = 0;
-static uintptr_t gBump = 0;
-static uintptr_t gBumpFloor = 0; // raised to end of instance BSS before first alloc
-static bool gBumpInit = false;
-
-#if defined(__wasm__)
-extern "C" unsigned char __heap_base;
-// Ring bump must start above instance BSS so the first zero-fill of a delay
-// ring cannot wipe live coeffs on the instance (stickiness: written params
-// must survive buffer setup).
-static void delay_bump_note_bss_end(uintptr_t endAddr) {
-  if (endAddr > gBumpFloor) gBumpFloor = endAddr;
-}
-static void delay_bump_init() {
-  if (gBumpInit) return;
-  uintptr_t heap = (uintptr_t)&__heap_base;
-  uintptr_t floor = gBumpFloor > heap ? gBumpFloor : heap;
-  gBump = (floor + 7u) & ~(uintptr_t)7u;
-  gBumpInit = true;
-}
+// Rings share the same allocator as reverbs and the graph's other big buffers.
+// A private bump at __heap_base can overwrite blocks those modules already own.
 static int gPingPongMemoryGeneration = 0;
-
-static float* delay_bump_alloc(int capacity) {
-  delay_bump_init();
-  if (capacity < 2) capacity = 2;  // SAFETY: buffer bounds
-  const size_t bytes = (size_t)capacity * sizeof(float);
-  uintptr_t aligned = (gBump + 7u) & ~(uintptr_t)7u;
-  uintptr_t end = aligned + (uintptr_t)bytes;
-  const size_t memBytes = (size_t)__builtin_wasm_memory_size(0) * kWasmPage;
-  if (end > memBytes) {
-    const size_t need = (size_t)(end - memBytes);
-    const size_t pages = (need + kWasmPage - 1) / kWasmPage;
-    if (__builtin_wasm_memory_grow(0, pages) < 0) {
-      return nullptr;
-    }
-    gPingPongMemoryGeneration += 1;
-  }
-  float* p = (float*)aligned;
-  for (int i = 0; i < capacity; i += 1) {
-    p[i] = 0.0f;
-  }
-  gBump = end;
-  return p;
-}
-#else
-static void delay_bump_note_bss_end(uintptr_t endAddr) {
-  if (endAddr > gBumpFloor) gBumpFloor = endAddr;
-}
-static void delay_bump_init() {}
-static float* delay_bump_alloc(int capacity) {
-  (void)capacity;
-  return nullptr;
-}
-#endif
-
 static float* delay_alloc_floats(int capacity) {
-  DelayFreeNode** cursor = &gDelayFreeList;
-  while (*cursor) {
-    DelayFreeNode* node = *cursor;
-    if (node->capacity >= capacity) {
-      *cursor = node->next;
-      float* data = node->data;
-      for (int i = 0; i < capacity; i += 1) {
-        data[i] = 0.0f;
-      }
-      return data;
-    }
-    cursor = &node->next;
-  }
-  return delay_bump_alloc(capacity);
+  if (capacity < 2) capacity = 2;  // SAFETY: buffer bounds
+#if defined(__wasm__)
+  const size_t pagesBefore = __builtin_wasm_memory_size(0);
+#endif
+  float* data = (float*)soemdsp::memory_pool::alloc(
+    (soemdsp::memory_pool::Bytes)capacity * sizeof(float));
+#if defined(__wasm__)
+  if (__builtin_wasm_memory_size(0) != pagesBefore) ++gPingPongMemoryGeneration;
+#endif
+  return data;
 }
 
-static void delay_free_floats(float* data, int capacity) {
-  if (!data || capacity < 2) return;
-  if (gDelayFreeNodeUsed >= 64) return; // drop; peak RAM already paid
-  DelayFreeNode* node = &gDelayFreeNodes[gDelayFreeNodeUsed++];
-  node->next = gDelayFreeList;
-  node->capacity = capacity;
-  node->data = data;
-  gDelayFreeList = node;
+static void delay_free_floats(float* data) {
+  soemdsp::memory_pool::release(data);
 }
 
 // Param ownership:
@@ -488,8 +415,6 @@ static double interpolate_linear(const float* buffer, int length, double where) 
 }  // namespace
 
 extern "C" int soemdsp_ping_pong_delay_create() {
-  // Keep ring bump above the whole instance pool (see delay_bump_note_bss_end).
-  delay_bump_note_bss_end((uintptr_t)(void*)&gPool[kMaxInstances]);
   for (int i = 0; i < kMaxInstances; i++) {
     if (!gPool[i].active) {
       PingPongDelayState& s = gPool[i];
@@ -525,8 +450,8 @@ extern "C" int soemdsp_ping_pong_delay_create() {
 extern "C" void soemdsp_ping_pong_delay_destroy(int handle) {
   if (handle < 1 || handle > kMaxInstances) return;
   PingPongDelayState& s = gPool[handle - 1];
-  delay_free_floats(s.bufferL, s.bufferCap);
-  delay_free_floats(s.bufferR, s.bufferCap);
+  delay_free_floats(s.bufferL);
+  delay_free_floats(s.bufferR);
   s.bufferL = nullptr;
   s.bufferR = nullptr;
   s.bufferSize = 0;
@@ -564,6 +489,8 @@ static void ensure_buffer_size(PingPongDelayState& s, double sampleRate) {
   float* newL = delay_alloc_floats(newCap);
   float* newR = delay_alloc_floats(newCap);
   if (!newL || !newR) {
+    delay_free_floats(newL);
+    delay_free_floats(newR);
     return;
   }
   // Copy overlapping history if growing an existing ring.
@@ -574,8 +501,8 @@ static void ensure_buffer_size(PingPongDelayState& s, double sampleRate) {
       newR[i] = s.bufferR[i];
     }
   }
-  delay_free_floats(s.bufferL, s.bufferCap);
-  delay_free_floats(s.bufferR, s.bufferCap);
+  delay_free_floats(s.bufferL);
+  delay_free_floats(s.bufferR);
   s.bufferL = newL;
   s.bufferR = newR;
   s.bufferCap = newCap;
@@ -977,5 +904,5 @@ extern "C" int soemdsp_ping_pong_delay_memory_generation() {
 }
 
 extern "C" int soemdsp_ping_pong_delay_version() {
-  return 22; // 22: HPF / LPF Shelf (set_shelves; 100% = full filter). 21: 21: Amplitude no longer clamped to 0..2 (param range governs). 20: 20: separate HPF / LPF Poles (set_poles(h, l)). 19: Poles 1..4 feedback filter (set_poles; 1 = original). 18: Mode: Off / Left Right / Left Middle Right
+  return 23; // Shared-pool rings: never overlap another module's allocation.
 }

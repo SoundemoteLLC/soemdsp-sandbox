@@ -3963,7 +3963,7 @@ NodeLiveAudioProcessor.prototype.destroyNativeGraphHandle = function destroyNati
   this._nativeGraphParamCacheCold = true;
 };
 
-NodeLiveAudioProcessor.prototype.postNativeGraphStatus = function postNativeGraphStatus(status, message = "") {
+NodeLiveAudioProcessor.prototype.postNativeGraphStatus = function postNativeGraphStatus(status, message = "", details = null) {
   const next = String(status || "");
   const msg = String(message || "");
   // Skip no-op re-posts (idle silence path must not flood the message port).
@@ -3981,6 +3981,7 @@ NodeLiveAudioProcessor.prototype.postNativeGraphStatus = function postNativeGrap
       handle: nodeGraphFiniteNumber(this.nativeGraphHandle),
       planSerial: this.planSerial,
       sessionId: this.sessionId,
+      details,
     });
   } catch (_e) { /* ignore */ }
 };
@@ -12685,6 +12686,13 @@ NodeLiveAudioProcessor.prototype.processNativeGraphQuantum = function processNat
     }
   };
 
+  // A WASM trap may leave native state partially written. Do not run it again
+  // every quantum; restarting Output creates a fresh worklet/native instance.
+  if (this._nativeGraphProcessFault) {
+    fillSilence();
+    return true;
+  }
+
   if (!this.nativeGraphCompiled) {
     // setPlan often races ahead of combined-wasm instantiate. Retry compile
     // once exports land so we do not stay silent forever after a cold start.
@@ -12768,6 +12776,9 @@ NodeLiveAudioProcessor.prototype.processNativeGraphQuantum = function processNat
   while (written < frames) {
     const chunk = Math.min(maxBlock, frames - written);
     let processed = 0;
+    let processError = null;
+    let failureStage = "input";
+    let compileResult = null;
     if (written > 0) {
       // Oversampled quanta run several chunks: Keyboard Gate/Trigger for this window.
       this._keyboardChunkStart = written;
@@ -12776,20 +12787,26 @@ NodeLiveAudioProcessor.prototype.processNativeGraphQuantum = function processNat
     }
     try {
       this.fillNativeHostAudioInput?.(chunk, written);
+      failureStage = "process_block";
       processed = native.soemdsp_graph_process_block(this.nativeGraphHandle, chunk) | 0;
-    } catch (_e) {
+    } catch (error) {
+      processError = error;
       processed = -1;
     }
     // -1 means the circuit was left uncompiled. Recompile the existing nodes.
     // Do not clear nativeGraphCompiled: that flag sends the next edit through
     // compileNativeGraphFromPlan → soemdsp_graph_clear, which destroys every voice.
-    if (processed < 1 && typeof native.soemdsp_graph_compile === "function") {
+    if (processed === -1 && !processError && typeof native.soemdsp_graph_compile === "function") {
       try {
+        failureStage = "compile";
         const crc = native.soemdsp_graph_compile(this.nativeGraphHandle) | 0;
+        compileResult = crc;
         if (crc === 0) {
+          failureStage = "process_block";
           processed = native.soemdsp_graph_process_block(this.nativeGraphHandle, chunk) | 0;
         }
-      } catch (_e) {
+      } catch (error) {
+        processError = error;
         processed = -1;
       }
     }
@@ -12803,7 +12820,18 @@ NodeLiveAudioProcessor.prototype.processNativeGraphQuantum = function processNat
           output[channelIndex][frame] = 0;
         }
       }
-      this.postNativeGraphStatus("error", "process_block failed");
+      const error = processError ? {
+        name: String(processError.name || "Error"),
+        message: String(processError.message || processError),
+        stack: String(processError.stack || ""),
+      } : null;
+      const stage = processed > 0 ? "output_views" : failureStage;
+      const reason = error ? `${stage} threw ${error.name}: ${error.message}`
+        : processed > 0 ? "output view binding failed" : `${stage} returned ${processed} (compile=${compileResult})`;
+      if (error?.name === "RuntimeError") this._nativeGraphProcessFault = error;
+      this.postNativeGraphStatus("error", `${reason}; handle=${this.nativeGraphHandle}, frames=${chunk}`, {
+        stage, error, processed, compileResult, frames: chunk,
+      });
       return true;
     }
 
