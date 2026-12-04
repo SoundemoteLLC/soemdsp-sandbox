@@ -40,6 +40,29 @@ const NODE_GRAPH_PRESET_EXPLORER_AUTOPLAY_KEY = "soemdsp-sandbox.presetExplorer.
 const NODE_GRAPH_PRESET_EXPLORER_FAVORITES_KEY = "soemdsp-sandbox.presetExplorer.favorites";
 const NODE_GRAPH_PRESET_EXPLORER_SPLIT_KEY = "soemdsp-sandbox.presetExplorer.split";
 const NODE_GRAPH_PRESET_EXPLORER_FOLDER_WIDTH_KEY = "soemdsp-sandbox.presetExplorer.folderWidth";
+const NODE_GRAPH_PRESET_EXPLORER_VIEW_KEY = "soemdsp-sandbox.presetExplorer.view";
+
+function nodeGraphPresetExplorerStoredView() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(NODE_GRAPH_PRESET_EXPLORER_VIEW_KEY) || "null");
+    return saved && typeof saved === "object" ? saved : {};
+  } catch { return {}; }
+}
+
+function nodeGraphPresetExplorerPersistView() {
+  const state = nodeGraphPresetExplorerState;
+  const panel = document.getElementById("nodePresetsPage");
+  try {
+    localStorage.setItem(NODE_GRAPH_PRESET_EXPLORER_VIEW_KEY, JSON.stringify({
+      open: Boolean(panel && !panel.hidden), folder: state.folder,
+      selectedId: state.selectedId, query: state.query, name: state.name,
+      tab: state.tab, favoritesOnly: state.favoritesOnly,
+      variationPages: state.variationPages, previewVolume: state.previewVolume,
+      scrollTop: document.getElementById("nodePresetExplorerList")?.scrollTop || 0,
+      folderScrollTop: document.getElementById("nodePresetExplorerFolders")?.scrollTop || 0,
+    }));
+  } catch { /* browser storage unavailable */ }
+}
 
 function nodeGraphPresetExplorerStoredFolderWidth() {
   try {
@@ -681,6 +704,11 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '<p id="nodePresetExplorerStatus" class="node-preset-explorer-status" role="status"></p>',
   ].join("");
   body.append(root);
+  root.addEventListener("input", nodeGraphPresetExplorerPersistView);
+  root.addEventListener("click", nodeGraphPresetExplorerPersistView);
+  root.addEventListener("keyup", nodeGraphPresetExplorerPersistView);
+  root.querySelector("#nodePresetExplorerList").addEventListener("scroll", nodeGraphPresetExplorerPersistView, { passive: true });
+  root.querySelector("#nodePresetExplorerFolders").addEventListener("scroll", nodeGraphPresetExplorerPersistView, { passive: true });
   const folderSplit = document.createElement("div");
   folderSplit.id = "nodePresetExplorerFolderSplit";
   folderSplit.className = "node-preset-explorer-split node-preset-explorer-folder-split";
@@ -1921,7 +1949,7 @@ async function nodeGraphPresetExplorerRename(selected) {
   await nodeGraphPresetExplorerRefresh();
 }
 
-function setNodeGraphPresetsPageOpen(open) {
+function setNodeGraphPresetsPageOpen(open, restoreView = null) {
   const panel = document.getElementById("nodePresetsPage");
   if (!panel) {
     return;
@@ -1938,7 +1966,13 @@ function setNodeGraphPresetsPageOpen(open) {
     const page = nodeGraphUnifiedWindowActivePage();
     const floating = page && nodeGraphUnifiedWindowElement(page);
     if (floating) raiseNodeGraphFloatingWindow(floating);
-    void nodeGraphPresetExplorerRefresh();
+    void nodeGraphPresetExplorerRefresh().then(() => {
+      if (restoreView && !panel.hidden) {
+        document.getElementById("nodePresetExplorerList").scrollTop = Math.max(0, Number(restoreView.scrollTop) || 0);
+        document.getElementById("nodePresetExplorerFolders").scrollTop = Math.max(0, Number(restoreView.folderScrollTop) || 0);
+      }
+      nodeGraphPresetExplorerPersistView();
+    });
     document.getElementById("nodePresetExplorerSearch")?.focus();
   } else {
     nodeGraphPresetExplorerReleasePerformance();
@@ -1946,6 +1980,7 @@ function setNodeGraphPresetsPageOpen(open) {
     void nodeGraphPresetExplorerStopPreview({ silent: true });
     renderNodeGraphPresetExplorer();
   }
+  nodeGraphPresetExplorerPersistView();
 }
 
 function bindNodeGraphPresetsPageEvents() {
@@ -1953,6 +1988,20 @@ function bindNodeGraphPresetsPageEvents() {
     return;
   }
   document.documentElement.dataset.presetsPageBound = "true";
+  const saved = nodeGraphPresetExplorerStoredView();
+  const state = nodeGraphPresetExplorerState;
+  for (const key of ["folder", "selectedId", "query", "name"]) {
+    if (typeof saved[key] === "string") state[key] = saved[key];
+  }
+  if (saved.tab === "text" || saved.tab === "performance") state.tab = saved.tab;
+  state.favoritesOnly = saved.favoritesOnly === true;
+  if (saved.variationPages && typeof saved.variationPages === "object") {
+    for (const [key, page] of Object.entries(saved.variationPages)) {
+      if (Number.isInteger(page) && page >= 0) state.variationPages[key] = page;
+    }
+  }
+  if (Number.isFinite(saved.previewVolume)) state.previewVolume = Math.max(0, Math.min(1, saved.previewVolume));
+  window.addEventListener("pagehide", nodeGraphPresetExplorerPersistView);
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || document.getElementById("nodePresetsPage")?.hidden) return;
     event.preventDefault();
@@ -1964,6 +2013,7 @@ function bindNodeGraphPresetsPageEvents() {
   const body = document.getElementById("nodePresetsPageBody");
   if (body) nodeGraphPresetExplorerEnsureDom(body);
   renderNodeGraphPresetExplorer();
+  if (saved.open === true) setNodeGraphPresetsPageOpen(true, saved);
   document.getElementById("nodePresetsPageClose")?.addEventListener("click", () => {
     nodeGraphPresetExplorerClearConfirm();
     setNodeGraphPresetsPageOpen(false);

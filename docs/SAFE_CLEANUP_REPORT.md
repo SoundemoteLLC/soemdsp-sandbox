@@ -641,3 +641,13 @@ missing-files limitation for the local Python server's configured patch roots.
 - Extended the targeted split browser test for folder drag geometry, saved width,
   keyboard changes, reset and mobile divider visibility. Cache: folderwidth1.
 
+### Explorer Refresh Persistence
+
+- Browser view preferences now include Explorer open/closed, selected folder
+  and circuit/variation, Text/Performance tab, search, name draft, favorites
+  filter, variation pages, preview volume and both list scroll positions.
+- Save on interaction, scroll and pagehide. Restore scroll only after the
+  catalog resolves; no timer/polling, no authoring-patch replacement, and no
+  automatic audio restart. Closing via Escape/book remains closed on refresh.
+- Added a targeted reload browser test; cache suffix explorerrestore1.
+
