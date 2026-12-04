@@ -77,7 +77,7 @@ function nodeGraphPresetExplorerSetFolderWidth(value, persist = false) {
   const max = Math.max(80, Math.min(480, (workspace?.clientWidth || window.innerWidth) * 0.4));
   const width = Math.max(80, Math.min(max, value));
   nodeGraphPresetExplorerState.folderWidth = width;
-  workspace?.style.setProperty("--preset-folder-width", `${width}px`);
+  workspace?.closest(".node-preset-explorer")?.style.setProperty("--preset-folder-width", `${width}px`);
   const handle = document.getElementById("nodePresetExplorerFolderSplit");
   handle?.setAttribute("aria-valuenow", String(Math.round(width)));
   handle?.setAttribute("aria-valuemax", String(Math.round(max)));
@@ -658,7 +658,7 @@ function nodeGraphPresetExplorerEnsureDom(body) {
   const root = document.createElement("div");
   root.className = "node-preset-explorer";
   root.innerHTML = [
-    '<div class="node-preset-explorer-toolbar"><strong>Circuit Explorer</strong>',
+    '<div class="node-preset-explorer-toolbar"><strong>Circuit Explorer</strong><div class="node-preset-explorer-toolbar-controls">',
     '<label class="node-preset-explorer-search">',
     '<span class="node-preset-explorer-field-label">Search</span>',
     '<input id="nodePresetExplorerSearch" type="search" placeholder="Search" aria-label="Search circuits" autocomplete="off" spellcheck="false">',
@@ -669,6 +669,7 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '<button type="button" data-source="factory" aria-pressed="false">Factory</button>',
     '<button type="button" data-source="user" aria-pressed="false">User</button>',
     "</div>",
+    '<button type="button" id="nodePresetExplorerStar" aria-label="Star selected circuit" aria-pressed="false">Star</button>',
     '<div class="node-preset-explorer-transport">',
     '<button type="button" id="nodePresetExplorerFavorites" aria-pressed="false" aria-label="Favorites only">★</button>',
     '<button type="button" id="nodePresetExplorerAutoplay" aria-pressed="false" aria-label="Autoplay">Autoplay</button>',
@@ -676,7 +677,7 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '<button type="button" id="nodePresetExplorerDown" aria-label="Next preset">\u25bc</button>',
     '<button type="button" id="nodePresetExplorerRefresh">Refresh</button>',
     "</div>",
-    "</div></div>",
+    "</div></div></div>",
     '<div class="node-preset-explorer-workspace"><nav id="nodePresetExplorerFolders" aria-label="Circuit folders"></nav><div class="node-preset-explorer-content">',
     '<div id="nodePresetExplorerList" class="node-preset-explorer-list" role="listbox" aria-label="Presets" tabindex="0"></div>',
     '<div id="nodePresetExplorerSplit" class="node-preset-explorer-split" role="separator" aria-label="Circuit list and preview width" aria-orientation="vertical" aria-valuemin="15" aria-valuemax="85" tabindex="0"></div>',
@@ -704,6 +705,15 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '<p id="nodePresetExplorerStatus" class="node-preset-explorer-status" role="status"></p>',
   ].join("");
   body.append(root);
+  root.querySelector("#nodePresetExplorerStar").addEventListener("click", () => {
+    const selected = nodeGraphPresetExplorerSelected(nodeGraphPresetExplorerAllItems());
+    if (!nodeGraphPresetExplorerItemIsLoadable(selected)) return;
+    const ids = nodeGraphPresetExplorerState.favorites;
+    if (ids.has(selected.id)) ids.delete(selected.id); else ids.add(selected.id);
+    try { localStorage.setItem(NODE_GRAPH_PRESET_EXPLORER_FAVORITES_KEY, JSON.stringify([...ids])); }
+    catch { nodeGraphPresetExplorerSetStatus("Favorites could not be saved in this browser.", false); }
+    renderNodeGraphPresetExplorer();
+  });
   root.addEventListener("input", nodeGraphPresetExplorerPersistView);
   root.addEventListener("click", nodeGraphPresetExplorerPersistView);
   root.addEventListener("keyup", nodeGraphPresetExplorerPersistView);
@@ -1138,26 +1148,6 @@ function nodeGraphPresetExplorerRenderRow(item, depth, list) {
     spacer.setAttribute("aria-hidden", "true");
     row.append(spacer);
   }
-  const favorite = document.createElement(item.type === "folder" ? "span" : "button");
-  favorite.className = "node-preset-explorer-star";
-  if (item.type !== "folder") {
-    favorite.type = "button";
-    const on = nodeGraphPresetExplorerState.favorites.has(item.id);
-    favorite.textContent = on ? "★" : "☆";
-    favorite.setAttribute("aria-label", `Favorite ${item.name}`);
-    favorite.setAttribute("aria-pressed", String(on));
-    favorite.addEventListener("click", (event) => {
-      event.stopPropagation();
-      const ids = nodeGraphPresetExplorerState.favorites;
-      if (ids.has(item.id)) ids.delete(item.id); else ids.add(item.id);
-      try { localStorage.setItem(NODE_GRAPH_PRESET_EXPLORER_FAVORITES_KEY, JSON.stringify([...ids])); }
-      catch { nodeGraphPresetExplorerSetStatus("Favorites could not be saved in this browser.", false); }
-      renderNodeGraphPresetExplorer();
-    });
-  } else {
-    favorite.textContent = "📁";
-  }
-  row.append(favorite);
   const name = document.createElement("span");
   name.className = "node-preset-explorer-name";
   name.textContent = item.name;
@@ -1171,10 +1161,6 @@ function nodeGraphPresetExplorerRenderRow(item, depth, list) {
     });
   }
   row.append(name);
-  const source = document.createElement("span");
-  source.className = "node-preset-explorer-source";
-  source.textContent = item.type === "folder" ? "Folder" : (item.source === "user" ? "User" : "Factory");
-  row.append(source);
   row.addEventListener("click", () => {
     if (item.type === "folder") {
       nodeGraphPresetExplorerToggleFolder(item);
@@ -1240,6 +1226,9 @@ function renderNodeGraphPresetExplorer() {
   nodeGraphPresetExplorerRenderDetail();
   nodeGraphPresetExplorerSyncScope();
   const selected = nodeGraphPresetExplorerSelected(items);
+  const star = body.querySelector("#nodePresetExplorerStar");
+  star.disabled = !nodeGraphPresetExplorerItemIsLoadable(selected);
+  star.setAttribute("aria-pressed", String(Boolean(selected && nodeGraphPresetExplorerState.favorites.has(selected.id))));
   const previewPlay = body.querySelector("#nodePresetExplorerPreviewPlay");
   const previewActive = nodeGraphPresetExplorerPreviewIsActive();
   previewPlay.disabled = !previewActive && !nodeGraphPresetExplorerItemIsLoadable(selected);

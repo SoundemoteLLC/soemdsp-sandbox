@@ -29,6 +29,12 @@ try {
     return JSON.stringify(nodeGraphMvp.patch);
   });
   const strip = page.getByRole('group', {name: 'One variations', exact: true});
+  assert.equal(await page.locator('.node-preset-explorer-row .node-preset-explorer-star').count(), 0);
+  assert.equal(await page.locator('.node-preset-explorer-source').count(), 0);
+  assert.ok(await page.evaluate(async () => {
+    await document.fonts.load('500 16px Orbitron');
+    return document.fonts.check('500 16px Orbitron') && nodeGraphAppFontById('orbitron')?.label === 'Orbitron';
+  }));
   assert.equal(await page.locator('.node-preset-explorer-play').count(), 0);
   assert.equal(await page.locator('#nodePresetExplorerPreviewPlay').count(), 1);
   await page.locator('#nodePresetExplorerPreviewVolume').evaluate((input) => {
@@ -45,6 +51,8 @@ try {
   assert.equal(await strip.getByRole('button', {name: 'Next variation page'}).isDisabled(), true);
   await strip.getByRole('button', {name: 'Variation 21: v21', exact: true}).click();
   assert.equal(await strip.getByRole('button', {name: 'Variation 21: v21', exact: true}).getAttribute('aria-pressed'), 'true');
+  await page.locator('#nodePresetExplorerStar').click();
+  assert.equal(await page.locator('#nodePresetExplorerStar').getAttribute('aria-pressed'), 'true');
   await page.locator('#nodePresetExplorerFolders').getByRole('button', {name: '📁 Other', exact: true}).click();
   assert.equal(await page.locator('.node-preset-explorer-row').count(), 1);
   await page.locator('#nodePresetExplorerFolders').getByRole('button', {name: '📂 Top Level', exact: true}).click();

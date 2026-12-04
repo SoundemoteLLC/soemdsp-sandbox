@@ -2,6 +2,7 @@
 // Loaded Google / bundled / system faces actually used in the sandbox UI.
 
 const NODE_GRAPH_APP_FONTS = Object.freeze([
+  { id: "orbitron", family: "\"Orbitron\", sans-serif", label: "Orbitron" },
   { id: "thasadith", family: "\"Thasadith\", sans-serif", label: "Thasadith" },
   { id: "poiret-one", family: "\"Poiret One\", sans-serif", label: "Poiret One" },
   { id: "big-shoulders", family: "\"Big Shoulders\", sans-serif", label: "Big Shoulders" },

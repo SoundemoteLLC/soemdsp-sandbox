@@ -651,3 +651,19 @@ missing-files limitation for the local Python server's configured patch roots.
   automatic audio restart. Closing via Escape/book remains closed on refresh.
 - Added a targeted reload browser test; cache suffix explorerrestore1.
 
+### Explorer Inset Styling And Orbitron
+
+- Removed row-level source labels and favorite stars. Standalone Star acts on
+  the selected circuit/variation; the separate star filter remains available.
+- Centered circuit names, hid empty tag lines, compacted Search, joined the
+  source buttons, and added dark inset controls with black borders and fine edge
+  highlights. Folder typography/indentation and blue-gray scrollbars match the
+  reference. The Orbitron title is a separate section aligned to the folder width.
+- Bundled Orbitron (SIL OFL, included license) and registered it in app/display
+  font menus. Added the same font-only changes to soundemote-com's vendored
+  Sandbox, without replacing its differently-versioned runtime.
+- Targeted desktop/mobile browser test passed variation paging, Star, absence of
+  row stars/source labels, real Orbitron loading and unchanged circuit. Font
+  normalization/options/family checks passed in both repositories; changed JS
+  syntax and CRLF-aware whitespace checks passed. Cache: orbitron-inset1.
+

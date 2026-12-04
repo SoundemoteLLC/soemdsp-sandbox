@@ -3070,6 +3070,7 @@ const nodeGraphDisplaySettingsChoiceMeta = Object.freeze({
     aria: "Keypad font",
     id: "nodeTraceDisplayKeypadFont",
     options: Object.freeze([
+      Object.freeze({ value: "orbitron", label: "Orbitron" }),
       Object.freeze({ value: "thasadith", label: "Thasadith" }),
       Object.freeze({ value: "poiret-one", label: "Poiret One" }),
       Object.freeze({ value: "big-shoulders", label: "Big Shoulders" }),
