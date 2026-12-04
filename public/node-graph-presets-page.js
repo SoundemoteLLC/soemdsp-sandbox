@@ -1185,7 +1185,7 @@ function nodeGraphPresetExplorerRenderVariationGrid() {
   const slots=group?.slots || [],parent=group?.parent;
   const selectedIndex=slots.findIndex(item=>item.id===group?.selected.id);
   const page=Math.min(state.variationPages[parent?.id]||0,Math.max(0,Math.ceil(slots.length/10)-1));
-  document.getElementById("nodePresetExplorerVariationTitle").textContent=group ? `${parent.name} · ${selectedIndex}` : "";
+  document.getElementById("nodePresetExplorerVariationTitle").textContent=group ? `${parent.name} · ${selectedIndex}` : "Variations";
   document.getElementById("nodePresetExplorerVariationPrevious").disabled=page===0;
   document.getElementById("nodePresetExplorerVariationNext").disabled=(page+1)*10>=slots.length;
   for(let i=0;i<10;i++) {

@@ -120,3 +120,12 @@ they are not automatically classified into the five sets or rewritten.
 
 The currently named Canvas tab remains Canvas; the brief's Performance references
 refer to that same existing tab. The new Controls-view discussion is separate.
+
+## Separate Follow-up: Full-height Preview Column
+
+- Right column fills the workspace height. Grid/Behavior/header remain compact;
+  Circuit/Canvas/Text use the remaining space and Volume stays at the bottom.
+  Idle waveform space is hidden; playing previews retain their waveform strip.
+- Pager arrows share the title header; its empty-state label is Variations.
+- Focused browser geometry check passed at short/tall heights. Verified empty
+  slots are disabled and filled slots show all three icons and distinct borders.

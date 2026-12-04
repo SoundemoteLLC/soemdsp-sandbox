@@ -69,7 +69,10 @@ try{
   assert.equal(new Set(boxes.map(b=>b.y)).size,2);
   assert.equal(new Set(boxes.slice(0,5).map(b=>b.y)).size,1);
   assert.equal(await grid.evaluate(el=>el.scrollWidth<=el.clientWidth&&el.scrollHeight<=el.clientHeight),true);
-  assert.ok((await page.locator('#nodePresetExplorerCircuit').boundingBox()).height<=242);
+  assert.ok((await page.locator('#nodePresetExplorerCircuit').boundingBox()).height>0);
+  const bottom=await page.locator('.node-preset-explorer-detail').boundingBox();
+  const volume=await page.locator('.node-preset-explorer-preview-controls').boundingBox();
+  assert.ok(Math.abs(bottom.y+bottom.height-volume.y-volume.height)<=2);
  };
  await verify();await page.locator('#nodePresetsPage').screenshot({path:process.env.TEMP+'/explorer-v3-behaviors.png'});
  await page.setViewportSize({width:900,height:700});await page.waitForTimeout(150);await verify();

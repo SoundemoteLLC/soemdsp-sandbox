@@ -26913,8 +26913,8 @@ body[data-io-view="B"] .node-io-compact-label {
 #nodePresetExplorerPerformance, #nodePresetExplorerCircuit { position: relative; isolation: isolate; flex: 1 1 0; min-height: 0; overflow: hidden; padding: 10px; }
 #nodePresetExplorerCircuit { padding: 0; }
 #nodePresetExplorerCircuitCanvas { display: block; width: 100%; height: 100%; touch-action: none; }
-.node-preset-explorer-detail { align-self: start; max-height: 100%; }
-.node-preset-explorer-variation-heading { display: flex; align-items: center; gap: 3px; padding: 3px; min-height: 30px; }
+.node-preset-explorer-detail { align-self: stretch; height: 100%; max-height: 100%; box-sizing: border-box; }
+.node-preset-explorer-variation-heading { display: flex; align-items: center; gap: 3px; padding: 0 3px; min-height: 26px; flex: 0 0 auto; }
 .node-preset-explorer-variation-heading strong { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .node-preset-explorer-variation-heading button { width: 26px; min-width: 26px; padding: 0; }
 #nodePresetExplorerVariationGrid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); grid-template-rows: repeat(2,46px); gap: 4px; padding: 3px; flex: 0 0 auto; }
@@ -26928,8 +26928,10 @@ body[data-io-view="B"] .node-io-compact-label {
 .node-preset-explorer-behavior label { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; }
 .node-preset-explorer-behavior select { min-width: 0; flex: 1; background: #19252d; color: inherit; font: inherit; }
 .node-preset-explorer-behavior button { padding: 2px 6px; }
-#nodePresetExplorerCircuit, #nodePresetExplorerPerformance, #nodePresetExplorerText { flex: 0 1 auto; height: clamp(90px,calc(100dvh - 490px),240px); min-height: 0; }
+#nodePresetExplorerCircuit, #nodePresetExplorerPerformance, #nodePresetExplorerText { flex: 1 1 0; height: auto; min-height: 0; }
 .node-preset-explorer-detail .node-preset-explorer-preview { height: 48px; min-height: 48px; flex: 0 0 48px; }
+.node-preset-explorer-detail .node-preset-explorer-preview:has(> canvas[hidden]) { display: none; }
+.node-preset-explorer-detail .node-preset-explorer-preview-controls { flex: 0 0 auto; margin-top: auto; }
 .node-preset-explorer-tag-editor { flex: 0 1 auto; max-height: 45vh; overflow: auto; padding: 8px 12px; border-top: 1px solid #111b20; background: #1c252b; }
 .node-preset-explorer-tag-editor[hidden] { display: none; }
 .node-preset-explorer-tag-editor fieldset { display: flex; flex-wrap: wrap; gap: 5px 12px; margin: 6px 0; padding: 4px 0; border: 0; }
