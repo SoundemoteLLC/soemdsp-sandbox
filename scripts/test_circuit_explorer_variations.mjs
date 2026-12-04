@@ -29,6 +29,19 @@ try {
     return JSON.stringify(nodeGraphMvp.patch);
   });
   const strip = page.getByRole('group', {name: 'One variations', exact: true});
+  const autoplay = page.locator('#nodePresetExplorerAutoplay');
+  const idleDepth = await autoplay.evaluate((button) => getComputedStyle(button).boxShadow);
+  const idleRect = await autoplay.boundingBox();
+  await autoplay.hover();
+  const hoverDepth = await autoplay.evaluate((button) => getComputedStyle(button).boxShadow);
+  assert.notEqual(hoverDepth, idleDepth);
+  await page.mouse.down();
+  const pressDepth = await autoplay.evaluate((button) => getComputedStyle(button).boxShadow);
+  assert.notEqual(pressDepth, hoverDepth);
+  await page.mouse.up();
+  assert.equal(await autoplay.evaluate((button) => getComputedStyle(button).boxShadow), pressDepth);
+  assert.deepEqual(await autoplay.boundingBox(), idleRect);
+  await autoplay.click();
   assert.equal(await page.locator('.node-preset-explorer-row .node-preset-explorer-star').count(), 0);
   assert.equal(await page.locator('.node-preset-explorer-source').count(), 0);
   assert.ok(await page.evaluate(async () => {

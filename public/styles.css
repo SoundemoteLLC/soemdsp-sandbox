@@ -26933,10 +26933,17 @@ body[data-io-view="B"] .node-io-compact-label {
 .node-preset-explorer-switch button + button { margin-left: -1px; }
 .node-preset-explorer button:not(.node-preset-explorer-row):not(.node-preset-explorer-star):not(.node-preset-explorer-twist),
 .node-preset-explorer input[type="search"], .node-preset-explorer input[type="text"] {
-  border: 1px solid #080f13; box-shadow: inset 0 1px 2px #0009, 0 1px 0 #71828b55;
+  border: 1px solid #080f13; box-shadow: inset 0 1px 0 #8fa4b166, inset 0 -1px 0 #07101599, 0 1px 2px #0006;
   background: #29353d;
 }
-.node-preset-explorer input[type="search"], .node-preset-explorer input[type="text"] { background: #111b20; }
+.node-preset-explorer button:not(.node-preset-explorer-row):not(.node-preset-explorer-star):not(.node-preset-explorer-twist):enabled:hover {
+  background: #3a4c57; box-shadow: inset 0 1px 0 #bfd1dc88, inset 0 -1px 0 #07101599, 0 1px 2px #0008;
+}
+.node-preset-explorer button:not(.node-preset-explorer-row):not(.node-preset-explorer-star):not(.node-preset-explorer-twist):enabled:is(:active, [aria-pressed="true"], [aria-selected="true"]) {
+  background: #1b2b32; box-shadow: inset 0 2px 3px #000a, inset 0 -1px 0 #71828b33, 0 1px 0 #71828b44;
+}
+.node-preset-explorer button:focus-visible { outline: 1px solid #9ad5df; outline-offset: 2px; }
+.node-preset-explorer input[type="search"], .node-preset-explorer input[type="text"] { background: #111b20; box-shadow: inset 0 1px 2px #0009, 0 1px 0 #71828b55; }
 .node-preset-explorer-switch button[aria-pressed="true"], #nodePresetExplorerStar[aria-pressed="true"], #nodePresetExplorerFavorites[aria-pressed="true"] { background: #1b3038; border-color: #719ba5; color: #e4d7b8; }
 #nodePresetExplorerFolders button { border: 0; box-shadow: none; background: transparent; }
 .node-preset-explorer-workspace { display: flex; flex: 1 1 0; min-height: 0; }

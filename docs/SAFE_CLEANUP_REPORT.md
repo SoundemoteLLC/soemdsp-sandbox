@@ -667,3 +667,12 @@ missing-files limitation for the local Python server's configured patch roots.
   normalization/options/family checks passed in both repositories; changed JS
   syntax and CRLF-aware whitespace checks passed. Cache: orbitron-inset1.
 
+### Explorer Button Depth
+
+- Idle buttons now have a raised top edge and lower shadow. Hover brightens the
+  raised edge; pointer press and active toggles/tabs become inset. Text fields
+  remain inset, disabled buttons do not get hover feedback, and keyboard focus
+  has a visible outline. No geometry shifts or animations.
+- Added computed-style checks for idle/hover/press/toggle depth and stable button
+  bounds to the targeted Explorer browser test. Cache: buttondepth1.
+
