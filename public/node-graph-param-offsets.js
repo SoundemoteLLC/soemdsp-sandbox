@@ -2,7 +2,7 @@
 // without rewriting it) is computed. Gradients are first in the list, the Pitch Mutator second (see docs/MODULE_GRADIENTS_AND_PRESETS_PLAN.md
 // section 4.4). node.params (the base) is never written here: saving, undo and snapshots stay honest.
 //
-// A provider is { id, order, applyParams(node, params), applyToBase?(node, key, base, metadata), targets?() }:
+// A provider is { id, order, applyParams(node, params, options?), applyToBase?(node, key, base, metadata), targets?() }:
 //   applyParams   moves values in `params` (a copy of node's params, keyed by param key) in place, for one node.
 //   applyToBase   returns the effective value of one key from its base value (the single-value path of the live engine).
 //   targets       the [nodeId, key] pairs it can move right now (the ghost sliders ask, so an offset shows like a modulation does).
@@ -52,6 +52,7 @@
   /**
    * Run every provider over `params` (this node's live params, edited in place). options.notify (default true): when the offsets this node
    * gets differ from the last build, ask the GPU controls to repaint. Pass notify: false for a patch that is not the one on screen.
+   * Forward its explicit patch and nativeGradientLanes context so gradients do not borrow the live circuit's state or apply twice.
    */
   function applyNodeGraphParamOffsets(node, params, options) {
     if (!node || !params || !providers.length) {
@@ -60,7 +61,7 @@
     }
     const before = {};
     for (const key of Object.keys(params)) before[key] = params[key];
-    for (const provider of providers) provider.applyParams(node, params);
+    for (const provider of providers) provider.applyParams(node, params, options);
     if (!options || options.notify !== false) {
       let signature = "";
       for (const key of Object.keys(params)) {

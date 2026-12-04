@@ -1381,10 +1381,6 @@ async function nodeGraphPresetExplorerStartPreviewEngine(item, patch, serial) {
     throw new Error("Preview needs a second live engine, which is not available here.");
   }
   const plan = nodeGraphBuildLivePlanForPatch(patch);
-  if (typeof nodeGraphGradientLanesForLive === "function") {
-    const lanes = nodeGraphGradientLanesForLive(patch);
-    if (lanes) plan.gradientLanes = lanes;
-  }
   if (typeof nodeGraphEnsureLiveSamplesForPlan === "function") {
     await nodeGraphEnsureLiveSamplesForPlan(plan, patch);
   }

@@ -91,6 +91,8 @@ function nodeGraphBuildLivePlan() {
 
 function nodeGraphBuildLivePlanForPatch(patch) {
   const normalizedPatch = validateNodeGraphPatch(patch);
+  const gradientLanes = typeof nodeGraphGradientLanesForPatch === "function"
+    ? nodeGraphGradientLanesForPatch(normalizedPatch) : undefined;
   const compiled = compileNodeGraphExecutionPlan(normalizedPatch);
   if (!compiled.valid) {
     const error = new Error(compiled.issues.join(", "));
@@ -106,7 +108,9 @@ function nodeGraphBuildLivePlanForPatch(patch) {
     feedbackModulations: compiled.feedbackModulations.map((modulation) => ({ ...modulation })),
     graphConnections: nodeGraphActiveGraphConnections(compiled).map((connection) => ({ ...connection })),
     modulations: nodeGraphActiveModulations(compiled).map((modulation) => ({ ...modulation })),
-    nodes: nodeGraphBuildLiveParameterNodesForPatch(normalizedPatch, activeNodeIds, compiled.bypassedNodes),
+    nodes: nodeGraphBuildLiveParameterNodesForPatch(normalizedPatch, activeNodeIds, compiled.bypassedNodes,
+      { nativeGradientLanes: Array.isArray(gradientLanes) }),
+    gradientLanes,
     order: [...compiled.order],
     outputNode: compiled.outputNode,
     patchFingerprint: nodeGraphPatchFingerprint(normalizedPatch),
@@ -323,7 +327,7 @@ function nodeGraphBuildLiveParameterNodes(activeNodeIds = null, bypassedNodes = 
     });
 }
 
-function nodeGraphBuildLiveParameterNodesForPatch(patch, activeNodeIds = null, bypassedNodes = null) {
+function nodeGraphBuildLiveParameterNodesForPatch(patch, activeNodeIds = null, bypassedNodes = null, options = {}) {
   const activeIds = activeNodeIds instanceof Set ? activeNodeIds : null;
   const bypassed = bypassedNodes instanceof Set
     ? bypassedNodes
@@ -356,7 +360,7 @@ function nodeGraphBuildLiveParameterNodesForPatch(patch, activeNodeIds = null, b
       }
       nodeGraphInjectSpectrogramWorkletParams(node, params);
       // Not the patch on screen: same providers, no repaint request.
-      applyNodeGraphParamOffsets(node, params, { notify: false });
+      applyNodeGraphParamOffsets(node, params, { notify: false, patch, nativeGradientLanes: options.nativeGradientLanes });
       const runtimeNode = {
         id: node.id,
         paramMeta,

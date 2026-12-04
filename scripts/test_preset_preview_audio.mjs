@@ -5,6 +5,7 @@ const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const patchFile = process.argv[2];
 if (!patchFile) throw new Error('Pass the autorunning patch JSON to test.');
 const patch = JSON.parse(fs.readFileSync(patchFile, 'utf8'));
+const checkGradient = process.argv.includes('--gradient');
 const browser = await chromium.launch({ channel: 'chrome', headless: true,
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
@@ -25,6 +26,30 @@ try {
     scheduleNodeGraphWorkspaceAutosave = () => {};
     return { patch: JSON.stringify(nodeGraphMvp.patch), history: nodeGraphMvp.historyIndex };
   });
+  if (checkGradient) {
+    await page.evaluate(() => {
+      window.previewGradientProof = { plans: [], playheads: [], mainRunning: Boolean(nodeGraphMvp.live.usesWorklet) };
+      const create = createNodeGraphLiveWorkletNode;
+      createNodeGraphLiveWorkletNode = async (...args) => {
+        const node = await create(...args);
+        const send = node.port.postMessage.bind(node.port);
+        node.port.postMessage = (message, ...rest) => {
+          if (message.type === 'setPlan') window.previewGradientProof.plans.push(structuredClone(message.plan));
+          return send(message, ...rest);
+        };
+        node.port.addEventListener('message', (event) => {
+          const scope = event.data.type === 'frameBatch' ? event.data.scope : event.data.type === 'scope' ? event.data : null;
+          if (!scope) return;
+          for (const [id, port, values] of scope.dataPorts || []) {
+            if (id === 'gradient-1' && port === 'Playhead') window.previewGradientProof.playheads.push(values[0]);
+          }
+          // Test-only telemetry drain; never route the preview snapshots to live UI.
+          send({ type: 'scopeAck' });
+        });
+        return node;
+      };
+    });
+  }
   await page.locator('#nodeSettingsViewButton').click();
   await page.waitForFunction(() => !nodeGraphPresetExplorerState.loading);
   assert.equal(await page.locator('[data-explorer-tab]').first().getAttribute('data-explorer-tab'), 'performance');
@@ -54,6 +79,20 @@ try {
   console.log(JSON.stringify(audio));
   assert.ok(audio.peak > 0.00001, `Preview must produce actual audio: ${JSON.stringify(audio)}`);
   assert.ok(Number.isFinite(audio.rms));
+  if (checkGradient) {
+    const proof = await page.evaluate(() => window.previewGradientProof);
+    assert.equal(proof.mainRunning, false, 'main engine remains off');
+    const plan = proof.plans[0];
+    const lane = plan.gradientLanes.find((entry) => entry.sourceId === 'gradient-1');
+    assert.ok(lane && lane.targets.length > 0, 'preview contains its native gradient lanes');
+    assert.ok(lane.targets.some((target) => target.nodeId === 'hyperpluck-1' && target.key === 'darkness'
+      && Math.max(...target.lut) > Math.min(...target.lut)), 'target LUT contains the saved gradient shape');
+    assert.ok(plan.modulations.some((mod) => mod.sourceNode === 'hyperbolicDecay-3' && mod.destinationNode === 'gradient-1'
+      && mod.destinationParam === 'playhead'), 'envelope-to-gradient cable is in the preview plan');
+    const travel = Math.max(...proof.playheads) - Math.min(...proof.playheads);
+    console.log(JSON.stringify({ gradientSnapshots: proof.playheads.length, gradientTravel: travel }));
+    assert.ok(proof.playheads.length > 2 && travel > 0.01, 'native gradient playhead moves from the preview envelope');
+  }
   const after = await page.evaluate(() => ({ patch: JSON.stringify(nodeGraphMvp.patch), history: nodeGraphMvp.historyIndex }));
   assert.deepEqual(after, before, 'audition must not replace or edit the live patch/history');
   await row.locator('.node-preset-explorer-play').click();

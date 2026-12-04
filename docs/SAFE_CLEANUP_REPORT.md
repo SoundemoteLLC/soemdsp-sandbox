@@ -524,3 +524,32 @@ missing-files limitation for the local Python server's configured patch roots.
   stops or push. Cache URLs append `previewlatch1`; unrelated keyboard WIP is
   excluded. Backups: TEMP/sandbox-preview-audio-backup.
 
+## Preview Envelope-Driven Gradients
+
+- The preview lane builder was gated by `nodeGraphMvp.live.usesWorklet`: with
+  the main engine off, Preview received no gradient LUT lanes despite its own
+  native engine running. Added a patch-explicit lane builder, retaining the
+  existing live wrapper's engine gate for its normal callers.
+- `nodeGraphBuildLivePlanForPatch` now owns generation of its patch's gradient
+  lanes. Preview no longer appends lanes through the unrelated live wrapper.
+  Its saved envelope-to-gradient modulation wires remain in that same plan.
+- Offscreen parameter building now forwards its explicit patch/native-lane
+  context through the offset-provider call. The gradient provider does not
+  apply the current UI patch's gradients to a different circuit, nor bake an
+  offset into a base parameter that the native lane will already modulate.
+  Normal live callers keep their previous behavior. LUT cache signatures also
+  include full parameter metadata so matching IDs/ranges with different slider
+  curves cannot reuse the other circuit's LUT.
+- `test_preview_gradient_isolation.mjs` passed lane generation with main
+  engine off, native base preservation, explicit-patch offsets, unchanged live
+  behavior, no input mutation and curve-aware cache isolation.
+- Extended the exact `strange arp pluck soft2.json` native browser/audio proof
+  with `--gradient`. Main engine stayed off; the outgoing preview plan included
+  the Hyperbolic envelope -> Gradient playhead cable and non-flat saved target
+  LUTs. Native telemetry delivered 220 playhead snapshots spanning 0.5390651.
+  Audio peak 0.1636976/RMS 0.03813445; live patch/history unchanged; Stop released
+  Preview. Telemetry acknowledgement was test-only, not routed into live UI.
+- Targeted JS syntax and whitespace checks passed. No C++/WASM/plugin changes,
+  patch edits, full sweeps, server stops or push. Cache tags append
+  `previewgradient1`. Backups: TEMP/sandbox-preview-gradient-backup.
+

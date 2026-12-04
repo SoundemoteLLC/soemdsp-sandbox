@@ -207,7 +207,13 @@
    * Apply every enabled gradient to one node's live params (edited in place). Continuous params get the summed slider offset, discrete ones
    * the snapped stop value. Params that are not on the node, or have no usable metadata, are skipped.
    */
-  function applyParams(node, params) {
+  function applyParams(node, params, options) {
+    if (options?.nativeGradientLanes) return;
+    if (options?.patch) {
+      applyWith(options.patch.gradients, node, params,
+        (gradient) => snapOn(gradient) ? snapPosition(gradient, gradient.position) : gradient.position);
+      return;
+    }
     applyWith(currentGradients(), node, params);
   }
 

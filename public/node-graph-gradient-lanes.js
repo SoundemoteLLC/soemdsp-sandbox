@@ -42,7 +42,7 @@
   function lutFor(gradient, node, key) {
     const base = Number(node.params && node.params[key]);
     const meta = root.NodeGraphGradients.metaFor(node, key);
-    const sig = JSON.stringify([base, meta && meta.min, meta && meta.max, gradient.stops, gradient.origin && gradient.origin[node.id]]);
+    const sig = JSON.stringify([base, meta, gradient.stops, gradient.origin && gradient.origin[node.id]]);
     const cacheKey = `${gradient.id}|${node.id}|${key}`;
     const hit = lutCache.get(cacheKey);
     if (hit && hit.sig === sig) return hit.lut;
@@ -53,8 +53,12 @@
 
   /** The lanes message for the live engine, or undefined where lanes do not run. */
   function nodeGraphGradientLanesForLive(patchArg) {
-    if (!nodeGraphGradientLanesEnabled() || !root.NodeGraphGradients) return undefined;
-    const patch = patchArg || (root.nodeGraphMvp && root.nodeGraphMvp.patch);
+    if (!nodeGraphGradientLanesEnabled()) return undefined;
+    return nodeGraphGradientLanesForPatch(patchArg || (root.nodeGraphMvp && root.nodeGraphMvp.patch));
+  }
+
+  function nodeGraphGradientLanesForPatch(patch) {
+    if (!root.NodeGraphGradients) throw new Error("Gradient definitions are not ready.");
     const lanes = [];
     for (const gradient of (patch && Array.isArray(patch.gradients) ? patch.gradients : [])) {
       if (!gradient || gradient.enabled === false || !Array.isArray(gradient.params) || !gradient.params.length) continue;
@@ -134,6 +138,7 @@
 
   root.nodeGraphGradientLanesEnabled = nodeGraphGradientLanesEnabled;
   root.nodeGraphGradientLanesForLive = nodeGraphGradientLanesForLive;
+  root.nodeGraphGradientLanesForPatch = nodeGraphGradientLanesForPatch;
   root.nodeGraphGradientModuleFor = nodeGraphGradientModuleFor;
   root.nodeGraphGradientSourceId = nodeGraphGradientSourceId;
   root.nodeGraphGradientsNotifyPlayhead = nodeGraphGradientsNotifyPlayhead;
