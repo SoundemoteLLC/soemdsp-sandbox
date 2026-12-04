@@ -26926,7 +26926,7 @@ body[data-io-view="B"] .node-io-compact-label {
 .node-preset-explorer-toolbar input[type="search"] { height: 32px; min-height: 32px; background: #141d22; }
 .node-preset-explorer-toolbar button { min-height: 32px; padding: 0 10px; }
 .node-preset-explorer-toolbar .node-preset-explorer-header { gap: 8px; flex: 1; }
-.node-preset-explorer-toolbar .node-preset-explorer-transport { margin-left: auto; }
+.node-preset-explorer-toolbar .node-preset-explorer-transport { margin-left: 0; }
 .node-preset-explorer-toolbar .node-preset-explorer-switch { gap: 0; flex-wrap: nowrap; }
 .node-preset-explorer-switch button { border-radius: 0; }
 .node-preset-explorer-switch button:first-child { border-radius: 4px 0 0 4px; }
