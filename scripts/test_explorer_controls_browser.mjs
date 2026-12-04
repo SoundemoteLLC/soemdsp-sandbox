@@ -36,6 +36,29 @@ try {
  });
  assert.ok(look.knob>=56&&look.knob<=64,JSON.stringify(look));assert.equal(look.track,'12px');assert.equal(look.thumb,'22px');
  assert.equal(look.heads[0],'Knobs');assert.ok(look.singleLabelsHidden);assert.ok(look.slots.length&&look.slots.every(w=>w==='2px'));
+ // Every Control card fully inside the panel, no scrollbar, knobs still 62px.
+ const fit=()=>page.evaluate(()=>{
+   const host=document.getElementById('nodePresetExplorerControl'),r=host.getBoundingClientRect();
+   const cards=[...host.querySelectorAll('.node-preset-control-card')];
+   const rows=new Set(cards.filter(c=>c.dataset.controlType==='knob').map(c=>Math.round(c.getBoundingClientRect().top)));
+   return {overflow:host.scrollHeight-host.clientHeight,cards:cards.length,knobRows:rows.size,
+     inside:cards.every(c=>{const b=c.getBoundingClientRect();return b.top>=r.top-0.5&&b.bottom<=r.bottom+0.5&&b.left>=r.left-0.5&&b.right<=r.right+0.5;}),
+     knob:host.querySelector('.node-preset-control-knob').getBoundingClientRect().width};
+ });
+ const browseFit=await fit();
+ assert.deepEqual([browseFit.overflow<=0,browseFit.cards,browseFit.knobRows,browseFit.inside,browseFit.knob],[true,7,2,true,62],JSON.stringify(browseFit));
+ // Gutters are a plain solid backing; resize handles are invisible until hovered.
+ const board=await page.locator('.node-preset-explorer').evaluate(el=>({image:getComputedStyle(el).backgroundImage,color:getComputedStyle(el).backgroundColor}));
+ assert.deepEqual(board,{image:'none',color:'rgb(14, 20, 24)'});
+ const handle=page.locator('#nodePresetExplorerSplit'),handleLine=()=>handle.evaluate(el=>getComputedStyle(el,'::before').opacity);
+ assert.equal(await handleLine(),'0');assert.equal(await handle.evaluate(el=>getComputedStyle(el).width),'10px');
+ assert.equal(await handle.evaluate(el=>getComputedStyle(el,'::before').transition),'opacity 0.12s');
+ // Headless does not advance CSS transitions here; settle them so the resting / hover / drag states read directly.
+ await page.addStyleTag({content:'.node-preset-explorer-split::before{transition:none!important}'});
+ await handle.evaluate(el=>{el.classList.add('is-dragging');});assert.equal(await handleLine(),'1');await handle.evaluate(el=>el.classList.remove('is-dragging'));
+ await handle.hover();
+ assert.equal(await handleLine(),'1');assert.equal(await handle.evaluate(el=>getComputedStyle(el).cursor),'col-resize');
+ await page.mouse.move(5,500);await page.waitForTimeout(200);assert.equal(await handleLine(),'0');
  await page.screenshot({path:process.env.TEMP+'/explorer-part6-control-browse.png'});
  const builder=await page.evaluate(()=>JSON.stringify(nodeGraphMvp.patch));
  // Isolated preview-port contract: no builder port or disk write is involved.
@@ -53,6 +76,9 @@ try {
  assert.equal(await page.evaluate(()=>controlMessages.at(-1).type),'setParams');
  await page.locator('#nodePresetExplorerEditMode').click();
  assert.equal(await behaviorLabel.isVisible(),true);
+ const editFit=await fit();
+ assert.deepEqual([editFit.overflow<=0,editFit.cards,editFit.inside,editFit.knob],[true,7,true,62],JSON.stringify(editFit));
+ await page.screenshot({path:process.env.TEMP+'/explorer-control-edit-fit.png'});
  await page.locator('.node-preset-explorer-variation-panel').screenshot({path:process.env.TEMP+'/explorer-part6-behavior-edit.png'});
  await input.evaluate(el=>{el.value='0.8';el.dispatchEvent(new Event('input',{bubbles:true}));});
  assert.equal(await page.locator('#nodePresetExplorerStatus').textContent(),'Unsaved changes.');
@@ -86,10 +112,10 @@ try {
    const cards=[...root.querySelectorAll('.node-preset-control-card')];
    return {gap:view.top-variation.bottom,background:getComputedStyle(root).backgroundImage,cardsFit:cards.every(c=>c.scrollWidth<=c.clientWidth+1)};
  });
- assert.ok(geometry.gap>=8&&geometry.gap<=10);assert.match(geometry.background,/radial-gradient/);assert.ok(geometry.cardsFit);
+ assert.ok(geometry.gap>=8&&geometry.gap<=10);assert.ok(geometry.cardsFit);
  await page.evaluate(()=>{nodeGraphPresetExplorerDiscardDraft();const s=nodeGraphPresetExplorerState;s.details.set('empty',{patch:{nodes:[]},pending:Promise.resolve({patch:{nodes:[]}})});});
  await page.evaluate(()=>nodeGraphPresetExplorerRenderControls(document.getElementById('nodePresetExplorerControl'),{id:'empty'},nodeGraphPresetExplorerState.details.get('empty')));
  assert.match(await page.locator('#nodePresetExplorerControl').textContent(),/No gradients/);
  assert.deepEqual(errors,[]);
- console.log('PASS real Analog Dream loaded, Control card/parameter metadata, preview-port isolation, Edit pending, tab order, bold knobs/sliders, drag+dblclick reset, Edit-only behavior menu, slot strokes, Edit eye toggle/hidden dim/browse removal/8 limit note, CSS dot board/gutters, no clipping, empty state; screenshot');
+ console.log('PASS real Analog Dream loaded, Control card/parameter metadata, preview-port isolation, Edit pending, tab order, bold knobs/sliders, drag+dblclick reset, Edit-only behavior menu, slot strokes, Edit eye toggle/hidden dim/browse removal/8 limit note, Control fits with no scroll in/out of Edit, solid gutters, hover-only resize handles, no clipping, empty state; screenshot');
 }finally{await browser.close();}
