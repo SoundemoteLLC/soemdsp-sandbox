@@ -798,6 +798,7 @@ function cloneNodeGraphPatch(patch) {
     info: normalizeNodeGraphPatchInfo(patch.info),
     ...(patch.tags !== undefined ? {tags:normalizeNodeGraphPatchTags(patch.tags)} : {}),
     ...(patch.previewBehavior !== undefined ? {previewBehavior:normalizeNodeGraphPreviewBehavior(patch.previewBehavior)} : {}),
+    ...(normalizeNodeGraphPatchExplorer(patch.explorer) ? {explorer:normalizeNodeGraphPatchExplorer(patch.explorer)} : {}),
     ...(patch.ioModuleSettings
       ? { ioModuleSettings: JSON.parse(JSON.stringify(patch.ioModuleSettings)) }
       : {}),

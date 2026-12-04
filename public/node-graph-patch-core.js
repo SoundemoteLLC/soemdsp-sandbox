@@ -1208,6 +1208,7 @@ function validateNodeGraphPatch(patch) {
     info: normalizeNodeGraphPatchInfo(patch.info),
     ...(patch.tags !== undefined ? {tags:normalizeNodeGraphPatchTags(patch.tags)} : {}),
     ...(patch.previewBehavior !== undefined ? {previewBehavior:normalizeNodeGraphPreviewBehavior(patch.previewBehavior)} : {}),
+    ...(normalizeNodeGraphPatchExplorer(patch.explorer) ? {explorer:normalizeNodeGraphPatchExplorer(patch.explorer)} : {}),
     ...(normalizeNodeGraphIoModuleSettings(patch.ioModuleSettings)
       ? { ioModuleSettings: normalizeNodeGraphIoModuleSettings(patch.ioModuleSettings) }
       : {}),

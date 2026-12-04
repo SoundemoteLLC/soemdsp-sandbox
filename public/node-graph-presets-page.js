@@ -1354,19 +1354,50 @@ function nodeGraphPresetExplorerReleasePerformance() {
   if (state.previousCanvasMode !== "off") nodeGraphLayoutCanvasOpen(state.previousCanvasMode, { silent: true });
 }
 
+const nodeGraphPresetExplorerControlLimit = 8;
+
+// Control lists only dedicated control modules, in circuit order. Each entry id is what
+// explorer.controlHidden stores: the node id, or "gradient:<lane>" for a lane with no module.
 function nodeGraphPresetExplorerControlEntries(patch) {
   const entries = [];
-  const bound = new Set();
-  for (const gradient of patch.gradients || []) {
-    const node = (patch.nodes || []).find(node=>node.type === "gradient" && node.gradientId === gradient.id);
-    if (node) bound.add(node.id);
-    entries.push({type:"gradient",node,gradientId:gradient.id,name:gradient.name || node?.alias || "Gradient"});
-  }
+  const lanes = new Set();
   const types = new Set(["gradient","pitchMutator","knob","pluginSlider","toggleButton","momentaryButton"]);
   for (const node of patch.nodes || []) {
-    if (types.has(node.type) && !bound.has(node.id)) entries.push({type:node.type,node,name:node.alias || `${nodeGraphNodeLabels[node.type] || node.type} ${node.id.split("-").at(-1)}`});
+    if (!types.has(node.type)) continue;
+    const gradient = node.type === "gradient" && (patch.gradients || []).find(gradient=>gradient.id === node.gradientId);
+    if (gradient) {
+      if (lanes.has(gradient.id)) continue;
+      lanes.add(gradient.id);
+      entries.push({id:node.id,type:"gradient",node,gradientId:gradient.id,name:gradient.name || node.alias || "Gradient"});
+    } else entries.push({id:node.id,type:node.type,node,name:node.alias || `${nodeGraphNodeLabels[node.type] || node.type} ${node.id.split("-").at(-1)}`});
+  }
+  for (const gradient of patch.gradients || []) {
+    if (!lanes.has(gradient.id)) entries.push({id:`gradient:${gradient.id}`,type:"gradient",gradientId:gradient.id,name:gradient.name || "Gradient"});
   }
   return entries;
+}
+
+function nodeGraphPresetExplorerControlHidden(patch) {
+  return new Set(patch.explorer?.controlHidden || []);
+}
+
+function nodeGraphPresetExplorerControlSetHidden(item, entryId, hidden) {
+  const state = nodeGraphPresetExplorerState;
+  const detail = state.details.get(item.id);
+  if (!state.editMode || state.saving || state.selectedId !== item.id || !detail?.patch) return;
+  if (state.editDraft?.id !== item.id) {
+    const working = nodeGraphPresetExplorerControlPatch(item,detail);
+    const draft = nodeGraphPresetExplorerDraft(item,detail);
+    draft.patch = structuredClone(working);
+  }
+  const draft = state.editDraft;
+  const list = new Set(draft.patch.explorer?.controlHidden || []);
+  if (hidden) list.add(entryId); else list.delete(entryId);
+  const explorer = {...draft.patch.explorer,controlHidden:[...list]};
+  if (!list.size) delete explorer.controlHidden;
+  if (Object.keys(explorer).length) draft.patch.explorer = explorer; else delete draft.patch.explorer;
+  draft.controlHiddenEdited = true;
+  nodeGraphPresetExplorerDraftChanged();
 }
 
 function nodeGraphPresetExplorerControlPatch(item, detail) {
@@ -1474,11 +1505,25 @@ function nodeGraphPresetExplorerRenderControls(host,item,detail) {
   }
   const state = nodeGraphPresetExplorerState;
   const patch = nodeGraphPresetExplorerControlPatch(item,detail);
-  if (host._controlPatch === patch && host._controlId === item.id && host._controlEdit === state.editMode) return;
-  host._controlPatch = patch;host._controlId = item.id;host._controlEdit = state.editMode;
+  const hiddenKey = JSON.stringify(patch.explorer?.controlHidden || []);
+  if (host._controlPatch === patch && host._controlId === item.id && host._controlEdit === state.editMode && host._controlHidden === hiddenKey) return;
+  host._controlPatch = patch;host._controlId = item.id;host._controlEdit = state.editMode;host._controlHidden = hiddenKey;
   host.replaceChildren();
-  const entries = nodeGraphPresetExplorerControlEntries(patch);
-  if (!entries.length) {host.textContent = "No gradients, mutators or macro controls.";return;}
+  const allEntries = nodeGraphPresetExplorerControlEntries(patch);
+  if (!allEntries.length) {host.textContent = "No gradients, mutators or macro controls.";return;}
+  const hidden = nodeGraphPresetExplorerControlHidden(patch);
+  const shown = new Set(allEntries.filter(entry=>!hidden.has(entry.id)).slice(0,nodeGraphPresetExplorerControlLimit).map(entry=>entry.id));
+  const visibleCount = allEntries.filter(entry=>!hidden.has(entry.id)).length;
+  if (visibleCount > nodeGraphPresetExplorerControlLimit) {
+    const note=document.createElement("p");note.className="node-preset-control-note";
+    note.textContent=`Showing the first ${nodeGraphPresetExplorerControlLimit} of ${visibleCount}. Hide some in Edit mode to choose which ${nodeGraphPresetExplorerControlLimit} show.`;
+    host.append(note);
+  }
+  const entries = state.editMode ? allEntries : allEntries.filter(entry=>shown.has(entry.id));
+  if (!entries.length) {
+    const empty=document.createElement("p");empty.className="node-preset-control-note";
+    empty.textContent="All controls are hidden. Turn them back on in Edit mode.";host.append(empty);return;
+  }
   const groups = new Map();
   for (const [type,label] of nodeGraphPresetExplorerControlSections) {
     if (!entries.some(entry=>entry.type===type)) continue;
@@ -1490,7 +1535,21 @@ function nodeGraphPresetExplorerRenderControls(host,item,detail) {
   for (const entry of entries) {
     const card=document.createElement("article");card.className="node-preset-control-card";
     card.dataset.controlType=entry.type;
-    const header=document.createElement("h4");header.textContent=entry.name;card.append(header);
+    card.dataset.controlId=entry.id;
+    const header=document.createElement("header");header.className="node-preset-control-card-header";
+    const name=document.createElement("h4");name.textContent=entry.name;header.append(name);card.append(header);
+    if (hidden.has(entry.id)) card.classList.add("is-hidden-control");
+    else if (!shown.has(entry.id)) card.classList.add("is-over-limit");
+    if (state.editMode) {
+      const isShown=!hidden.has(entry.id);
+      const eye=document.createElement("button");eye.type="button";eye.className="node-preset-control-eye";
+      eye.setAttribute("aria-label",`Show ${entry.name} in Control`);eye.setAttribute("aria-pressed",String(isShown));
+      eye.innerHTML=isShown
+        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3.2"/></svg>'
+        : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><path d="M4 20 20 4"/></svg>';
+      eye.addEventListener("click",()=>nodeGraphPresetExplorerControlSetHidden(item,entry.id,isShown));
+      header.append(eye);
+    }
     const node=entry.node || {type:"gradient",params:{playhead:patch.gradients.find(g=>g.id===entry.gradientId).position}};
     const parameters=nodeGraphPatchNodeParameterDefinitions(node).filter(parameter=>!parameter.hidden && node.paramMeta?.[parameter.key]?.visible !== false);
     const showLabels=parameters.length>1;
@@ -2691,6 +2750,12 @@ async function nodeGraphPresetExplorerSavePreset(selected) {
       if (Object.hasOwn(draft.patch,"tags")) patch.tags = structuredClone(draft.patch.tags);
       patch.info = {...patch.info,...draft.patch.info};
       if (Object.hasOwn(draft.patch,"previewBehavior")) patch.previewBehavior=draft.patch.previewBehavior;
+      if (draft.controlHiddenEdited) {
+        const explorer={...patch.explorer};
+        if (draft.patch.explorer?.controlHidden?.length) explorer.controlHidden=[...draft.patch.explorer.controlHidden];
+        else delete explorer.controlHidden;
+        if (Object.keys(explorer).length) patch.explorer=explorer; else delete patch.explorer;
+      }
       for (const edit of draft.controlEdits || []) {
         if (edit.nodeId) {
           const target=patch.nodes.find(node=>node.id===edit.nodeId);

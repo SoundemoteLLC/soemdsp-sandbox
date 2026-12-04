@@ -52,6 +52,19 @@ function normalizeNodeGraphPreviewBehavior(value = "pitched") {
   return value;
 }
 
+// Circuit Explorer view choices stored with a patch. Absent means everything shows.
+function normalizeNodeGraphPatchExplorer(explorer) {
+  if (explorer === undefined) return undefined;
+  if (!explorer || typeof explorer !== "object" || Array.isArray(explorer)) throw new Error("Patch explorer settings must be an object");
+  const result = {...explorer};
+  if (result.controlHidden !== undefined) {
+    if (!Array.isArray(result.controlHidden) || result.controlHidden.some(id=>typeof id !== "string" || !id)) throw new Error("explorer.controlHidden must be a list of control ids");
+    result.controlHidden = [...new Set(result.controlHidden)];
+    if (!result.controlHidden.length) delete result.controlHidden;
+  }
+  return Object.keys(result).length ? result : undefined;
+}
+
 function normalizeNodeGraphPatchTags(tags) {
   if (tags === undefined) return undefined;
   if (!tags || typeof tags !== "object" || Array.isArray(tags)) throw new Error("Patch tags must be an object of tag sets");

@@ -27185,3 +27185,17 @@ body[data-io-view="B"] .node-io-compact-label {
   .node-preset-explorer { padding: 6px; gap: 8px; }
   .node-preset-explorer-tabs button { min-width: 0; flex: 1 1 0; }
 }
+
+/* Control visibility: eye toggle in Edit, hidden cards dimmed, 8-card note. */
+.node-preset-control-card-header { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; }
+.node-preset-control-card-header h4 { flex: 1; min-width: 0; margin: 0; }
+.node-preset-control-eye {
+  flex: 0 0 auto; width: 30px; height: 26px; padding: 0; display: grid; place-items: center; border-radius: 13px;
+  background: #0e161a; border: 2px solid color-mix(in srgb, var(--accent) 60%, #2c3b43); color: var(--accent);
+}
+.node-preset-control-eye svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.node-preset-control-eye[aria-pressed="false"] { color: #7d8e96; border-color: #44545c; }
+.node-preset-control-card.is-hidden-control { opacity: .38; filter: saturate(.3); border-style: dashed; }
+.node-preset-control-card.is-hidden-control .node-preset-control-eye { opacity: 1; }
+.node-preset-control-card.is-over-limit { border-style: dashed; }
+.node-preset-control-note { margin: 0 0 12px; padding: 8px 10px; border-radius: 8px; background: #3a2f12; border: 1px solid #ffd44766; color: #ffe08a; font: 700 13px/1.3 ui-sans-serif,system-ui,sans-serif; }

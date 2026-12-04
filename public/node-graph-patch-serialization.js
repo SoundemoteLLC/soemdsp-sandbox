@@ -88,6 +88,7 @@ function serializeNodeGraphPatch(patch = nodeGraphMvp.patch, options = {}) {
     info: normalizeNodeGraphPatchInfo(patch.info),
     ...(patch.tags !== undefined ? {tags:normalizeNodeGraphPatchTags(patch.tags)} : {}),
     ...(patch.previewBehavior !== undefined ? {previewBehavior:normalizeNodeGraphPreviewBehavior(patch.previewBehavior)} : {}),
+    ...(normalizeNodeGraphPatchExplorer(patch.explorer) ? {explorer:normalizeNodeGraphPatchExplorer(patch.explorer)} : {}),
     ...(patch.ioModuleSettings ? { ioModuleSettings: patch.ioModuleSettings } : {}),
     masterSeed: patch.masterSeed,
     modularOnlyControlsVisible: Boolean(patch.modularOnlyControlsVisible),

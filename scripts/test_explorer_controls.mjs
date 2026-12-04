@@ -19,7 +19,7 @@ vm.runInContext(`
   renderNodeGraphPresetExplorer=()=>{};
 `,c);
 const entries=c.nodeGraphPresetExplorerControlEntries(c.patch);
-assert.equal(entries.length,4);assert.equal(entries.filter(e=>e.node?.id==='g').length,1);
+assert.equal(entries.length,4);assert.equal(JSON.stringify(entries.map(e=>e.id)),'["g","k","m","gradient:hidden"]');assert.equal(entries.filter(e=>e.node?.id==='g').length,1);
 assert.ok(!entries.some(e=>e.node?.id==='osc'));
 c.nodeGraphPresetExplorerControlChange(c.item,entries.find(e=>e.node?.id==='k'),'offset',0.75);
 assert.equal(c.nodeGraphMvp.patch.nodes[1].params.offset,0);
@@ -40,7 +40,11 @@ vm.runInContext(`
 `,c);
 c.nodeGraphPresetExplorerControlChange(c.item,entries.find(e=>e.node?.id==='k'),'offset',0.9);
 c.nodeGraphPresetExplorerControlChange(c.item,gradient,'playhead',0.8);
+vm.runInContext("nodeGraphPresetExplorerDraftChanged=()=>{};",c);
+c.nodeGraphPresetExplorerControlSetHidden(c.item,'k',true);c.nodeGraphPresetExplorerControlSetHidden(c.item,'gradient:hidden',true);
+c.nodeGraphPresetExplorerControlSetHidden(c.item,'gradient:hidden',false);c.nodeGraphPresetExplorerControlSetHidden(c.item,'m',true);
 await c.nodeGraphPresetExplorerSavePreset(c.item);
+assert.equal(JSON.stringify(c.saved.explorer),'{"controlHidden":["k","m"]}');
 assert.equal(c.saved.nodes[1].params.offset,0.9);assert.equal(c.saved.nodes[2].params.playhead,72);
 assert.equal(c.saved.nodes[3].params.frequency,123);assert.equal(c.saved.gradients[1].position,0.8);
-console.log('PASS control discovery/deduplication, preview-only parameter routing, hidden gradient lane, Edit pending values and loaded-patch Overwrite merge');
+console.log('PASS control discovery/deduplication, preview-only parameter routing, hidden gradient lane, Edit pending values and loaded-patch Overwrite merge, circuit-order ids, hidden control list saved');

@@ -57,6 +57,28 @@ try {
  await input.evaluate(el=>{el.value='0.8';el.dispatchEvent(new Event('input',{bubbles:true}));});
  assert.equal(await page.locator('#nodePresetExplorerStatus').textContent(),'Unsaved changes.');
  assert.ok(await page.evaluate(()=>nodeGraphPresetExplorerState.editDraft.controlEdits.some(e=>e.nodeId==='knob-1')));
+ // Edit-only eye toggle: hidden cards stay dimmed in Edit, vanish outside it, and ride the pending draft.
+ assert.equal(await page.locator('.node-preset-control-eye').count(),7);
+ const knobCard=page.locator('.node-preset-control-card[data-control-id="knob-1"]');
+ await knobCard.locator('.node-preset-control-eye').click();
+ assert.equal(await knobCard.locator('.node-preset-control-eye').getAttribute('aria-pressed'),'false');
+ assert.ok(await knobCard.evaluate(card=>card.classList.contains('is-hidden-control')&&Number(getComputedStyle(card).opacity)<0.5));
+ assert.deepEqual(await page.evaluate(()=>nodeGraphPresetExplorerState.editDraft.patch.explorer.controlHidden),['knob-1']);
+ assert.equal(await page.evaluate(()=>nodeGraphPresetExplorerState.editDraft.controlHiddenEdited),true);
+ assert.equal(await page.locator('#nodePresetExplorerControl [title]').count(),0);
+ await page.evaluate(()=>{nodeGraphPresetExplorerPreview.node=null;nodeGraphPresetExplorerState.previewId='';renderNodeGraphPresetExplorer();});
+ await page.screenshot({path:process.env.TEMP+'/explorer-control-edit-hidden.png'});
+ const browseCards=await page.evaluate(()=>{const s=nodeGraphPresetExplorerState;s.editMode=false;renderNodeGraphPresetExplorer();
+   const ids=[...document.querySelectorAll('.node-preset-control-card')].map(c=>c.dataset.controlId),eyes=document.querySelectorAll('.node-preset-control-eye').length;
+   s.editMode=true;renderNodeGraphPresetExplorer();return {ids,eyes};});
+ assert.equal(browseCards.ids.length,6);assert.ok(!browseCards.ids.includes('knob-1'));assert.equal(browseCards.eyes,0);
+ // Soft limit: ten visible knobs show the first eight in circuit order plus the note.
+ const limit=await page.evaluate(()=>{const s=nodeGraphPresetExplorerState,edit=s.editMode;s.editMode=false;
+   const nodes=Array.from({length:10},(_,i)=>createNodeGraphPatchNode('knob',{id:'many-'+i,params:{offset:0}},{factory:true}));
+   s.details.set('many',{patch:{nodes,gradients:[]}});const host=document.createElement('div');
+   nodeGraphPresetExplorerRenderControls(host,{id:'many'},s.details.get('many'));s.controlWorking=null;s.editMode=edit;
+   return {ids:[...host.querySelectorAll('.node-preset-control-card')].map(c=>c.dataset.controlId),note:host.querySelector('.node-preset-control-note')?.textContent};});
+ assert.deepEqual(limit.ids,Array.from({length:8},(_,i)=>'many-'+i));assert.match(limit.note,/Hide some in Edit mode to choose which 8 show\./);
  await page.evaluate(()=>{nodeGraphPresetExplorerPreview.node=null;nodeGraphPresetExplorerState.previewId='';renderNodeGraphPresetExplorer();});
  await page.screenshot({path:process.env.TEMP+'/explorer-part6-control.png'});
  const geometry=await page.locator('.node-preset-explorer').evaluate(root=>{
@@ -69,5 +91,5 @@ try {
  await page.evaluate(()=>nodeGraphPresetExplorerRenderControls(document.getElementById('nodePresetExplorerControl'),{id:'empty'},nodeGraphPresetExplorerState.details.get('empty')));
  assert.match(await page.locator('#nodePresetExplorerControl').textContent(),/No gradients/);
  assert.deepEqual(errors,[]);
- console.log('PASS real Analog Dream loaded, Control card/parameter metadata, preview-port isolation, Edit pending, tab order, bold knobs/sliders, drag+dblclick reset, Edit-only behavior menu, slot strokes, CSS dot board/gutters, no clipping, empty state; screenshot');
+ console.log('PASS real Analog Dream loaded, Control card/parameter metadata, preview-port isolation, Edit pending, tab order, bold knobs/sliders, drag+dblclick reset, Edit-only behavior menu, slot strokes, Edit eye toggle/hidden dim/browse removal/8 limit note, CSS dot board/gutters, no clipping, empty state; screenshot');
 }finally{await browser.close();}
