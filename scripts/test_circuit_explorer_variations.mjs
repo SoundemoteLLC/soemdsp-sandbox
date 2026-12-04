@@ -48,7 +48,10 @@ try {
     await document.fonts.load('500 16px Orbitron');
     return document.fonts.check('500 16px Orbitron') && nodeGraphAppFontById('orbitron')?.label === 'Orbitron';
   }));
-  assert.equal(await page.locator('.node-preset-explorer-play').count(), 0);
+  assert.equal(await page.locator('.node-preset-explorer-play').count(), 3);
+  assert.equal(await page.locator('#nodePresetExplorerPreviewLabel').count(), 0);
+  assert.equal(await page.locator('.node-preset-explorer-detail').evaluate((element) => getComputedStyle(element).backgroundColor), 'rgb(0, 0, 0)');
+  assert.equal(await page.locator('.node-preset-explorer-preview-controls label').evaluate((element) => getComputedStyle(element).fontSize), '16px');
   assert.equal(await page.locator('#nodePresetExplorerPreviewPlay').count(), 1);
   await page.locator('#nodePresetExplorerPreviewVolume').evaluate((input) => {
     input.value = '0.4'; input.dispatchEvent(new Event('input', {bubbles: true}));

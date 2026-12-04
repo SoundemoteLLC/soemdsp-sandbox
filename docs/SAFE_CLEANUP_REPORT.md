@@ -690,3 +690,16 @@ missing-files limitation for the local Python server's configured patch roots.
   groups instead of shrinking labels to 11px. Existing button depth is unchanged.
 - Added desktop/mobile button text-fit assertions. Cache: buttontext1.
 
+### Explorer Playback Controls
+
+- Restored per-circuit play/stop buttons alongside the shared preview control.
+  Preview background is black; removed Preview playing/stopped label. Volume
+  now shares the 16px control typography. Selection is phosphor blue; only an
+  actually running preview (including its parent circuit) gets a gold outline.
+- Bare Space in Explorer toggles isolated preview through the same handler as
+  its button. Typing, modifier combinations, repeats and plugin host forwarding
+  remain excluded; main workspace playback is not toggled.
+- Targeted checks cover row controls, black background, Volume type, native
+  audio and playing-state clearing, plus Space/typing/repeat behavior.
+  No C++/patch changes. Cache: previewcontrols2.
+

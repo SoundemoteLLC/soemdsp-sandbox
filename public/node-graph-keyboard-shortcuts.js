@@ -420,6 +420,16 @@ function handleNodeGraphKeydown(event) {
   if (nodeGraphEventTargetIsTextEditable(event.target) && !event.ctrlKey && !event.metaKey && !event.altKey) {
     return;
   }
+  // Explorer owns bare Space while open; typing and plugin-host keys still yield.
+  if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && event.code === "Space"
+    && document.getElementById("nodePresetsPage")?.hidden === false
+    && !(typeof window !== "undefined" && window.soemdspPluginHost)) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (!event.repeat && typeof nodeGraphPresetExplorerTogglePreview === "function") nodeGraphPresetExplorerTogglePreview();
+    return;
+  }
+
   // Comma and period: one Reset hit on every Reset inlet. Playback stays up.
   if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && (event.key === "," || event.key === ".")) {
     event.preventDefault();

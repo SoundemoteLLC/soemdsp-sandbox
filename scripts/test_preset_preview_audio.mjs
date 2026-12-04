@@ -57,7 +57,11 @@ try {
   await page.locator('#nodePresetExplorerFolders').getByRole('button', { name: '📁 Test', exact: true }).click();
   const row = page.locator('.node-preset-explorer-row[data-id="factory:test/autorun"]');
   await row.click();
-  await page.locator('#nodePresetExplorerPreviewPlay').click();
+  await page.locator('#nodePresetExplorerSearch').focus();
+  await page.keyboard.press('Space');
+  assert.equal(await page.evaluate(() => nodeGraphPresetExplorerPreview.context), null, 'Space in search does not play');
+  await page.locator('#nodePresetExplorerSearch').fill('');
+  await row.locator('.node-preset-explorer-play').click();
   await page.waitForFunction(() => nodeGraphPresetExplorerPreview.analyser || !nodeGraphPresetExplorerState.statusOk,
     null, { timeout: 45000 });
   const audio = await page.evaluate(async () => {
@@ -79,6 +83,7 @@ try {
   console.log(JSON.stringify(audio));
   assert.ok(audio.peak > 0.00001, `Preview must produce actual audio: ${JSON.stringify(audio)}`);
   assert.ok(Number.isFinite(audio.rms));
+  assert.equal(await row.evaluate((element) => element.classList.contains('is-preview')), true);
   if (checkGradient) {
     const proof = await page.evaluate(() => window.previewGradientProof);
     assert.equal(proof.mainRunning, false, 'main engine remains off');
@@ -95,9 +100,18 @@ try {
   }
   const after = await page.evaluate(() => ({ patch: JSON.stringify(nodeGraphMvp.patch), history: nodeGraphMvp.historyIndex }));
   assert.deepEqual(after, before, 'audition must not replace or edit the live patch/history');
-  await page.locator('#nodePresetExplorerPreviewPlay').click();
+  await page.locator('#nodePresetExplorerPreviewPlay').focus();
+  await page.keyboard.press('Space');
   await page.waitForFunction(() => !nodeGraphPresetExplorerPreview.context && !nodeGraphPresetExplorerPreview.node
     && nodeGraphPresetExplorerState.scopeFrame === 0 && !nodeGraphMvp.live.previewDuck);
+  assert.equal(await row.evaluate((element) => element.classList.contains('is-preview')), false);
+  await page.keyboard.down('Space');
+  await page.keyboard.down('Space');
+  await page.keyboard.up('Space');
+  await page.waitForFunction(() => Boolean(nodeGraphPresetExplorerPreview.analyser), null, {timeout: 45000});
+  assert.equal(await row.evaluate((element) => element.classList.contains('is-preview')), true);
+  await page.locator('#nodePresetExplorerPreviewPlay').click();
+  await page.waitForFunction(() => !nodeGraphPresetExplorerPreview.context && !nodeGraphMvp.live.previewDuck);
   assert.deepEqual(errors, []);
   console.log('PASS autorunning preset has measurable native audio, live patch/history untouched, Stop releases preview and restores live output');
 } finally {
