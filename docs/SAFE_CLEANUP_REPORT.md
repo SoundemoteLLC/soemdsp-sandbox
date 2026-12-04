@@ -676,3 +676,10 @@ missing-files limitation for the local Python server's configured patch roots.
 - Added computed-style checks for idle/hover/press/toggle depth and stable button
   bounds to the targeted Explorer browser test. Cache: buttondepth1.
 
+### Explorer Heading Alignment
+
+- Enlarged Orbitron heading to 20px (16px on narrow screens). The header split
+  now follows the center of the 10px folder drag handle instead of its far edge.
+- Added exact alignment checks before/after folder resizing and on mobile to
+  the targeted split browser test. Cache: headingalign1.
+
