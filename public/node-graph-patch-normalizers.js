@@ -47,6 +47,11 @@ const nodeGraphPatchTagSets = Object.freeze({
   source: {label:"Source", values:["Acoustic","Synthetic","Organic","Mechanical"]},
 });
 
+function normalizeNodeGraphPreviewBehavior(value = "pitched") {
+  if (!["loop","pitched","oneshot"].includes(value)) throw new Error(`Unknown preview behavior: ${value}`);
+  return value;
+}
+
 function normalizeNodeGraphPatchTags(tags) {
   if (tags === undefined) return undefined;
   if (!tags || typeof tags !== "object" || Array.isArray(tags)) throw new Error("Patch tags must be an object of tag sets");

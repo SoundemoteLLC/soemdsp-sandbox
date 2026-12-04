@@ -797,6 +797,7 @@ function cloneNodeGraphPatch(patch) {
     graphConnections: normalizeNodeGraphGraphConnections(patch.graphConnections),
     info: normalizeNodeGraphPatchInfo(patch.info),
     ...(patch.tags !== undefined ? {tags:normalizeNodeGraphPatchTags(patch.tags)} : {}),
+    ...(patch.previewBehavior !== undefined ? {previewBehavior:normalizeNodeGraphPreviewBehavior(patch.previewBehavior)} : {}),
     ...(patch.ioModuleSettings
       ? { ioModuleSettings: JSON.parse(JSON.stringify(patch.ioModuleSettings)) }
       : {}),

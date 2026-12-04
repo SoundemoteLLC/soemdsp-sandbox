@@ -51,6 +51,7 @@ def scan_patch_catalog(root: Path) -> dict:
                     "url": "/patches/" + "/".join(quote(part, safe="") for part in relative.parts),
                     "author": str(info.get("author") or ""),
                     "tags": tags,
+                    "previewBehavior": patch.get("previewBehavior", "pitched"),
                     "variations": list_variation_names(path.with_name(path.stem + "__variations"), path.stem),
                 }
                 entries.append(entry)

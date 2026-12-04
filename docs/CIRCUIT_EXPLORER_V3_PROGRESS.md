@@ -84,8 +84,39 @@ they are not automatically classified into the five sets or rewritten.
 
 ## Remaining Queue
 
-3. Variation behavior metadata, stacked numbered controls and preview triggering.
 4. Read-only Factory manifest, User library, flat banks and manifest import.
+
+## Part 3: Variation Behaviors And Compact Preview
+
+- Optional top-level `previewBehavior`: `loop`, `pitched` (default), `oneshot`.
+  Explicit invalid values fail validation. Clone/load/export retain it; originals
+  use slot 0 and variations follow from 1. Save Variation writes the behavior.
+- The selected circuit's grid now lives atop the right panel: two fixed rows
+  of five number/icon buttons, behavior-colored borders, and 0-9/10-19 paging.
+  Unavailable slots are disabled. Title is parent name plus selected slot index.
+  A Behavior menu and explicit Save use the same guarded metadata path as Tags;
+  Factory edits create a User copy. Shared metadata saving preserves unsaved
+  live circuit edits and does not recompile audio.
+- Tabs remain Circuit / Canvas / Text under the grid. The diagram fits a small
+  90-240px frame, with zoom/pan intact, and the waveform strip is 48px. No
+  decorative mockup elements, new keyboard UI, sample drag/export or plugin work.
+- Loop seeds the patch's saved keyboard latches/signals as before. Trigger modes
+  send one note, followed by a 120ms gate release; decay tails are not cut off.
+  Pitched uses the audition note (initially MIDI 60) and existing keyboard/
+  Mutator note hooks. One-shot keeps the patch's saved keyboard note (or MIDI
+  60 if absent), ignoring incoming pitch changes. Unwired Trigger/Gate/Reset
+  roots receive one existing input-poke event, never a temporary audio route.
+  Wired trigger inputs are not also poked. All calls target only the preview
+  worklet; stopping/swapping cancels its one-shot gate-release timer.
+- Replaced obsolete per-row variation strips and their old browser test with
+  the behavior/grid contract suite; old test backed up to TEMP. Updated related
+  regression selectors to the new single grid. No patch files were edited.
+- Targeted behavior-message tests, metadata store tests, Tags-save regression,
+  JS/Python syntax, and browser grid/paging/roundtrip/compact-frame checks passed.
+- Actual native-worklet audition on the pluck fixture produced nonzero audio;
+  the authoring patch/history stayed unchanged and stop/close did not resume
+  builder playback. No repository patch was written by the test.
+  Cache suffix: v3behavior3. No push or plugin build.
 
 The currently named Canvas tab remains Canvas; the brief's Performance references
 refer to that same existing tab. The new Controls-view discussion is separate.

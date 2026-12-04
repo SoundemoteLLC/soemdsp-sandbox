@@ -78,9 +78,9 @@ try {
     await nodeGraphPresetExplorerSaveVariation(nodeGraphPresetExplorerFindItem(items, 'factory:demo_patches/analoghorror'), items);
   });
   assert.equal(variation.nodes.find((node) => node.type === 'output').params.volume, -7);
-  const slots = page.getByRole('group', {name: 'Analog Horror variations', exact: true});
-  assert.equal(await slots.getByRole('button', {name: 'Original: Analog Horror', exact: true}).textContent(), '0');
-  assert.equal(await slots.getByRole('button', {name: 'Variation 1: 01', exact: true}).textContent(), '1');
+  const slots = page.locator('#nodePresetExplorerVariationGrid');
+  assert.equal(await slots.getByRole('button', {name: 'Original 0: pitched', exact: true}).locator('span').first().textContent(), '0');
+  assert.equal(await slots.getByRole('button', {name: 'Variation 1: pitched', exact: true}).locator('span').first().textContent(), '1');
   assert.equal(await page.evaluate(() => nodeGraphMvp.currentSavedPatchFilename), 'analoghorror__variations/analoghorror__01.json');
   await page.evaluate(() => nodeGraphPresetExplorerRefresh());
   assert.equal(await slots.isVisible(), true);

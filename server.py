@@ -861,6 +861,7 @@ class SandboxServer(BaseHTTPRequestHandler):
                         "bankName": str(info.get("bankName") or ""),
                         "name": str(info.get("name") or path.stem),
                         "tags": patch_tags(payload),
+                        "previewBehavior": payload.get("previewBehavior", "pitched"),
                         "program": program,
                         "bytes": stat.st_size,
                         "modifiedUtc": datetime.fromtimestamp(
@@ -1053,10 +1054,16 @@ class SandboxServer(BaseHTTPRequestHandler):
             if path is None:
                 continue
             stat = path.stat()
+            try:
+                metadata = json.loads(path.read_text(encoding="utf-8-sig"))
+                behavior = metadata.get("previewBehavior", "pitched")
+            except (OSError, ValueError, AttributeError):
+                behavior = "pitched"
             items.append(
                 {
                     "name": name,
                     "source": source,
+                    "previewBehavior": behavior,
                     "bytes": int(stat.st_size),
                     "modifiedUtc": self.utc_iso_from_stat(stat),
                 }

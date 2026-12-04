@@ -51,12 +51,13 @@ if (process.argv.includes('--browser')) {
       state.favoritesOnly = true; state.favorites = new Set(['factory:demo_patches/dsf']);
       renderNodeGraphPresetExplorer();
     });
-    const strip = page.getByRole('group', {name:'dsf variations', exact:true});
+    await page.locator('.node-preset-explorer-row[data-id="factory:demo_patches/dsf"]').click();
+    const strip = page.locator('#nodePresetExplorerVariationGrid');
     await strip.waitFor({state:'visible'});
     const count = await page.evaluate(() => nodeGraphPresetExplorerState.factory
       .find(item => item.slug === 'demo_patches/dsf').variationEntries.length);
     assert.ok(count > 0, 'real DSF has saved variations');
-    assert.deepEqual(await strip.locator('button').allTextContents(),
+    assert.deepEqual(await strip.locator('button:enabled > span:first-child').allTextContents(),
       Array.from({length: Math.min(10, count + 1)}, (_, i) => String(i)));
     console.log('PASS browser: real DSF saved variations visible with favorites and Factory filters enabled');
   } finally {await browser.close();}

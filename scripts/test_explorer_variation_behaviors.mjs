@@ -1,0 +1,78 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+const context=vm.createContext({console,structuredClone,clearTimeout,setTimeout});
+for(const f of ['node-graph-patch-normalizers.js','node-graph-presets-page.js'])vm.runInContext(fs.readFileSync('public/'+f,'utf8'),context);
+assert.equal(context.normalizeNodeGraphPreviewBehavior(undefined),'pitched');
+assert.throws(()=>context.normalizeNodeGraphPreviewBehavior('wrong'),/Unknown preview behavior/);
+vm.runInContext(`
+  globalThis.messages=[];
+  nodeGraphPresetExplorerPreview.node={port:{postMessage:message=>messages.push(message)}};
+  nodeGraphPresetExplorerPreview.notePatch={nodes:[{id:'keys',type:'keyboard'},{id:'mutator',type:'pitchMutator'},{id:'drum',type:'drum'}],connections:[]};
+  nodeGraphPresetExplorerPreview.fixedNote=55;
+  nodeGraphPatchNodeInputPorts=()=>['Trigger','Reset'];
+  globalThis.setBehavior=behavior=>{nodeGraphPresetExplorerPreview.behavior=behavior;messages.length=0;};
+`,context);
+context.setBehavior('pitched');context.nodeGraphPresetExplorerPreviewNote(72,true);
+assert.equal(context.messages.find(m=>m.type==='setKeyboardModuleSignal').signal.midi,72);
+assert.equal(context.messages.find(m=>m.type==='setMutatorKeyboardKey').note,72);
+assert.equal(context.messages.filter(m=>m.type==='inputWireBreakTrigger').length,1);
+context.nodeGraphPresetExplorerPreviewNote(72,false);
+assert.equal(context.messages.at(-1).gate,0);
+context.setBehavior('oneshot');context.nodeGraphPresetExplorerPreviewNote(90,true);
+assert.equal(context.messages.find(m=>m.type==='setKeyboardModuleSignal').signal.midi,55);
+context.setBehavior('loop');assert.equal(context.nodeGraphPresetExplorerPreviewNote(90,true),false);assert.equal(context.messages.length,0);
+console.log('PASS behavior default/validation; pitched follows notes, oneshot ignores pitch, loop untouched; one root pulse and gate release');
+if(!process.argv.includes('--browser'))process.exit(0);
+const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});
+try{
+ const page=await browser.newPage({viewport:{width:1280,height:900},serviceWorkers:'block'}),errors=[];
+ page.on('pageerror',error=>errors.push(error.message));
+ const base=JSON.parse(fs.readFileSync('patches/demo_patches/analoghorror.json','utf8'));base.previewBehavior='pitched';
+ const variants=Array.from({length:12},(_,i)=>({name:String(i+1),source:'user',previewBehavior:['loop','pitched','oneshot'][i%3]}));
+ await page.route('**/api/patches/catalog',r=>r.fulfill({json:{ok:true,patches:[{slug:'Test/Proof',name:'Proof',folder:'Test',url:'/behavior-proof.json',variationEntries:variants}]}}));
+ await page.route('**/behavior-proof.json',r=>r.fulfill({json:base}));
+ await page.route('**/api/patches',r=>r.fulfill({json:{ok:true,patches:[]}}));
+ await page.route('**/api/variations?**',r=>r.fulfill({json:{ok:true,variations:variants}}));
+ await page.route('**/api/variations/file?**',r=>{
+  const name=new URL(r.request().url()).searchParams.get('name');
+  return r.fulfill({json:{...base,previewBehavior:variants.find(v=>v.name===name)?.previewBehavior}});
+ });
+ await page.goto('http://127.0.0.1:9331/',{waitUntil:'domcontentloaded'});
+ const start=page.getByRole('button',{name:'START SANDBOX',exact:true});if(await start.isVisible())await start.click();
+ await page.waitForFunction(()=>document.body.classList.contains('node-boot-ready'),null,{timeout:90000});
+ const roundtrip=await page.evaluate(()=>{
+  saveNodeGraphWorkingPatchToUserSettings=()=>{};serializeNodeUiDevSettings=()=>{};scheduleNodeGraphWorkspaceAutosave=()=>{};
+  const patch=cloneNodeGraphPatch(nodeGraphMvp.patch);patch.previewBehavior='oneshot';
+  return {clone:cloneNodeGraphPatch(patch).previewBehavior,loaded:loadNodeGraphPatchFromScript(serializeNodeGraphPatch(patch)).previewBehavior};
+ });assert.deepEqual(roundtrip,{clone:'oneshot',loaded:'oneshot'});
+ await page.locator('#nodeSettingsViewButton').click();await page.waitForFunction(()=>!nodeGraphPresetExplorerState.loading);
+ await page.evaluate(()=>{const s=nodeGraphPresetExplorerState;s.folder='';s.leftPane='folders';s.source='both';s.tagFilters=[];s.favoritesOnly=false;s.query='';renderNodeGraphPresetExplorer();});
+ await page.locator('.node-preset-explorer-row[data-id="factory:Test/Proof"]').click();
+ const grid=page.locator('#nodePresetExplorerVariationGrid');
+ await page.waitForFunction(()=>document.querySelectorAll('#nodePresetExplorerVariationGrid button[data-behavior]').length===10);
+ assert.equal(await grid.locator('button').count(),10);
+ assert.deepEqual(await grid.locator('button > span:first-child').allTextContents(),['0','1','2','3','4','5','6','7','8','9']);
+ assert.equal(await grid.locator('button[data-behavior="loop"]').count(),3);
+ assert.equal(await grid.locator('button[data-behavior="oneshot"]').count(),3);
+ await grid.getByRole('button',{name:'Variation 3: oneshot',exact:true}).click();
+ assert.equal(await page.locator('#nodePresetExplorerVariationTitle').textContent(),'Proof · 3');
+ await page.locator('#nodePresetExplorerVariationNext').click();
+ assert.equal(await grid.locator('button > span:first-child').first().textContent(),'10');
+ assert.equal(await grid.locator('button:enabled').count(),3);
+ await page.locator('#nodePresetExplorerVariationPrevious').click();
+ await page.locator('#nodePresetExplorerCircuitTab').click();
+ await page.waitForFunction(()=>document.getElementById('nodePresetExplorerCircuitCanvas')._circuitDraws>0);
+ const verify=async()=>{
+  const boxes=await grid.locator('button').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return{x:r.x,y:r.y,w:r.width,h:r.height};}));
+  assert.equal(new Set(boxes.map(b=>b.y)).size,2);
+  assert.equal(new Set(boxes.slice(0,5).map(b=>b.y)).size,1);
+  assert.equal(await grid.evaluate(el=>el.scrollWidth<=el.clientWidth&&el.scrollHeight<=el.clientHeight),true);
+  assert.ok((await page.locator('#nodePresetExplorerCircuit').boundingBox()).height<=242);
+ };
+ await verify();await page.locator('#nodePresetsPage').screenshot({path:process.env.TEMP+'/explorer-v3-behaviors.png'});
+ await page.setViewportSize({width:900,height:700});await page.waitForTimeout(150);await verify();
+ assert.equal(await grid.locator('[title]').count(),0);assert.deepEqual(errors,[]);
+ console.log('PASS browser: metadata roundtrip, ten stacked slots/two rows, behavior icons/colors, original 0, paging/title, compact GL frame, no grid cropping');
+}finally{await browser.close();}

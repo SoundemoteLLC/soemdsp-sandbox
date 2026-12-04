@@ -8,7 +8,7 @@ class AudioContextStub {
   constructor() { contexts.push(this); }
   async close() { this.state = 'closed'; }
 }
-const context = vm.createContext({ console, window: { AudioContext: AudioContextStub },
+const context = vm.createContext({ console, clearTimeout, setTimeout, window: { AudioContext: AudioContextStub },
   nodeGraphMvp: { live: { node: {id: 'builder'} } },
   createNodeGraphLiveWorkletNode: async () => { throw new Error('native preload failure'); },
   nodeGraphBuildLivePlanForPatch: () => ({ nodes: [] }),

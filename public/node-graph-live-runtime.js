@@ -3230,6 +3230,7 @@ function sendNodeGraphLiveMidiCcMessage(status, data1, data2, highResValue) {
 
 /** One Keyboard / Grid Keyboard's face pointer signal (not hardware MIDI). null = keyboard gone. */
 function sendNodeGraphLiveKeyboardModuleSignal(nodeId, signal) {
+  if(signal&&typeof nodeGraphPresetExplorerPreviewNote==="function"&&nodeGraphPresetExplorerPreviewNote(signal.midi,Number(signal.gate)>0))return;
   const payload = signal && typeof signal === "object" ? { ...signal } : null;
   if (nodeGraphMvp.live.usesWorklet && nodeGraphMvp.live.node?.port) {
     nodeGraphMvp.live.node.port.postMessage({
@@ -3250,6 +3251,7 @@ function sendNodeGraphLiveMutatorGate(nodeId, gate) {
 }
 
 function sendNodeGraphLiveMutatorKey(nodeId, note, gate) {
+  if(typeof nodeGraphPresetExplorerPreviewNote==="function"&&nodeGraphPresetExplorerPreviewNote(note,gate!==false))return;
   const message = { type: "setMutatorKeyboardKey", nodeId: String(nodeId || ""), note: Number(note) };
   if (gate === true || gate === false) message.gate = gate ? 1 : 0;
   if (nodeGraphMvp.live.runtime?.handleMessage) nodeGraphMvp.live.runtime.handleMessage(message);

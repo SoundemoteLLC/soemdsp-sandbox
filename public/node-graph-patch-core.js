@@ -1207,6 +1207,7 @@ function validateNodeGraphPatch(patch) {
     grid,
     info: normalizeNodeGraphPatchInfo(patch.info),
     ...(patch.tags !== undefined ? {tags:normalizeNodeGraphPatchTags(patch.tags)} : {}),
+    ...(patch.previewBehavior !== undefined ? {previewBehavior:normalizeNodeGraphPreviewBehavior(patch.previewBehavior)} : {}),
     ...(normalizeNodeGraphIoModuleSettings(patch.ioModuleSettings)
       ? { ioModuleSettings: normalizeNodeGraphIoModuleSettings(patch.ioModuleSettings) }
       : {}),
