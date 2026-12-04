@@ -6,10 +6,10 @@ try{
  const page=await browser.newPage({viewport:{width:1200,height:1000}});
  await page.setContent(`<div class="node-preset-explorer" style="width:1000px;height:640px">
  <div class="node-preset-explorer-content"><div></div><div></div><section class="node-preset-explorer-detail">
- <div id="nodePresetExplorerVariationGrid"></div><div class="node-preset-explorer-behavior"><select id="nodePresetExplorerBehavior"><option value="pitched">Pitched</option><option value="loop">Loop</option><option value="oneshot">One-shot</option></select><button id="nodePresetExplorerVariationPrevious">‹</button><button id="nodePresetExplorerVariationNext">›</button></div>
+ <section class="node-preset-explorer-variation-panel"><div id="nodePresetExplorerVariationGrid"></div><div class="node-preset-explorer-behavior"><label>Behavior <select id="nodePresetExplorerBehavior"><option value="pitched">Pitched</option><option value="loop">Loop</option><option value="oneshot">One-shot</option></select></label><button id="nodePresetExplorerVariationPrevious">‹</button><button id="nodePresetExplorerVariationNext">›</button></div></section><section class="node-preset-explorer-view-panel">
  <div class="node-preset-explorer-tabs"><button>Circuit</button><button>Canvas</button><button>Text</button></div>
  <div id="nodePresetExplorerCircuit"></div><div class="node-preset-explorer-preview"><canvas hidden></canvas></div><div class="node-preset-explorer-preview-controls"><label>Volume</label><button>▶</button></div>
- </section></div></div>`);
+ </section></section></div></div>`);
  await page.addStyleTag({content:fs.readFileSync('public/styles.css','utf8')});
  await page.evaluate(()=>{document.documentElement.dataset.presetsPageBound='true';});
  for(const f of ['node-graph-patch-normalizers.js','node-graph-presets-page.js'])await page.addScriptTag({content:fs.readFileSync('public/'+f,'utf8')});

@@ -792,19 +792,24 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '<div class="node-preset-explorer-list-column"><div id="nodePresetExplorerTagFilters" class="node-preset-explorer-tag-filters" aria-label="Active tag filters" hidden></div><div id="nodePresetExplorerList" class="node-preset-explorer-list" role="listbox" aria-label="Presets" tabindex="0"></div></div>',
     '<div id="nodePresetExplorerSplit" class="node-preset-explorer-split" role="separator" aria-label="Circuit list and preview width" aria-orientation="vertical" aria-valuemin="15" aria-valuemax="85" tabindex="0"></div>',
     '<section class="node-preset-explorer-detail" aria-label="Selected preset">',
+    '<section class="node-preset-explorer-variation-panel" aria-label="Variations">',
     '<div id="nodePresetExplorerVariationGrid" role="group" aria-label="Circuit variations"></div>',
     '<div class="node-preset-explorer-behavior"><label>Behavior <select id="nodePresetExplorerBehavior"><option value="loop">Loop</option><option value="pitched">Pitched</option><option value="oneshot">One-shot</option></select></label><button type="button" id="nodePresetExplorerVariationPrevious" aria-label="Previous variation page">‹</button><button type="button" id="nodePresetExplorerVariationNext" aria-label="Next variation page">›</button></div>',
+    '</section><section class="node-preset-explorer-view-panel" aria-label="Circuit views">',
     '<div class="node-preset-explorer-tabs" role="tablist" aria-label="Preset view">',
     '<button id="nodePresetExplorerCircuitTab" type="button" role="tab" data-explorer-tab="circuit" aria-controls="nodePresetExplorerCircuit" aria-selected="false">Circuit</button>',
+    '<button id="nodePresetExplorerControlTab" type="button" role="tab" data-explorer-tab="control" aria-controls="nodePresetExplorerControl" aria-selected="false">Control</button>',
     '<button id="nodePresetExplorerPerformanceTab" type="button" role="tab" data-explorer-tab="performance" aria-controls="nodePresetExplorerPerformance" aria-selected="true">Canvas</button>',
     '<button id="nodePresetExplorerTextTab" type="button" role="tab" data-explorer-tab="text" aria-controls="nodePresetExplorerText" aria-selected="false">Text</button>',
     '</div>',
     '<div id="nodePresetExplorerCircuit" role="tabpanel" aria-labelledby="nodePresetExplorerCircuitTab" hidden><canvas id="nodePresetExplorerCircuitCanvas" aria-label="Read-only circuit diagram"></canvas></div>',
+    '<div id="nodePresetExplorerControl" role="tabpanel" aria-labelledby="nodePresetExplorerControlTab" hidden></div>',
     '<pre id="nodePresetExplorerText" role="tabpanel" aria-labelledby="nodePresetExplorerTextTab" tabindex="0" hidden>Select a preset.</pre>',
     '<div id="nodePresetExplorerPerformance" role="tabpanel" aria-labelledby="nodePresetExplorerPerformanceTab"></div>',
     '<div class="node-preset-explorer-preview"><canvas id="nodePresetExplorerScope" aria-label="Preview waveform" hidden></canvas></div>',
-    '</section></div></div>',
+    '</section></section></div></div>',
     '<dialog id="nodePresetExplorerUnsaved" aria-label="Unsaved circuit changes"></dialog>',
+    '<section class="node-preset-explorer-bottom-panel">',
     '<div class="node-preset-explorer-footer">',
     '<label class="node-preset-explorer-name-field">',
     '<span class="node-preset-explorer-field-label">Name</span>',
@@ -818,6 +823,7 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '<button type="button" data-explorer-action="remove" class="node-preset-explorer-remove">Remove</button>',
     "</div></div>",
     '<p id="nodePresetExplorerStatus" class="node-preset-explorer-status" role="status"></p>',
+    '</section>',
   ].join("");
   body.append(root);
   root.querySelector("#nodePresetExplorerEditMode").addEventListener("click", () => {
@@ -908,7 +914,7 @@ function nodeGraphPresetExplorerEnsureDom(body) {
   previewPlay.type = "button";
   previewPlay.addEventListener("click", nodeGraphPresetExplorerTogglePreview);
   previewControls.append(volumeLabel, previewPlay);
-  root.querySelector(".node-preset-explorer-detail").append(previewControls);
+  root.querySelector(".node-preset-explorer-view-panel").append(previewControls);
   nodeGraphPresetExplorerSetSplit(nodeGraphPresetExplorerState.split);
   const split = root.querySelector("#nodePresetExplorerSplit");
   split.addEventListener("pointerdown", (event) => {
@@ -1332,6 +1338,8 @@ function nodeGraphPresetExplorerRenderVariationGrid() {
   }
   const menu=document.getElementById("nodePresetExplorerBehavior");
   menu.disabled=!group||!state.editMode||state.saving;
+  // Behavior is chosen in Edit; browsing reads it from the slot stroke and icon.
+  menu.closest("label").hidden=!state.editMode;
   menu.value=nodeGraphPresetExplorerItemBehavior(group?.selected);
 }
 
@@ -1346,11 +1354,217 @@ function nodeGraphPresetExplorerReleasePerformance() {
   if (state.previousCanvasMode !== "off") nodeGraphLayoutCanvasOpen(state.previousCanvasMode, { silent: true });
 }
 
+function nodeGraphPresetExplorerControlEntries(patch) {
+  const entries = [];
+  const bound = new Set();
+  for (const gradient of patch.gradients || []) {
+    const node = (patch.nodes || []).find(node=>node.type === "gradient" && node.gradientId === gradient.id);
+    if (node) bound.add(node.id);
+    entries.push({type:"gradient",node,gradientId:gradient.id,name:gradient.name || node?.alias || "Gradient"});
+  }
+  const types = new Set(["gradient","pitchMutator","knob","pluginSlider","toggleButton","momentaryButton"]);
+  for (const node of patch.nodes || []) {
+    if (types.has(node.type) && !bound.has(node.id)) entries.push({type:node.type,node,name:node.alias || `${nodeGraphNodeLabels[node.type] || node.type} ${node.id.split("-").at(-1)}`});
+  }
+  return entries;
+}
+
+function nodeGraphPresetExplorerControlPatch(item, detail) {
+  const state = nodeGraphPresetExplorerState;
+  if (state.editDraft?.id === item.id) return state.editDraft.patch;
+  if (state.controlWorking?.id !== item.id) state.controlWorking = {id:item.id,patch:structuredClone(detail.patch)};
+  return state.controlWorking.patch;
+}
+
+function nodeGraphPresetExplorerControlChange(item, entry, key, value) {
+  const state = nodeGraphPresetExplorerState;
+  const detail = state.details.get(item.id);
+  if (state.saving || state.selectedId !== item.id || !detail?.patch) return;
+  let patch = nodeGraphPresetExplorerControlPatch(item,detail);
+  if (state.editMode) {
+    if (state.editDraft?.id !== item.id) {
+      const draft = nodeGraphPresetExplorerDraft(item,detail);
+      // A browse audition is temporary; adopting it into Edit makes it saveable.
+      draft.patch = structuredClone(patch);
+    }
+    patch = state.editDraft.patch;
+  }
+  const node = entry.node && patch.nodes.find(node=>node.id === entry.node.id);
+  if (entry.gradientId) {
+    const gradient = patch.gradients.find(gradient=>gradient.id === entry.gradientId);
+    gradient.position = value;
+    if (node) node.params = {...node.params,playhead:value};
+  } else if (node) node.params = {...node.params,[key]:value};
+  if (state.editMode) {
+    state.editDraft.controlEdits ||= [];
+    const edit={nodeId:node?.id,key,gradientId:entry.gradientId};
+    if (!state.editDraft.controlEdits.some(row=>row.nodeId===edit.nodeId && row.key===key && row.gradientId===edit.gradientId)) state.editDraft.controlEdits.push(edit);
+    nodeGraphPresetExplorerDraftChanged({controlInput:true});
+  }
+  const preview = nodeGraphPresetExplorerPreview;
+  if (state.previewId !== item.id || !preview.node || preview.starting) return;
+  preview.notePatch = patch;
+  if (entry.gradientId) {
+    preview.node.port.postMessage({type:"gradientPlayhead",sourceId:nodeGraphGradientSourceId(entry.gradientId,patch),value});
+  } else {
+    preview.parameterSerial = (preview.parameterSerial || 1) + 1;
+    preview.node.port.postMessage({
+      type:"setParams",sessionId:1,planSerial:preview.parameterSerial,patchFingerprint:preview.patchFingerprint,
+      nodes:nodeGraphBuildLiveParameterNodesForPatch(patch,null,null,{nativeGradientLanes:true}),
+      autoSmoothingSeconds:nodeGraphMvp.live.autoSmoothingSeconds,
+    });
+  }
+}
+
+const nodeGraphPresetExplorerControlSections = [
+  ["knob","Knobs"],["pluginSlider","Sliders"],["gradient","Gradients"],["pitchMutator","Mutators"],
+  ["toggleButton","Toggles"],["momentaryButton","Momentary"],
+];
+
+function nodeGraphPresetExplorerKnobArc(radius, fromTurn, toTurn) {
+  // Turns are 0..1 across a 270 degree sweep starting at the lower left.
+  const point=turn=>{const angle=(-225+turn*270)*Math.PI/180;return [30+radius*Math.cos(angle),30+radius*Math.sin(angle)];};
+  const [x0,y0]=point(fromTurn),[x1,y1]=point(toTurn);
+  return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${radius} ${radius} 0 ${(toTurn-fromTurn)*270>180?1:0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+}
+
+function nodeGraphPresetExplorerBuildKnob(input) {
+  const svgNs="http://www.w3.org/2000/svg";
+  const knob=document.createElement("div");knob.className="node-preset-control-knob";knob.setAttribute("aria-hidden","true");
+  const svg=document.createElementNS(svgNs,"svg");svg.setAttribute("viewBox","0 0 60 60");
+  const make=(name,cls)=>{const element=document.createElementNS(svgNs,name);element.setAttribute("class",cls);svg.append(element);return element;};
+  const track=make("path","knob-track");track.setAttribute("d",nodeGraphPresetExplorerKnobArc(24,0,1));
+  const cap=make("circle","knob-cap");cap.setAttribute("cx","30");cap.setAttribute("cy","30");cap.setAttribute("r","17");
+  const arc=make("path","knob-arc");
+  const pointer=make("line","knob-pointer");pointer.setAttribute("x1","30");pointer.setAttribute("y1","30");
+  knob.append(svg);
+  const draw=()=>{
+    const turn=Number(input.value);
+    if(turn>0.0005)arc.setAttribute("d",nodeGraphPresetExplorerKnobArc(24,0,Math.min(turn,0.9995)));else arc.removeAttribute("d");
+    const angle=(-225+turn*270)*Math.PI/180;
+    pointer.setAttribute("x2",(30+15*Math.cos(angle)).toFixed(2));pointer.setAttribute("y2",(30+15*Math.sin(angle)).toFixed(2));
+  };
+  input.addEventListener("input",draw);
+  knob.addEventListener("pointerdown",event=>{
+    if(event.button!==0)return;
+    event.preventDefault();input.focus({preventScroll:true});
+    knob.setPointerCapture(event.pointerId);knob.classList.add("is-dragging");
+    const startY=event.clientY,startTravel=Number(input.value);
+    const move=moveEvent=>{
+      // 200px of vertical travel sweeps the full knob; Shift gives fine travel.
+      const span=moveEvent.shiftKey?1000:200;
+      const next=String(startTravel+(startY-moveEvent.clientY)/span);
+      if(next===input.value)return;
+      input.value=next;input.dispatchEvent(new Event("input",{bubbles:true}));
+    };
+    const end=()=>{
+      knob.classList.remove("is-dragging");
+      knob.removeEventListener("pointermove",move);knob.removeEventListener("pointerup",end);knob.removeEventListener("lostpointercapture",end);
+      input.dispatchEvent(new Event("change",{bubbles:true}));
+    };
+    knob.addEventListener("pointermove",move);knob.addEventListener("pointerup",end);knob.addEventListener("lostpointercapture",end);
+  });
+  return {knob,draw};
+}
+
+function nodeGraphPresetExplorerRenderControls(host,item,detail) {
+  if (!host) return;
+  if (!item || !detail?.patch) {
+    host.replaceChildren(); host.textContent = detail?.error || "Select a preset."; return;
+  }
+  const state = nodeGraphPresetExplorerState;
+  const patch = nodeGraphPresetExplorerControlPatch(item,detail);
+  if (host._controlPatch === patch && host._controlId === item.id && host._controlEdit === state.editMode) return;
+  host._controlPatch = patch;host._controlId = item.id;host._controlEdit = state.editMode;
+  host.replaceChildren();
+  const entries = nodeGraphPresetExplorerControlEntries(patch);
+  if (!entries.length) {host.textContent = "No gradients, mutators or macro controls.";return;}
+  const groups = new Map();
+  for (const [type,label] of nodeGraphPresetExplorerControlSections) {
+    if (!entries.some(entry=>entry.type===type)) continue;
+    const group=document.createElement("section");group.className="node-preset-control-group";group.dataset.controlType=type;
+    const heading=document.createElement("h3");heading.textContent=label;
+    const cards=document.createElement("div");cards.className="node-preset-control-cards";
+    group.append(heading,cards);host.append(group);groups.set(type,cards);
+  }
+  for (const entry of entries) {
+    const card=document.createElement("article");card.className="node-preset-control-card";
+    card.dataset.controlType=entry.type;
+    const header=document.createElement("h4");header.textContent=entry.name;card.append(header);
+    const node=entry.node || {type:"gradient",params:{playhead:patch.gradients.find(g=>g.id===entry.gradientId).position}};
+    const parameters=nodeGraphPatchNodeParameterDefinitions(node).filter(parameter=>!parameter.hidden && node.paramMeta?.[parameter.key]?.visible !== false);
+    const showLabels=parameters.length>1;
+    const controls=document.createElement("div");controls.className="node-preset-control-body";card.append(controls);
+    for (const parameter of parameters) {
+      const metadata=nodeGraphReadPatchParameterMetadata(node,parameter.key);
+      const carrier=document.createElement("input");carrier.type="range";
+      setNodeSliderMetadata(carrier,metadata);
+      const row=document.createElement("label");row.className="node-preset-control-row";
+      const title=document.createElement("span");title.className="node-preset-control-label";title.textContent=parameter.label;title.hidden=!showLabels;
+      const output=document.createElement("output");
+      if (entry.type === "toggleButton" || entry.type === "momentaryButton") {
+        const button=document.createElement("button");button.type="button";
+        button.setAttribute("aria-label",`${entry.name} ${parameter.label}`);
+        let current=Number(node.params?.[parameter.key] ?? parameter.defaultValue);
+        const update=value=>{
+          current=value;button.textContent=value===Number(metadata.max) ? metadata.choices?.at(-1) || "On" : metadata.choices?.[0] || "Off";
+          button.setAttribute("aria-pressed",String(value===Number(metadata.max)));
+        };
+        const send=value=>{try{nodeGraphPresetExplorerControlChange(item,entry,parameter.key,value);update(value);}catch(error){nodeGraphPresetExplorerSetStatus(error.message,false);}};
+        update(current);
+        if(entry.type === "toggleButton") button.addEventListener("click",()=>send(current===Number(metadata.max)?Number(metadata.min):Number(metadata.max)));
+        else {
+          button.addEventListener("pointerdown",event=>{if(event.button!==0)return;button.setPointerCapture(event.pointerId);send(Number(metadata.max));});
+          for(const event of ["pointerup","pointercancel","lostpointercapture","blur"])button.addEventListener(event,()=>{if(current!==Number(metadata.min))send(Number(metadata.min));});
+          button.addEventListener("keydown",event=>{if([" ","Enter"].includes(event.key)){event.preventDefault();if(!event.repeat)send(Number(metadata.max));}});
+          button.addEventListener("keyup",event=>{if([" ","Enter"].includes(event.key)){event.preventDefault();send(Number(metadata.min));}});
+        }
+        row.append(title,button);controls.append(row);continue;
+      }
+      const input=document.createElement("input");input.type="range";input.min="0";input.max="1";input.step="any";
+      input.dataset.controlNode=node.id || entry.gradientId;input.dataset.controlParam=parameter.key;
+      input.setAttribute("aria-label",`${entry.name} ${parameter.label}`);
+      const value=entry.gradientId ? patch.gradients.find(g=>g.id===entry.gradientId).position ?? metadata.def : node.params?.[parameter.key] ?? parameter.defaultValue;
+      const defaultValue=entry.gradientId ? metadata.def ?? 0 : parameter.defaultValue ?? metadata.def;
+      input.value=String(nodeSliderTravelFromValue(carrier,Number(value)));
+      const fill=()=>row.style.setProperty("--control-fill",`${(Number(input.value)*100).toFixed(2)}%`);
+      const readout=value=>{output.textContent=`${formatNodeSliderNumber(value,{maxDigits:metadata.maxDigits,removeTrailingZeros:metadata.removeTrailingZeros})}${metadata.unit ? " " + metadata.unit : ""}`;};
+      readout(Number(value));fill();
+      input.addEventListener("input",()=>{
+        fill();
+        const value=quantizeNodeSliderDragValue(carrier,nodeSliderValueFromTravel(carrier,Number(input.value)));
+        try {nodeGraphPresetExplorerControlChange(item,entry,parameter.key,value);readout(value);}
+        catch(error){nodeGraphPresetExplorerSetStatus(error.message,false);document.getElementById("nodePresetExplorerStatus").textContent=error.message;}
+      });
+      input.addEventListener("change",()=>nodeGraphPresetExplorerRenderDetail());
+      const reset=event=>{
+        if(defaultValue===undefined || !Number.isFinite(Number(defaultValue)))return;
+        event.preventDefault();
+        input.value=String(nodeSliderTravelFromValue(carrier,Number(defaultValue)));
+        input.dispatchEvent(new Event("input",{bubbles:true}));input.dispatchEvent(new Event("change",{bubbles:true}));
+      };
+      if (entry.type === "knob") {
+        row.classList.add("is-knob");input.classList.add("node-preset-control-knob-input");
+        const {knob,draw}=nodeGraphPresetExplorerBuildKnob(input);draw();
+        knob.addEventListener("dblclick",reset);
+        row.append(title,input,knob,output);
+      } else {
+        row.classList.add("is-slider");
+        input.addEventListener("dblclick",reset);
+        row.append(title,input,output);
+      }
+      controls.append(row);
+    }
+    groups.get(entry.type).append(card);
+  }
+}
+
 function nodeGraphPresetExplorerRenderDetail() {
   const state = nodeGraphPresetExplorerState;
   const text = document.getElementById("nodePresetExplorerText");
   const performance = document.getElementById("nodePresetExplorerPerformance");
   const circuit = document.getElementById("nodePresetExplorerCircuit");
+  const control = document.getElementById("nodePresetExplorerControl");
   if (state.tab !== "circuit") nodeGraphPresetExplorerReleaseCircuit();
   if (!text || document.getElementById("nodePresetsPage")?.hidden) return;
   nodeGraphPresetExplorerRenderVariationGrid();
@@ -1361,10 +1575,22 @@ function nodeGraphPresetExplorerRenderDetail() {
   text.hidden = state.tab !== "text";
   performance.hidden = state.tab !== "performance";
   circuit.hidden = state.tab !== "circuit";
+  if (control) control.hidden = state.tab !== "control";
   document.querySelectorAll("[data-explorer-tab]").forEach((tab) => {
     tab.setAttribute("aria-selected", String(tab.dataset.explorerTab === state.tab));
     tab.tabIndex = tab.dataset.explorerTab === state.tab ? 0 : -1;
   });
+  if (state.tab === "control") {
+    const detail = state.details.get(id);
+    if (detail?.patch || !id || detail?.error) nodeGraphPresetExplorerRenderControls(control,item,detail);
+    else {
+      control.textContent = "Loading controls…";
+      void nodeGraphPresetExplorerReadDetail(item).then(()=>{
+        if (state.detailId === id && state.tab === "control") nodeGraphPresetExplorerRenderDetail();
+      });
+    }
+    return;
+  }
   if (state.tab === "circuit") {
     const detail = state.details.get(id);
     if (detail?.patch || !id || detail?.error) {
@@ -1592,7 +1818,7 @@ function nodeGraphPresetExplorerDraft(item, detail) {
   return state.editDraft;
 }
 
-function nodeGraphPresetExplorerDraftChanged() {
+function nodeGraphPresetExplorerDraftChanged(options = {}) {
   const state = nodeGraphPresetExplorerState;
   const draft = state.editDraft;
   if (!draft) return;
@@ -1603,6 +1829,12 @@ function nodeGraphPresetExplorerDraftChanged() {
     detail.text = JSON.stringify(draft.patch,null,2);
   }
   nodeGraphPresetExplorerSetStatus("Unsaved changes.",true);
+  if (options.controlInput) {
+    document.querySelector('[data-explorer-action="save-preset"]')?.classList.add("has-unsaved-changes");
+    const status = document.getElementById("nodePresetExplorerStatus");
+    if (status) {status.textContent = "Unsaved changes.";status.classList.remove("is-error");}
+    return;
+  }
   renderNodeGraphPresetExplorer();
 }
 
@@ -1617,6 +1849,15 @@ function nodeGraphPresetExplorerDiscardDraft() {
     detail.text = JSON.stringify(draft.original,null,2);
   }
   state.editDraft = null;
+  state.controlWorking = null;
+  const preview=nodeGraphPresetExplorerPreview;
+  if (state.previewId === draft.id && preview.node && !preview.starting && draft.controlEdits?.length) {
+    preview.notePatch=structuredClone(draft.original);
+    preview.parameterSerial=(preview.parameterSerial || 1)+1;
+    preview.node.port.postMessage({type:"setParams",sessionId:1,planSerial:preview.parameterSerial,
+      nodes:nodeGraphBuildLiveParameterNodesForPatch(draft.original,null,null,{nativeGradientLanes:true}),
+      gradientLanes:nodeGraphGradientLanesForPatch(draft.original),autoSmoothingSeconds:nodeGraphMvp.live.autoSmoothingSeconds});
+  }
   state.name = draft.original.info?.name || draft.item.name;
   nodeGraphPresetExplorerSetStatus("Discarded changes.",true);
 }
@@ -1934,6 +2175,7 @@ async function nodeGraphPresetExplorerLoadCatalog() {
 }
 
 async function nodeGraphPresetExplorerRefresh(options = {}) {
+  if (!nodeGraphPresetExplorerState.editDraft) nodeGraphPresetExplorerState.controlWorking=null;
   const serial = ++nodeGraphPresetExplorerState.refreshSerial;
   for (const id of nodeGraphPresetExplorerState.details.keys()) {
     if (id !== nodeGraphPresetExplorerState.editDraft?.id) nodeGraphPresetExplorerState.details.delete(id);
@@ -2240,6 +2482,8 @@ async function nodeGraphPresetExplorerStartPreviewEngine(item, patch, serial) {
     throw new Error("Preview needs a second live engine, which is not available here.");
   }
   const plan = nodeGraphBuildLivePlanForPatch(patch);
+  nodeGraphPresetExplorerPreview.patchFingerprint = plan.patchFingerprint;
+  nodeGraphPresetExplorerPreview.parameterSerial = 1;
   if (typeof nodeGraphEnsureLiveSamplesForPlan === "function") {
     await nodeGraphEnsureLiveSamplesForPlan(plan, patch);
   }
@@ -2409,7 +2653,9 @@ async function nodeGraphPresetExplorerAudition(item) {
   nodeGraphPresetExplorerSetStatus(`Starting preview of ${item.name}…`, true);
   renderNodeGraphPresetExplorer();
   try {
-    const payload = await nodeGraphPresetExplorerFetchItem(item);
+    const working = nodeGraphPresetExplorerState.editDraft?.id === item.id ? nodeGraphPresetExplorerState.editDraft.patch
+      : nodeGraphPresetExplorerState.controlWorking?.id === item.id ? nodeGraphPresetExplorerState.controlWorking.patch : null;
+    const payload = working ? {patch:working} : await nodeGraphPresetExplorerFetchItem(item);
     if (serial !== nodeGraphPresetExplorerPreview.serial) return false;
     const patch = nodeGraphPresetExplorerPreviewPatchFromPayload(payload);
     const started = await nodeGraphPresetExplorerStartPreviewEngine(item, patch, serial);
@@ -2445,6 +2691,18 @@ async function nodeGraphPresetExplorerSavePreset(selected) {
       if (Object.hasOwn(draft.patch,"tags")) patch.tags = structuredClone(draft.patch.tags);
       patch.info = {...patch.info,...draft.patch.info};
       if (Object.hasOwn(draft.patch,"previewBehavior")) patch.previewBehavior=draft.patch.previewBehavior;
+      for (const edit of draft.controlEdits || []) {
+        if (edit.nodeId) {
+          const target=patch.nodes.find(node=>node.id===edit.nodeId);
+          const source=draft.patch.nodes.find(node=>node.id===edit.nodeId);
+          if(target && source)target.params={...target.params,[edit.key]:source.params[edit.key]};
+        }
+        if(edit.gradientId) {
+          const target=patch.gradients?.find(gradient=>gradient.id===edit.gradientId);
+          const source=draft.patch.gradients?.find(gradient=>gradient.id===edit.gradientId);
+          if(target && source)target.position=source.position;
+        }
+      }
     }
     if (!state.editMode) return;
     const saved = await nodeGraphPresetStoreJson(`/api/patches/overwrite${nodeGraphPresetStoreQuery({
@@ -2589,7 +2847,7 @@ function bindNodeGraphPresetsPageEvents() {
   for (const key of ["folder", "selectedId", "query", "name"]) {
     if (typeof saved[key] === "string") state[key] = saved[key];
   }
-  state.tab = "text";
+  state.tab = ["circuit","control","performance","text"].includes(saved.tab) ? saved.tab : "text";
   for(const savedLibrary of nodeGraphPresetExplorerStoredLibraries()){
     try{
       const manifest=savedLibrary.manifest;

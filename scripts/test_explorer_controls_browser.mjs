@@ -1,0 +1,73 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+try {
+ const page=await browser.newPage({viewport:{width:1440,height:960},serviceWorkers:'block'}),errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/api/**',r=>r.request().method()==='GET'?r.continue():r.fulfill({status:400,json:{ok:false,error:'Unmocked write blocked'}}));
+ await page.goto('http://127.0.0.1:9331/',{waitUntil:'domcontentloaded'});
+ const start=page.getByRole('button',{name:'START SANDBOX',exact:true});await start.waitFor({timeout:30000});await start.click();
+ await page.waitForFunction(()=>document.body.classList.contains('node-boot-ready'),null,{timeout:90000});
+ await page.evaluate(()=>{saveNodeGraphWorkingPatchToUserSettings=()=>{};serializeNodeUiDevSettings=()=>{};scheduleNodeGraphWorkspaceAutosave=()=>{};setNodeGraphPresetsPageOpen(true);});
+ await page.waitForFunction(()=>!nodeGraphPresetExplorerState.loading);
+ await page.evaluate(()=>{const s=nodeGraphPresetExplorerState;s.folder='';s.query='analogdream';s.leftPane='folders';s.source='both';s.favoritesOnly=false;s.tagFilters=[];s.editMode=false;renderNodeGraphPresetExplorer();});
+ await page.locator('.node-preset-explorer-row[data-id="factory:demo_patches/analogdream"]').click();
+ await page.locator('[data-explorer-action="load"]').click();await page.locator('[data-explorer-action="load"]').click();
+ await page.waitForFunction(()=>nodeGraphMvp.currentSavedPatchFilename==='demo_patches/analogdream.json');
+ const behaviorLabel=page.locator('.node-preset-explorer-behavior label');
+ assert.equal(await behaviorLabel.isVisible(),false);
+ await page.locator('.node-preset-explorer-variation-panel').screenshot({path:process.env.TEMP+'/explorer-part6-behavior-browse.png'});
+ await page.locator('#nodePresetExplorerControlTab').click();
+ assert.deepEqual(await page.locator('[data-explorer-tab]').allTextContents(),['Circuit','Control','Canvas','Text']);
+ await page.locator('.node-preset-control-card').first().waitFor();
+ assert.equal(await page.locator('.node-preset-control-card').count(),7);
+ assert.equal(await page.locator('#nodePresetExplorerControl input').count(),7);
+ assert.equal(await page.locator('#nodePresetExplorerControl [title]').count(),0);
+ const look=await page.evaluate(()=>{
+   const host=document.getElementById('nodePresetExplorerControl');
+   const knob=host.querySelector('.node-preset-control-knob'),slider=host.querySelector('.is-slider input');
+   const rules=[...document.styleSheets].flatMap(sheet=>{try{return [...sheet.cssRules];}catch{return [];}}).filter(rule=>rule.selectorText?.includes('.is-slider input[type="range"]::-webkit-slider-'));
+   const track=rules.find(rule=>rule.selectorText.endsWith('runnable-track'))?.style.height,thumb=rules.find(rule=>rule.selectorText.endsWith('slider-thumb'))?.style.width;
+   const singles=[...host.querySelectorAll('.node-preset-control-card')].filter(c=>c.querySelectorAll('.node-preset-control-row').length===1);
+   return {knob:knob?.getBoundingClientRect().width,track,thumb,heads:[...host.querySelectorAll('h3')].map(h=>h.textContent),
+     singleLabelsHidden:singles.every(c=>c.querySelector('.node-preset-control-label').hidden),
+     slots:[...document.querySelectorAll('#nodePresetExplorerVariationGrid button[data-behavior]')].map(b=>getComputedStyle(b).borderTopWidth)};
+ });
+ assert.ok(look.knob>=56&&look.knob<=64,JSON.stringify(look));assert.equal(look.track,'12px');assert.equal(look.thumb,'22px');
+ assert.equal(look.heads[0],'Knobs');assert.ok(look.singleLabelsHidden);assert.ok(look.slots.length&&look.slots.every(w=>w==='2px'));
+ await page.screenshot({path:process.env.TEMP+'/explorer-part6-control-browse.png'});
+ const builder=await page.evaluate(()=>JSON.stringify(nodeGraphMvp.patch));
+ // Isolated preview-port contract: no builder port or disk write is involved.
+ await page.evaluate(()=>{globalThis.controlMessages=[];nodeGraphPresetExplorerState.previewId=nodeGraphPresetExplorerState.selectedId;nodeGraphPresetExplorerPreview.node={port:{postMessage:message=>controlMessages.push(message)}};});
+ const input=page.locator('#nodePresetExplorerControl input[data-control-node="knob-1"]');
+ await input.evaluate(el=>{el.value='0.4';el.dispatchEvent(new Event('input',{bubbles:true}));});
+ assert.equal(await page.evaluate(()=>controlMessages.at(-1).type),'setParams');
+ assert.equal(await page.evaluate(()=>JSON.stringify(nodeGraphMvp.patch)),builder);
+ assert.equal(await page.evaluate(()=>nodeGraphPresetExplorerState.editDraft),null);
+ const knob=page.locator('.node-preset-control-row:has(input[data-control-node="knob-1"]) .node-preset-control-knob');
+ const before=await input.inputValue();const box=await knob.boundingBox();
+ await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width/2,box.y+box.height/2-40,{steps:4});await page.mouse.up();
+ assert.ok(Math.abs(Number(await input.inputValue())-Number(before)-0.2)<0.02);
+ await knob.dblclick();
+ assert.equal(await page.evaluate(()=>controlMessages.at(-1).type),'setParams');
+ await page.locator('#nodePresetExplorerEditMode').click();
+ assert.equal(await behaviorLabel.isVisible(),true);
+ await page.locator('.node-preset-explorer-variation-panel').screenshot({path:process.env.TEMP+'/explorer-part6-behavior-edit.png'});
+ await input.evaluate(el=>{el.value='0.8';el.dispatchEvent(new Event('input',{bubbles:true}));});
+ assert.equal(await page.locator('#nodePresetExplorerStatus').textContent(),'Unsaved changes.');
+ assert.ok(await page.evaluate(()=>nodeGraphPresetExplorerState.editDraft.controlEdits.some(e=>e.nodeId==='knob-1')));
+ await page.evaluate(()=>{nodeGraphPresetExplorerPreview.node=null;nodeGraphPresetExplorerState.previewId='';renderNodeGraphPresetExplorer();});
+ await page.screenshot({path:process.env.TEMP+'/explorer-part6-control.png'});
+ const geometry=await page.locator('.node-preset-explorer').evaluate(root=>{
+   const variation=root.querySelector('.node-preset-explorer-variation-panel').getBoundingClientRect(),view=root.querySelector('.node-preset-explorer-view-panel').getBoundingClientRect();
+   const cards=[...root.querySelectorAll('.node-preset-control-card')];
+   return {gap:view.top-variation.bottom,background:getComputedStyle(root).backgroundImage,cardsFit:cards.every(c=>c.scrollWidth<=c.clientWidth+1)};
+ });
+ assert.ok(geometry.gap>=8&&geometry.gap<=10);assert.match(geometry.background,/radial-gradient/);assert.ok(geometry.cardsFit);
+ await page.evaluate(()=>{nodeGraphPresetExplorerDiscardDraft();const s=nodeGraphPresetExplorerState;s.details.set('empty',{patch:{nodes:[]},pending:Promise.resolve({patch:{nodes:[]}})});});
+ await page.evaluate(()=>nodeGraphPresetExplorerRenderControls(document.getElementById('nodePresetExplorerControl'),{id:'empty'},nodeGraphPresetExplorerState.details.get('empty')));
+ assert.match(await page.locator('#nodePresetExplorerControl').textContent(),/No gradients/);
+ assert.deepEqual(errors,[]);
+ console.log('PASS real Analog Dream loaded, Control card/parameter metadata, preview-port isolation, Edit pending, tab order, bold knobs/sliders, drag+dblclick reset, Edit-only behavior menu, slot strokes, CSS dot board/gutters, no clipping, empty state; screenshot');
+}finally{await browser.close();}
