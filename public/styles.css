@@ -27199,3 +27199,18 @@ body[data-io-view="B"] .node-io-compact-label {
 .node-preset-control-card.is-hidden-control .node-preset-control-eye { opacity: 1; }
 .node-preset-control-card.is-over-limit { border-style: dashed; }
 .node-preset-control-note { margin: 0 0 12px; padding: 8px 10px; border-radius: 8px; background: #3a2f12; border: 1px solid #ffd44766; color: #ffe08a; font: 700 13px/1.3 ui-sans-serif,system-ui,sans-serif; }
+
+/* Input-wire Make: the parameter Make menu, floated at the wire's drop point. */
+.metadata-make-menu.is-input-make {
+  position: fixed;
+  right: auto;
+  z-index: 100000;
+  min-width: 190px;
+  padding: 4px;
+  border-radius: 6px;
+  box-shadow: 0 6px 18px #000a;
+  border-color: color-mix(in srgb, var(--accent, #7fc7d9) 45%, transparent);
+}
+.metadata-make-menu.is-input-make button { min-height: 30px; }
+.metadata-make-menu.is-input-make button[hidden] { display: none; }
+.metadata-make-menu-heading { padding: 4px 0.55rem 6px; font-weight: 700; color: color-mix(in srgb, var(--accent, #7fc7d9) 70%, #fff); }

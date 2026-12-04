@@ -1447,6 +1447,15 @@
       );
       const targetHitbox = target?.closest?.(".node-io-row") || target;
       const targetEndpoint = targetHitbox ? helpers.endpointFromElement(targetHitbox) : null;
+      // An input wire released on empty canvas offers the Make menu there (no port in reach, not over a module).
+      if (!targetEndpoint && drag.endpoint?.io === "input" && typeof nodeGraphOpenInputMakeMenu === "function") {
+        const under = document.elementFromPoint(event.clientX, event.clientY);
+        if (under && deps.workspace()?.contains(under) && !under.closest(".dsp-node")) {
+          deps.drawWires();
+          nodeGraphOpenInputMakeMenu(drag.endpoint, event.clientX, event.clientY);
+          return;
+        }
+      }
       if (targetEndpoint) {
         const connected = helpers.connectEndpoints(drag.endpoint, targetEndpoint);
         if (!connected && helpers.endpointsShouldBurst(drag.endpoint, targetEndpoint)) {

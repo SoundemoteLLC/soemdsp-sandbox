@@ -2517,12 +2517,17 @@ function bindNodeGraphMetadataPopoverEvents() {
       }
       event.preventDefault();
       event.stopPropagation();
+      if (nodeGraphMvp.inputMakeMenu) {
+        nodeGraphMakeControllerForInput(kind);
+        return;
+      }
       makeMenu.hidden = true;
       makeButton.setAttribute("aria-expanded", "false");
       nodeGraphMakeControllerForOpenParameter(kind);
     });
     document.addEventListener("click", () => {
-      if (!makeMenu.hidden) {
+      // The input-wire menu closes itself (outside press / Escape); the click that ends a wire drag must not.
+      if (!makeMenu.hidden && !nodeGraphMvp.inputMakeMenu) {
         makeMenu.hidden = true;
         makeButton.setAttribute("aria-expanded", "false");
       }
@@ -2962,6 +2967,199 @@ function nodeGraphMetadataRetargetAfterShellUnexpose(metaId, removedSynthKey) {
   }
 }
 
+// One builder for every Make path (parameter Make button, input-wire Make menu): a control module whose
+// Bias outputs real units (outputDomain) starting at `value`, ranged by `meta`. meta null = the module's own defaults.
+function nodeGraphBuildMadeController(type, live, options) {
+  const meta = options.meta;
+  const value = Number(options.value);
+  const min = Number(meta?.min);
+  const max = Number(meta?.max);
+  const mid = Number(meta?.mid);
+  const counts = typeof nextNodeGraphTypeCounts === "function"
+    ? nextNodeGraphTypeCounts(live.nodes)
+    : {};
+  counts[type] = (counts[type] || 0) + 1;
+  const id = `${type}-${counts[type]}`;
+  const newNode = createNodeGraphPatchNode(type, {
+    id,
+    gx: options.gx,
+    gy: options.gy,
+    alias: options.alias,
+  });
+  if (!newNode.params || typeof newNode.params !== "object") {
+    newNode.params = {};
+  }
+  if (!newNode.paramMeta || typeof newNode.paramMeta !== "object") {
+    newNode.paramMeta = {};
+  }
+  if (meta) {
+    const biasMeta = {
+      ...(newNode.paramMeta.offset && typeof newNode.paramMeta.offset === "object"
+        ? newNode.paramMeta.offset
+        : {}),
+      outputDomain: true,
+      domainOffset: Number.isFinite(value) ? value : 0,
+    };
+    if (Number.isFinite(min)) biasMeta.min = min;
+    if (Number.isFinite(max)) biasMeta.max = max;
+    if (Number.isFinite(mid)) biasMeta.mid = mid;
+    if (Number.isFinite(value)) {
+      biasMeta.def = value;
+    }
+    newNode.params.offset = 0;
+    if (meta.reverse != null) biasMeta.reverse = Boolean(meta.reverse);
+    if (meta.bipolar != null) biasMeta.bipolar = Boolean(meta.bipolar);
+    if (meta.nonlinearSlider != null) biasMeta.nonlinearSlider = Boolean(meta.nonlinearSlider);
+    if (meta.sliderCurve != null) biasMeta.sliderCurve = meta.sliderCurve;
+    if (meta.curveAmount != null) biasMeta.curveAmount = meta.curveAmount;
+    if (meta.unit) biasMeta.unit = meta.unit;
+    newNode.paramMeta.offset = biasMeta;
+  }
+  if (typeof nodeGraphMetamoduleClaimPlacedNode === "function") {
+    nodeGraphMetamoduleClaimPlacedNode(newNode, live);
+  }
+  return newNode;
+}
+
+// Inputs carry no units, so the port says which domain a made control speaks. Pitch and frequency stay distinct:
+// ƒ is absolute Hz (same range as PolyBLEP Frequency), ♯/♭ is keyboard keys (same range as the Mutator Pitch).
+const nodeGraphInputMakeDomains = {
+  frequency: { label: "Frequency", unit: "Hz", min: 0, mid: 440, max: 20000, value: 440 },
+  pitch: { label: "Pitch", unit: "key", min: 0, mid: 63.5, max: 127, value: 60 },
+};
+
+function nodeGraphInputPortLabel(node, port) {
+  const definition = nodeGraphModuleDefinitions?.[node?.type] || {};
+  const alias = node?.portMeta?.input?.[port]?.alias;
+  return String(alias || definition.inputLabels?.[port] || port || "");
+}
+
+function nodeGraphInputMakeDomain(node, port) {
+  const definition = nodeGraphModuleDefinitions?.[node?.type] || {};
+  const label = String(definition.inputLabels?.[port] || "");
+  if (port === "f" || label === "ƒ" || /^(freq|frequency|hz)$/i.test(port)) return "frequency";
+  if (/^(pitch|note)$/i.test(port) || label === "♯/♭") return "pitch";
+  return "";
+}
+
+function nodeGraphInputMakeMenuOutsidePress(event) {
+  const menu = document.getElementById("metadataMakeControllerMenu");
+  if (menu?.contains(event.target)) return;
+  nodeGraphCloseInputMakeMenu();
+}
+
+function nodeGraphInputMakeMenuKeydown(event) {
+  if (event.key !== "Escape") return;
+  event.preventDefault();
+  event.stopPropagation();
+  nodeGraphCloseInputMakeMenu();
+}
+
+// The parameter Make menu, opened at a wire drop point for an input jack.
+function nodeGraphOpenInputMakeMenu(endpoint, clientX, clientY) {
+  const menu = document.getElementById("metadataMakeControllerMenu");
+  const node = typeof nodeGraphPatchNode === "function" ? nodeGraphPatchNode(endpoint?.node) : null;
+  if (!menu || !node || !endpoint?.port) return false;
+  if (typeof nodeGraphPatchIsLocked === "function" && nodeGraphPatchIsLocked()) return false;
+  nodeGraphCloseInputMakeMenu();
+  const domainKey = nodeGraphInputMakeDomain(node, endpoint.port);
+  const domain = nodeGraphInputMakeDomains[domainKey];
+  const portLabel = nodeGraphInputPortLabel(node, endpoint.port);
+  nodeGraphMvp.inputMakeMenu = {
+    node: endpoint.node, port: endpoint.port, domain: domainKey, portLabel, clientX, clientY,
+    home: { parent: menu.parentNode, next: menu.nextSibling },
+  };
+  const heading = document.createElement("div");
+  heading.className = "metadata-make-menu-heading";
+  heading.textContent = `Make for ${portLabel}`;
+  menu.prepend(heading);
+  for (const item of menu.querySelectorAll("[data-make-kind]")) {
+    item.dataset.makeLabel ??= item.textContent;
+    const kind = item.dataset.makeKind;
+    // Hz and keys want a sweepable control; on/off buttons make sense for generic (gate, trigger, mod) inputs.
+    item.hidden = Boolean(domain) && (kind === "toggleButton" || kind === "momentaryButton");
+    item.textContent = domain ? `${domain.label} ${item.dataset.makeLabel} (${domain.unit})` : item.dataset.makeLabel;
+  }
+  document.body.append(menu);
+  menu.classList.add("is-input-make");
+  menu.style.left = `${clientX}px`;
+  menu.style.top = `${clientY}px`;
+  menu.hidden = false;
+  const rect = menu.getBoundingClientRect();
+  if (rect.right > window.innerWidth) menu.style.left = `${Math.max(0, window.innerWidth - rect.width)}px`;
+  if (rect.bottom > window.innerHeight) menu.style.top = `${Math.max(0, window.innerHeight - rect.height)}px`;
+  document.addEventListener("pointerdown", nodeGraphInputMakeMenuOutsidePress, true);
+  document.addEventListener("keydown", nodeGraphInputMakeMenuKeydown, true);
+  menu.querySelector("[data-make-kind]:not([hidden])")?.focus({ preventScroll: true });
+  return true;
+}
+
+function nodeGraphCloseInputMakeMenu() {
+  const target = nodeGraphMvp.inputMakeMenu;
+  if (!target) return;
+  nodeGraphMvp.inputMakeMenu = null;
+  document.removeEventListener("pointerdown", nodeGraphInputMakeMenuOutsidePress, true);
+  document.removeEventListener("keydown", nodeGraphInputMakeMenuKeydown, true);
+  const menu = document.getElementById("metadataMakeControllerMenu");
+  if (!menu) return;
+  menu.hidden = true;
+  menu.classList.remove("is-input-make");
+  menu.style.left = "";
+  menu.style.top = "";
+  menu.querySelector(".metadata-make-menu-heading")?.remove();
+  for (const item of menu.querySelectorAll("[data-make-kind]")) {
+    item.hidden = false;
+    if (item.dataset.makeLabel !== undefined) item.textContent = item.dataset.makeLabel;
+  }
+  if (target.home.parent) target.home.parent.insertBefore(menu, target.home.next);
+}
+
+function nodeGraphMakeControllerForInput(kind) {
+  const target = nodeGraphMvp.inputMakeMenu;
+  nodeGraphCloseInputMakeMenu();
+  const type = String(kind || "").trim();
+  if (!target || !["pluginSlider", "knob", "toggleButton", "momentaryButton"].includes(type)) return "";
+  if (typeof nodeGraphPatchIsLocked === "function" && nodeGraphPatchIsLocked()) {
+    if (typeof setNodeInteractionHelp === "function") setNodeInteractionHelp("Patch is locked.");
+    return "";
+  }
+  const live = nodeGraphMvp.patch;
+  const dest = typeof nodeGraphPatchNode === "function" ? nodeGraphPatchNode(target.node) : null;
+  if (!live || !Array.isArray(live.nodes) || !dest) return "";
+  const domain = nodeGraphInputMakeDomains[target.domain];
+  const drop = nodeGraphPixelToGrid(nodeGraphClientToZoomSurfacePoint(target.clientX, target.clientY));
+  const width = typeof nodeGraphDefaultModuleGridWidthUnits === "function"
+    ? nodeGraphDefaultModuleGridWidthUnits(type)
+    : 6;
+  // The new control sits left of the drop point so its Bias outlet lands where the wire was released.
+  const newNode = nodeGraphBuildMadeController(type, live, {
+    gx: drop.gx - width,
+    gy: drop.gy,
+    alias: domain ? domain.label : target.portLabel,
+    value: domain?.value,
+    meta: domain ? { min: domain.min, mid: domain.mid, max: domain.max, unit: domain.unit } : null,
+  });
+  const patch = {
+    ...live,
+    nodes: [...(live.nodes || []), newNode],
+    connections: [
+      ...(Array.isArray(live.connections) ? live.connections : []),
+      {
+        sourceNode: newNode.id,
+        sourcePort: "Bias",
+        destinationNode: target.node,
+        destinationPort: target.port,
+      },
+    ],
+  };
+  commitNodeGraphPatch(patch, {
+    status: `made ${newNode.alias} ${type === "pluginSlider" ? "slider" : type === "knob" ? "knob" : type === "toggleButton" ? "toggle" : "momentary"} into ${target.portLabel}`,
+    topologyEdit: true,
+    paramSyncIds: [newNode.id],
+  });
+  return newNode.id;
+}
+
 function nodeGraphMakeControllerForOpenParameter(kind) {
   const type = String(kind || "").trim();
   if (
@@ -3017,44 +3215,14 @@ function nodeGraphMakeControllerForOpenParameter(kind) {
   const min = Number(meta.min ?? destMeta.min);
   const max = Number(meta.max ?? destMeta.max);
   const mid = Number(meta.mid ?? destMeta.mid);
-  const counts = typeof nextNodeGraphTypeCounts === "function"
-    ? nextNodeGraphTypeCounts(live.nodes)
-    : {};
-  counts[type] = (counts[type] || 0) + 1;
-  const id = `${type}-${counts[type]}`;
-  const newNode = createNodeGraphPatchNode(type, {
-    id,
+  const newNode = nodeGraphBuildMadeController(type, live, {
     gx: Number(dest.gx) + destWidth + 0.35,
     gy: Number(dest.gy),
     alias: displayName,
+    value,
+    meta: {...meta, min, max, mid},
   });
-  if (!newNode.params || typeof newNode.params !== "object") {
-    newNode.params = {};
-  }
-  if (!newNode.paramMeta || typeof newNode.paramMeta !== "object") {
-    newNode.paramMeta = {};
-  }
-  const biasMeta = {
-    ...(newNode.paramMeta.offset && typeof newNode.paramMeta.offset === "object"
-      ? newNode.paramMeta.offset
-      : {}),
-    outputDomain: true,
-    domainOffset: Number.isFinite(value) ? value : 0,
-  };
-  if (Number.isFinite(min)) biasMeta.min = min;
-  if (Number.isFinite(max)) biasMeta.max = max;
-  if (Number.isFinite(mid)) biasMeta.mid = mid;
-  if (Number.isFinite(value)) {
-    biasMeta.def = value;
-  }
-  newNode.params.offset = 0;
-  if (meta.reverse != null) biasMeta.reverse = Boolean(meta.reverse);
-  if (meta.bipolar != null) biasMeta.bipolar = Boolean(meta.bipolar);
-  if (meta.nonlinearSlider != null) biasMeta.nonlinearSlider = Boolean(meta.nonlinearSlider);
-  if (meta.sliderCurve != null) biasMeta.sliderCurve = meta.sliderCurve;
-  if (meta.curveAmount != null) biasMeta.curveAmount = meta.curveAmount;
-  if (meta.unit) biasMeta.unit = meta.unit;
-  newNode.paramMeta.offset = biasMeta;
+  const id = newNode.id;
   if (!dest.params || typeof dest.params !== "object") {
     dest.params = { ...(dest.params || {}) };
   }
@@ -3070,9 +3238,6 @@ function nodeGraphMakeControllerForOpenParameter(kind) {
   };
   dest.params[paramKey] = 0;
   // Display stays empty: the face follows the module title until the user types one.
-  if (typeof nodeGraphMetamoduleClaimPlacedNode === "function") {
-    nodeGraphMetamoduleClaimPlacedNode(newNode, live);
-  }
   const patch = {
     ...live,
     nodes: [...(live.nodes || []), newNode],
