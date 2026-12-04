@@ -3076,9 +3076,11 @@ function nodeGraphOpenInputMakeMenu(endpoint, clientX, clientY) {
   for (const item of menu.querySelectorAll("[data-make-kind]")) {
     item.dataset.makeLabel ??= item.textContent;
     const kind = item.dataset.makeKind;
-    // Hz and keys want a sweepable control; on/off buttons make sense for generic (gate, trigger, mod) inputs.
-    item.hidden = Boolean(domain) && (kind === "toggleButton" || kind === "momentaryButton");
-    item.textContent = domain ? `${domain.label} ${item.dataset.makeLabel} (${domain.unit})` : item.dataset.makeLabel;
+    // Every kind is always offered. Sweepable kinds take the input's domain (Hz / keys); Toggle and Momentary keep
+    // their plain names and follow the input-specific items, as the menu already lists them.
+    const sweep = kind === "pluginSlider" || kind === "knob";
+    item.hidden = false;
+    item.textContent = domain && sweep ? `${domain.label} ${item.dataset.makeLabel} (${domain.unit})` : item.dataset.makeLabel;
   }
   document.body.append(menu);
   menu.classList.add("is-input-make");
@@ -3126,7 +3128,8 @@ function nodeGraphMakeControllerForInput(kind) {
   const live = nodeGraphMvp.patch;
   const dest = typeof nodeGraphPatchNode === "function" ? nodeGraphPatchNode(target.node) : null;
   if (!live || !Array.isArray(live.nodes) || !dest) return "";
-  const domain = nodeGraphInputMakeDomains[target.domain];
+  // Only the sweepable kinds speak the input's domain; Toggle / Momentary keep their own defaults.
+  const domain = type === "pluginSlider" || type === "knob" ? nodeGraphInputMakeDomains[target.domain] : null;
   const drop = nodeGraphPixelToGrid(nodeGraphClientToZoomSurfacePoint(target.clientX, target.clientY));
   const width = typeof nodeGraphDefaultModuleGridWidthUnits === "function"
     ? nodeGraphDefaultModuleGridWidthUnits(type)

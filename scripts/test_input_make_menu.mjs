@@ -35,13 +35,22 @@ try {
  const menu=page.locator('#metadataMakeControllerMenu');
  const visibleItems=()=>menu.locator('[data-make-kind]:visible').allTextContents();
 
- // Frequency input (ƒ): Hz controls only, never labelled pitch.
- const f=jack('tone','input','f');const drop={x:420,y:360};
- await drag(f,drop);
+ // Frequency input (ƒ), by hand: click the folded input pill (it unfolds), press the ƒ jack, drag to empty canvas.
+ // Hz controls first (never labelled pitch), then Toggle and Momentary.
+ const pill=await page.evaluate(()=>{
+   const p=nodeGraphGlGraphState.chrome.pills.find(p=>p.id==='tone'&&p.io==='input');
+   const a=nodeGraphClientToZoomSurfacePoint(0,0),b=nodeGraphClientToZoomSurfacePoint(100,100);
+   return {x:(p.x-a.x)*100/(b.x-a.x),y:(p.y-a.y)*100/(b.y-a.y)};
+ });
+ const drop={x:Math.round(pill.x-300),y:Math.round(pill.y-250)};
+ await page.mouse.click(pill.x,pill.y);await page.waitForTimeout(300);
+ await page.mouse.move(pill.x+1,pill.y+15);await page.mouse.down();
+ assert.deepEqual(await page.evaluate(()=>nodeGraphMvp.wireDragging?.endpoint),{io:'input',node:'tone',port:'f'});
+ await page.mouse.move(drop.x,drop.y,{steps:12});await page.mouse.up();
  await menu.waitFor({state:'visible'});
  assert.equal(await menu.evaluate(el=>el.parentElement===document.body&&el.classList.contains('is-input-make')),true);
- assert.deepEqual(await visibleItems(),['Frequency Slider (Hz)','Frequency Knob (Hz)']);
- const at=await menu.boundingBox();assert.ok(Math.abs(at.x-drop.x)<2&&Math.abs(at.y-drop.y)<2,JSON.stringify(at));
+ assert.deepEqual(await visibleItems(),['Frequency Slider (Hz)','Frequency Knob (Hz)','Toggle','Momentary']);
+ const at=await menu.boundingBox();assert.ok(Math.abs(at.x-drop.x)<2&&Math.abs(at.y-drop.y)<2,JSON.stringify({at,drop}));
  assert.equal(await page.locator('#metadataMakeControllerMenu [title]').count(),0);
  await page.screenshot({path:process.env.TEMP+'/input-make-menu.png'});
  const before=await counts();
@@ -78,6 +87,12 @@ try {
  const plain=await page.evaluate(()=>{const p=nodeGraphMvp.patch,n=p.nodes.at(-1);return {alias:n.alias,domain:n.paramMeta?.offset?.outputDomain??false,link:p.connections.at(-1)};});
  assert.equal(plain.alias,'Reset');assert.equal(plain.domain,false);assert.equal(plain.link.destinationPort,'Reset');
 
+ // Toggle on ƒ keeps its own defaults (no Hz range) and is still wired into ƒ.
+ await drag(jack('tone','input','f'),{x:380,y:300});await menu.waitFor({state:'visible'});
+ await menu.getByRole('menuitem',{name:'Toggle'}).click();
+ const toggle=await page.evaluate(()=>{const p=nodeGraphMvp.patch,n=p.nodes.at(-1);return {type:n.type,alias:n.alias,unit:n.paramMeta?.offset?.unit??'',link:p.connections.at(-1)};});
+ assert.deepEqual([toggle.type,toggle.alias,toggle.unit,toggle.link.destinationPort],['toggleButton','ƒ','','f']);
+
  // Dropping on a port still connects normally, no menu.
  const spareOut=jack('spare','output','Bias'),ampIn=jack('amp','input','In');
  const beforePort=await counts();
@@ -95,5 +110,5 @@ try {
  assert.deepEqual([param.type,param.unit,param.min,param.max,param.offset],['knob','Hz',0,20000,100]);
  assert.deepEqual([param.link.sourcePort,param.link.destinationNode,param.link.destinationParam],['Bias','tone','frequency']);
  assert.deepEqual(errors,[]);
- console.log('PASS input-wire Make: same menu floated at drop, Hz items for ƒ, made knob ranged+wired, generic kinds, Escape/outside cancel, port drop unchanged, parameter Make via shared builder; screenshot');
+ console.log('PASS input-wire Make: same menu floated at drop, real pill hand drag, Hz items + Toggle/Momentary for ƒ, made knob ranged+wired, generic kinds, Escape/outside cancel, port drop unchanged, parameter Make via shared builder; screenshot');
 }finally{await browser.close();}
