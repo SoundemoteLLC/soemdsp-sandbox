@@ -86,6 +86,9 @@ const nodeGraphPresetExplorerState = {
   status: "",
   statusOk: true,
   loading: false,
+  refreshSerial: 0,
+  catalogFromDisk: false,
+  catalogWarnings: [],
   previewId: "",
   autoplay: nodeGraphPresetExplorerStoredAutoplay(),
   favorites: nodeGraphPresetExplorerStoredFavorites(),
@@ -600,6 +603,7 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '<button type="button" id="nodePresetExplorerAutoplay" aria-pressed="false" aria-label="Autoplay">Autoplay</button>',
     '<button type="button" id="nodePresetExplorerUp" aria-label="Previous preset">\u25b2</button>',
     '<button type="button" id="nodePresetExplorerDown" aria-label="Next preset">\u25bc</button>',
+    '<button type="button" id="nodePresetExplorerRefresh">Refresh presets</button>',
     "</div>",
     "</div>",
     '<div class="node-preset-explorer-content">',
@@ -702,6 +706,9 @@ function nodeGraphPresetExplorerEnsureDom(body) {
   root.querySelector("#nodePresetExplorerDown").addEventListener("click", () => {
     nodeGraphPresetExplorerMoveSelection(1);
   });
+  root.querySelector("#nodePresetExplorerRefresh").addEventListener("click", () => {
+    void nodeGraphPresetExplorerRefresh({ announce: true });
+  });
   root.addEventListener("keydown", (event) => {
     if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
     const target = event.target;
@@ -797,7 +804,8 @@ function nodeGraphPresetExplorerRenderDetail() {
   });
   if (state.tab === "text") {
     const detail = state.details.get(id);
-    text.textContent = id ? (detail?.error || detail?.text || "Loading patch text…") : "Select a preset.";
+    const source = id ? (detail?.error || detail?.text || "Loading patch text…") : "Select a preset.";
+    nodeGraphPresetExplorerRenderText(text, source, Boolean(detail?.text));
     if (id && !detail?.text && !detail?.error) {
       void nodeGraphPresetExplorerReadDetail(item).then(() => {
         if (state.detailId === id && state.tab === "text") nodeGraphPresetExplorerRenderDetail();
@@ -828,6 +836,26 @@ function nodeGraphPresetExplorerRenderDetail() {
   state.performanceHome = home;
   nodeGraphLayoutCanvasReapplyTileRects();
   nodeGraphScreenSoloRefreshPaint();
+}
+
+function nodeGraphPresetExplorerRenderText(host, source, isPatch) {
+  if (host._presetText === source && host._presetIsPatch === isPatch) return;
+  host._presetText = source;
+  host._presetIsPatch = isPatch;
+  const code = document.createElement("code");
+  if (isPatch) {
+    const gutter = document.createElement("span");
+    gutter.className = "node-preset-explorer-line-numbers";
+    gutter.setAttribute("aria-hidden", "true");
+    gutter.textContent = source.split("\n").map((_, index) => index + 1).join("\n");
+    code.innerHTML = window.nodeCodeSettingsEditor.jsonHighlightHtml(source);
+    host.replaceChildren(gutter, code);
+  } else {
+    code.textContent = source;
+    host.replaceChildren(code);
+  }
+  host.scrollTop = 0;
+  host.scrollLeft = 0;
 }
 
 function nodeGraphPresetExplorerSyncScope() {
@@ -1026,6 +1054,7 @@ function renderNodeGraphPresetExplorer() {
     button.setAttribute("aria-pressed", on ? "true" : "false");
   });
   const autoplay = body.querySelector("#nodePresetExplorerAutoplay");
+  body.querySelector("#nodePresetExplorerRefresh").disabled = nodeGraphPresetExplorerState.loading;
   if (autoplay) {
     const on = nodeGraphPresetExplorerState.autoplay === true;
     autoplay.setAttribute("aria-pressed", on ? "true" : "false");
@@ -1046,6 +1075,20 @@ function renderNodeGraphPresetExplorer() {
 }
 
 async function nodeGraphPresetExplorerLoadCatalog() {
+  nodeGraphPresetExplorerState.catalogFromDisk = false;
+  nodeGraphPresetExplorerState.catalogWarnings = [];
+  const local = typeof location !== "undefined" && ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+  if (local) {
+    const response = await fetch("/api/patches/catalog", { cache: "no-store" });
+    if (response.ok) {
+      const data = await response.json();
+      if (!data.ok || !Array.isArray(data.patches)) throw new Error("Invalid local patch catalog response.");
+      nodeGraphPresetExplorerState.catalogFromDisk = true;
+      nodeGraphPresetExplorerState.catalogWarnings = data.warnings || [];
+      return data.patches;
+    }
+    if (response.status !== 404 && response.status !== 405) throw new Error(`Local patch scan failed: HTTP ${response.status}`);
+  }
   const urls = ["/soemdsp-sandbox/patches/index.json", "/patches/index.json", "./patches/index.json"];
   for (const url of urls) {
     try {
@@ -1060,11 +1103,22 @@ async function nodeGraphPresetExplorerLoadCatalog() {
   return [];
 }
 
-async function nodeGraphPresetExplorerRefresh() {
+async function nodeGraphPresetExplorerRefresh(options = {}) {
+  const serial = ++nodeGraphPresetExplorerState.refreshSerial;
   nodeGraphPresetExplorerState.details.clear();
   nodeGraphPresetExplorerState.loading = true;
   renderNodeGraphPresetExplorer();
-  const factory = await nodeGraphPresetExplorerLoadCatalog();
+  let factory;
+  try {
+    factory = await nodeGraphPresetExplorerLoadCatalog();
+  } catch (error) {
+    if (serial !== nodeGraphPresetExplorerState.refreshSerial) return;
+    nodeGraphPresetExplorerState.loading = false;
+    nodeGraphPresetExplorerSetStatus(`Refresh failed: ${error.message || error}`, false);
+    renderNodeGraphPresetExplorer();
+    return;
+  }
+  if (serial !== nodeGraphPresetExplorerState.refreshSerial) return;
   nodeGraphPresetExplorerState.factory = factory;
   let apiOk = false;
   let user = [];
@@ -1076,6 +1130,7 @@ async function nodeGraphPresetExplorerRefresh() {
   } catch {
     apiOk = false;
   }
+  if (serial !== nodeGraphPresetExplorerState.refreshSerial) return;
   nodeGraphPresetExplorerState.user = user;
   nodeGraphPresetExplorerState.libraryKnown = true;
   nodeGraphPresetExplorerState.loadOnly = nodeGraphPresetExplorerIsLoadOnly({
@@ -1112,8 +1167,17 @@ async function nodeGraphPresetExplorerRefresh() {
       }
     }
   }
+  if (serial !== nodeGraphPresetExplorerState.refreshSerial) return;
   nodeGraphPresetExplorerState.variationMap = variationMap;
   nodeGraphPresetExplorerState.loading = false;
+  if (options.announce) {
+    const warnings = nodeGraphPresetExplorerState.catalogWarnings;
+    const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+    const message = local && !nodeGraphPresetExplorerState.catalogFromDisk
+      ? "Restart the local server to enable folder rescans. Showing the published catalog."
+      : `Refreshed ${factory.length + user.length} presets.${warnings.length ? ` ${warnings.length} files could not be read: ${warnings[0]}` : ""}`;
+    nodeGraphPresetExplorerSetStatus(message, !(local && !nodeGraphPresetExplorerState.catalogFromDisk) && !warnings.length);
+  }
   renderNodeGraphPresetExplorer();
 }
 

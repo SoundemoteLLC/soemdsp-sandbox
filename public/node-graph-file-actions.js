@@ -964,6 +964,7 @@ async function saveNodeGraphPatchWithNativeDialog() {
       if (typeof setNodeGraphScriptStatus === "function") {
         setNodeGraphScriptStatus(`patch saved: ${savedName}`, true);
       }
+      if (!result.downloaded && typeof nodeGraphPresetExplorerRefresh === "function") void nodeGraphPresetExplorerRefresh();
       return true;
     }
 
@@ -1102,6 +1103,7 @@ async function overwriteNodeGraphOriginalPatch() {
         if (typeof setNodeGraphScriptStatus === "function") {
           setNodeGraphScriptStatus(`patch overwritten: ${handle.name || filename}`, true);
         }
+        if (typeof nodeGraphPresetExplorerRefresh === "function") void nodeGraphPresetExplorerRefresh();
         return true;
       }
     }
@@ -1156,6 +1158,7 @@ async function overwriteNodeGraphOriginalPatch() {
     if (typeof setNodeGraphScriptStatus === "function") {
       setNodeGraphScriptStatus(`patch overwritten: ${savedName}`, true);
     }
+    if (typeof nodeGraphPresetExplorerRefresh === "function") void nodeGraphPresetExplorerRefresh();
     return true;
   } catch (error) {
     const message = String(error?.message || error || "overwrite failed");
@@ -1281,6 +1284,7 @@ async function saveNodeGraphScript() {
       listed ? `patch saved: ${filename}` : `patch saved, but explorer did not list it: ${filename}`,
       listed,
     );
+    if (typeof nodeGraphPresetExplorerRefresh === "function") void nodeGraphPresetExplorerRefresh();
     return listed;
   } catch (error) {
     setNodeGraphScriptStatus(`patch save failed: ${error?.message || error}`, false);

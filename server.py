@@ -17,6 +17,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
+from preset_catalog import scan_patch_catalog
+
 from preset_variations import (
     find_variation_file,
     iter_factory_variation_dirs,
@@ -572,6 +574,13 @@ class SandboxServer(BaseHTTPRequestHandler):
             self.serve_node_metadata_kinds()
             return
 
+        if parsed.path == "/api/patches/catalog":
+            if not send_body:
+                self.send_error(405, "Method not allowed")
+                return
+            self.send_json(scan_patch_catalog(PAGE_PATCHES))
+            return
+
         if parsed.path == "/api/patches":
             if not send_body:
                 self.send_error(405, "Method not allowed")
@@ -843,6 +852,7 @@ class SandboxServer(BaseHTTPRequestHandler):
                         "bank": bank,
                         "bankName": str(info.get("bankName") or ""),
                         "name": str(info.get("name") or path.stem),
+                        "tags": info.get("tags", []) if isinstance(info.get("tags"), list) else [],
                         "program": program,
                         "bytes": stat.st_size,
                         "modifiedUtc": datetime.fromtimestamp(

@@ -26890,3 +26890,16 @@ body[data-io-view="B"] .node-io-compact-label {
   .node-preset-explorer-footer .node-preset-explorer-buttons { width: 100%; }
   .node-preset-explorer-footer .node-preset-explorer-buttons button { padding: 0 5px; font-size: 11px; }
 }
+#nodePresetExplorerText { display: flex; align-items: flex-start; gap: 12px; }
+#nodePresetExplorerText code { font: inherit; line-height: inherit; flex: 1 0 auto; }
+.node-preset-explorer-line-numbers {
+  position: sticky;
+  left: 0;
+  flex: 0 0 auto;
+  padding-right: 10px;
+  text-align: right;
+  border-right: 1px solid rgba(255,255,255,0.12);
+  color: rgba(255,255,255,0.4);
+  background: #090d0f;
+  user-select: none;
+}

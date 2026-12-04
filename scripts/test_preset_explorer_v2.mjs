@@ -15,6 +15,7 @@ fixture.info = { ...fixture.info, name: 'Explorer fixture', tags: ['pluck', 'tes
 const rows = Array.from({ length: 300 }, (_, i) => ({ slug: `test-${i}`, name: `Test ${String(i).padStart(3, '0')}`,
   url: `/patches/explorer-test-${i}.json`, folder: i < 3 ? 'Acoustic' : '' }));
 await page.route('**/patches/index.json', (route) => route.fulfill({ json: { patches: rows } }));
+await page.route('**/api/patches/catalog', (route) => route.fulfill({ json: { ok: true, patches: rows } }));
 await page.route('**/patches/explorer-test-*.json', (route) => route.fulfill({ json: fixture }));
 await page.route('**/api/patches', (route) => route.fulfill({ json: { ok: true, patches: [{ filename: 'Mine.json', name: 'Mine' }] } }));
 await page.route('**/api/patches/file?*', (route) => route.fulfill({ json: fixture }));
