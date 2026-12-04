@@ -681,8 +681,8 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '<button type="button" data-source="factory" aria-pressed="false">Factory</button>',
     '<button type="button" data-source="user" aria-pressed="false">User</button>',
     "</div>",
+    '<button type="button" id="nodePresetExplorerFavorites" aria-pressed="false" aria-label="Star: favorites only">Star</button>',
     '<div class="node-preset-explorer-transport">',
-    '<button type="button" id="nodePresetExplorerFavorites" aria-pressed="false" aria-label="Favorites only">★</button>',
     '<button type="button" id="nodePresetExplorerAutoplay" aria-pressed="false" aria-label="Autoplay">Autoplay</button>',
     '<button type="button" id="nodePresetExplorerUp" aria-label="Previous preset">\u25b2</button>',
     '<button type="button" id="nodePresetExplorerDown" aria-label="Next preset">\u25bc</button>',
@@ -741,7 +741,7 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     iconTuning.append(label);
   };
   addIconTuning("starLeft", "Star Left", -12, 16, "--preset-star-left");
-  addIconTuning("playLeft", "Play Left", 0, 24, "--preset-play-left");
+  addIconTuning("playLeft", "Play Left", 0, 200, "--preset-play-left");
   addIconTuning("textLeft", "Text Left", -16, 40, "--preset-text-left");
   root.querySelector(".node-preset-explorer-toolbar-controls").append(iconTuning);
   root.addEventListener("input", nodeGraphPresetExplorerPersistView);
@@ -2054,7 +2054,7 @@ function bindNodeGraphPresetsPageEvents() {
   }
   if (Number.isFinite(saved.previewVolume)) state.previewVolume = Math.max(0, Math.min(1, saved.previewVolume));
   if (Number.isFinite(saved.starLeft)) state.starLeft = Math.max(-12, Math.min(16, saved.starLeft));
-  if (Number.isFinite(saved.playLeft)) state.playLeft = Math.max(0, Math.min(24, saved.playLeft));
+  if (Number.isFinite(saved.playLeft)) state.playLeft = Math.max(0, Math.min(200, saved.playLeft));
   if (Number.isFinite(saved.textLeft)) state.textLeft = Math.max(-16, Math.min(40, saved.textLeft));
   window.addEventListener("pagehide", nodeGraphPresetExplorerPersistView);
   document.addEventListener("keydown", (event) => {

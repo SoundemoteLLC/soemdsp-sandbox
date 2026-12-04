@@ -33,6 +33,8 @@ try {
   const tune = async (key, value) => page.locator(`[data-explorer-icon-tuning="${key}"]`).evaluate((input, value) => {
     input.value = String(value); input.dispatchEvent(new Event('input', {bubbles: true}));
   }, value);
+  await tune('playLeft', 72);
+  assert.ok(Math.abs((await page.locator('.node-preset-explorer-play').first().boundingBox()).x - playBeforeTuning.x + 60) < 1);
   await tune('playLeft', 20);
   const playAfterTuning = await page.locator('.node-preset-explorer-play').first().boundingBox();
   assert.ok(Math.abs(playAfterTuning.x - playBeforeTuning.x + 8) < 1);
@@ -90,6 +92,10 @@ try {
   const oneRow = page.locator('.node-preset-explorer-row[data-id="factory:test/one"]');
   await oneRow.getByRole('button', {name: 'Favorite One', exact: true}).click();
   assert.equal(await oneRow.getByRole('button', {name: 'Favorite One', exact: true}).getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('#nodePresetExplorerFavorites').textContent(), 'Star');
+  await page.locator('#nodePresetExplorerFavorites').click();
+  assert.equal(await page.locator('.node-preset-explorer-row').count(), 1);
+  await page.locator('#nodePresetExplorerFavorites').click();
   const order = await oneRow.evaluate((row) => [...row.children].filter((child) => getComputedStyle(child).display !== 'none').slice(0, 3).map((child) => child.className));
   assert.deepEqual(order, ['node-preset-explorer-star', 'node-preset-explorer-play', 'node-preset-explorer-name']);
   await page.locator('#nodePresetExplorerFolders').getByRole('button', {name: '📁 Other', exact: true}).click();

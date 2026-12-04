@@ -733,3 +733,11 @@ missing-files limitation for the local Python server's configured patch roots.
 - Updated browser assertions for fixed size, missing size slider, exact star/text
   displacement and stored positions. Cache: iconpositions1.
 
+### Expanded Play Offset And Star Filter
+
+- Play Left now reaches 200px, including restored values beyond the previous
+  24px cap. The favorites filter is labeled Star and sits next to the source
+  buttons; row stars still toggle each circuit's favorite.
+- Browser assertions exercise a 72px offset and Star filtering on/off.
+  Cache: playrange1.
+
