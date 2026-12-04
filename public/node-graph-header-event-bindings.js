@@ -321,7 +321,7 @@ function bindNodeGraphHeaderControlEvents() {
     .getElementById("nodeSettingsViewButton")
     .addEventListener("click", () => {
       if (document.getElementById("nodePresetsPage")?.hidden) setNodeGraphPresetsPageOpen(true);
-      else closeNodeGraphUnifiedWindowPage("presets");
+      else setNodeGraphPresetsPageOpen(false);
     });
   document
     .getElementById("nodeSettingsBackButton")

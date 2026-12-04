@@ -953,17 +953,6 @@ const nodeGraphFloatingWindowRegistryEntries = Object.freeze([
     resizeAriaLabel: "Resize gradients",
   }),
   Object.freeze({
-    workspaceKey: "presets",
-    elementId: "nodePresetsPage",
-    dragStateKey: "presetsPageDragging",
-    resizeStateKey: "presetsPageResizing",
-    applySizeName: "applyNodeGraphPresetsPageSize",
-    sizeAxes: Object.freeze({ width: true, height: true }),
-    headingDragClass: true,
-    resizeHandleId: "nodePresetsPageResizeHandle",
-    resizeAriaLabel: "Resize presets",
-  }),
-  Object.freeze({
     workspaceKey: "emoji",
     elementId: "nodeEmojiPage",
     dragStateKey: "emojiPageDragging",

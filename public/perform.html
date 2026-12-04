@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>soemdsp perform</title>
   <link rel="icon" href="./public/favicon.svg?v=ico-1-r3" type="image/svg+xml">
-  <link rel="stylesheet" href="./public/styles.css?v=gradient-stop-selection1-sampledrag1-iohit1-sampledrag2-cursor-minmax1-ccscroll1-gsnap3-clkdiv1-cursor-minmax2-cc-pdc-transport1-hpstginact1-triglaw2-cccanvaspages1-trigrow1-lookahead1-preset-explorer-b3-autoplay1-r3-pex2-presetdisk1">
+  <link rel="stylesheet" href="./public/styles.css?v=gradient-stop-selection1-sampledrag1-iohit1-sampledrag2-cursor-minmax1-ccscroll1-gsnap3-clkdiv1-cursor-minmax2-cc-pdc-transport1-hpstginact1-triglaw2-cccanvaspages1-trigrow1-lookahead1-preset-explorer-b3-autoplay1-r3-pex2-presetdisk1-explorerwindow1">
   <link rel="stylesheet" href="./public/modules/pitchModWheel/pitch-mod-wheel-face.css?v=wheel-gl-1-r3">
   <link rel="stylesheet" href="./public/perform.css?v=perform-param-io-1-r3">
   <link rel="stylesheet" href="./public/modules/portal/portal-ui.css?v=portal-thru-1-r3">
@@ -582,30 +582,19 @@
 
       <div
         id="nodePresetsPage"
-        class="node-presets-page node-unified-window node-floating-window-surface"
+        class="node-presets-page node-preset-explorer-fullscreen"
         role="dialog"
-        aria-label="Presets"
+        aria-label="Preset Explorer"
         hidden>
         <div class="scene-context-heading">
-          <button
-            id="nodePresetsPageDragHandle"
-            class="scene-context-drag-handle node-drag-handle"
-            type="button"
-            aria-label="Move presets">&#x2725;</button>
           <div class="scene-context-title">
-            <span>Presets</span>
+            <span>Preset Explorer</span>
           </div>
           <button id="nodePresetsPageClose" class="panel-close-button" type="button" aria-label="Close presets">
             <span class="panel-close-glyph" aria-hidden="true"></span>
           </button>
         </div>
-        <div id="nodePresetsUnifiedNavHost" class="node-unified-window-nav-host" aria-label="Floating window pages"></div>
         <div id="nodePresetsPageBody" class="node-presets-page-body"></div>
-        <button
-          id="nodePresetsPageResizeHandle"
-          class="scene-context-resize-handle"
-          type="button"
-          aria-label="Resize presets"></button>
       </div>
 
       <div
@@ -3562,13 +3551,13 @@
   <!-- Release/debug: no-ops for evidence/debug APIs omitted from soundemote sync. Real scripts below overwrite these in debug builds. -->
   <script data-boot-defer type="text/plain" src="./public/release-debug-stubs.js?v=dbgpanel-rm-1-hp22-r3"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-wires.js?v=b109-own-inlet-1-panelwire1-view-3-live-text-keyboard-1-pilldrop1-r3"></script>
-  <script data-boot-defer type="text/plain" src="./public/node-graph-floating-windows.js?v=mini-perform-1-canvas-name-modface1-hp01-hp22-r3"></script>
-  <script data-boot-defer type="text/plain" src="./public/node-graph-unified-window.js?v=mini-round2-1-canvas-name-modface1-hp01-hp04-hp22-navgrad2-p7e-lastpage-preset-explorer-b2-r3-pex2"></script>
+  <script data-boot-defer type="text/plain" src="./public/node-graph-floating-windows.js?v=mini-perform-1-canvas-name-modface1-hp01-hp22-r3-explorerwindow1"></script>
+  <script data-boot-defer type="text/plain" src="./public/node-graph-unified-window.js?v=mini-round2-1-canvas-name-modface1-hp01-hp04-hp22-navgrad2-p7e-lastpage-preset-explorer-b2-r3-pex2-explorerwindow1"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-emoji-page.js?v=audio-emoji-3-emj5-cm1-r3"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-pencil-page.js?v=pencil-4-r3"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-module-face-page.js?v=modface-13-rows2-no-poll-1-r3"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-preset-store.js?v=preset-store-b1-b2-r3"></script>
-  <script data-boot-defer type="text/plain" src="./public/node-graph-presets-page.js?v=hp01-presets-1-preset-explorer-b3-preview1-autoplay1-r3-pex2-presetdisk1"></script>
+  <script data-boot-defer type="text/plain" src="./public/node-graph-presets-page.js?v=hp01-presets-1-preset-explorer-b3-preview1-autoplay1-r3-pex2-presetdisk1-explorerwindow1"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-file-actions.js?v=file-picker-gesture-1-canvasarrange-save-1-r3-presetdisk1"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-default-buttons.js?v=reset-settings-1-r3"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-cookbook-filter.js?v=2026.11.11.48-fb1-cpluck2-r3-combsplit1"></script>
@@ -4087,7 +4076,7 @@
   <script data-boot-defer type="text/plain" src="./public/node-graph-gl-mini-perform.js?v=stack-layers-1-canvas-name-dc-host-1-mc-fit-1-mp-face-gl-1-tileblend-1-canvasbg-1-r3"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-workspace-event-bindings.js?v=constraint-gpu-1-revert-popin-1-no-poll-1-hp24-r3"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-render-live-event-bindings.js?v=sample-name-1-sampledrag1-sampledrag2-filedrop2-r3"></script>
-  <script data-boot-defer type="text/plain" src="./public/node-graph-header-event-bindings.js?v=playhead-hbs-1-hp22-r3-pex2"></script>
+  <script data-boot-defer type="text/plain" src="./public/node-graph-header-event-bindings.js?v=playhead-hbs-1-hp22-r3-pex2-explorerwindow1"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-help-event-bindings.js?v=remove-workspace-view-0002-r3"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-scene-menu-event-bindings.js?v=out-ch-5-cbz-1-budget-pdc1-triglaw2-halfsync1-r3"></script>
   <script data-boot-defer type="text/plain" src="./public/node-graph-uidev-event-bindings.js?v=plugin-ui-persist-1-pview2-r3"></script>

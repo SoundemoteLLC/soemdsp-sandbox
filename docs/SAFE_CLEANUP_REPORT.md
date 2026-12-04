@@ -462,3 +462,31 @@ missing-files limitation for the local Python server's configured patch roots.
   keyboard WIP and user patches were excluded from commits. Cache suffixes
   append `presetdisk1` without removing existing tags.
 
+## Explorer Window Independence
+
+- Root cause: fullscreen Explorer still occupied the `presets` entry in the
+  unified Command Center registry. Opening it changed the last-page state, so
+  the rocket/C controls reopened or docked Explorer rather than Command Center.
+- Removed Explorer from that registry, page order, nav-host builder, open/close
+  dispatch and floating-window drag/resize registry. Removed obsolete handles,
+  nav DOM, sizing helper and floating/unified CSS classes in both HTML shells.
+  No legacy alias for the former unified page.
+- Book, Close and Escape now operate on the independent fullscreen overlay.
+  Opening it leaves the current floating window's page, presentation and seat
+  untouched. Rocket/C dismiss Explorer and reveal/reopen the floating window;
+  opening another unified page also dismisses the overlay.
+- The existing validated reopen helper naturally rejects an old saved
+  `unifiedWindowLastPage: presets` and falls back to Command Center. No blanket
+  preference reset or patch edit was introduced.
+- `test_preset_window_independence.mjs` passed real browser clicks from that
+  stale state, book/Close/Escape, exact Command Center geometry/state retention,
+  rocket recovery and switching to another unified page, with no page errors.
+  The first harness run assumed a visible startup button despite circuit-mode
+  auto-start; corrected that test setup before the passing run.
+- Inspected TEMP/preset-command-center-restored.png. Targeted JS syntax,
+  unchanged HTML parse-error sets and whitespace checks passed. No full sweeps,
+  native/plugin build or server restart. Cache URLs append `explorerwindow1`.
+- Updated the older Explorer test to open the independent overlay and expect
+  no Command Center nav entry. Unrelated keyboard WIP and user patches remain
+  excluded. Source backups: TEMP/sandbox-explorer-window-backup.
+

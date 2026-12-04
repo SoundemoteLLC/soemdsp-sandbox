@@ -283,7 +283,7 @@ try {
     await page.waitForFunction(() => document.body.dataset.nodeBootFinished === "interface-ready", null, { timeout: 180000 });
 
     const result = await page.evaluate(async () => {
-      openNodeGraphUnifiedWindowPage("presets");
+      setNodeGraphPresetsPageOpen(true);
       const started = Date.now();
       while (nodeGraphPresetExplorerState.loading && Date.now() - started < 15000) {
         await new Promise((r) => setTimeout(r, 50));
@@ -309,8 +309,7 @@ try {
       };
     });
     assert.equal(result.open, true, "presets panel should open");
-    assert.equal(result.nav, true, "nav button should exist");
-    assert.equal(result.navLabel, "Presets");
+    assert.equal(result.nav, false, "fullscreen Explorer is not a Command Center page");
     assert.equal(result.search, true);
     assert.equal(result.switchCount, 3);
     assert.equal(result.load, "Load");

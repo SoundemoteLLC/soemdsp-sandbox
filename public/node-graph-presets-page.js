@@ -311,21 +311,6 @@ function nodeGraphPresetExplorerButtonState(options) {
   };
 }
 
-function applyNodeGraphPresetsPageSize(size = {}, panelArg = null) {
-  const panel = panelArg || document.getElementById("nodePresetsPage");
-  if (!panel) {
-    return { width: 0, height: 0 };
-  }
-  if (typeof applyNodeGraphUnifiedWindowShellSize === "function") {
-    return applyNodeGraphUnifiedWindowShellSize(panel, size);
-  }
-  const width = Math.round(nodeGraphFiniteNumber(size.width));
-  const height = Math.round(nodeGraphFiniteNumber(size.height));
-  if (width >= 24) panel.style.width = `${width}px`;
-  if (height >= 120) panel.style.height = `${height}px`;
-  return { width, height };
-}
-
 function nodeGraphPresetExplorerClearConfirm() {
   nodeGraphPresetExplorerState.confirm = null;
 }
@@ -1729,25 +1714,16 @@ function setNodeGraphPresetsPageOpen(open) {
   if (!panel) {
     return;
   }
-  const switching = Boolean(nodeGraphMvp?._unifiedWindowSwitching);
-  if (open && !switching && typeof openNodeGraphUnifiedWindowPage === "function") {
-    openNodeGraphUnifiedWindowPage("presets");
-    return;
-  }
   panel.hidden = !open;
   document.body.classList.toggle("node-preset-explorer-open", Boolean(open));
   const book = document.getElementById("nodeSettingsViewButton");
   book?.setAttribute("aria-pressed", String(Boolean(open)));
   book?.classList.toggle("active", Boolean(open));
   if (open) {
-    panel.classList.add("node-unified-window");
     const toolbar = document.querySelector(".node-view-toolbar");
     panel.style.setProperty("--preset-explorer-top", `${Math.max(0, toolbar?.getBoundingClientRect().bottom || 0)}px`);
     panel.classList.add("node-preset-explorer-fullscreen");
     panel.querySelector(".scene-context-heading span").textContent = "Preset Explorer";
-    if (typeof noteNodeGraphUnifiedWindowOpened === "function") {
-      noteNodeGraphUnifiedWindowOpened("presets", panel);
-    }
     void nodeGraphPresetExplorerRefresh();
     document.getElementById("nodePresetExplorerSearch")?.focus();
   } else {
@@ -1767,7 +1743,7 @@ function bindNodeGraphPresetsPageEvents() {
     if (event.key !== "Escape" || document.getElementById("nodePresetsPage")?.hidden) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    closeNodeGraphUnifiedWindowPage("presets");
+    setNodeGraphPresetsPageOpen(false);
     document.getElementById("nodeSettingsViewButton")?.focus();
   }, true);
   document.addEventListener("visibilitychange", nodeGraphPresetExplorerSyncScope);
@@ -1776,28 +1752,8 @@ function bindNodeGraphPresetsPageEvents() {
   renderNodeGraphPresetExplorer();
   document.getElementById("nodePresetsPageClose")?.addEventListener("click", () => {
     nodeGraphPresetExplorerClearConfirm();
-    if (typeof closeNodeGraphUnifiedWindowPage === "function") {
-      closeNodeGraphUnifiedWindowPage("presets");
-      return;
-    }
     setNodeGraphPresetsPageOpen(false);
   });
-  document
-    .querySelector("#nodePresetsPage .scene-context-heading")
-    ?.addEventListener("pointerdown", (event) => {
-      if (document.getElementById("nodePresetsPage")?.classList.contains("node-preset-explorer-fullscreen")) return;
-      if (typeof beginNodeGraphRegisteredFloatingWindowDrag === "function") {
-        beginNodeGraphRegisteredFloatingWindowDrag(event, "presets");
-      }
-    });
-  document
-    .getElementById("nodePresetsPageResizeHandle")
-    ?.addEventListener("pointerdown", (event) => {
-      if (document.getElementById("nodePresetsPage")?.classList.contains("node-preset-explorer-fullscreen")) return;
-      if (typeof beginNodeGraphRegisteredFloatingWindowResize === "function") {
-        beginNodeGraphRegisteredFloatingWindowResize(event, "presets");
-      }
-    });
 }
 
 if (typeof document !== "undefined") {

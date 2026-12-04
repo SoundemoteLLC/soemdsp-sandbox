@@ -21,9 +21,6 @@
 //
 // Screen Shader is intentionally NOT in this set.
 
-// The 📄 Presets page is empty until the Preset Explorer (PASTE-2) lands: its nav icon stays hidden. Set true to bring it back.
-const NODE_GRAPH_PRESETS_PAGE_IN_NAV = true;
-
 const nodeGraphUnifiedWindowPages = Object.freeze({
   commandCenter: Object.freeze({
     key: "commandCenter",
@@ -56,14 +53,6 @@ const nodeGraphUnifiedWindowPages = Object.freeze({
     label: "Module",
     icon: "\uD83D\uDD79\uFE0F",
     showInNav: true,
-  }),
-  presets: Object.freeze({
-    key: "presets",
-    elementId: "nodePresetsPage",
-    workspaceKey: "presets",
-    label: "Presets",
-    icon: "📄",
-    showInNav: NODE_GRAPH_PRESETS_PAGE_IN_NAV,
   }),
   gradients: Object.freeze({
     key: "gradients",
@@ -153,7 +142,6 @@ const nodeGraphUnifiedWindowPageOrder = Object.freeze([
   "commandCenter",
   "moduleBrowser",
   "moduleFace",
-  "presets",
   "moduleActions",
   "traceDisplaySettings",
   "metaparameters",
@@ -344,7 +332,7 @@ function nodeGraphUnifiedWindowActivePage() {
 // per nav click.
 
 function nodeGraphUnifiedWindowSeatFromElement(element) {
-  if (!element || element.hidden || element.classList.contains("node-preset-explorer-fullscreen")) {
+  if (!element || element.hidden) {
     return null;
   }
   const rect = element.getBoundingClientRect();
@@ -660,11 +648,6 @@ function closeNodeGraphUnifiedWindowPage(page = "", options = {}) {
           setNodeGraphMiniPerformPageOpen(false);
         }
         break;
-      case "presets":
-        if (typeof setNodeGraphPresetsPageOpen === "function") {
-          setNodeGraphPresetsPageOpen(false);
-        }
-        break;
       case "gradients":
         if (typeof setNodeGraphGradientsPageOpen === "function") {
           setNodeGraphGradientsPageOpen(false);
@@ -838,6 +821,9 @@ function openNodeGraphUnifiedWindowPage(page = "", options = {}) {
   if (!config) {
     return false;
   }
+  if (document.getElementById("nodePresetsPage")?.hidden === false) {
+    setNodeGraphPresetsPageOpen(false);
+  }
 
   const previous = String(nodeGraphMvp?.unifiedWindowPage || "").trim();
 
@@ -990,11 +976,6 @@ function openNodeGraphUnifiedWindowPage(page = "", options = {}) {
       case "miniPerform":
         if (typeof setNodeGraphMiniPerformPageOpen === "function") {
           setNodeGraphMiniPerformPageOpen(true);
-        }
-        break;
-      case "presets":
-        if (typeof setNodeGraphPresetsPageOpen === "function") {
-          setNodeGraphPresetsPageOpen(true);
         }
         break;
       case "gradients":
@@ -1359,6 +1340,12 @@ function setNodeGraphCommandCenterPresentation(mode, options = {}) {
 }
 
 function cycleNodeGraphCommandCenterPresentation(options = {}) {
+  if (document.getElementById("nodePresetsPage")?.hidden === false) {
+    setNodeGraphPresetsPageOpen(false);
+    if (nodeGraphUnifiedWindowIsShowing()) return String(nodeGraphMvp.unifiedWindowPresentation || "open");
+    setNodeGraphCommandCenterPresentation("open", options);
+    return "open";
+  }
   if (!nodeGraphUnifiedWindowIsShowing()) {
     setNodeGraphCommandCenterPresentation("open", options);
     return "open";
@@ -1675,17 +1662,6 @@ function syncNodeGraphUnifiedWindowNavBars() {
       page: "gradients",
       prepare(element) {
         const existing = element.querySelector("#nodeGradientsUnifiedNavHost, :scope > .node-unified-window-nav-host");
-        if (existing) {
-          return existing;
-        }
-        return ensureNodeGraphUnifiedWindowNavHost(element);
-      },
-    },
-    {
-      elementId: "nodePresetsPage",
-      page: "presets",
-      prepare(element) {
-        const existing = element.querySelector("#nodePresetsUnifiedNavHost, :scope > .node-unified-window-nav-host");
         if (existing) {
           return existing;
         }
