@@ -578,7 +578,7 @@ try {
       out.previewLiveIdUnchanged = afterStart.liveId === beforeStart.liveId;
       out.auditionConfirmCleared = nodeGraphPresetExplorerState.confirm == null;
       out.previewDidNotLoad = window.__commitCalls === 0 && window.__historyCalls === 0 && window.__liveOutputCalls.length === 0;
-      out.previewDuck = Boolean(nodeGraphMvp?.live?.previewDuck);
+      out.builderStopped = !nodeGraphMvp?.live?.node && !nodeGraphMvp?.live?.outputEnabled;
       out.previewRow = Boolean(document.querySelector(`.node-preset-explorer-row[data-id="${CSS.escape(first.id)}"].is-preview`));
 
       const play1Again = playButtonFor(first.id);
@@ -589,7 +589,7 @@ try {
       out.previewStopped = !nodeGraphPresetExplorerState.previewId && !nodeGraphPresetExplorerPreview.node;
       out.previewStatusStop = nodeGraphPresetExplorerState.status;
       out.previewLiveUnchangedStop = sameLive(beforeStart, afterStop);
-      out.previewDuckAfterStop = Boolean(nodeGraphMvp?.live?.previewDuck);
+      out.builderStoppedAfterPreview = !nodeGraphMvp?.live?.node && !nodeGraphMvp?.live?.outputEnabled;
 
       const playStart = playButtonFor(first.id);
       if (playStart) playStart.click();
@@ -745,7 +745,7 @@ try {
     assert.match(String(features.previewStatusStart), /Previewing /i);
     assert.equal(features.previewStopped, true, `preview did not stop: ${features.previewStatusStop}`);
     assert.equal(features.previewLiveUnchangedStop, true, "live patch changed when preview stopped");
-    assert.equal(features.previewDuckAfterStop, false, "live output should be restored when preview stops");
+    assert.equal(features.builderStoppedAfterPreview, true, "builder must remain stopped when preview stops");
     assert.equal(features.previewSwapped, true, `preview did not swap: ${features.previewStatusSwap}`);
     assert.equal(features.previewLiveUnchangedSwap, true, "live patch changed when preview swapped");
     assert.equal(features.previewJsonSwapEqual, true, "live JSON changed when preview swapped");

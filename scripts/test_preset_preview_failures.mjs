@@ -9,7 +9,7 @@ class AudioContextStub {
   async close() { this.state = 'closed'; }
 }
 const context = vm.createContext({ console, window: { AudioContext: AudioContextStub },
-  nodeGraphMvp: { live: { previewDuck: false } },
+  nodeGraphMvp: { live: { node: {id: 'builder'} } },
   createNodeGraphLiveWorkletNode: async () => { throw new Error('native preload failure'); },
   nodeGraphBuildLivePlanForPatch: () => ({ nodes: [] }),
 });
@@ -25,6 +25,7 @@ assert.equal(contexts[0].state, 'closed', 'startup failure closes the context cr
 assert.equal(vm.runInContext('nodeGraphPresetExplorerPreview.context', context), null);
 assert.equal(vm.runInContext('nodeGraphPresetExplorerState.previewId', context), '');
 assert.match(vm.runInContext('nodeGraphPresetExplorerState.status', context), /native preload failure/);
+assert.equal(context.nodeGraphMvp.live.node.id, 'builder', 'failed preview startup does not stop the builder before it can play');
 vm.runInContext(`
   nodeGraphPresetExplorerPreview.context = new window.AudioContext();
   nodeGraphPresetExplorerPreview.serial = 20;

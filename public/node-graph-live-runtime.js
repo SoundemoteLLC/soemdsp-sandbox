@@ -57,7 +57,7 @@ function applyNodeGraphLiveOutputGain() {
   if (!outputGain?.gain) {
     return;
   }
-  const value = nodeGraphMvp.live.previewDuck ? 0 : nodeGraphLiveOutputTargetGain();
+  const value = nodeGraphLiveOutputTargetGain();
   const time = context?.currentTime || 0;
   try {
     outputGain.gain.cancelScheduledValues(time);

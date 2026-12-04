@@ -20,6 +20,17 @@ try {
   if (await start.isVisible()) await start.click();
   await page.waitForFunction(() => document.body.classList.contains('node-boot-ready'), null, { timeout: 90000 });
   await page.waitForTimeout(800);
+  if (process.argv.includes('--builder-playing')) {
+    await page.evaluate(async (patch) => {
+      saveNodeGraphWorkingPatchToUserSettings = () => {};
+      serializeNodeUiDevSettings = () => {};
+      scheduleNodeGraphWorkspaceAutosave = () => {};
+      commitNodeGraphPatch(patch, {patchDirtyState: 'saved'});
+      await setNodeGraphLiveOutputEnabled(true);
+      window.builderContextBeforePreview = nodeGraphMvp.live.context;
+    }, patch);
+    await page.waitForFunction(() => Boolean(nodeGraphMvp.live.node && nodeGraphMvp.live.outputEnabled));
+  }
   const before = await page.evaluate(() => {
     saveNodeGraphWorkingPatchToUserSettings = () => {};
     serializeNodeUiDevSettings = () => {};
@@ -83,6 +94,10 @@ try {
   console.log(JSON.stringify(audio));
   assert.ok(audio.peak > 0.00001, `Preview must produce actual audio: ${JSON.stringify(audio)}`);
   assert.ok(Number.isFinite(audio.rms));
+  assert.ok(await page.evaluate(() => !nodeGraphMvp.live.node && !nodeGraphMvp.live.outputEnabled && !nodeGraphMvp.live.inputActive), 'builder is stopped, not ducked');
+  if (process.argv.includes('--builder-playing')) {
+    assert.equal(await page.evaluate(() => window.builderContextBeforePreview.state), 'closed');
+  }
   const scopeBox = await page.locator('#nodePresetExplorerScope').boundingBox();
   const previewBox = await page.locator('.node-preset-explorer-preview').boundingBox();
   assert.ok(Math.abs(scopeBox.height - previewBox.height) < 1, 'scope fills preview height');
@@ -114,7 +129,7 @@ try {
   await page.locator('#nodePresetExplorerPreviewPlay').focus();
   await page.keyboard.press('Space');
   await page.waitForFunction(() => !nodeGraphPresetExplorerPreview.context && !nodeGraphPresetExplorerPreview.node
-    && nodeGraphPresetExplorerState.scopeFrame === 0 && !nodeGraphMvp.live.previewDuck);
+    && nodeGraphPresetExplorerState.scopeFrame === 0 && !nodeGraphMvp.live.node && !nodeGraphMvp.live.outputEnabled);
   assert.equal(await row.evaluate((element) => element.classList.contains('is-preview')), false);
   await page.keyboard.down('Space');
   await page.keyboard.down('Space');
@@ -122,9 +137,11 @@ try {
   await page.waitForFunction(() => Boolean(nodeGraphPresetExplorerPreview.analyser), null, {timeout: 45000});
   assert.equal(await row.evaluate((element) => element.classList.contains('is-preview')), true);
   await page.locator('#nodePresetExplorerPreviewPlay').click();
-  await page.waitForFunction(() => !nodeGraphPresetExplorerPreview.context && !nodeGraphMvp.live.previewDuck);
+  await page.waitForFunction(() => !nodeGraphPresetExplorerPreview.context && !nodeGraphMvp.live.node && !nodeGraphMvp.live.outputEnabled);
+  await page.keyboard.press('Escape');
+  assert.ok(await page.evaluate(() => !nodeGraphMvp.live.node && !nodeGraphMvp.live.outputEnabled), 'closing Explorer does not restart builder');
   assert.deepEqual(errors, []);
-  console.log('PASS autorunning preset has measurable native audio, live patch/history untouched, Stop releases preview and restores live output');
+  console.log('PASS preview has native audio, builder context stops, patch/history unchanged, stopping/closing preview never resumes builder');
 } finally {
   await browser.close();
 }

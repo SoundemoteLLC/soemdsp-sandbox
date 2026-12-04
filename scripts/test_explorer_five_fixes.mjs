@@ -47,6 +47,9 @@ try {
   });
   await page.locator('[data-explorer-action="load"]').click();
   await page.getByRole('button', {name: 'Confirm Load', exact: true}).click();
+  await page.waitForFunction(() => nodeGraphMvp.currentSavedPatchFilename === 'demo_patches/analoghorror.json');
+  assert.equal(await page.locator('#nodePresetsPage').isVisible(), true);
+  await page.locator('#nodeSettingsViewButton').click();
   await page.waitForFunction(() => document.getElementById('nodePresetsPage').hidden);
   assert.equal(await page.evaluate(() => nodeGraphMvp.currentSavedPatchFilename), 'demo_patches/analoghorror.json');
   await page.evaluate(() => {setNodeGraphIoView('A'); frameNodeGraphPatchViewAfterLoad();});
@@ -91,5 +94,5 @@ try {
   assert.equal(await page.evaluate(() => nodeGraphMvp.currentSavedPatchFilename), '');
   assert.equal(writes.length, 1, 'deleting variation does not overwrite original');
   assert.deepEqual(errors, []);
-  console.log('PASS portal labels, full-path overwrite/dirty reset, confirmed load closes, modal stacking/focus, original 0/new variation 1 and refresh');
+  console.log('PASS portal labels, full-path overwrite/dirty reset, confirmed load stays open, modal stacking/focus, original 0/new variation 1 and refresh');
 } finally {await browser.close();}

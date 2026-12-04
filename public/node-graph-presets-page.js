@@ -766,7 +766,7 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     const value = Number(volume.value);
     nodeGraphPresetExplorerState.previewVolume = value;
     const preview = nodeGraphPresetExplorerPreview;
-    if (preview.outputGain && preview.context) {
+    if (preview.outputGain && preview.context && !preview.starting) {
       preview.outputGain.gain.setTargetAtTime(value, preview.context.currentTime, 0.01);
     }
   });
@@ -1567,7 +1567,6 @@ async function nodeGraphPresetExplorerLoad(selected) {
   nodeGraphPresetExplorerSetStatus(`Loaded ${selected.name}.`, true);
   nodeGraphPresetExplorerClearConfirm();
   renderNodeGraphPresetExplorer();
-  setNodeGraphPresetsPageOpen(false);
   return true;
 }
 
@@ -1576,22 +1575,6 @@ function nodeGraphPresetExplorerFileReference(item) {
     ? `${item.source === "factory" && item.folder ? `${item.folder}/` : ""}${item.base}__variations/${item.base}__${item.name}`
     : (item.filename || item.slug || item.stem || item.name);
   return `${String(path || "").replace(/\.json$/i, "")}.json`;
-}
-
-function nodeGraphPresetExplorerPreviewIsHoldingLiveOutput() {
-  return Boolean(nodeGraphMvp?.live?.previewDuck);
-}
-
-function nodeGraphPresetExplorerMuteLiveOutput() {
-  if (typeof nodeGraphMvp !== "object" || !nodeGraphMvp?.live) return;
-  nodeGraphMvp.live.previewDuck = true;
-  if (typeof applyNodeGraphLiveOutputGain === "function") applyNodeGraphLiveOutputGain();
-}
-
-function nodeGraphPresetExplorerRestoreLiveOutput() {
-  if (typeof nodeGraphMvp !== "object" || !nodeGraphMvp?.live) return;
-  nodeGraphMvp.live.previewDuck = false;
-  if (typeof applyNodeGraphLiveOutputGain === "function") applyNodeGraphLiveOutputGain();
 }
 
 function nodeGraphPresetExplorerPreviewOnMessage(event, serial) {
@@ -1639,7 +1622,6 @@ async function nodeGraphPresetExplorerStopPreview(options = {}) {
   if (context && context.state !== "closed") {
     try { await context.close(); } catch { /* already closing */ }
   }
-  if (options.restoreLive !== false) nodeGraphPresetExplorerRestoreLiveOutput();
   if (!options.silent) {
     if (options.message != null) nodeGraphPresetExplorerSetStatus(options.message, options.ok !== false);
     renderNodeGraphPresetExplorer();
@@ -1689,7 +1671,7 @@ async function nodeGraphPresetExplorerStartPreviewEngine(item, patch, serial) {
   const outputGain = context.createGain();
   nodeGraphPresetExplorerPreview.node = workletNode;
   nodeGraphPresetExplorerPreview.outputGain = outputGain;
-  outputGain.gain.value = nodeGraphPresetExplorerState.previewVolume;
+  outputGain.gain.value = 0;
   workletNode.connect(outputGain);
   outputGain.connect(context.destination);
   const audio = typeof nodeGraphAudioDerivation === "function"
@@ -1745,7 +1727,16 @@ async function nodeGraphPresetExplorerStartPreviewEngine(item, patch, serial) {
     try { await context.close(); } catch { /* superseded */ }
     return false;
   }
-  nodeGraphPresetExplorerMuteLiveOutput();
+  const live = nodeGraphMvp.live;
+  if (live.node || live.context || live.outputEnabled || live.inputActive) {
+    await stopNodeGraphLiveEngineFully();
+  }
+  if (serial !== nodeGraphPresetExplorerPreview.serial) {
+    try { workletNode.disconnect(); } catch { /* superseded */ }
+    try { await context.close(); } catch { /* superseded */ }
+    return false;
+  }
+  outputGain.gain.setTargetAtTime(nodeGraphPresetExplorerState.previewVolume, context.currentTime, 0.01);
   await context.resume();
   nodeGraphPresetExplorerPreview.context = context;
   nodeGraphPresetExplorerPreview.node = workletNode;
@@ -1772,7 +1763,7 @@ async function nodeGraphPresetExplorerAudition(item) {
   }
   const serial = nodeGraphPresetExplorerPreview.serial + 1;
   nodeGraphPresetExplorerPreview.serial = serial;
-  await nodeGraphPresetExplorerStopPreview({ silent: true, keepId: true, restoreLive: false });
+  await nodeGraphPresetExplorerStopPreview({ silent: true, keepId: true });
   if (serial !== nodeGraphPresetExplorerPreview.serial) return false;
   nodeGraphPresetExplorerPreview.starting = true;
   nodeGraphPresetExplorerState.previewId = item.id;

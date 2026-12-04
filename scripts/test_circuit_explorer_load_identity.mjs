@@ -53,7 +53,7 @@ for (const [item, expected] of [
   assert.equal(state.loadedPatchSlug, item.source === 'factory' ? expected.replace(/\.json$/, '') : '');
   assert.equal(state.patchRestoredFromSession, false);
   assert.equal(state.patchFileBaseline?.name || null, expected);
-  assert.equal(context.closed, true);
+  assert.notEqual(context.closed, true, 'loading keeps Explorer open');
 }
 for (const failure of ['failFetch', 'failCommit']) {
   context.seed(); context[failure] = true;

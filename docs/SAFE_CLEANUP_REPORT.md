@@ -798,3 +798,16 @@ missing-files limitation for the local Python server's configured patch roots.
 - Restarted only the verified Python server on port 8767 to activate the new
   server routes; the protected 8765/8766/8080 servers were not touched.
 
+### Explorer Preview Stops Builder
+
+- Replaced preview duck/un-duck with the normal full builder-engine Stop path.
+  A prepared preview stays silent until builder shutdown completes, then ramps
+  up its own volume. Stopping/swapping/closing preview never restarts the builder.
+  A failed preview startup leaves the builder alone. Removed obsolete duck code.
+- Per Argi's follow-up, confirmed Load now keeps Explorer open again; file
+  identity/baseline updates are unchanged. This supersedes the earlier auto-close.
+- Expanded native preview test to start the actual builder first, check that its
+  AudioContext closes, verify preview audio, unchanged patch/history and no resume
+  after stopping or closing Explorer. Native browser playback, targeted
+  startup-failure and identity checks passed. Cache: previewstop1.
+
