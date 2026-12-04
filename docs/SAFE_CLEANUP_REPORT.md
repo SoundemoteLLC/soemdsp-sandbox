@@ -553,3 +553,30 @@ missing-files limitation for the local Python server's configured patch roots.
   patch edits, full sweeps, server stops or push. Cache tags append
   `previewgradient1`. Backups: TEMP/sandbox-preview-gradient-backup.
 
+## Circuit Explorer Divider
+
+- Renamed the visible window heading, dialog label and book-button label to
+  Circuit Explorer in both entry points. Internal IDs/storage keys remain
+  stable; existing Save Preset/Variation terminology is unchanged.
+- Added a thin draggable list/preview divider using the existing
+  `watchNodeGraphSectionResizeDrag` pointer-capture lifecycle. The split is
+  browser-local (`soemdsp-sandbox.presetExplorer.split`), saved at drag end,
+  initially 60/40, bounded to keep both panes visible. Double-click resets it.
+  Focused divider supports arrows/Shift+arrows and Home/End. The stacked mobile
+  layout hides the divider and preserves the desktop preference.
+- Browser testing found the module-arrow capture handler swallowed divider
+  keys before they reached it. Fullscreen Explorer now owns arrows targeted
+  inside it, protecting hidden circuit modules and enabling its divider,
+  tabs and existing list navigation. Other module-arrow behavior is unchanged.
+- `test_circuit_explorer_split.mjs` passed after that routing fix: actual
+  pointer drag grew the list/shrank preview by 140px, saved ratio readback,
+  keyboard limits/reset, unchanged patch JSON, visible renamed controls,
+  mobile stacking/no overflow and no page errors. Earlier runs reached the
+  keyboard assertion with drag/persistence already passing; they exposed the
+  capture-handler issue rather than an audio or patch failure.
+- Inspected TEMP/circuit-explorer-split-desktop.png. Targeted JS syntax, HTML
+  parse-error comparison and whitespace checks passed. No polling, engine
+  changes, native/plugin build, user patch edits or push. Existing keyboard
+  WIP excluded. Cache tags append `circuit-split1`; backups are under
+  TEMP/sandbox-circuit-explorer-split-backup.
+

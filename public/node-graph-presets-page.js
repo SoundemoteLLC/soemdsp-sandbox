@@ -1,4 +1,4 @@
-// Preset Explorer: fullscreen library, using the existing audition and Canvas paths.
+// Circuit Explorer: fullscreen library, using the existing audition and Canvas paths.
 // Search, Both/Factory/User, one folder list, Save Preset / Save Variation /
 // Load / Remove / Rename, and first-iteration audition (▶).
 // Confirm steps clear on events, never a timer. Hosted / static sites are load-only.
@@ -38,6 +38,28 @@ function nodeGraphPresetExplorerPersistSource(key) {
 
 const NODE_GRAPH_PRESET_EXPLORER_AUTOPLAY_KEY = "soemdsp-sandbox.presetExplorer.autoplay";
 const NODE_GRAPH_PRESET_EXPLORER_FAVORITES_KEY = "soemdsp-sandbox.presetExplorer.favorites";
+const NODE_GRAPH_PRESET_EXPLORER_SPLIT_KEY = "soemdsp-sandbox.presetExplorer.split";
+
+function nodeGraphPresetExplorerStoredSplit() {
+  try {
+    const value = Number.parseFloat(localStorage.getItem(NODE_GRAPH_PRESET_EXPLORER_SPLIT_KEY));
+    if (Number.isFinite(value)) return Math.max(15, Math.min(85, value));
+  } catch { /* browser storage unavailable */ }
+  return 60;
+}
+
+function nodeGraphPresetExplorerSetSplit(value, persist = false) {
+  const percent = Math.max(15, Math.min(85, value));
+  nodeGraphPresetExplorerState.split = percent;
+  const content = document.querySelector(".node-preset-explorer-content");
+  content?.style.setProperty("--preset-list-fraction", `${percent}fr`);
+  content?.style.setProperty("--preset-preview-fraction", `${100 - percent}fr`);
+  document.getElementById("nodePresetExplorerSplit")?.setAttribute("aria-valuenow", String(Math.round(percent)));
+  if (persist) {
+    try { localStorage.setItem(NODE_GRAPH_PRESET_EXPLORER_SPLIT_KEY, String(percent)); }
+    catch { /* keep the in-session split */ }
+  }
+}
 
 function nodeGraphPresetExplorerStoredFavorites() {
   try {
@@ -100,6 +122,7 @@ const nodeGraphPresetExplorerState = {
   performanceHome: null,
   previousCanvasMode: "off",
   scopeFrame: 0,
+  split: nodeGraphPresetExplorerStoredSplit(),
 };
 
 const nodeGraphPresetExplorerPreview = {
@@ -593,6 +616,7 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     "</div>",
     '<div class="node-preset-explorer-content">',
     '<div id="nodePresetExplorerList" class="node-preset-explorer-list" role="listbox" aria-label="Presets" tabindex="0"></div>',
+    '<div id="nodePresetExplorerSplit" class="node-preset-explorer-split" role="separator" aria-label="Circuit list and preview width" aria-orientation="vertical" aria-valuemin="15" aria-valuemax="85" tabindex="0"></div>',
     '<section class="node-preset-explorer-detail" aria-label="Selected preset">',
     '<div class="node-preset-explorer-preview"><span id="nodePresetExplorerPreviewLabel">Preview stopped</span><canvas id="nodePresetExplorerScope" aria-label="Preview waveform" hidden></canvas></div>',
     '<div class="node-preset-explorer-tabs" role="tablist" aria-label="Preset view">',
@@ -617,6 +641,33 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '<p id="nodePresetExplorerStatus" class="node-preset-explorer-status" role="status"></p>',
   ].join("");
   body.append(root);
+  nodeGraphPresetExplorerSetSplit(nodeGraphPresetExplorerState.split);
+  const split = root.querySelector("#nodePresetExplorerSplit");
+  split.addEventListener("pointerdown", (event) => {
+    if (event.button > 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const content = split.parentElement;
+    split.focus({ preventScroll: true });
+    const width = content.getBoundingClientRect().width - split.getBoundingClientRect().width;
+    if (!(width > 0)) return;
+    const startX = event.clientX;
+    const start = nodeGraphPresetExplorerState.split;
+    watchNodeGraphSectionResizeDrag(event, {
+      handle: split,
+      onMove: (point) => nodeGraphPresetExplorerSetSplit(start + (point.x - startX) / width * 100),
+      onEnd: () => nodeGraphPresetExplorerSetSplit(nodeGraphPresetExplorerState.split, true),
+    });
+  });
+  split.addEventListener("dblclick", () => nodeGraphPresetExplorerSetSplit(60, true));
+  split.addEventListener("keydown", (event) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const next = event.key === "Home" ? 15 : event.key === "End" ? 85
+      : nodeGraphPresetExplorerState.split + (event.key === "ArrowLeft" ? -1 : 1) * (event.shiftKey ? 5 : 1);
+    nodeGraphPresetExplorerSetSplit(next, true);
+  });
   root.querySelector("#nodePresetExplorerFavorites").addEventListener("click", () => {
     nodeGraphPresetExplorerState.favoritesOnly = !nodeGraphPresetExplorerState.favoritesOnly;
     renderNodeGraphPresetExplorer();
@@ -813,7 +864,7 @@ function nodeGraphPresetExplorerRenderDetail() {
     return;
   }
   const stage = document.getElementById("nodeScreenSoloStage");
-  const home = document.createComment("Preset Explorer Performance stage home");
+  const home = document.createComment("Circuit Explorer Performance stage home");
   stage.replaceWith(home);
   performance.append(stage);
   state.performanceStage = stage;
@@ -1732,7 +1783,7 @@ function setNodeGraphPresetsPageOpen(open) {
     const toolbar = document.querySelector(".node-view-toolbar");
     panel.style.setProperty("--preset-explorer-top", `${Math.max(0, toolbar?.getBoundingClientRect().bottom || 0)}px`);
     panel.classList.add("node-preset-explorer-fullscreen");
-    panel.querySelector(".scene-context-heading span").textContent = "Preset Explorer";
+    panel.querySelector(".scene-context-heading span").textContent = "Circuit Explorer";
     void nodeGraphPresetExplorerRefresh();
     document.getElementById("nodePresetExplorerSearch")?.focus();
   } else {

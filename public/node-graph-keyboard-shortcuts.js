@@ -117,6 +117,7 @@ function nodeGraphArrowKeyYieldsToTextCaret(event) {
  * sample list. Leave Left/Right for module nudge.
  */
 function nodeGraphPresetExplorerCapturesArrows(event) {
+  if (nodeGraphEventTargetAsElement(event?.target)?.closest(".node-preset-explorer")) return true;
   if (event?.key !== "ArrowUp" && event?.key !== "ArrowDown") {
     return false;
   }
