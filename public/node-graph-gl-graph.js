@@ -1036,6 +1036,7 @@ function nodeGraphGlGraphCollectChromeForNode(id, el, node, buckets, radius) {
       const fontPx = Number.parseFloat(getComputedStyle(ioLabels[n]).fontSize) || 13;
       labels.push({
         id,
+        alwaysVisible: typeof nodeGraphIsNamedPortalType === "function" && nodeGraphIsNamedPortalType(node?.type),
         el: ioLabels[n],
         box,
         x: align === "right" ? box.x + box.w : box.x,
@@ -2503,7 +2504,10 @@ function nodeGraphGlGraphDrawLabels(batch, toX, toY, zoom, cssW, cssH) {
   for (let i = 0; i < labels.length; i += 1) {
     const label = labels[i];
     let text = String(label.el?.textContent || "").replace(/\s+/g, " ").trim();
-    if (typeof nodeGraphIoViewLabelText === "function") text = nodeGraphIoViewLabelText(text);
+    if (typeof nodeGraphIoViewLabelText === "function") {
+      const visibleText = nodeGraphIoViewLabelText(text);
+      if (!label.alwaysVisible || visibleText) text = visibleText;
+    }
     if (!text || typeof nodeGraphGlLinesText !== "function") continue;
     const lx = toX(label.x);
     const ly = toY(label.y);

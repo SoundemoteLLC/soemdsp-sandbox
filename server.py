@@ -578,7 +578,14 @@ class SandboxServer(BaseHTTPRequestHandler):
             if not send_body:
                 self.send_error(405, "Method not allowed")
                 return
-            self.send_json(scan_patch_catalog(PAGE_PATCHES))
+            catalog = scan_patch_catalog(PAGE_PATCHES)
+            for entry in catalog["patches"]:
+                path = Path(entry["slug"])
+                stem = path.name
+                factory_items = self.variation_items_from_folder(PAGE_PATCHES / path.parent / f"{stem}__variations", stem, "factory")
+                user_items = self.variation_items_from_folder(variations_dir(SAVED_PATCHES, stem), stem, "user")
+                entry["variationEntries"] = merge_variation_listings(factory_items=factory_items, user_items=user_items)
+            self.send_json(catalog)
             return
 
         if parsed.path == "/api/patches":
@@ -924,54 +931,42 @@ class SandboxServer(BaseHTTPRequestHandler):
             },
         )
 
+    def resolve_original_patch(self, params: dict):
+        raw = str(params.get("filename", [""])[0] or "").strip().replace("\\", "/")
+        rel = Path(raw)
+        source = str(params.get("source", [""])[0] or "")
+        if source not in {"", "factory", "user"} or rel.is_absolute() or ".." in rel.parts or ":" in raw or not raw.lower().endswith(".json"):
+            self.send_json({"ok": False, "error": "invalid patch path or source"}, status=400)
+            return None
+        roots = (PAGE_PATCHES,) if source == "factory" else (SAVED_PATCHES,) if source == "user" else (PAGE_PATCHES, SAVED_PATCHES)
+        for root in roots:
+            target = (root / rel).resolve()
+            if target.is_file() and target.is_relative_to(root.resolve()):
+                return rel.as_posix(), target
+        self.send_json({"ok": False, "error": "original patch file not found"}, status=404)
+        return None
+
     def serve_patch_file_meta(self, query: str) -> None:
         """mtime/size of the file /api/patches/overwrite would target (overwrite baseline)."""
         params = parse_qs(query)
-        raw_name = str(params.get("filename", [""])[0] or "").strip()
-        filename = Path(unquote(raw_name)).name
-        if not filename.lower().endswith(".json") or filename in {".", ".."}:
-            self.send_json({"ok": False, "error": "filename must be a .json basename"}, status=400)
+        resolved = self.resolve_original_patch(params)
+        if resolved is None:
             return
-        for root in (PAGE_PATCHES, SAVED_PATCHES):
-            if not root.exists():
-                continue
-            path = (root / filename).resolve()
-            if path.is_file() and path.is_relative_to(root.resolve()):
-                stat = path.stat()
-                self.send_json(
-                    {
-                        "ok": True,
-                        "filename": filename,
-                        "mtimeMs": int(round(stat.st_mtime * 1000.0)),
-                        "bytes": int(stat.st_size),
-                    }
-                )
-                return
-        self.send_json({"ok": False, "error": "patch file not found"}, status=404)
+        filename, path = resolved
+        stat = path.stat()
+        self.send_json({"ok": True, "filename": filename, "mtimeMs": int(round(stat.st_mtime * 1000.0)), "bytes": stat.st_size})
 
     def overwrite_patch_file(self) -> None:
         parsed = urlparse(self.path)
         params = parse_qs(parsed.query)
-        raw_name = str(params.get("filename", [""])[0] or "").strip()
-        filename = Path(unquote(raw_name)).name
-        if not filename.lower().endswith(".json") or filename in {".", ".."}:
-            self.send_json({"ok": False, "error": "filename must be a .json basename"}, status=400)
+        resolved = self.resolve_original_patch(params)
+        if resolved is None:
             return
+        filename, target = resolved
         payload = self.read_json_preset_payload("patch")
         if payload is None:
             return
         if not self.validate_node_patch_payload(payload, "patch"):
-            return
-        target = None
-        for root in (PAGE_PATCHES, SAVED_PATCHES):
-            if not root.exists():
-                continue
-            path = (root / filename).resolve()
-            if path.is_file() and path.is_relative_to(root.resolve()):
-                target = path
-                break
-        if target is None:
-            self.send_json({"ok": False, "error": "original patch file not found"}, status=404)
             return
         expected_raw = str(params.get("expectedMtimeMs", [""])[0] or "").strip()
         if not expected_raw:

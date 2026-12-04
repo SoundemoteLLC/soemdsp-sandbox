@@ -28,6 +28,20 @@ function bindNodeGraphPatchLoadFaultUi() {
   document
     .getElementById("nodePatchLoadFaultClose")
     ?.addEventListener("click", () => nodeGraphClosePatchLoadFaultUi());
+  document.getElementById("nodePatchLoadFault")?.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      nodeGraphClosePatchLoadFaultUi();
+    } else if (event.key === "Tab") {
+      const fields = [...event.currentTarget.querySelectorAll("button:not(:disabled), textarea, [tabindex='0']")]
+        .filter((element) => element.getClientRects().length);
+      if (!fields.length) return;
+      const index = fields.indexOf(document.activeElement);
+      event.preventDefault();
+      fields[(index + (event.shiftKey ? -1 : 1) + fields.length) % fields.length].focus();
+    }
+  });
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || !nodeGraphPatchLoadFaultIsOpen()) {
       return;
@@ -90,8 +104,13 @@ function nodeGraphShowPatchLoadFault(options = {}) {
   const fault = document.getElementById("nodePatchLoadFault");
   if (fault) {
     fault.hidden = false;
+    const layers = [...document.querySelectorAll("[role='dialog']")]
+      .filter((element) => element !== fault && !element.hidden && element.getClientRects().length)
+      .map((element) => Number.parseInt(getComputedStyle(element).zIndex, 10) || 0);
+    fault.style.zIndex = String(Math.max(100002, ...layers) + 1);
   }
   document.body?.classList.add("node-patch-load-fault-open");
+  document.getElementById("nodePatchLoadFaultClose")?.focus({preventScroll: true});
 
   try {
     if (typeof setNodeGraphScriptStatus === "function") {

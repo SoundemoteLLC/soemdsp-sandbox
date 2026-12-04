@@ -12,6 +12,7 @@ vm.runInContext(`
   renderNodeGraphPresetExplorer = () => {};
   nodeGraphPresetExplorerClearConfirm = () => {};
   nodeGraphPresetExplorerMarkLive = () => {};
+  setNodeGraphPresetsPageOpen = (open) => { globalThis.closed = !open; };
   nodeGraphPresetExplorerFetchItem = async () => {
     if (globalThis.failFetch) throw new Error('fetch failed');
     return {patch: {nodes: [{id: 'new-circuit'}]}};
@@ -40,7 +41,7 @@ for (const [item, expected] of [
   [{type: 'preset', source: 'factory', slug: 'hyperpluck/new-pluck', name: 'New pluck'}, 'hyperpluck/new-pluck.json'],
   [{type: 'preset', source: 'user', filename: 'Fresh.json', name: 'Fresh'}, 'Fresh.json'],
   [{type: 'variation', source: 'factory', folder: 'hyperpluck', base: 'pluck', name: 'Soft'}, 'hyperpluck/pluck__variations/pluck__Soft.json'],
-  [{type: 'variation', source: 'user', base: 'Fresh', name: 'Bright'}, 'Fresh__variations/Fresh__Bright.json'],
+  [{type: 'variation', source: 'user', folder: 'factory-folder', base: 'Fresh', name: 'Bright'}, 'Fresh__variations/Fresh__Bright.json'],
 ]) {
   context.seed();
   await context.nodeGraphPresetExplorerLoad(item);
@@ -51,7 +52,8 @@ for (const [item, expected] of [
   assert.equal(state.patchFileHandle, null, 'old writable handle detached');
   assert.equal(state.loadedPatchSlug, item.source === 'factory' ? expected.replace(/\.json$/, '') : '');
   assert.equal(state.patchRestoredFromSession, false);
-  assert.equal(state.patchFileBaseline?.name || null, item.source === 'user' && item.type === 'preset' ? expected : null);
+  assert.equal(state.patchFileBaseline?.name || null, expected);
+  assert.equal(context.closed, true);
 }
 for (const failure of ['failFetch', 'failCommit']) {
   context.seed(); context[failure] = true;

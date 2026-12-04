@@ -595,10 +595,11 @@ function nodeGraphClearPatchFileTabState() {
   nodeGraphMvp.patchFileBaseline = null;
 }
 
-function nodeGraphSetPatchFileBaselineFromMeta({ name = "", lastModified = 0, size = 0 } = {}) {
+function nodeGraphSetPatchFileBaselineFromMeta({ name = "", lastModified = 0, size = 0, source = "" } = {}) {
   if (!nodeGraphMvp) return null;
   const baseline = {
     name: String(name || "").trim(),
+    source: source === "factory" || source === "user" ? source : "",
     lastModified: Math.max(0, Math.round(Number(lastModified) || 0)),
     size: Math.max(0, Math.round(Number(size) || 0)),
   };
@@ -632,21 +633,21 @@ async function nodeGraphCapturePatchFileBaseline(handle, fallbackName = "") {
  * current mtime/size of the file /api/patches/overwrite would target.
  * No-op when the tab holds a File System Access handle.
  */
-async function nodeGraphRefreshServerPatchFileBaseline(filename = "") {
+async function nodeGraphRefreshServerPatchFileBaseline(filename = "", source = "") {
   if (!nodeGraphMvp || nodeGraphMvp.patchFileHandle?.kind === "file") return null;
   let name = String(filename || "").trim();
   if (!name) return null;
   if (!name.toLowerCase().endsWith(".json")) name = `${name}.json`;
-  name = name.split("/").pop();
   try {
-    const response = await fetch(`/api/patches/meta?filename=${encodeURIComponent(name)}`, { cache: "no-store" });
+    const response = await fetch(`/api/patches/meta?filename=${encodeURIComponent(name)}&source=${encodeURIComponent(source)}`, { cache: "no-store" });
     const result = await response.json().catch(() => ({}));
     if (!response.ok || result.ok !== true) return null;
     if (nodeGraphMvp.patchFileHandle?.kind === "file") return null;
-    const current = String(nodeGraphMvp.currentSavedPatchFilename || "").trim().split("/").pop().toLowerCase();
+    const current = String(nodeGraphMvp.currentSavedPatchFilename || "").trim().toLowerCase();
     if (current && current !== name.toLowerCase()) return null;
     return nodeGraphSetPatchFileBaselineFromMeta({
       name: result.filename || name,
+      source,
       lastModified: result.mtimeMs,
       size: result.bytes,
     });
@@ -1126,6 +1127,7 @@ async function overwriteNodeGraphOriginalPatch() {
     }
     const query = new URLSearchParams({
       filename,
+      source: baseline.source || "",
       expectedMtimeMs: String(expectedMtime),
     });
     if (Number.isFinite(Number(baseline.size))) {
@@ -1146,6 +1148,7 @@ async function overwriteNodeGraphOriginalPatch() {
     const savedName = result.filename || filename;
     nodeGraphSetPatchFileBaselineFromMeta({
       name: savedName,
+      source: baseline.source,
       lastModified: result.mtimeMs != null ? result.mtimeMs : expectedMtime,
       size: result.bytes != null ? result.bytes : baseline.size,
     });

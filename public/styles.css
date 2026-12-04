@@ -26911,7 +26911,7 @@ body[data-io-view="B"] .node-io-compact-label {
 .node-preset-explorer-footer { display: flex; flex-wrap: wrap; gap: 8px; }
 .node-preset-explorer-footer .node-preset-explorer-name-field { flex: 1 1 240px; }
 .node-preset-explorer-footer .node-preset-explorer-buttons { flex: 1 1 auto; }
-.node-preset-explorer-footer .node-preset-explorer-buttons button { flex: 1 1 auto; min-width: 0; padding: 0 12px; }
+.node-preset-explorer-footer .node-preset-explorer-buttons button { flex: 1 1 auto; min-width: max-content; padding: 0 12px; }
 .node-preset-explorer-fullscreen .scene-context-heading { display: none; }
 .node-preset-explorer-fullscreen .node-presets-page-body { padding: 0; }
 .node-preset-explorer { gap: 0; background: #1c252b; color: #dce4e5; }

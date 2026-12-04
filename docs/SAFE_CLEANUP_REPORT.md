@@ -767,3 +767,34 @@ missing-files limitation for the local Python server's configured patch roots.
   detachment, header-reference updates and failed fetch/commit preservation.
   JS syntax and whitespace checks passed. Cache: loadidentity1.
 
+### Explorer Save And Load Follow-Up
+
+- Named portal jack labels remain visible in compact IO view even with hidden
+  titles; the shared GL label renderer no longer discards their bus names.
+- Original-file metadata/overwrite preserve safe relative paths and explicit
+  factory/user roots. Loads request a fresh baseline for their actual source,
+  including nested circuits and user variations; successful overwrite clears
+  dirty state through the existing saved-state path.
+- Confirmed Load closes Explorer. Load errors raise the fault dialog above open
+  dialogs and focus it after it becomes visible; Tab stays within it and Escape
+  dismisses the fault before the underlying Explorer.
+- Variation strip slot 0 is the original, saved variations start at 1. Save
+  Variation creates a new entry from the live patch rather than silently
+  overwriting the selected variation or reusing the parent name. The disk catalog
+  includes user variations attached to factory circuits so refresh retains them.
+- TEMP-only server proof covers nested/source-specific overwrites, duplicate
+  basenames, stale/traversal rejection, and variation preservation of the original.
+  Targeted VM identity checks and syntax checks passed. No user patch files edited.
+  Cache: explorerfixes1. Backups: TEMP/explorer-five-fixes-backup.
+- Added explicit Delete Variation with confirmation, enabled only for selected
+  user variations. Deleting the currently loaded variation keeps its working
+  circuit but detaches the deleted save target and marks it edited; the original
+  is never substituted as the overwrite target.
+- Browser acceptance passed real Analog Horror portal-label collection, confirmed
+  load close, original overwrite URL/source and dirty-star clearing, fault-dialog
+  hit testing/focus/Escape, edited live values saved as variation 1 alongside
+  original 0, persistence after refresh, and confirmed variation deletion.
+  The separate desktop/mobile paging/layout browser test passed as well.
+- Restarted only the verified Python server on port 8767 to activate the new
+  server routes; the protected 8765/8766/8080 servers were not touched.
+
