@@ -93,7 +93,7 @@ const nodeGraphPresetExplorerState = {
   autoplay: nodeGraphPresetExplorerStoredAutoplay(),
   favorites: nodeGraphPresetExplorerStoredFavorites(),
   favoritesOnly: false,
-  tab: "text",
+  tab: "performance",
   detailId: "",
   details: new Map(),
   performanceStage: null,
@@ -596,11 +596,11 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '<section class="node-preset-explorer-detail" aria-label="Selected preset">',
     '<div class="node-preset-explorer-preview"><span id="nodePresetExplorerPreviewLabel">Preview stopped</span><canvas id="nodePresetExplorerScope" aria-label="Preview waveform" hidden></canvas></div>',
     '<div class="node-preset-explorer-tabs" role="tablist" aria-label="Preset view">',
-    '<button id="nodePresetExplorerTextTab" type="button" role="tab" data-explorer-tab="text" aria-controls="nodePresetExplorerText" aria-selected="true">Text</button>',
-    '<button id="nodePresetExplorerPerformanceTab" type="button" role="tab" data-explorer-tab="performance" aria-controls="nodePresetExplorerPerformance" aria-selected="false">Performance</button>',
+    '<button id="nodePresetExplorerPerformanceTab" type="button" role="tab" data-explorer-tab="performance" aria-controls="nodePresetExplorerPerformance" aria-selected="true">Performance</button>',
+    '<button id="nodePresetExplorerTextTab" type="button" role="tab" data-explorer-tab="text" aria-controls="nodePresetExplorerText" aria-selected="false">Text</button>',
     '</div>',
-    '<pre id="nodePresetExplorerText" role="tabpanel" aria-labelledby="nodePresetExplorerTextTab" tabindex="0">Select a preset.</pre>',
-    '<div id="nodePresetExplorerPerformance" role="tabpanel" aria-labelledby="nodePresetExplorerPerformanceTab" hidden></div>',
+    '<pre id="nodePresetExplorerText" role="tabpanel" aria-labelledby="nodePresetExplorerTextTab" tabindex="0" hidden>Select a preset.</pre>',
+    '<div id="nodePresetExplorerPerformance" role="tabpanel" aria-labelledby="nodePresetExplorerPerformanceTab"></div>',
     '</section></div>',
     '<div class="node-preset-explorer-footer">',
     '<label class="node-preset-explorer-name-field">',
@@ -798,15 +798,14 @@ function nodeGraphPresetExplorerRenderDetail() {
     }
     return;
   }
-  if (state.performanceStage) return;
-  if (!id || !nodeGraphPresetExplorerItemMatchesLive(item)) {
-    performance.textContent = "Load this preset to play its Performance view. Preview does not replace the loaded patch.";
+  if (!id || !nodeGraphPresetExplorerItemMatchesLive(item) || nodeGraphPresetExplorerPreviewIsActive()) {
+    nodeGraphPresetExplorerReleasePerformance();
+    performance.textContent = nodeGraphPresetExplorerPreviewIsActive()
+      ? "Preview plays independently. Performance controls for preview are not available yet."
+      : "Performance controls are currently available only for the loaded preset. Preview does not replace your patch.";
     return;
   }
-  // These are the loaded circuit's controls, not controls for the audition copy.
-  if (nodeGraphPresetExplorerPreviewIsActive()) {
-    void nodeGraphPresetExplorerStopPreview({ silent: true }).then(() => renderNodeGraphPresetExplorer());
-  }
+  if (state.performanceStage) return;
   performance.replaceChildren();
   state.previousCanvasMode = nodeGraphLayoutCanvasMode();
   if (!nodeGraphLayoutCanvasOpen("perform", { silent: true })) {
@@ -1331,6 +1330,9 @@ function nodeGraphPresetExplorerPreviewOnMessage(event, serial) {
   if (msg.type === "nativeGraphStatus" && typeof nodeGraphPresetExplorerPreview.onStatus === "function") {
     nodeGraphPresetExplorerPreview.onStatus(msg);
   }
+  if (msg.type === "nativeGraphStatus" && msg.status === "error" && !nodeGraphPresetExplorerPreview.starting) {
+    void nodeGraphPresetExplorerStopPreview({ message: `Preview failed: ${msg.detail || msg.message || "native engine error"}`, ok: false });
+  }
 }
 
 function nodeGraphPresetExplorerPreviewPatchFromPayload(payload) {
@@ -1394,6 +1396,11 @@ async function nodeGraphPresetExplorerStartPreviewEngine(item, patch, serial) {
   } catch {
     context = new AudioContextConstructor();
   }
+  if (serial !== nodeGraphPresetExplorerPreview.serial) {
+    await context.close();
+    return false;
+  }
+  nodeGraphPresetExplorerPreview.context = context;
   if (context.state === "suspended") await context.resume();
   if (serial !== nodeGraphPresetExplorerPreview.serial) {
     try { await context.close(); } catch { /* superseded */ }
@@ -1403,8 +1410,7 @@ async function nodeGraphPresetExplorerStartPreviewEngine(item, patch, serial) {
     onMessage: (event) => nodeGraphPresetExplorerPreviewOnMessage(event, serial),
     onProcessorError: () => {
       if (serial === nodeGraphPresetExplorerPreview.serial) {
-        nodeGraphPresetExplorerSetStatus("Preview engine crashed.", false);
-        renderNodeGraphPresetExplorer();
+        void nodeGraphPresetExplorerStopPreview({ message: "Preview engine crashed.", ok: false });
       }
     },
   });
@@ -1414,6 +1420,8 @@ async function nodeGraphPresetExplorerStartPreviewEngine(item, patch, serial) {
     return false;
   }
   const outputGain = context.createGain();
+  nodeGraphPresetExplorerPreview.node = workletNode;
+  nodeGraphPresetExplorerPreview.outputGain = outputGain;
   outputGain.gain.value = 1;
   workletNode.connect(outputGain);
   outputGain.connect(context.destination);
@@ -1449,17 +1457,21 @@ async function nodeGraphPresetExplorerStartPreviewEngine(item, patch, serial) {
       : true,
   });
   workletNode.port.postMessage({ type: "setSpeed", speed: 1 });
-  if (typeof nodeGraphLiveAwaitStartup === "function") {
-    try {
-      await nodeGraphLiveAwaitStartup(compile, "preview engine startup timed out");
-    } catch (error) {
-      const message = String(error?.message || error);
-      if (message.includes("timed out")) {
-        /* keep going: the graph may still come up, same as Render Sample */
-      } else {
-        throw error;
-      }
+  // Saved keyboard latches are interface-owned signals, not part of setPlan.
+  // Seed this circuit's worklet from its own patch; never read the live UI state.
+  for (const node of patch.nodes || []) {
+    if (node.type !== "keyboard" && node.type !== "gridKeyboard") continue;
+    const settings = node.traceDisplaySettings || {};
+    const latch = nodeGraphKeyboardArpLatchFromKeys(settings.arpKeys);
+    workletNode.port.postMessage({ type: "setKeyboardArpLatch", nodeId: node.id, ...latch });
+    if (settings.lastSignal) {
+      workletNode.port.postMessage({ type: "setKeyboardModuleSignal", nodeId: node.id, signal: settings.lastSignal });
     }
+  }
+  if (typeof nodeGraphLiveAwaitStartup === "function") {
+    await nodeGraphLiveAwaitStartup(compile, "Preview engine startup timed out.");
+  } else {
+    await compile;
   }
   if (serial !== nodeGraphPresetExplorerPreview.serial) {
     try { workletNode.disconnect(); } catch { /* superseded */ }
@@ -1494,6 +1506,7 @@ async function nodeGraphPresetExplorerAudition(item) {
   const serial = nodeGraphPresetExplorerPreview.serial + 1;
   nodeGraphPresetExplorerPreview.serial = serial;
   await nodeGraphPresetExplorerStopPreview({ silent: true, keepId: true, restoreLive: false });
+  if (serial !== nodeGraphPresetExplorerPreview.serial) return false;
   nodeGraphPresetExplorerPreview.starting = true;
   nodeGraphPresetExplorerState.previewId = item.id;
   nodeGraphPresetExplorerSetStatus(`Starting preview of ${item.name}…`, true);

@@ -2140,17 +2140,22 @@ function nodeGraphKeyboardNormalizeArpKeys(raw) {
 const nodeGraphKeyboardArpLatchViewCache = new WeakMap();
 const nodeGraphKeyboardEmptyArpLatch = Object.freeze({ mask: new Uint8Array(128), velocities: new Uint8Array(128) });
 
+function nodeGraphKeyboardArpLatchFromKeys(arpKeys) {
+  const view = { mask: new Uint8Array(128), velocities: new Uint8Array(128) };
+  for (const [key, value] of Object.entries(nodeGraphKeyboardNormalizeArpKeys(arpKeys))) {
+    view.mask[Number(key)] = 1;
+    view.velocities[Number(key)] = value;
+  }
+  return view;
+}
+
 /** Read-only { mask, velocities } (128 each) of this keyboard's gold latch. */
 function nodeGraphKeyboardArpLatchView(nodeId) {
   const arpKeys = nodeGraphKeyboardSettings(nodeId).arpKeys;
   if (!arpKeys || typeof arpKeys !== "object") return nodeGraphKeyboardEmptyArpLatch;
   let view = nodeGraphKeyboardArpLatchViewCache.get(arpKeys);
   if (!view) {
-    view = { mask: new Uint8Array(128), velocities: new Uint8Array(128) };
-    for (const [key, value] of Object.entries(nodeGraphKeyboardNormalizeArpKeys(arpKeys))) {
-      view.mask[Number(key)] = 1;
-      view.velocities[Number(key)] = value;
-    }
+    view = nodeGraphKeyboardArpLatchFromKeys(arpKeys);
     nodeGraphKeyboardArpLatchViewCache.set(arpKeys, view);
   }
   return view;

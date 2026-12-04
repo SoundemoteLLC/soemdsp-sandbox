@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const contexts = [];
+class AudioContextStub {
+  state = 'running';
+  constructor() { contexts.push(this); }
+  async close() { this.state = 'closed'; }
+}
+const context = vm.createContext({ console, window: { AudioContext: AudioContextStub },
+  nodeGraphMvp: { live: { previewDuck: false } },
+  createNodeGraphLiveWorkletNode: async () => { throw new Error('native preload failure'); },
+  nodeGraphBuildLivePlanForPatch: () => ({ nodes: [] }),
+});
+const source = fs.readFileSync(new URL('../public/node-graph-presets-page.js', import.meta.url), 'utf8');
+vm.runInContext(source, context);
+vm.runInContext(`
+  renderNodeGraphPresetExplorer = () => {};
+  nodeGraphPresetExplorerSyncScope = () => {};
+  nodeGraphPresetExplorerFetchItem = async () => ({ patch: { nodes: [] } });
+`, context);
+assert.equal(await context.nodeGraphPresetExplorerAudition({ id: 'test', type: 'preset', name: 'Test' }), false);
+assert.equal(contexts[0].state, 'closed', 'startup failure closes the context created before the worklet');
+assert.equal(vm.runInContext('nodeGraphPresetExplorerPreview.context', context), null);
+assert.equal(vm.runInContext('nodeGraphPresetExplorerState.previewId', context), '');
+assert.match(vm.runInContext('nodeGraphPresetExplorerState.status', context), /native preload failure/);
+vm.runInContext(`
+  nodeGraphPresetExplorerPreview.context = new window.AudioContext();
+  nodeGraphPresetExplorerPreview.serial = 20;
+  nodeGraphPresetExplorerState.previewId = 'test';
+`, context);
+context.nodeGraphPresetExplorerPreviewOnMessage({ data: { type: 'nativeGraphStatus', status: 'error', detail: 'process failed' } }, 20);
+await Promise.resolve();
+assert.equal(contexts[1].state, 'closed');
+assert.equal(vm.runInContext('nodeGraphPresetExplorerPreview.context', context), null);
+assert.equal(vm.runInContext('nodeGraphPresetExplorerState.statusOk', context), false);
+assert.equal(vm.runInContext('nodeGraphPresetExplorerState.tab', context), 'performance');
+assert.ok(source.indexOf('<button id="nodePresetExplorerPerformanceTab"') < source.indexOf('<button id="nodePresetExplorerTextTab"'));
+console.log('PASS failed startup releases context; native process error stops preview visibly; Performance first/default');

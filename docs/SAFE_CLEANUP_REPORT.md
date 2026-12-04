@@ -490,3 +490,37 @@ missing-files limitation for the local Python server's configured patch roots.
   no Command Center nav entry. Unrelated keyboard WIP and user patches remain
   excluded. Source backups: TEMP/sandbox-explorer-window-backup.
 
+## Autorunning Preset Preview
+
+- Reproduced Argi's `hyperpluck/strange arp pluck soft2.json` in isolated
+  Preview: AudioContext running and status Previewing, but measured peak/RMS
+  were exactly 0/0. The earlier startup-only proof did not prove audio playback.
+- Root cause: the audition path sent the compiled plan but never seeded the
+  interface-owned saved Keyboard Arp Keys/last signal. The live startup path
+  does that separately, and this patch relies on its seven saved Arp Keys.
+- Preview now sends those messages to its own worklet from its own patch,
+  without reading current live keyboard state, generating a test note or
+  loading/replacing the authoring circuit. Extracted the existing arp-key to
+  mask/velocity conversion into `nodeGraphKeyboardArpLatchFromKeys`, shared by
+  normal live startup and preview, with unchanged normalization rules.
+- Startup owns its context/worklet/gain early enough for failed or cancelled
+  startup cleanup. Stale starts cannot proceed after an intervening Stop.
+  Compilation timeout now reports failure rather than silently painting
+  Previewing; native processing errors also stop/release preview visibly.
+- Performance is now the leftmost/default tab. Its loaded-patch controls are
+  not controls for the separate audition circuit: while Preview runs, show an
+  explicit unavailable message instead of stopping audition or manipulating
+  the muted live circuit. Preview Performance controls remain a separate task.
+- `test_preset_preview_audio.mjs` failed at zero output before the fix, then
+  passed on the exact soft2 patch: peak 0.2405263484, RMS 0.1091274797 over
+  three seconds. Live patch JSON and history index stayed identical. Stop
+  released context/node/scope scheduling and restored live output ducking.
+  This is measured native audio, not an assertion based on a playing label.
+- `test_preset_preview_failures.mjs` passed failed-start context release,
+  native-error cleanup/status, and Performance-first/default assertions.
+  Targeted JS syntax and whitespace checks passed. Existing browser tests now
+  explicitly select Text when inspecting text instead of assuming its default.
+- No C++/WASM/plugin changes, user patch edits, full audio/module sweeps, server
+  stops or push. Cache URLs append `previewlatch1`; unrelated keyboard WIP is
+  excluded. Backups: TEMP/sandbox-preview-audio-backup.
+

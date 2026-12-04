@@ -42,6 +42,7 @@ try {
   await page.locator('.node-preset-explorer-row').filter({ hasText: 'Acoustic' }).click();
   const row = page.locator('.node-preset-explorer-row[data-id="factory:test-0"]');
   await row.click();
+  await page.locator('#nodePresetExplorerTextTab').click();
   await page.waitForFunction(() => document.getElementById('nodePresetExplorerText').textContent.includes('test-tag'));
   assert.equal(await row.locator('.node-preset-explorer-source').count(), 1);
   assert.equal(await row.locator('.node-preset-explorer-source').innerText(), 'Factory');
@@ -52,7 +53,7 @@ try {
   await page.locator('#nodePresetExplorerFavorites').click();
   assert.equal(await page.locator('.node-preset-explorer-row[data-id^="factory:"]').count(), 1);
   await page.locator('#nodePresetExplorerPerformanceTab').click();
-  assert.match(await page.locator('#nodePresetExplorerPerformance').innerText(), /Load this preset/);
+  assert.match(await page.locator('#nodePresetExplorerPerformance').innerText(), /loaded preset/);
   assert.equal(await page.evaluate(() => JSON.stringify(nodeGraphMvp.patch)), before, 'browse/favorite/tab does not load a patch');
   await page.locator('#nodePresetExplorerTextTab').click();
   await page.evaluate((patch) => {

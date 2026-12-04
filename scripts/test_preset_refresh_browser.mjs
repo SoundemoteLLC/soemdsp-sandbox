@@ -28,6 +28,7 @@ try {
   await page.locator('#nodePresetExplorerSearch').fill('hyperpluck/strange arp pluck');
   await page.locator('.node-preset-explorer-row[data-id="folder:hyperpluck"]').click();
   await page.locator('.node-preset-explorer-row[data-id="factory:hyperpluck/strange arp pluck"]').click();
+  await page.locator('#nodePresetExplorerTextTab').click();
   await page.waitForFunction(() => document.querySelector('#nodePresetExplorerText .json-token-key'));
   const check = await page.evaluate(() => {
     const host = document.getElementById('nodePresetExplorerText');
