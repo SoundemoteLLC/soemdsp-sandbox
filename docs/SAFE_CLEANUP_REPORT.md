@@ -713,3 +713,14 @@ missing-files limitation for the local Python server's configured patch roots.
 - Restored the detail/text area's previous #1c252b background; only the
   oscilloscope strip stays black, per clarification. Cache: textbg1.
 
+### Temporary Circuit Icon Tuning
+
+- Added temporary toolbar sliders for Star Size (16–38px) and Play Left
+  (0–24px), with numeric readouts and refresh persistence. Defaults: 28px star,
+  12px left offset. Values update shared CSS variables for every circuit row.
+- Reserved icon tracks keep the larger star and movable play hit target from
+  colliding with each other or the circuit name. Variation rows remain unchanged.
+- Targeted browser assertions cover live size, actual horizontal movement and
+  saved settings. These tuning controls can be removed after Argi chooses values.
+  Cache: icontune1.
+

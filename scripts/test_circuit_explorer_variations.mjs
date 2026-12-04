@@ -29,6 +29,18 @@ try {
     return JSON.stringify(nodeGraphMvp.patch);
   });
   const strip = page.getByRole('group', {name: 'One variations', exact: true});
+  const playBeforeTuning = await page.locator('.node-preset-explorer-play').first().boundingBox();
+  const tune = async (key, value) => page.locator(`[data-explorer-icon-tuning="${key}"]`).evaluate((input, value) => {
+    input.value = String(value); input.dispatchEvent(new Event('input', {bubbles: true}));
+  }, value);
+  await tune('playLeft', 20);
+  const playAfterTuning = await page.locator('.node-preset-explorer-play').first().boundingBox();
+  assert.ok(Math.abs(playAfterTuning.x - playBeforeTuning.x + 8) < 1);
+  await tune('starSize', 34);
+  assert.equal(await page.locator('.node-preset-explorer-star').first().evaluate((button) => getComputedStyle(button).fontSize), '34px');
+  assert.deepEqual(await page.evaluate(() => {
+    const saved = nodeGraphPresetExplorerStoredView(); return [saved.starSize, saved.playLeft];
+  }), [34, 20]);
   const autoplay = page.locator('#nodePresetExplorerAutoplay');
   const idleDepth = await autoplay.evaluate((button) => getComputedStyle(button).boxShadow);
   const idleRect = await autoplay.boundingBox();

@@ -58,6 +58,7 @@ function nodeGraphPresetExplorerPersistView() {
       selectedId: state.selectedId, query: state.query, name: state.name,
       tab: state.tab, favoritesOnly: state.favoritesOnly,
       variationPages: state.variationPages, previewVolume: state.previewVolume,
+      starSize: state.starSize, playLeft: state.playLeft,
       scrollTop: document.getElementById("nodePresetExplorerList")?.scrollTop || 0,
       folderScrollTop: document.getElementById("nodePresetExplorerFolders")?.scrollTop || 0,
     }));
@@ -156,6 +157,8 @@ const nodeGraphPresetExplorerState = {
   folderWidth: nodeGraphPresetExplorerStoredFolderWidth(),
   variationPages: Object.create(null),
   previewVolume: 1,
+  starSize: 28,
+  playLeft: 12,
   folder: "",
   openIds: Object.create(null),
   selectedId: "",
@@ -712,6 +715,33 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '<p id="nodePresetExplorerStatus" class="node-preset-explorer-status" role="status"></p>',
   ].join("");
   body.append(root);
+  const iconTuning = document.createElement("div");
+  iconTuning.className = "node-preset-explorer-icon-tuning";
+  const addIconTuning = (key, caption, min, max, property) => {
+    const label = document.createElement("label");
+    label.append(`${caption} `);
+    const input = document.createElement("input");
+    input.type = "range";
+    input.min = String(min);
+    input.max = String(max);
+    input.step = "1";
+    input.value = String(nodeGraphPresetExplorerState[key]);
+    input.dataset.explorerIconTuning = key;
+    const output = document.createElement("output");
+    const update = () => {
+      const value = Number(input.value);
+      nodeGraphPresetExplorerState[key] = value;
+      root.style.setProperty(property, `${value}px`);
+      output.value = `${value}px`;
+    };
+    update();
+    input.addEventListener("input", update);
+    label.append(input, output);
+    iconTuning.append(label);
+  };
+  addIconTuning("starSize", "Star Size", 16, 38, "--preset-star-size");
+  addIconTuning("playLeft", "Play Left", 0, 24, "--preset-play-left");
+  root.querySelector(".node-preset-explorer-toolbar-controls").append(iconTuning);
   root.addEventListener("input", nodeGraphPresetExplorerPersistView);
   root.addEventListener("click", nodeGraphPresetExplorerPersistView);
   root.addEventListener("keyup", nodeGraphPresetExplorerPersistView);
@@ -2021,6 +2051,8 @@ function bindNodeGraphPresetsPageEvents() {
     }
   }
   if (Number.isFinite(saved.previewVolume)) state.previewVolume = Math.max(0, Math.min(1, saved.previewVolume));
+  if (Number.isFinite(saved.starSize)) state.starSize = Math.max(16, Math.min(38, saved.starSize));
+  if (Number.isFinite(saved.playLeft)) state.playLeft = Math.max(0, Math.min(24, saved.playLeft));
   window.addEventListener("pagehide", nodeGraphPresetExplorerPersistView);
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || document.getElementById("nodePresetsPage")?.hidden) return;
