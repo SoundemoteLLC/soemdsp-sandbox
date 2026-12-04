@@ -754,3 +754,16 @@ missing-files limitation for the local Python server's configured patch roots.
   preview audio, scope bounds and a rendered zero-signal screenshot.
   Cache: scopefit1.
 
+### Explorer Load Save Identity
+
+- Successful Explorer loads now replace current filename, selected filename,
+  factory slug and header reference for presets and variations, instead of
+  retaining the previous circuit's saved filename. Old writable handles and
+  freshness baselines are detached before setting the new reference.
+- User preset loads obtain a fresh server baseline. Factory/variation references
+  retain folder paths and do not inherit permission to overwrite another file;
+  existing freshness guards remain in force. Preview behavior is unchanged.
+- Targeted VM checks passed factory/user presets, both variation sources, handle
+  detachment, header-reference updates and failed fetch/commit preservation.
+  JS syntax and whitespace checks passed. Cache: loadidentity1.
+

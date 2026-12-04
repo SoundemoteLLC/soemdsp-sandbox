@@ -1537,25 +1537,32 @@ async function nodeGraphPresetExplorerLoad(selected) {
       status: `${kind} loaded: ${selected.name}`,
     });
   }
-  if (selected.source === "user" && selected.type === "preset" && selected.filename
-    && typeof setNodeGraphCurrentSavedPatch === "function") {
-    setNodeGraphCurrentSavedPatch(selected.filename);
+  // A new circuit must never inherit another file's writable handle or baseline.
+  if (typeof nodeGraphClearPatchFileTabState === "function") nodeGraphClearPatchFileTabState();
+  const reference = nodeGraphPresetExplorerFileReference(selected);
+  nodeGraphMvp.loadedPatchSlug = selected.source === "factory" ? reference.replace(/\.json$/i, "") : "";
+  nodeGraphMvp.currentSavedPatchFilename = reference;
+  nodeGraphMvp.selectedSavedPatchFilename = reference;
+  nodeGraphMvp.patchRestoredFromSession = false;
+  if (typeof setNodeGraphCurrentSavedPatch === "function") setNodeGraphCurrentSavedPatch(reference);
+  else if (typeof syncNodeGraphHeaderPatchTitle === "function") syncNodeGraphHeaderPatchTitle();
+  if (selected.source === "user" && selected.type === "preset" && selected.filename) {
     if (typeof nodeGraphRefreshServerPatchFileBaseline === "function") {
-      await nodeGraphRefreshServerPatchFileBaseline(selected.filename);
+      await nodeGraphRefreshServerPatchFileBaseline(reference);
     }
-  } else if (selected.source === "factory") {
-    if (typeof nodeGraphMvp === "object" && nodeGraphMvp) {
-      nodeGraphMvp.loadedPatchSlug = String(selected.slug || selected.stem || "");
-    }
-    if (typeof syncNodeGraphHeaderPatchTitle === "function") syncNodeGraphHeaderPatchTitle();
-  } else if (typeof syncNodeGraphHeaderPatchTitle === "function") {
-    syncNodeGraphHeaderPatchTitle();
   }
   nodeGraphPresetExplorerMarkLive(selected);
   nodeGraphPresetExplorerSetStatus(`Loaded ${selected.name}.`, true);
   nodeGraphPresetExplorerClearConfirm();
   renderNodeGraphPresetExplorer();
   return true;
+}
+
+function nodeGraphPresetExplorerFileReference(item) {
+  const path = item.type === "variation"
+    ? `${item.folder ? `${item.folder}/` : ""}${item.base}__variations/${item.base}__${item.name}`
+    : (item.filename || item.slug || item.stem || item.name);
+  return `${String(path || "").replace(/\.json$/i, "")}.json`;
 }
 
 function nodeGraphPresetExplorerPreviewIsHoldingLiveOutput() {
