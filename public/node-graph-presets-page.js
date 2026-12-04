@@ -57,6 +57,7 @@ function nodeGraphPresetExplorerPersistView() {
       open: Boolean(panel && !panel.hidden), folder: state.folder,
       selectedId: state.selectedId, query: state.query, name: state.name,
       tab: state.tab, favoritesOnly: state.favoritesOnly,
+      leftPane:state.leftPane, tagFilters:state.tagFilters, closedTagSets:state.closedTagSets,
       variationPages: state.variationPages, previewVolume: state.previewVolume,
       scrollTop: document.getElementById("nodePresetExplorerList")?.scrollTop || 0,
       folderScrollTop: document.getElementById("nodePresetExplorerFolders")?.scrollTop || 0,
@@ -157,6 +158,9 @@ const nodeGraphPresetExplorerState = {
   variationPages: Object.create(null),
   previewVolume: 1,
   folder: "",
+  leftPane:"folders",
+  tagFilters:[],
+  closedTagSets:{},
   openIds: Object.create(null),
   selectedId: "",
   liveId: "",
@@ -256,6 +260,7 @@ function nodeGraphPresetExplorerBuildItems(factoryPatches, userPatches) {
       folder: entry.folder || "",
       author: entry.author || "",
       tags: nodeGraphPatchTagLabels(entry.tags),
+      tagSets:entry.tags,
       url: entry.url || "",
       stem: String(entry.slug || "").split("/").pop() || String(entry.label || ""),
       variations: Array.isArray(entry.variations) ? entry.variations.slice() : [],
@@ -281,6 +286,7 @@ function nodeGraphPresetExplorerBuildItems(factoryPatches, userPatches) {
       name: String(entry.name || stem),
       author: entry.author || "",
       tags: nodeGraphPatchTagLabels(entry.tags),
+      tagSets:entry.tags,
       folder: "",
       bytes: entry.bytes,
       modifiedUtc: entry.modifiedUtc,
@@ -305,6 +311,12 @@ function nodeGraphPresetExplorerBuildItems(factoryPatches, userPatches) {
   return top;
 }
 
+function nodeGraphPresetExplorerMatchesTags(item) {
+  const detail = nodeGraphPresetExplorerState.details.get(item.id);
+  const tags = detail?.patch?.tags ?? item.tagSets;
+  return nodeGraphPresetExplorerState.tagFilters.every(({set,value}) => Array.isArray(tags?.[set]) && tags[set].includes(value));
+}
+
 function nodeGraphPresetExplorerFilterItems(items, query, source, includeUnfavorited = false) {
   const want = source || NODE_GRAPH_PRESET_EXPLORER_SOURCE.both;
   const out = [];
@@ -320,7 +332,8 @@ function nodeGraphPresetExplorerFilterItems(items, query, source, includeUnfavor
     const sourceMatches = want === NODE_GRAPH_PRESET_EXPLORER_SOURCE.both || item.source === want;
     const detail = nodeGraphPresetExplorerState.details.get(item.id);
     const matches = sourceMatches && nodeGraphPresetExplorerMatchesQuery(detail?.tags ? { ...item, tags: detail.tags } : item, query)
-      && (includeUnfavorited || !nodeGraphPresetExplorerState.favoritesOnly || nodeGraphPresetExplorerState.favorites.has(item.id));
+      && (includeUnfavorited || !nodeGraphPresetExplorerState.favoritesOnly || nodeGraphPresetExplorerState.favorites.has(item.id))
+      && (includeUnfavorited || nodeGraphPresetExplorerMatchesTags(item));
     // Variations belong to their circuit even when saved in a different library.
     const variations = nodeGraphPresetExplorerFilterItems(item.variationItems || [], matches ? "" : query,
       sourceMatches ? NODE_GRAPH_PRESET_EXPLORER_SOURCE.both : want, matches);
@@ -547,11 +560,12 @@ function nodeGraphPresetExplorerHasSaveParent(items) {
 
 function nodeGraphPresetExplorerVisibleRows(items) {
   const out = [];
+  const folder = nodeGraphPresetExplorerState.leftPane === "folders" ? nodeGraphPresetExplorerState.folder : "";
   const walk = (rows) => {
     for (const row of rows || []) {
       if (row.type === "folder") {
-        if (!nodeGraphPresetExplorerState.folder || row.folder === nodeGraphPresetExplorerState.folder) walk(row.children);
-      } else if (!nodeGraphPresetExplorerState.folder || row.folder === nodeGraphPresetExplorerState.folder) out.push(row);
+        if (!folder || row.folder === folder) walk(row.children);
+      } else if (!folder || row.folder === folder) out.push(row);
     }
   };
   walk(items || nodeGraphPresetExplorerAllItems());
@@ -693,7 +707,7 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     "</div>",
     "</div></div></div>",
     '<div class="node-preset-explorer-workspace"><nav id="nodePresetExplorerFolders" aria-label="Circuit folders"></nav><div class="node-preset-explorer-content">',
-    '<div id="nodePresetExplorerList" class="node-preset-explorer-list" role="listbox" aria-label="Presets" tabindex="0"></div>',
+    '<div class="node-preset-explorer-list-column"><div id="nodePresetExplorerTagFilters" class="node-preset-explorer-tag-filters" aria-label="Active tag filters" hidden></div><div id="nodePresetExplorerList" class="node-preset-explorer-list" role="listbox" aria-label="Presets" tabindex="0"></div></div>',
     '<div id="nodePresetExplorerSplit" class="node-preset-explorer-split" role="separator" aria-label="Circuit list and preview width" aria-orientation="vertical" aria-valuemin="15" aria-valuemax="85" tabindex="0"></div>',
     '<section class="node-preset-explorer-detail" aria-label="Selected preset">',
     '<div class="node-preset-explorer-preview"><canvas id="nodePresetExplorerScope" aria-label="Preview waveform" hidden></canvas></div>',
@@ -962,6 +976,55 @@ function nodeGraphPresetExplorerRenderFolders(items) {
   const nav = document.getElementById("nodePresetExplorerFolders");
   if (!nav) return;
   nav.replaceChildren();
+  const state = nodeGraphPresetExplorerState;
+  nav.dataset.pane = state.leftPane;
+  nav.setAttribute("aria-label", "Circuit library navigation");
+  const views = document.createElement("div");
+  views.className = "node-preset-explorer-pane-switch";
+  views.setAttribute("role","group"); views.setAttribute("aria-label","Library navigation view");
+  for (const [key,label] of [["folders","Folders"],["library","Library"],["tags","Tags"]]) {
+    const button = document.createElement("button");button.type="button";
+    button.textContent=label;button.dataset.leftPane=key;
+    button.setAttribute("aria-pressed",String(state.leftPane===key));
+    button.addEventListener("click",()=>{
+      state.leftPane=key;nav.scrollTop=0;
+      document.getElementById("nodePresetExplorerList").scrollTop=0;
+      renderNodeGraphPresetExplorer();
+      nav.querySelector(`[data-left-pane="${key}"]`)?.focus();
+    });
+    views.append(button);
+  }
+  nav.append(views);
+  if (state.leftPane === "library") {
+    const empty = document.createElement("p");empty.textContent="No libraries.";
+    empty.className="node-preset-explorer-empty";nav.append(empty);return;
+  }
+  if (state.leftPane === "tags") {
+    for (const [key,set] of Object.entries(nodeGraphPatchTagSets)) {
+      const section=document.createElement("details");
+      section.dataset.tagSet=key;section.open=!state.closedTagSets[key];
+      const heading=document.createElement("summary");heading.textContent=set.label;
+      section.append(heading);
+      const chips=document.createElement("div");chips.className="node-preset-explorer-tag-options";
+      for (const value of set.values) {
+        const chip=document.createElement("button");chip.type="button";chip.textContent=value;
+        chip.dataset.tagSet=key;chip.dataset.tagValue=value;
+        chip.setAttribute("aria-pressed",String(state.tagFilters.some(filter=>filter.set===key&&filter.value===value)));
+        chip.addEventListener("click",()=>{
+          nodeGraphPresetExplorerToggleTagFilter(key,value);
+          nav.querySelector(`[data-tag-set="${key}"][data-tag-value="${value}"]`)?.focus();
+        });
+        chips.append(chip);
+      }
+      section.append(chips);
+      section.addEventListener("toggle",()=>{
+        if (!section.isConnected) return;
+        state.closedTagSets[key]=!section.open;nodeGraphPresetExplorerPersistView();
+      });
+      nav.append(section);
+    }
+    return;
+  }
   const add = (folder, label) => {
     const button = document.createElement("button");
     button.type = "button";
@@ -976,6 +1039,41 @@ function nodeGraphPresetExplorerRenderFolders(items) {
   };
   add("", "📂 Top Level");
   for (const item of items) if (item.type === "folder") add(item.folder, `📁 ${item.name}`);
+}
+
+function nodeGraphPresetExplorerToggleTagFilter(set,value) {
+  const state=nodeGraphPresetExplorerState;
+  const index=state.tagFilters.findIndex(filter=>filter.set===set&&filter.value===value);
+  if (index<0) state.tagFilters.push({set,value});else state.tagFilters.splice(index,1);
+  document.getElementById("nodePresetExplorerList").scrollTop=0;
+  nodeGraphPresetExplorerClearConfirm();renderNodeGraphPresetExplorer();
+}
+
+function nodeGraphPresetExplorerRenderTagFilters() {
+  const bar=document.getElementById("nodePresetExplorerTagFilters");
+  const state=nodeGraphPresetExplorerState;
+  bar.replaceChildren();bar.hidden=!state.tagFilters.length;
+  for (const {set,value} of state.tagFilters) {
+    const chip=document.createElement("button");chip.type="button";
+    chip.textContent=`${value} \u2715`;chip.setAttribute("aria-label",`Remove ${nodeGraphPatchTagSets[set].label} filter ${value}`);
+    chip.addEventListener("click",()=>nodeGraphPresetExplorerToggleTagFilter(set,value));bar.append(chip);
+  }
+  if (state.tagFilters.length) {
+    const clear=document.createElement("button");clear.type="button";clear.textContent="Clear";
+    clear.addEventListener("click",()=>{
+      state.tagFilters=[];document.getElementById("nodePresetExplorerList").scrollTop=0;
+      nodeGraphPresetExplorerClearConfirm();renderNodeGraphPresetExplorer();
+    });
+    bar.append(clear);
+  }
+}
+
+function nodeGraphPresetExplorerRenderTagPills(host, values) {
+  host.replaceChildren();
+  for (const value of values) {
+    const pill=document.createElement("span");pill.className="node-preset-explorer-tag-pill";
+    pill.textContent=value;host.append(pill);
+  }
 }
 
 function nodeGraphPresetExplorerRenderList(items) {
@@ -1477,10 +1575,11 @@ function nodeGraphPresetExplorerRenderRow(item, depth, list) {
   if (item.type !== "folder") {
     const tags = document.createElement("small");
     tags.className = "node-preset-explorer-tags";
-    tags.textContent = (nodeGraphPresetExplorerState.details.get(item.id)?.tags || item.tags || []).join(" · ");
+    tags.tabIndex=0;tags.setAttribute("aria-label",`Tags for ${item.name}`);
+    nodeGraphPresetExplorerRenderTagPills(tags,nodeGraphPresetExplorerState.details.get(item.id)?.tags || item.tags || []);
     name.append(tags);
     void nodeGraphPresetExplorerReadDetail(item).then((detail) => {
-      if (row.isConnected && detail.tags) tags.textContent = detail.tags.join(" · ");
+      if (row.isConnected && detail.tags) nodeGraphPresetExplorerRenderTagPills(tags,detail.tags);
     });
   }
   const favorite = document.createElement("button");
@@ -1580,6 +1679,7 @@ function renderNodeGraphPresetExplorer() {
   if (!body) return;
   nodeGraphPresetExplorerEnsureDom(body);
   const items = nodeGraphPresetExplorerAllItems();
+  nodeGraphPresetExplorerRenderTagFilters();
   body.querySelector("#nodePresetExplorerEditTags").disabled = nodeGraphPresetExplorerState.loadOnly
     || !nodeGraphPresetExplorerItemIsLoadable(nodeGraphPresetExplorerSelected(items));
   nodeGraphPresetExplorerRenderFolders(items);
@@ -2343,6 +2443,10 @@ function setNodeGraphPresetsPageOpen(open, restoreView = null) {
 }
 
 function bindNodeGraphPresetsPageEvents() {
+  if (typeof nodeGraphPatchTagSets === "undefined") {
+    window.addEventListener("nodeGraphDeferredScriptsReady",bindNodeGraphPresetsPageEvents,{once:true});
+    return;
+  }
   if (document.documentElement.dataset.presetsPageBound === "true") {
     return;
   }
@@ -2353,6 +2457,19 @@ function bindNodeGraphPresetsPageEvents() {
     if (typeof saved[key] === "string") state[key] = saved[key];
   }
   state.tab = "text";
+  if (["folders","library","tags"].includes(saved.leftPane)) state.leftPane=saved.leftPane;
+  if (Array.isArray(saved.tagFilters)) {
+    const seen=new Set();
+    state.tagFilters=saved.tagFilters.filter(filter=>{
+      if (!filter || !Object.hasOwn(nodeGraphPatchTagSets,filter.set) || !nodeGraphPatchTagSets[filter.set].values.includes(filter.value)) return false;
+      const key=JSON.stringify([filter.set,filter.value]);
+      if (seen.has(key)) return false;
+      seen.add(key);return true;
+    }).map(({set,value})=>({set,value}));
+  }
+  if (saved.closedTagSets && typeof saved.closedTagSets === "object") {
+    for (const key of Object.keys(nodeGraphPatchTagSets)) state.closedTagSets[key]=saved.closedTagSets[key]===true;
+  }
   state.favoritesOnly = saved.favoritesOnly === true;
   if (saved.variationPages && typeof saved.variationPages === "object") {
     for (const [key, page] of Object.entries(saved.variationPages)) {

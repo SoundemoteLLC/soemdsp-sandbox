@@ -26824,6 +26824,11 @@ body[data-io-view="B"] .node-io-compact-label {
   min-height: 0;
 }
 .node-preset-explorer-content > .node-preset-explorer-list { min-height: 0; }
+.node-preset-explorer-list-column { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
+.node-preset-explorer-list-column > .node-preset-explorer-list { flex: 1 1 0; min-height: 0; }
+.node-preset-explorer-tag-filters { display: flex; flex-wrap: wrap; flex: 0 0 auto; gap: 4px; padding: 5px; max-height: 120px; overflow: auto; }
+.node-preset-explorer-tag-filters[hidden] { display: none; }
+.node-preset-explorer-tag-filters button { min-height: 26px; padding: 2px 7px; font: inherit; border-radius: 4px; }
 .node-preset-explorer-split {
   cursor: col-resize;
   touch-action: none;
@@ -26970,6 +26975,17 @@ body[data-io-view="B"] .node-io-compact-label {
 .node-preset-explorer ::-webkit-scrollbar-track { background: #182229; }
 .node-preset-explorer ::-webkit-scrollbar-thumb { background: #60717c; border: 2px solid #182229; border-radius: 4px; }
 #nodePresetExplorerFolders button[aria-pressed="true"] { background: #3b4c57; color: #f0eee4; }
+#nodePresetExplorerFolders[data-pane="tags"], #nodePresetExplorerFolders[data-pane="library"] { background-image: none; }
+#nodePresetExplorerFolders .node-preset-explorer-pane-switch { display: flex; flex-wrap: wrap; gap: 0; padding: 0 4px 8px; position: sticky; top: -8px; background: #26343c; z-index: 1; }
+#nodePresetExplorerFolders .node-preset-explorer-pane-switch button { width: auto; flex: 1 1 55px; min-width: 0; padding: 5px 2px; min-height: 30px; font-size: 13px; justify-content: center; text-align: center; border: 1px solid #101a20; border-radius: 0; }
+#nodePresetExplorerFolders .node-preset-explorer-pane-switch button + button { margin-left: -1px; }
+#nodePresetExplorerFolders details { padding: 4px 8px 8px; }
+#nodePresetExplorerFolders summary { cursor: pointer; padding: 3px 0 7px; font-weight: 600; }
+#nodePresetExplorerFolders .node-preset-explorer-tag-options { display: flex; flex-wrap: wrap; gap: 4px; }
+#nodePresetExplorerFolders .node-preset-explorer-tag-options button { width: auto; min-width: 0; padding: 3px 6px; min-height: 26px; font-size: 12px; border: 1px solid #445762; border-radius: 4px; white-space: normal; overflow-wrap: anywhere; }
+.node-preset-explorer-row .node-preset-explorer-tags { display: flex; gap: 3px; max-width: calc(100% - 12px); overflow: auto hidden; scrollbar-width: none; padding: 1px 0; }
+.node-preset-explorer-row .node-preset-explorer-tags:empty { display: none; }
+.node-preset-explorer-tag-pill { display: inline-block; flex: 0 0 auto; padding: 1px 4px; border-radius: 3px; background: #1c2931; color: #c2d3d9; font: 11px/1.2 ui-sans-serif, system-ui, sans-serif; }
 .node-preset-explorer-content { min-width: 0; padding: 4px; }
 .node-preset-explorer-list { border: 0; border-radius: 0; padding: 0; background: #151e23; }
 .node-preset-explorer-row {
