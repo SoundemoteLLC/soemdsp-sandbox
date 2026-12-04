@@ -677,7 +677,6 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '<button type="button" data-source="factory" aria-pressed="false">Factory</button>',
     '<button type="button" data-source="user" aria-pressed="false">User</button>',
     "</div>",
-    '<button type="button" id="nodePresetExplorerStar" aria-label="Star selected circuit" aria-pressed="false">Star</button>',
     '<div class="node-preset-explorer-transport">',
     '<button type="button" id="nodePresetExplorerFavorites" aria-pressed="false" aria-label="Favorites only">★</button>',
     '<button type="button" id="nodePresetExplorerAutoplay" aria-pressed="false" aria-label="Autoplay">Autoplay</button>',
@@ -713,15 +712,6 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '<p id="nodePresetExplorerStatus" class="node-preset-explorer-status" role="status"></p>',
   ].join("");
   body.append(root);
-  root.querySelector("#nodePresetExplorerStar").addEventListener("click", () => {
-    const selected = nodeGraphPresetExplorerSelected(nodeGraphPresetExplorerAllItems());
-    if (!nodeGraphPresetExplorerItemIsLoadable(selected)) return;
-    const ids = nodeGraphPresetExplorerState.favorites;
-    if (ids.has(selected.id)) ids.delete(selected.id); else ids.add(selected.id);
-    try { localStorage.setItem(NODE_GRAPH_PRESET_EXPLORER_FAVORITES_KEY, JSON.stringify([...ids])); }
-    catch { nodeGraphPresetExplorerSetStatus("Favorites could not be saved in this browser.", false); }
-    renderNodeGraphPresetExplorer();
-  });
   root.addEventListener("input", nodeGraphPresetExplorerPersistView);
   root.addEventListener("click", nodeGraphPresetExplorerPersistView);
   root.addEventListener("keyup", nodeGraphPresetExplorerPersistView);
@@ -1167,7 +1157,22 @@ function nodeGraphPresetExplorerRenderRow(item, depth, list) {
       if (row.isConnected && detail.tags) tags.textContent = detail.tags.join(" · ");
     });
   }
-  row.append(name);
+  const favorite = document.createElement("button");
+  favorite.type = "button";
+  favorite.className = "node-preset-explorer-star";
+  const starred = nodeGraphPresetExplorerState.favorites.has(item.id);
+  favorite.textContent = starred ? "★" : "☆";
+  favorite.setAttribute("aria-label", `Favorite ${item.name}`);
+  favorite.setAttribute("aria-pressed", String(starred));
+  favorite.addEventListener("click", (event) => {
+    event.stopPropagation();
+    const ids = nodeGraphPresetExplorerState.favorites;
+    if (ids.has(item.id)) ids.delete(item.id); else ids.add(item.id);
+    try { localStorage.setItem(NODE_GRAPH_PRESET_EXPLORER_FAVORITES_KEY, JSON.stringify([...ids])); }
+    catch { nodeGraphPresetExplorerSetStatus("Favorites could not be saved in this browser.", false); }
+    renderNodeGraphPresetExplorer();
+  });
+  row.append(favorite);
   if (nodeGraphPresetExplorerItemIsLoadable(item)) {
     const play = document.createElement("button");
     play.type = "button";
@@ -1187,6 +1192,7 @@ function nodeGraphPresetExplorerRenderRow(item, depth, list) {
     });
     row.append(play);
   }
+  row.append(name);
   row.addEventListener("click", () => {
     if (item.type === "folder") {
       nodeGraphPresetExplorerToggleFolder(item);
@@ -1254,9 +1260,6 @@ function renderNodeGraphPresetExplorer() {
   nodeGraphPresetExplorerRenderDetail();
   nodeGraphPresetExplorerSyncScope();
   const selected = nodeGraphPresetExplorerSelected(items);
-  const star = body.querySelector("#nodePresetExplorerStar");
-  star.disabled = !nodeGraphPresetExplorerItemIsLoadable(selected);
-  star.setAttribute("aria-pressed", String(Boolean(selected && nodeGraphPresetExplorerState.favorites.has(selected.id))));
   const previewPlay = body.querySelector("#nodePresetExplorerPreviewPlay");
   const previewActive = nodeGraphPresetExplorerPreviewIsActive();
   previewPlay.disabled = !previewActive && !nodeGraphPresetExplorerItemIsLoadable(selected);

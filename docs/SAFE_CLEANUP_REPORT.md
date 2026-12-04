@@ -703,3 +703,13 @@ missing-files limitation for the local Python server's configured patch roots.
   audio and playing-state clearing, plus Space/typing/repeat behavior.
   No C++/patch changes. Cache: previewcontrols2.
 
+### Circuit Row Favorite Order
+
+- Per Argi's revised layout, each circuit row now starts with favorite toggle,
+  play/stop, then its label. Removed the toolbar Star action; kept the favorites
+  filter. Row toggles save the circuit's favorite without selecting or playing it.
+- Updated browser coverage for row control order, favorite toggling and removal
+  of the toolbar action. Existing variation strips remain below. Cache: rowfavorite1.
+- Restored the detail/text area's previous #1c252b background; only the
+  oscilloscope strip stays black, per clarification. Cache: textbg1.
+

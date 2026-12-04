@@ -42,7 +42,8 @@ try {
   assert.equal(await autoplay.evaluate((button) => getComputedStyle(button).boxShadow), pressDepth);
   assert.deepEqual(await autoplay.boundingBox(), idleRect);
   await autoplay.click();
-  assert.equal(await page.locator('.node-preset-explorer-row .node-preset-explorer-star').count(), 0);
+  assert.equal(await page.locator('.node-preset-explorer-row .node-preset-explorer-star').count(), 3);
+  assert.equal(await page.locator('#nodePresetExplorerStar').count(), 0);
   assert.equal(await page.locator('.node-preset-explorer-source').count(), 0);
   assert.ok(await page.evaluate(async () => {
     await document.fonts.load('500 16px Orbitron');
@@ -50,7 +51,8 @@ try {
   }));
   assert.equal(await page.locator('.node-preset-explorer-play').count(), 3);
   assert.equal(await page.locator('#nodePresetExplorerPreviewLabel').count(), 0);
-  assert.equal(await page.locator('.node-preset-explorer-detail').evaluate((element) => getComputedStyle(element).backgroundColor), 'rgb(0, 0, 0)');
+  assert.equal(await page.locator('.node-preset-explorer-detail').evaluate((element) => getComputedStyle(element).backgroundColor), 'rgb(28, 37, 43)');
+  assert.equal(await page.locator('.node-preset-explorer-preview').evaluate((element) => getComputedStyle(element).backgroundColor), 'rgb(0, 0, 0)');
   assert.equal(await page.locator('.node-preset-explorer-preview-controls label').evaluate((element) => getComputedStyle(element).fontSize), '16px');
   assert.equal(await page.locator('#nodePresetExplorerPreviewPlay').count(), 1);
   await page.locator('#nodePresetExplorerPreviewVolume').evaluate((input) => {
@@ -67,8 +69,11 @@ try {
   assert.equal(await strip.getByRole('button', {name: 'Next variation page'}).isDisabled(), true);
   await strip.getByRole('button', {name: 'Variation 21: v21', exact: true}).click();
   assert.equal(await strip.getByRole('button', {name: 'Variation 21: v21', exact: true}).getAttribute('aria-pressed'), 'true');
-  await page.locator('#nodePresetExplorerStar').click();
-  assert.equal(await page.locator('#nodePresetExplorerStar').getAttribute('aria-pressed'), 'true');
+  const oneRow = page.locator('.node-preset-explorer-row[data-id="factory:test/one"]');
+  await oneRow.getByRole('button', {name: 'Favorite One', exact: true}).click();
+  assert.equal(await oneRow.getByRole('button', {name: 'Favorite One', exact: true}).getAttribute('aria-pressed'), 'true');
+  const order = await oneRow.evaluate((row) => [...row.children].filter((child) => getComputedStyle(child).display !== 'none').slice(0, 3).map((child) => child.className));
+  assert.deepEqual(order, ['node-preset-explorer-star', 'node-preset-explorer-play', 'node-preset-explorer-name']);
   await page.locator('#nodePresetExplorerFolders').getByRole('button', {name: '📁 Other', exact: true}).click();
   assert.equal(await page.locator('.node-preset-explorer-row').count(), 1);
   await page.locator('#nodePresetExplorerFolders').getByRole('button', {name: '📂 Top Level', exact: true}).click();
