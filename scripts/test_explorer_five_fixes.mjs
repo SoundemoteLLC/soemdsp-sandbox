@@ -4,6 +4,7 @@ const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const patch = JSON.parse(fs.readFileSync('patches/demo_patches/analoghorror.json', 'utf8'));
 const browser = await chromium.launch({channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']});
 const page = await browser.newPage({viewport: {width: 1440, height: 960}, serviceWorkers: 'block'});
+await page.route('**/api/**', route => route.request().method() === 'GET' ? route.continue() : route.fulfill({status: 500,json: {ok:false,error:'Unmocked write blocked'}}));
 const errors = [], writes = [];
 let variation = null;
 page.on('pageerror', (error) => errors.push(error.message));
@@ -73,6 +74,7 @@ try {
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#nodePresetsPage').isVisible(), true);
   await page.evaluate(async () => {
+    nodeGraphPresetExplorerState.editMode = true;
     nodeGraphPresetExplorerState.name = 'Analog Horror';
     const items = nodeGraphPresetExplorerAllItems();
     await nodeGraphPresetExplorerSaveVariation(nodeGraphPresetExplorerFindItem(items, 'factory:demo_patches/analoghorror'), items);

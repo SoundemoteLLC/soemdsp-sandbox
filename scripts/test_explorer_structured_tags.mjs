@@ -13,6 +13,7 @@ assert.deepEqual(Array.from(context.nodeGraphPatchTagLabels(tags)),['Pluck','Amb
 console.log('PASS optional tags, five-set schema, explicit invalid-value errors, display flattening');
 vm.runInContext(fs.readFileSync('public/node-graph-presets-page.js','utf8'),context);
 vm.runInContext(`
+  nodeGraphPresetExplorerState.editMode = true;
   nodeGraphPresetExplorerItemMatchesLive = () => true;
   nodeGraphPresetExplorerSetStatus = () => {};
   nodeGraphPresetExplorerRefresh = async () => {};
@@ -27,8 +28,8 @@ vm.runInContext(`
 `,context);
 await context.nodeGraphPresetExplorerSaveTags({item:{type:'preset',source:'user',filename:'proof.json',name:'Proof'},
   patch:{nodes:[],sentinel:42},baseline:{mtimeMs:12,bytes:34}},tags);
-assert.equal(context.write.payload.sentinel,42);
-assert.equal(context.write.payload.nodes.length,0,'metadata write uses saved circuit, not unsaved builder');
+assert.deepEqual(Object.keys(context.write.payload),['tags']);
+assert.match(context.write.url,/\/api\/patches\/tags/);
 assert.equal(context.nodeGraphMvp.patch.nodes[0].id,'unsaved-working-node');
 assert.equal(context.commitOptions.skipLivePlan,true);
 assert.equal(context.commitOptions.patchDirtyState,'edited');
@@ -43,6 +44,7 @@ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{
  const page=await browser.newPage({viewport:{width:1280,height:900},serviceWorkers:'block'});
+ await page.route('**/api/**',r=>r.request().method()==='GET'?r.continue():r.fulfill({status:500,json:{ok:false,error:'Unmocked write blocked'}}));
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  let patch={nodes:[],connections:[],info:{name:'Tag proof'},untouched:{value:42}},writes=[];
  await page.route('**/api/patches/catalog',r=>r.fulfill({json:{ok:true,patches:[{slug:'test/factory',name:'Factory proof',folder:'Test',url:'/tag-factory.json'}]}}));
@@ -51,9 +53,9 @@ try{
  await page.route('**/api/patches/meta?**',r=>r.fulfill({json:{ok:true,mtimeMs:123456,bytes:77}}));
  await page.route('**/api/patches/file?**',r=>r.fulfill({json:patch}));
  await page.route('**/api/variations?**',r=>r.fulfill({json:{ok:true,variations:[]}}));
- await page.route('**/api/patches/overwrite?**',r=>{
+ await page.route('**/api/patches/tags?**',r=>{
    writes.push({url:r.request().url(),payload:r.request().postDataJSON()});
-   patch=r.request().postDataJSON();return r.fulfill({json:{ok:true,filename:'tag-proof.json'}});
+   patch.tags=r.request().postDataJSON().tags;return r.fulfill({json:{ok:true,filename:'tag-proof.json'}});
  });
  await page.route('**/api/patches/save-named?**',r=>{
    writes.push({url:r.request().url(),payload:r.request().postDataJSON()});
@@ -74,18 +76,19 @@ try{
  await page.locator('#nodeSettingsViewButton').click();await page.waitForFunction(()=>!nodeGraphPresetExplorerState.loading);
  await page.evaluate(()=>{const s=nodeGraphPresetExplorerState;s.folder='';s.query='';s.source='both';s.favoritesOnly=false;renderNodeGraphPresetExplorer();});
  await page.locator('.node-preset-explorer-row[data-id="user:tag-proof.json"]').click();
+ await page.locator('#nodePresetExplorerEditMode').click();
  await page.locator('#nodePresetExplorerEditTags').click();
  const editor=page.locator('#nodePresetExplorerTagEditor');await editor.waitFor({state:'visible'});
  await editor.getByLabel('Pluck',{exact:true}).check();await editor.getByLabel('Dark',{exact:true}).check();
  await editor.getByRole('button',{name:'Save Tags',exact:true}).click();await editor.waitFor({state:'hidden'});
  assert.equal(writes.length,1);assert.deepEqual(writes[0].payload.tags,{type:['Pluck'],nonInstrument:[],style:[],character:['Dark'],source:[]});
- assert.deepEqual(writes[0].payload.untouched,{value:42});assert.match(writes[0].url,/source=user/);assert.match(writes[0].url,/expectedMtimeMs=123456/);
+ assert.deepEqual(Object.keys(writes[0].payload),['tags']);assert.match(writes[0].url,/source=user/);assert.match(writes[0].url,/expectedMtimeMs=123456/);
  await page.locator('#nodePresetExplorerEditTags').click();await editor.waitFor({state:'visible'});
  assert.equal(await editor.getByLabel('Pluck',{exact:true}).isChecked(),true);await editor.getByRole('button',{name:'Cancel',exact:true}).click();
  await page.locator('.node-preset-explorer-row[data-id="factory:test/factory"]').click();
  await page.locator('#nodePresetExplorerEditTags').click();await editor.waitFor({state:'visible'});
- await editor.getByLabel('Pad',{exact:true}).check();await editor.getByRole('button',{name:'Save User Copy',exact:true}).click();await editor.waitFor({state:'hidden'});
- assert.match(writes[1].url,/save-named/);assert.deepEqual(writes[1].payload.tags.type,['Pad']);
+ await editor.getByLabel('Pad',{exact:true}).check();await editor.getByRole('button',{name:'Save Tags',exact:true}).click();await editor.waitFor({state:'hidden'});
+ assert.match(writes[1].url,/source=factory/);assert.deepEqual(writes[1].payload.tags.type,['Pad']);
  assert.equal(await page.evaluate(()=>JSON.stringify(nodeGraphMvp.patch)),before);
  assert.equal(await page.locator('#nodePresetExplorerTagEditor [title]').count(),0);assert.deepEqual(errors,[]);
  console.log('PASS browser: real clone/load/export roundtrip, no auto-tags, edit/save/reopen, guarded User writes, factory User-copy, builder untouched');

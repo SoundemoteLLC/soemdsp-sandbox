@@ -122,7 +122,7 @@ function nodeGraphPresetExplorerPersistView() {
     localStorage.setItem(NODE_GRAPH_PRESET_EXPLORER_VIEW_KEY, JSON.stringify({
       open: Boolean(panel && !panel.hidden), folder: state.folder,
       selectedId: state.selectedId, query: state.query, name: state.name,
-      tab: state.tab, favoritesOnly: state.favoritesOnly,
+      tab: state.tab, favoritesOnly: state.favoritesOnly, editMode: state.editMode === true,
       leftPane:state.leftPane, tagFilters:state.tagFilters, closedTagSets:state.closedTagSets,
       libraryId:state.libraryId,libraryBank:state.libraryBank,
       variationPages: state.variationPages, previewVolume: state.previewVolume,
@@ -217,6 +217,7 @@ const nodeGraphPresetExplorerState = {
   query: "",
   name: "",
   loadOnly: false,
+  editMode: false,
   libraryKnown: false,
   factory: [],
   user: [],
@@ -451,11 +452,10 @@ function nodeGraphPresetExplorerButtonState(options) {
   const hasParent = Boolean(options?.hasParent);
   const isUserPreset = selected?.type === "preset" && selected?.source === "user";
   const isUserVariation = selected?.type === "variation" && selected?.source === "user";
-  const isFactoryPreset = selected?.type === "preset" && selected?.source !== "user";
   const isLoadable = selected?.type === "preset" || selected?.type === "variation";
-  const canMutate = !loadOnly;
+  const canMutate = !loadOnly && options?.editMode === true;
   const labels = {
-    savePreset: isFactoryPreset ? "Save as user preset" : "Save Preset",
+    savePreset: isLoadable ? "Overwrite" : "Save Preset",
     saveVariation: "Save Variation",
     load: "Load",
     remove: "Remove",
@@ -471,7 +471,7 @@ function nodeGraphPresetExplorerButtonState(options) {
   return {
     labels,
     loadOnly,
-    savePresetEnabled: canMutate,
+    savePresetEnabled: canMutate && isLoadable && selected.source !== "library",
     saveVariationEnabled: canMutate && hasParent,
     loadEnabled: isLoadable,
     removeEnabled: canMutate && (isUserPreset || isUserVariation),
@@ -775,6 +775,7 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '<button type="button" data-source="user" aria-pressed="false">User</button>',
     "</div>",
     '<button type="button" id="nodePresetExplorerFavorites" aria-pressed="false" aria-label="Star: favorites only">Star</button>',
+    '<button type="button" id="nodePresetExplorerEditMode" aria-pressed="false">Edit</button><strong id="nodePresetExplorerEditing" hidden>EDITING</strong>',
     '<div class="node-preset-explorer-transport">',
     '<button type="button" id="nodePresetExplorerAutoplay" aria-pressed="false" aria-label="Autoplay">Autoplay</button>',
     '<button type="button" id="nodePresetExplorerUp" aria-label="Previous preset">\u25b2</button>',
@@ -786,9 +787,8 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '<div class="node-preset-explorer-list-column"><div id="nodePresetExplorerTagFilters" class="node-preset-explorer-tag-filters" aria-label="Active tag filters" hidden></div><div id="nodePresetExplorerList" class="node-preset-explorer-list" role="listbox" aria-label="Presets" tabindex="0"></div></div>',
     '<div id="nodePresetExplorerSplit" class="node-preset-explorer-split" role="separator" aria-label="Circuit list and preview width" aria-orientation="vertical" aria-valuemin="15" aria-valuemax="85" tabindex="0"></div>',
     '<section class="node-preset-explorer-detail" aria-label="Selected preset">',
-    '<div class="node-preset-explorer-variation-heading"><strong id="nodePresetExplorerVariationTitle"></strong><button type="button" id="nodePresetExplorerVariationPrevious" aria-label="Previous variation page">‹</button><button type="button" id="nodePresetExplorerVariationNext" aria-label="Next variation page">›</button></div>',
     '<div id="nodePresetExplorerVariationGrid" role="group" aria-label="Circuit variations"></div>',
-    '<div class="node-preset-explorer-behavior"><label>Behavior <select id="nodePresetExplorerBehavior"><option value="loop">Loop</option><option value="pitched">Pitched</option><option value="oneshot">One-shot</option></select></label><button type="button" id="nodePresetExplorerSaveBehavior">Save</button></div>',
+    '<div class="node-preset-explorer-behavior"><label>Behavior <select id="nodePresetExplorerBehavior"><option value="loop">Loop</option><option value="pitched">Pitched</option><option value="oneshot">One-shot</option></select></label><button type="button" id="nodePresetExplorerSaveBehavior">Save</button><button type="button" id="nodePresetExplorerVariationPrevious" aria-label="Previous variation page">‹</button><button type="button" id="nodePresetExplorerVariationNext" aria-label="Next variation page">›</button></div>',
     '<div class="node-preset-explorer-tabs" role="tablist" aria-label="Preset view">',
     '<button id="nodePresetExplorerCircuitTab" type="button" role="tab" data-explorer-tab="circuit" aria-controls="nodePresetExplorerCircuit" aria-selected="false">Circuit</button>',
     '<button id="nodePresetExplorerPerformanceTab" type="button" role="tab" data-explorer-tab="performance" aria-controls="nodePresetExplorerPerformance" aria-selected="true">Canvas</button>',
@@ -817,6 +817,14 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '<p id="nodePresetExplorerStatus" class="node-preset-explorer-status" role="status"></p>',
   ].join("");
   body.append(root);
+  root.querySelector("#nodePresetExplorerEditMode").addEventListener("click", () => {
+    const state = nodeGraphPresetExplorerState;
+    state.editMode = state.editMode !== true;
+    state.confirm = null; state.tagEdit = null; state.behaviorDraft = null;
+    root.querySelector("#nodePresetExplorerTagEditor").hidden = true;
+    nodeGraphPresetExplorerPersistView();
+    renderNodeGraphPresetExplorer();
+  });
   root.querySelector("#nodePresetExplorerBehavior").addEventListener("change",event=>{
     nodeGraphPresetExplorerState.behaviorDraft={id:nodeGraphPresetExplorerState.selectedId,value:event.target.value};
     nodeGraphPresetExplorerRenderVariationGrid();
@@ -824,7 +832,7 @@ function nodeGraphPresetExplorerEnsureDom(body) {
   root.querySelector("#nodePresetExplorerSaveBehavior").addEventListener("click",async event=>{
     const state=nodeGraphPresetExplorerState;
     const item=nodeGraphPresetExplorerSelected(nodeGraphPresetExplorerAllItems());
-    if (!item || state.loadOnly) return;
+    if (!item || state.loadOnly || !state.editMode) return;
     const behavior=normalizeNodeGraphPreviewBehavior(root.querySelector("#nodePresetExplorerBehavior").value);
     event.target.disabled=true;
     try {
@@ -1141,9 +1149,14 @@ function nodeGraphPresetExplorerRenderFolders(items) {
       for (const value of set.values) {
         const chip=document.createElement("button");chip.type="button";chip.textContent=value;
         chip.dataset.tagSet=key;chip.dataset.tagValue=value;
-        chip.setAttribute("aria-pressed",String(state.tagFilters.some(filter=>filter.set===key&&filter.value===value)));
+        const selected = nodeGraphPresetExplorerSelected(items);
+        const selectedTags = state.details.get(selected?.id)?.patch?.tags || selected?.tagSets;
+        chip.setAttribute("aria-pressed",String(state.editMode ? selectedTags?.[key]?.includes(value) === true : state.tagFilters.some(filter=>filter.set===key&&filter.value===value)));
         chip.addEventListener("click",()=>{
-          nodeGraphPresetExplorerToggleTagFilter(key,value);
+          const item = nodeGraphPresetExplorerSelected(items);
+          if (state.editMode && nodeGraphPresetExplorerItemIsLoadable(item)) {
+            void nodeGraphPresetExplorerTogglePatchTag(item,key,value);
+          } else nodeGraphPresetExplorerToggleTagFilter(key,value);
           nav.querySelector(`[data-tag-set="${key}"][data-tag-value="${value}"]`)?.focus();
         });
         chips.append(chip);
@@ -1200,11 +1213,36 @@ function nodeGraphPresetExplorerRenderTagFilters() {
   }
 }
 
-function nodeGraphPresetExplorerRenderTagPills(host, values) {
+function nodeGraphPresetExplorerRenderTagPills(host, values, item) {
   host.replaceChildren();
   for (const value of values) {
-    const pill=document.createElement("span");pill.className="node-preset-explorer-tag-pill";
+    const key = Object.keys(nodeGraphPatchTagSets).find(key => nodeGraphPatchTagSets[key].values.includes(value));
+    const editable = nodeGraphPresetExplorerState.editMode && item && key;
+    const pill=document.createElement(editable ? "button" : "span");pill.className="node-preset-explorer-tag-pill";
+    if (editable) {
+      pill.type = "button";
+      pill.addEventListener("click", event => {
+        event.stopPropagation();
+        void nodeGraphPresetExplorerTogglePatchTag(item,key,value);
+      });
+    }
     pill.textContent=value;host.append(pill);
+  }
+}
+
+async function nodeGraphPresetExplorerTogglePatchTag(item, key, value) {
+  if (!nodeGraphPresetExplorerState.editMode) return;
+  try {
+    const baseline = await nodeGraphPresetStoreJson(`/api/patches/meta${nodeGraphPresetStoreQuery({filename:nodeGraphPresetExplorerFileReference(item),source:item.source})}`);
+    if (!baseline.ok) throw new Error(baseline.error || "Cannot read original file");
+    const payload = await nodeGraphPresetExplorerFetchItem(item);
+    const patch = payload.patch || JSON.parse(payload.text);
+    const tags = normalizeNodeGraphPatchTags(patch.tags) || Object.fromEntries(Object.keys(nodeGraphPatchTagSets).map(key=>[key,[]]));
+    tags[key] = tags[key].includes(value) ? tags[key].filter(tag=>tag!==value) : [...tags[key],value];
+    await nodeGraphPresetExplorerSaveTags({item,patch,baseline},tags);
+  } catch (error) {
+    nodeGraphPresetExplorerSetStatus(error.message,false);
+    renderNodeGraphPresetExplorer();
   }
 }
 
@@ -1281,9 +1319,7 @@ function nodeGraphPresetExplorerRenderVariationGrid() {
   const state=nodeGraphPresetExplorerState,group=nodeGraphPresetExplorerVariationGroup();
   grid.replaceChildren();
   const slots=group?.slots || [],parent=group?.parent;
-  const selectedIndex=slots.findIndex(item=>item.id===group?.selected.id);
   const page=Math.min(state.variationPages[parent?.id]||0,Math.max(0,Math.ceil(slots.length/10)-1));
-  document.getElementById("nodePresetExplorerVariationTitle").textContent=group ? `${parent.name} · ${selectedIndex}` : "Variations";
   document.getElementById("nodePresetExplorerVariationPrevious").disabled=page===0;
   document.getElementById("nodePresetExplorerVariationNext").disabled=(page+1)*10>=slots.length;
   for(let i=0;i<10;i++) {
@@ -1293,7 +1329,7 @@ function nodeGraphPresetExplorerRenderVariationGrid() {
     const icon=document.createElement("span");icon.setAttribute("aria-hidden","true");
     if(item){
       const behavior=nodeGraphPresetExplorerItemBehavior(item);
-      button.dataset.behavior=behavior;icon.textContent={loop:"∞",pitched:"⌨",oneshot:"✷"}[behavior];
+      button.dataset.behavior=behavior;icon.textContent={loop:"➿",pitched:"🎹",oneshot:"💥"}[behavior];
       button.setAttribute("aria-label",`${index===0?"Original":"Variation"} ${index}: ${behavior}`);
       button.setAttribute("aria-pressed",String(group.selected.id===item.id));
       button.addEventListener("click",()=>{
@@ -1307,10 +1343,10 @@ function nodeGraphPresetExplorerRenderVariationGrid() {
     button.append(number,icon);grid.append(button);
   }
   const menu=document.getElementById("nodePresetExplorerBehavior"),save=document.getElementById("nodePresetExplorerSaveBehavior");
-  menu.disabled=!group;
+  menu.disabled=!group||!state.editMode;
   menu.value=state.behaviorDraft && group && state.behaviorDraft.id===group.selected.id ? state.behaviorDraft.value : nodeGraphPresetExplorerItemBehavior(group?.selected);
-  save.disabled=!group||state.loadOnly||state.behaviorDraft?.id!==group?.selected.id;
-  save.textContent=group&&group.selected.source!=="user" ? "Save User Copy" : "Save";
+  save.disabled=!group||state.loadOnly||!state.editMode||state.behaviorDraft?.id!==group?.selected.id;
+  save.textContent="Save";
 }
 
 function nodeGraphPresetExplorerReleasePerformance() {
@@ -1563,7 +1599,7 @@ function nodeGraphPresetExplorerDrawCircuit(detail, id) {
 async function nodeGraphPresetExplorerEditTags() {
   const state = nodeGraphPresetExplorerState;
   const item = nodeGraphPresetExplorerSelected(nodeGraphPresetExplorerAllItems());
-  if (state.loadOnly || !nodeGraphPresetExplorerItemIsLoadable(item)) return;
+  if (state.loadOnly || !state.editMode || !nodeGraphPresetExplorerItemIsLoadable(item)) return;
   const reference = nodeGraphPresetExplorerFileReference(item);
   const meta = item.source==="library" ? {ok:true} : await nodeGraphPresetStoreJson(`/api/patches/meta${nodeGraphPresetStoreQuery({filename:reference,source:item.source})}`);
   if (!meta.ok) throw new Error(meta.error || "Could not read tag save baseline");
@@ -1591,7 +1627,7 @@ async function nodeGraphPresetExplorerEditTags() {
     editor.append(field);
   }
   const save = document.createElement("button");save.type = "button";
-  save.textContent = item.source !== "user" ? "Save User Copy" : "Save Tags";
+  save.textContent = "Save Tags";
   const cancel = document.createElement("button");cancel.type = "button";cancel.textContent = "Cancel";
   cancel.addEventListener("click", () => {state.tagEdit = null;editor.hidden = true;});
   save.addEventListener("click", async () => {
@@ -1615,28 +1651,24 @@ async function nodeGraphPresetExplorerSaveTags(edit, rawTags) {
 }
 
 async function nodeGraphPresetExplorerSaveMetadata(edit, updates, label) {
+  if (!nodeGraphPresetExplorerState.editMode || nodeGraphPresetExplorerState.loadOnly) return;
   if (!edit) throw new Error("No circuit selected for tag editing");
   const {item,baseline} = edit;
   const patch = {...edit.patch,...updates};
-  let saved;
-  if (item.source !== "user") {
-    const name = nodeGraphSanitizePresetName(item.type === "variation" ? `${item.base} ${item.name}` : item.stem);
-    if (!name) throw new Error("Invalid User copy name");
-    saved = await nodeGraphSaveUserPreset(name,patch,{});
-  } else {
-    saved = await nodeGraphPresetStoreJson(`/api/patches/overwrite${nodeGraphPresetStoreQuery({
-      filename:nodeGraphPresetExplorerFileReference(item),source:"user",
+  if (!nodeGraphPresetExplorerFileReference(item)) throw new Error("This library circuit has no writable original file");
+  const tagsOnly = Object.keys(updates).length === 1 && Object.hasOwn(updates, "tags");
+  const saved = await nodeGraphPresetStoreJson(`/api/patches/${tagsOnly ? "tags" : "overwrite"}${nodeGraphPresetStoreQuery({
+      filename:nodeGraphPresetExplorerFileReference(item),source:item.source,
       expectedMtimeMs:baseline.mtimeMs,expectedSize:baseline.bytes,
-    })}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(patch)});
-  }
+    })}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(tagsOnly ? updates : patch)});
   if (!saved?.ok) throw new Error(saved?.error || "Tag save failed");
-  if (item.source === "user" && nodeGraphPresetExplorerItemMatchesLive(item)) {
+  if (nodeGraphPresetExplorerItemMatchesLive(item)) {
     const live = cloneNodeGraphPatch(nodeGraphMvp.patch);
     Object.assign(live,updates);
     commitNodeGraphPatch(live,{softDom:true,skipLivePlan:true,markPending:false,patchDirtyState:nodeGraphMvp.patchDirtyState});
-    await nodeGraphRefreshServerPatchFileBaseline(nodeGraphPresetExplorerFileReference(item),"user");
+    await nodeGraphRefreshServerPatchFileBaseline(nodeGraphPresetExplorerFileReference(item),item.source);
   }
-  nodeGraphPresetExplorerSetStatus(item.source !== "user" ? `Saved ${label} in User copy ${saved.filename}.` : `Saved ${label} for ${item.name}.`,true);
+  nodeGraphPresetExplorerSetStatus(`Saved ${label} for ${item.name}.`,true);
   await nodeGraphPresetExplorerRefresh();
 }
 
@@ -1763,10 +1795,10 @@ function nodeGraphPresetExplorerRenderRow(item, depth, list) {
     const tags = document.createElement("small");
     tags.className = "node-preset-explorer-tags";
     tags.tabIndex=0;tags.setAttribute("aria-label",`Tags for ${item.name}`);
-    nodeGraphPresetExplorerRenderTagPills(tags,nodeGraphPresetExplorerState.details.get(item.id)?.tags || item.tags || []);
+    nodeGraphPresetExplorerRenderTagPills(tags,nodeGraphPresetExplorerState.details.get(item.id)?.tags || item.tags || [],item);
     name.append(tags);
     void nodeGraphPresetExplorerReadDetail(item).then((detail) => {
-      if (row.isConnected && detail.tags) nodeGraphPresetExplorerRenderTagPills(tags,detail.tags);
+      if (row.isConnected && detail.tags) nodeGraphPresetExplorerRenderTagPills(tags,detail.tags,item);
     });
   }
   const favorite = document.createElement("button");
@@ -1849,6 +1881,7 @@ function renderNodeGraphPresetExplorer() {
     selected,
     confirm: nodeGraphPresetExplorerState.confirm,
     loadOnly: nodeGraphPresetExplorerState.loadOnly,
+    editMode: nodeGraphPresetExplorerState.editMode,
     hasParent: nodeGraphPresetExplorerHasSaveParent(items),
   });
   const setButton = (action, enabled, label) => {
@@ -1860,7 +1893,11 @@ function renderNodeGraphPresetExplorer() {
   };
   setButton("save-preset", buttons.savePresetEnabled, buttons.labels.savePreset);
   setButton("save-variation", buttons.saveVariationEnabled, buttons.labels.saveVariation);
-  setButton("delete-variation", !buttons.loadOnly && selected?.type === "variation" && selected.source === "user",
+  body.querySelector(".node-preset-explorer").classList.toggle("is-editing", nodeGraphPresetExplorerState.editMode === true);
+  body.querySelector("#nodePresetExplorerEditMode").setAttribute("aria-pressed", String(nodeGraphPresetExplorerState.editMode === true));
+  body.querySelector("#nodePresetExplorerEditing").hidden = !nodeGraphPresetExplorerState.editMode;
+  body.querySelector("#nodePresetExplorerEditTags").disabled ||= !nodeGraphPresetExplorerState.editMode;
+  setButton("delete-variation", !buttons.loadOnly && nodeGraphPresetExplorerState.editMode && selected?.type === "variation" && selected.source === "user",
     nodeGraphPresetExplorerState.confirm?.type === "delete-variation" ? "Confirm Delete Variation" : "Delete Variation");
   setButton("load", buttons.loadEnabled, buttons.labels.load);
   setButton("remove", buttons.removeEnabled, buttons.labels.remove);
@@ -2039,6 +2076,7 @@ function nodeGraphPresetExplorerConfirmOrRun(type, selectedId, run) {
 }
 
 async function nodeGraphPresetExplorerHandleAction(action) {
+  if (action !== "load" && !nodeGraphPresetExplorerState.editMode) return;
   const items = nodeGraphPresetExplorerAllItems();
   const selected = nodeGraphPresetExplorerSelected(items);
   try {
@@ -2155,6 +2193,7 @@ async function nodeGraphPresetExplorerLoad(selected) {
 }
 
 function nodeGraphPresetExplorerFileReference(item) {
+  if (!item) return "";
   if(item.source==="library")return "";
   const path = item.type === "variation"
     ? `${item.source === "factory" && item.folder ? `${item.folder}/` : ""}${item.base}__variations/${item.base}__${item.name}`
@@ -2407,76 +2446,32 @@ async function nodeGraphPresetExplorerAudition(item) {
 }
 
 async function nodeGraphPresetExplorerSavePreset(selected) {
-  if (nodeGraphPresetExplorerState.loadOnly) return;
-  const typed = typeof nodeGraphSanitizePresetName === "function"
-    ? nodeGraphSanitizePresetName(nodeGraphPresetExplorerState.name)
-    : String(nodeGraphPresetExplorerState.name || "").trim();
-  if (selected?.type === "preset" && selected.source === "user") {
-    const result = await nodeGraphPresetExplorerConfirmOrRun("overwrite-preset", selected.id, async () => {
-      const patch = nodeGraphPresetExplorerLivePatchForSave(selected.name);
-      const baseline = await nodeGraphPresetExplorerUserFileBaseline(selected.filename);
-      const saved = await nodeGraphSaveUserPreset(selected.stem, patch, {
-        overwrite: true,
-        expectedMtimeMs: baseline?.mtimeMs,
-        expectedSize: baseline?.bytes,
-      });
-      if (!saved?.ok) throw new Error(saved?.error || "save failed");
-      if (typeof setNodeGraphCurrentSavedPatch === "function") {
-        setNodeGraphCurrentSavedPatch(saved.filename || selected.filename);
-      }
-      nodeGraphPresetExplorerSetStatus(`Saved ${selected.name}.`, true);
-      await nodeGraphPresetExplorerRefresh();
-    });
-    return result;
-  }
-  if (selected?.type === "preset" && (selected.source === "factory"||selected.source==="library")) {
-    const stem = typed || selected.stem;
-    const existing = (nodeGraphPresetExplorerState.user || []).find((entry) => {
-      return String(entry.filename || "").replace(/\.json$/i, "").toLowerCase() === String(stem).toLowerCase();
-    });
-    const write = async () => {
-      const patch = nodeGraphPresetExplorerLivePatchForSave(stem);
-      const baseline = existing ? await nodeGraphPresetExplorerUserFileBaseline(existing.filename) : null;
-      const saved = await nodeGraphSaveUserPreset(stem, patch, existing ? {
-        overwrite: true,
-        expectedMtimeMs: baseline?.mtimeMs,
-        expectedSize: baseline?.bytes,
-      } : {});
-      if (!saved?.ok) throw new Error(saved?.error || "save failed");
-      if (typeof setNodeGraphCurrentSavedPatch === "function") {
-        setNodeGraphCurrentSavedPatch(saved.filename);
-      }
-      nodeGraphClearPatchFileTabState();nodeGraphMvp.loadedPatchSlug="";
-      await nodeGraphRefreshServerPatchFileBaseline(saved.filename,"user");
+  const state = nodeGraphPresetExplorerState;
+  if (state.loadOnly || !state.editMode) return;
+  const reference = nodeGraphPresetExplorerFileReference(selected);
+  if (!reference) throw new Error("Select a circuit with a writable original file");
+  return nodeGraphPresetExplorerConfirmOrRun("overwrite-preset", selected.id, async () => {
+    if (!state.editMode) return;
+    const loaded = nodeGraphPresetExplorerItemMatchesLive(selected);
+    const original = loaded ? nodeGraphMvp.patchFileBaseline : null;
+    const baseline = original?.name === reference && original.source === selected.source
+      ? {ok:true,mtimeMs:original.lastModified,bytes:original.size}
+      : await nodeGraphPresetStoreJson(`/api/patches/meta${nodeGraphPresetStoreQuery({filename:reference,source:selected.source})}`);
+    if (!baseline?.ok) throw new Error(baseline?.error || "Could not read original file");
+    const payload = loaded ? null : await nodeGraphPresetExplorerFetchItem(selected);
+    const patch = loaded ? nodeGraphPresetExplorerLivePatchForSave(selected.name) : payload.patch || JSON.parse(payload.text);
+    if (!state.editMode) return;
+    const saved = await nodeGraphPresetStoreJson(`/api/patches/overwrite${nodeGraphPresetStoreQuery({
+      filename:reference,source:selected.source,expectedMtimeMs:baseline.mtimeMs,expectedSize:baseline.bytes,
+    })}`, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(patch)});
+    if (!saved?.ok) throw new Error(saved?.error || "Overwrite failed");
+    if (loaded) {
+      await nodeGraphRefreshServerPatchFileBaseline(reference,selected.source);
       setNodeGraphPatchDirtyState("saved");
-      nodeGraphPresetExplorerSetStatus(`Saved ${stem} as a user preset.`, true);
-      await nodeGraphPresetExplorerRefresh();
-    };
-    if (existing) {
-      return nodeGraphPresetExplorerConfirmOrRun("save-as-user", selected.id, write);
     }
-    await write();
-    return;
-  }
-  let name = typed;
-  if (!name) {
-    name = nodeGraphPresetExplorerLiveInfoName();
-  }
-  if (!name && typeof nodeGraphAllocateUntitledPresetName === "function") {
-    const allocated = await nodeGraphAllocateUntitledPresetName();
-    if (!allocated?.ok) throw new Error(allocated?.error || "could not name the preset");
-    name = allocated.name;
-  }
-  if (!name) throw new Error("invalid name");
-  const patch = nodeGraphPresetExplorerLivePatchForSave(name);
-  const saved = await nodeGraphSaveUserPreset(name, patch, {});
-  if (!saved?.ok) throw new Error(saved?.error || "save failed");
-  if (typeof setNodeGraphCurrentSavedPatch === "function") {
-    setNodeGraphCurrentSavedPatch(saved.filename);
-  }
-  nodeGraphPresetExplorerState.name = name;
-  nodeGraphPresetExplorerSetStatus(`Saved ${name}.`, true);
-  await nodeGraphPresetExplorerRefresh();
+    nodeGraphPresetExplorerSetStatus(`Saved ${selected.name}.`,true);
+    await nodeGraphPresetExplorerRefresh();
+  });
 }
 
 async function nodeGraphPresetExplorerUserFileBaseline(filename) {
@@ -2498,29 +2493,14 @@ async function nodeGraphPresetExplorerEnsureNamedParent(selected, items) {
   if (liveFile) {
     return { base: liveFile.replace(/\.json$/i, ""), filename: liveFile, source: "user" };
   }
-  let name = typeof nodeGraphSanitizePresetName === "function"
-    ? nodeGraphSanitizePresetName(nodeGraphPresetExplorerState.name)
-    : String(nodeGraphPresetExplorerState.name || "").trim();
-  if (!name) name = nodeGraphPresetExplorerLiveInfoName();
-  if (!name && typeof nodeGraphAllocateUntitledPresetName === "function") {
-    const allocated = await nodeGraphAllocateUntitledPresetName();
-    if (!allocated?.ok) throw new Error(allocated?.error || "could not name the parent");
-    name = allocated.name;
-  }
-  if (!name) throw new Error("the parent needs a name");
-  const patch = nodeGraphPresetExplorerLivePatchForSave(name);
-  const saved = await nodeGraphSaveUserPreset(name, patch, {});
-  if (!saved?.ok) throw new Error(saved?.error || "could not save the parent");
-  if (typeof setNodeGraphCurrentSavedPatch === "function") {
-    setNodeGraphCurrentSavedPatch(saved.filename);
-  }
-  return { base: name, filename: saved.filename, source: "user" };
+  throw new Error("Select an existing original circuit before saving a variation");
 }
 
 async function nodeGraphPresetExplorerSaveVariation(selected, items) {
-  if (nodeGraphPresetExplorerState.loadOnly) return;
+  if (nodeGraphPresetExplorerState.loadOnly || !nodeGraphPresetExplorerState.editMode) return;
   const live = nodeGraphPresetExplorerFindItem(items, nodeGraphPresetExplorerState.liveId) || selected;
   const parent = await nodeGraphPresetExplorerEnsureNamedParent(live, items);
+  if (!nodeGraphPresetExplorerState.editMode) return;
   const typed = typeof nodeGraphSanitizePresetName === "function"
     ? nodeGraphSanitizePresetName(nodeGraphPresetExplorerState.name)
     : String(nodeGraphPresetExplorerState.name || "").trim();
@@ -2549,6 +2529,7 @@ async function nodeGraphPresetExplorerSaveVariation(selected, items) {
 }
 
 async function nodeGraphPresetExplorerRemove(selected) {
+  if (!nodeGraphPresetExplorerState.editMode || nodeGraphPresetExplorerState.loadOnly) return;
   if (selected.type === "variation") {
     const result = await nodeGraphRemoveVariation(selected.base, selected.name);
     if (!result?.ok) throw new Error(result?.error || "remove failed");
@@ -2574,6 +2555,7 @@ async function nodeGraphPresetExplorerRemove(selected) {
 }
 
 async function nodeGraphPresetExplorerRename(selected) {
+  if (!nodeGraphPresetExplorerState.editMode || nodeGraphPresetExplorerState.loadOnly) return;
   const newName = typeof nodeGraphSanitizePresetName === "function"
     ? nodeGraphSanitizePresetName(nodeGraphPresetExplorerState.name)
     : String(nodeGraphPresetExplorerState.name || "").trim();
@@ -2679,6 +2661,7 @@ function bindNodeGraphPresetsPageEvents() {
     for (const key of Object.keys(nodeGraphPatchTagSets)) state.closedTagSets[key]=saved.closedTagSets[key]===true;
   }
   state.favoritesOnly = saved.favoritesOnly === true;
+  state.editMode = saved.editMode === true;
   if (saved.variationPages && typeof saved.variationPages === "object") {
     for (const [key, page] of Object.entries(saved.variationPages)) {
       if (Number.isInteger(page) && page >= 0) state.variationPages[key] = page;

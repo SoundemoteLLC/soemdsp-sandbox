@@ -5,6 +5,7 @@ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{
  const page=await browser.newPage({viewport:{width:1440,height:960},serviceWorkers:'block'}),errors=[];
+ await page.route('**/api/**',r=>r.request().method()==='GET'?r.continue():r.fulfill({status:500,json:{ok:false,error:'Unmocked write blocked'}}));
  page.on('pageerror',e=>errors.push(e.message));
  const real=JSON.parse(fs.readFileSync('patches/demo_patches/dsf.json','utf8'));
  const entries=[{slug:'demo_patches/dsf',name:'dsf',folder:'demo_patches',url:'/patches/demo_patches/dsf.json',variations:Array.from({length:23},(_,i)=>`v${i}`)},
@@ -17,8 +18,10 @@ try{
  await page.route('**/api/variations?**',r=>r.fulfill({json:{ok:true,variations:[]}}));
  await page.route('**/api/variations/file?**',r=>r.fulfill({json:real}));
  await page.route('**/patches/demo_patches/dsf__variations/**',r=>r.fulfill({json:real}));
- await page.route('**/api/patches/save-named?**',r=>{
-  users.push({filename:'dsf.json',name:'dsf'});return r.fulfill({json:{ok:true,filename:'dsf.json'}});
+ let overwrites=0;
+ await page.route('**/api/patches/overwrite?**',r=>{
+  assert.equal(new URL(r.request().url()).searchParams.get('source'),'factory');overwrites++;
+  return r.fulfill({json:{ok:true,filename:'demo_patches/dsf.json',mtimeMs:123456,bytes:77}});
  });
  await page.goto('http://127.0.0.1:9331/',{waitUntil:'domcontentloaded'});
  const start=page.getByRole('button',{name:'START SANDBOX',exact:true});if(await start.isVisible())await start.click();
@@ -75,10 +78,12 @@ try{
  await page.locator('[data-explorer-action="load"]').click();await page.getByRole('button',{name:'Confirm Load',exact:true}).click();
  await page.waitForFunction(()=>nodeGraphMvp.currentSavedPatchFilename==='demo_patches/dsf.json');
  await page.locator('#nodePresetExplorerCircuitTab').click();await page.waitForFunction(()=>document.getElementById('nodePresetExplorerCircuitCanvas')._circuitDraws>0);
- await page.locator('[data-explorer-action="save-preset"]').click();await page.waitForFunction(()=>nodeGraphPresetExplorerState.user.length===1);
- await nav.locator('[data-library="user"]').waitFor();
- assert.equal(await page.evaluate(()=>nodeGraphMvp.loadedPatchSlug),'');
- assert.equal(await page.evaluate(()=>nodeGraphMvp.patchFileBaseline.source),'user');
+ await page.locator('#nodePresetExplorerEditMode').click();
+ await page.locator('[data-explorer-action="save-preset"]').click();await page.locator('[data-explorer-action="save-preset"]').click();
+ await page.waitForFunction(()=>!nodeGraphPresetExplorerState.loading);
+ assert.equal(overwrites,1);
+ assert.equal(await page.evaluate(()=>nodeGraphMvp.loadedPatchSlug),'demo_patches/dsf');
+ assert.equal(await page.evaluate(()=>nodeGraphMvp.patchFileBaseline.source),'factory');
  await page.unroute('**/api/patches/catalog');await page.unroute('**/api/patches');await page.unroute('**/api/variations?**');await page.unroute('**/api/variations/file?**');await page.unroute('**/api/patches/meta?**');
  await page.evaluate(()=>nodeGraphPresetExplorerRefresh());
  await nav.locator('[data-library="factory"]').click();await nav.getByRole('button',{name:'demo_patches',exact:true}).click();

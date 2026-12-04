@@ -26,10 +26,12 @@ assert.equal(factory.name,'Factory Library');assert.ok(factory.banks.length>0);
 for(const bank of factory.banks)for(const path of bank.patches){assert.ok(fs.existsSync(path),path);assert.ok(!path.includes('__variations'));}
 console.log('PASS manifest validation, reference-only import/persistence, flat bank filtering, unindexed paths, auto User library, shipped Factory references');
 
-const saveContext=vm.createContext({console,window:{__nodeGraphWorkingPatchUnloadBound:true,__nodeGraphSessionAutosaveClock:true,addEventListener(){},setTimeout(){}}});
+const saveContext=vm.createContext({console,URLSearchParams,window:{__nodeGraphWorkingPatchUnloadBound:true,__nodeGraphSessionAutosaveClock:true,addEventListener(){},setTimeout(){}}});
 vm.runInContext(fs.readFileSync('public/node-graph-file-actions.js','utf8'),saveContext);
 vm.runInContext(`
-  globalThis.nodeGraphMvp={currentSavedPatchFilename:'demo/factory.json',loadedPatchSlug:'demo/factory',patchFileBaseline:{source:'factory'}};
+  globalThis.nodeGraphMvp={currentSavedPatchFilename:'demo/factory.json',loadedPatchSlug:'demo/factory',patchFileBaseline:{name:'demo/factory.json',source:'factory',lastModified:123,size:44}};
+  globalThis.URLSearchParams=URLSearchParams;
+  globalThis.fetch=async(url,options)=>{globalThis.direct={url,patch:JSON.parse(options.body)};return {ok:true,json:async()=>({ok:true,filename:'demo/factory.json',mtimeMs:124,bytes:45})};};
   nodeGraphPatchExportPayload=()=>({text:JSON.stringify({nodes:[],sentinel:42})});
   nodeGraphSanitizePresetName=name=>name;
   nodeGraphSaveUserPreset=async(name,patch)=>{globalThis.copy={name,patch};return {ok:true,filename:'factory.json'};};
@@ -39,7 +41,9 @@ vm.runInContext(`
   setNodeGraphPatchDirtyState=()=>{};setNodeGraphScriptStatus=()=>{};nodeGraphPresetExplorerRefresh=async()=>{};
 `,saveContext);
 assert.equal(await saveContext.overwriteNodeGraphOriginalPatch(),true);
-assert.equal(saveContext.copy.patch.sentinel,42);
-assert.equal(saveContext.nodeGraphMvp.loadedPatchSlug,'');
-assert.equal(saveContext.nodeGraphMvp.patchFileBaseline.source,'user');
-console.log('PASS main Overwrite Original creates User copy and drops Factory write target');
+assert.equal(saveContext.direct.patch.sentinel,42);
+assert.match(saveContext.direct.url,/source=factory/);
+assert.equal(saveContext.copy,undefined);
+assert.equal(saveContext.nodeGraphMvp.loadedPatchSlug,'demo/factory');
+assert.equal(saveContext.nodeGraphMvp.patchFileBaseline.source,'factory');
+console.log('PASS main Overwrite Original writes directly to Factory file');

@@ -186,3 +186,14 @@ refer to that same existing tab. The new Controls-view discussion is separate.
 - Pager arrows share the title header; its empty-state label is Variations.
 - Focused browser geometry check passed at short/tall heights. Verified empty
   slots are disabled and filled slots show all three icons and distinct borders.
+
+## Part 5: Direct Originals, Tags And Edit Mode
+
+This supersedes Part 4's Factory read-only save policy: originals can be
+overwritten directly, with no automatic User copy. Library contents are unchanged.
+Tag-only writes preserve every other patch field and refresh deployment-index
+aliases; live catalog scans read the patch files. Edit mode is persistent and
+off by default, guards all Explorer disk mutations, and makes tag pills/chips
+editable when enabled. The variation title row is removed; paging follows
+Behavior Save. The grid remains first and Volume remains bottom-aligned.
+See SAFE_CLEANUP_REPORT.md for bounded test results and screenshot locations.

@@ -35,6 +35,49 @@ from preset_variations import (
 
 
 ROOT = Path(__file__).resolve().parent
+
+
+def replace_json_field(text: str, field: str, value: object) -> str:
+    """Replace one top-level value without reserializing the rest of a patch."""
+    decoder = json.JSONDecoder()
+    start = 1 if text.startswith('\ufeff') else 0
+    document = json.loads(text[start:])
+    if not isinstance(document, dict):
+        raise ValueError('Patch must be an object')
+    def whitespace(index):
+        while index < len(text) and text[index].isspace():
+            index += 1
+        return index
+    index = whitespace(start) + 1
+    end_value = None
+    matches = []
+    while True:
+        index = whitespace(index)
+        if text[index] == '}':
+            break
+        key, index = decoder.raw_decode(text, index)
+        index = whitespace(index)
+        if text[index] != ':':
+            raise ValueError('Invalid object member')
+        begin = whitespace(index + 1)
+        _, end_value = decoder.raw_decode(text, begin)
+        if key == field:
+            matches.append((begin, end_value))
+        index = whitespace(end_value)
+        if text[index] == ',':
+            index += 1
+        elif text[index] != '}':
+            raise ValueError('Invalid object separator')
+    encoded = json.dumps(value, ensure_ascii=False)
+    if len(matches) > 1:
+        raise ValueError('Duplicate tags fields')
+    if matches:
+        begin, end = matches[0]
+        return text[:begin] + encoded + text[end:]
+    insertion = end_value if end_value is not None else index
+    member = (', ' if end_value is not None else '') + json.dumps(field) + ': ' + encoded
+    return text[:insertion] + member + text[insertion:]
+
 PUBLIC = ROOT / "public"
 # Human-readable ship label (date + short codename). Prefer dotted dates over
 # opaque timestamps so the toolbar readout stays demystified for users.
@@ -451,6 +494,9 @@ class SandboxServer(BaseHTTPRequestHandler):
             return
         if parsed.path == "/api/patches/overwrite":
             self.overwrite_patch_file()
+            return
+        if parsed.path == "/api/patches/tags":
+            self.save_patch_tags()
             return
         if parsed.path == "/api/patches/rename":
             self.rename_user_preset()
@@ -965,9 +1011,6 @@ class SandboxServer(BaseHTTPRequestHandler):
         if resolved is None:
             return
         filename, target = resolved
-        if target.resolve().is_relative_to(PAGE_PATCHES.resolve()):
-            self.send_json({"ok": False, "error": "Factory presets are read-only; save a User copy"}, status=403)
-            return
         payload = self.read_json_preset_payload("patch")
         if payload is None:
             return
@@ -1049,6 +1092,48 @@ class SandboxServer(BaseHTTPRequestHandler):
             .isoformat()
             .replace("+00:00", "Z")
         )
+
+    def save_patch_tags(self) -> None:
+        params = parse_qs(urlparse(self.path).query)
+        resolved = self.resolve_original_patch(params)
+        if resolved is None:
+            return
+        filename, target = resolved
+        data = self.read_json_preset_payload("tags")
+        if data is None:
+            return
+        tags = data.get("tags")
+        if set(data) != {"tags"} or not isinstance(tags, dict) or any(not isinstance(values, list) or any(not isinstance(v, str) for v in values) for values in tags.values()):
+            self.send_json({"ok": False, "error": "Expected only a tags object of string arrays"}, status=400)
+            return
+        if not params.get("expectedMtimeMs") or not params.get("expectedSize"):
+            self.send_json({"ok": False, "error": "Tag save requires a file baseline"}, status=409)
+            return
+        if not self.check_overwrite_conflict(target, params):
+            return
+        try:
+            with target.open('r', encoding='utf-8', newline='') as handle:
+                text = handle.read()
+            updated = replace_json_field(text, "tags", tags)
+            # The deployment index caches tags; the live catalog scans the file.
+            index = PAGE_PATCHES / "index.json"
+            index_payload = None
+            if target.resolve().is_relative_to(PAGE_PATCHES.resolve()) and index.is_file():
+                index_payload = json.loads(index.read_text(encoding="utf-8-sig"))
+                slug = target.relative_to(PAGE_PATCHES).with_suffix("").as_posix()
+                for row in index_payload.get("patches", []):
+                    path = unquote(urlparse(str(row.get("url", ""))).path)
+                    if row.get("slug") == slug or path.endswith("/patches/" + filename):
+                        row["tags"] = tags
+            # Serialize first so a malformed index cannot cause a silent partial save.
+            index_text = json.dumps(index_payload, indent=2, ensure_ascii=False) + "\n" if index_payload is not None else None
+            target.write_text(updated, encoding="utf-8", newline="")
+            if index_text is not None:
+                index.write_text(index_text, encoding="utf-8", newline="")
+            stat = target.stat()
+            self.send_json({"ok": True, "filename": filename, "mtimeMs": round(stat.st_mtime * 1000), "bytes": stat.st_size, "tags": tags})
+        except (OSError, ValueError) as error:
+            self.send_json({"ok": False, "error": f"Tag save failed: {error}"}, status=500)
 
     def variation_items_from_folder(self, folder: Path, stem: str, source: str) -> list[dict]:
         items = []

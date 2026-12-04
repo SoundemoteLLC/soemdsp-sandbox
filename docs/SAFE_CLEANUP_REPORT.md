@@ -855,3 +855,44 @@ missing-files limitation for the local Python server's configured patch roots.
 - Targeted actual-browser input test passed for both drag buttons, cursor-locked
   wheel zoom, cleanup and autoscroll suppression. JS syntax passed. Cache: circuitnav1.
 
+### Circuit Explorer Part 5
+
+- Factory and User originals share direct overwrite routing again; removed the
+  Factory server prohibition and automatic User-copy save paths. Library code
+  and manifests are unchanged. Source identifiers still resolve file roots.
+- Added a baseline-checked tags-only endpoint. A JSON decoder locates the tag
+  value without reserializing other patch fields (including CRLF and numeric
+  formatting). Updates every matching deployment-index alias. The live catalog
+  reads tags afresh from disk; Factory manifests contain paths, not cached tags.
+- Edit defaults off and persists across selections/reload. Off guards mutation
+  handlers and disables save/tag/behavior/destructive controls. On exposes
+  editable pills, tag chips, an amber perimeter and EDITING header label.
+- Removed the variation title row. The grid is first; paging follows Behavior
+  Save. Remaining height goes to Circuit/Canvas/Text; Volume stays at the bottom.
+  Behavior icons are loop: ➿, pitched: 🎹, one-shot: 💥.
+- Deleted the test-owned saved-patches/analoghorror.json after TEMP backup.
+  Browser tests block unmocked POSTs; backend tests use temporary roots only.
+- Passed: TEMP tag-only byte preservation/index aliases/fresh scans/stale-write
+  rejection, original-path overwrite, library model/direct overwrite, structured
+  tags/live-state preservation, and JS/Python syntax checks.
+- Browser suites test_explorer_five_fixes and test_circuit_explorer_variations
+  each hit a boot-ready timeout, and were not rerun. The edit-mode suite proved
+  browse-only controls/layout and captured both states, then hit an asynchronous
+  test assertion before the tag request finished; its wait now targets the response.
+- Screenshots: TEMP/explorer-v3-edit-off.png and TEMP/explorer-v3-edit-on.png,
+  1280x900 with the real DSF circuit loaded. Screenshot inspection caught and
+  corrected editable-pill height clipping the circuit label.
+- Cache suffix: part5edit1. Existing keyedge1 work and all real patches were left
+  unstaged. No plugin build, library-content changes, or push. Restart the local
+  Python server to activate the new endpoint and direct Factory-write policy.
+- Follow-up awaited browser proof confirmed Factory pill edits send only tags,
+  and stored Edit mode is true before reload. The reload proof stopped at the
+  boot-ready gate (startup needs the start-button interaction again); reload
+  acceptance remains unconfirmed. No full suites were repeated.
+- Tag controls retain flat pill styling in Edit mode, with no raised/inset
+  button shadow. The final screenshot pair includes the compact grid/pager.
+- Final 1280x900 screenshots inspected with DSF loaded: editable pills have
+  computed border 0px, shadow none and height 17px; the circuit label fits.
+  Both states show the grid first, no title row, pager after Save, a flexible
+  circuit frame and bottom-aligned Volume. Testing stopped within 15 minutes.
+
