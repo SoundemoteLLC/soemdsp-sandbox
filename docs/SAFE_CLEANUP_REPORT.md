@@ -326,3 +326,72 @@ remain at their callers rather than being removed blindly.
   used and stopped only its own ephemeral-port server; existing servers were
   untouched. Both targeted tests ran once; no full sweep or plugin build.
 
+## Preset Explorer v2
+
+Implementation commit: `44be8e98` (local master, not pushed).
+
+- The top-bar open-book button now toggles the fullscreen Preset Explorer;
+  Escape and Close dismiss it. The old script-page DOM/editor is untouched,
+  but the book now opens Explorer rather than that editor. Fullscreen size is excluded from the shared
+  floating-window seat, so later windows do not inherit its dimensions.
+- Kept Search, Both/Factory/User, Autoplay, previous/next, folder/variation
+  expansion, per-row audition and all five existing save/load/remove/rename
+  actions. Name and actions occupy the full-width bottom strip.
+- Added per-preset/variation favorites and a favorites filter. Favorites live
+  in browser localStorage under `soemdsp-sandbox.presetExplorer.favorites`, keyed
+  by the existing source-qualified preset/variation identity. They do not edit
+  Factory files or patch audio. They are browser-local, not account-synced;
+  file renames made outside Explorer do not carry favorites to the new name.
+- Each preset has exactly one source label and a dim tags line. Tags are read
+  lazily from the actual patch's `info.tags` array (or top-level `tags` when
+  `info.tags` is absent), with no invented tags for files without metadata.
+  Cached tags also participate in search once read. A complete tag-search
+  index across unopened files remains a follow-up, not an eager background
+  scan of every patch.
+- Removed the unused SVG thumbnail drawing path and its obsolete test anchors.
+  The tree is virtualized to visible rows plus a small overscan; metadata and
+  selected patch text are cached until library refresh. Text is formatted,
+  selectable, read-only JSON rather than a second editor.
+- Added Text/Performance tabs. Only the active panel is presented. Performance
+  reuses/reparents the existing Canvas stage and live controls for the loaded
+  preset only; an unloaded/preview-only selection shows an explicit Load
+  message. Entering loaded Performance stops audition so controls address the
+  audible loaded circuit, not a separate audition copy. Faces and the previous
+  Canvas mode are restored when leaving the tab/explorer. No new engine.
+- The fixed-height preview strip uses the existing shared WebGL polyline
+  renderer and an analyser on the existing audition engine. Its animation
+  request is cancelled when preview stops or Explorer/the document is hidden;
+  idle hides the scope and performs no scope drawing. No Canvas2D/SVG fallback,
+  polling timer, tooltips, native C++ changes or plugin build.
+- Existing catalog discovery/storage paths are unchanged: this UI does not
+  fix the earlier missing-files issue for native-dialog saves outside
+  `saved-patches/` or files absent from the static `patches/index.json`.
+
+### Targeted Verification
+
+- `test_preset_explorer_v2.mjs`: browser pass using a real pluck patch behind
+  an isolated test catalog, 300 rows, real book/Escape/close clicks, viewport
+  virtualization, actual patch tags/text, one source label, local favorites,
+  browsing without replacing the patch, loaded-only shared Performance,
+  existing native audition startup/stop and preview-only scope scheduling,
+  1440px desktop/390px mobile bounds, no page errors. The initial proof used
+  the untracked starter_pluck2 fixture read-only; the checked-in harness defaults
+  to the tracked starter pluck fixture for reproducibility. Requests were
+  intercepted and session-save functions disabled; no user patches were edited.
+- Screenshots inspected at TEMP/preset-explorer-v2-desktop.png and
+  TEMP/preset-explorer-v2-mobile.png. Inspection caught minified patch text;
+  formatting was corrected and covered by the subsequent contract test.
+- `test_preset_explorer_v2_contract.mjs`: passed favorite-variation parent
+  context, empty-folder filtering, pretty JSON, real tag arrays, corrupt local
+  favorites recovery and absence of SVG thumbnails.
+- Targeted JS syntax checks passed; parse5 HTML error sets match HEAD.
+  `git diff --check` passed with CRLF handling. No full smoke/module/patch
+  sweeps. Existing servers were not stopped; browser test used port 8766.
+- Pre-existing keyboard changes and user patch changes remain uncommitted and
+  were excluded from the implementation commit. Source backups are under
+  TEMP/sandbox-preset-v2-backup.
+
+Open product decisions: account/shared favorites versus browser-local storage;
+whether to add a tag editor and a complete lightweight catalog tag index.
+Neither blocks the current loaded-preset Performance and text browser.
+
