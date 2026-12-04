@@ -61,6 +61,11 @@ function nodeGraphPresetExplorerSetSplit(value, persist = false) {
   }
 }
 
+function nodeGraphPresetExplorerSyncTop() {
+  const row = document.querySelector(".node-view-tabs");
+  document.getElementById("nodePresetsPage")?.style.setProperty("--preset-explorer-top", `${Math.max(0, row?.getBoundingClientRect().bottom || 0)}px`);
+}
+
 function nodeGraphPresetExplorerStoredFavorites() {
   try {
     const ids = JSON.parse(localStorage.getItem(NODE_GRAPH_PRESET_EXPLORER_FAVORITES_KEY) || "[]");
@@ -694,14 +699,14 @@ function nodeGraphPresetExplorerEnsureDom(body) {
   const resize = new ResizeObserver(() => {
     const panel = document.getElementById("nodePresetsPage");
     if (panel && !panel.hidden) {
-      panel.style.setProperty("--preset-explorer-top", `${Math.max(0, document.querySelector(".node-view-toolbar")?.getBoundingClientRect().bottom || 0)}px`);
+      nodeGraphPresetExplorerSyncTop();
       nodeGraphPresetExplorerRenderList();
       if (nodeGraphPresetExplorerState.performanceStage) nodeGraphLayoutCanvasReapplyTileRects();
     }
   });
   resize.observe(list);
   resize.observe(root.querySelector("#nodePresetExplorerPerformance"));
-  const toolbar = document.querySelector(".node-view-toolbar");
+  const toolbar = document.querySelector(".node-view-tabs");
   if (toolbar) resize.observe(toolbar);
 
   const search = root.querySelector("#nodePresetExplorerSearch");
@@ -1780,10 +1785,12 @@ function setNodeGraphPresetsPageOpen(open) {
   book?.setAttribute("aria-pressed", String(Boolean(open)));
   book?.classList.toggle("active", Boolean(open));
   if (open) {
-    const toolbar = document.querySelector(".node-view-toolbar");
-    panel.style.setProperty("--preset-explorer-top", `${Math.max(0, toolbar?.getBoundingClientRect().bottom || 0)}px`);
+    nodeGraphPresetExplorerSyncTop();
     panel.classList.add("node-preset-explorer-fullscreen");
     panel.querySelector(".scene-context-heading span").textContent = "Circuit Explorer";
+    const page = nodeGraphUnifiedWindowActivePage();
+    const floating = page && nodeGraphUnifiedWindowElement(page);
+    if (floating) raiseNodeGraphFloatingWindow(floating);
     void nodeGraphPresetExplorerRefresh();
     document.getElementById("nodePresetExplorerSearch")?.focus();
   } else {

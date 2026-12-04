@@ -326,6 +326,13 @@ const nodeGraphFloatingWindowSurfaceClass = "node-floating-window-surface";
 const nodeGraphFloatingWindowStackBase = 10000;
 let nodeGraphFloatingWindowStackTop = nodeGraphFloatingWindowStackBase;
 
+function nodeGraphFloatingWindowStackFloor() {
+  // Fullscreen Explorer is a surface beneath the shared popup stack, not a popup itself.
+  const explorer = document.getElementById("nodePresetsPage");
+  if (!explorer || explorer.hidden) return nodeGraphFloatingWindowStackBase;
+  return Math.max(nodeGraphFloatingWindowStackBase, (Number.parseInt(getComputedStyle(explorer).zIndex, 10) || 0) + 1);
+}
+
 function markNodeGraphFloatingWindowSurface(element) {
   if (!element) {
     return null;
@@ -343,7 +350,7 @@ function nodeGraphFloatingWindowIsFrontmost(element) {
     return false;
   }
   const current = Number.parseInt(String(element.style.zIndex || ""), 10);
-  return Number.isFinite(current) && current >= nodeGraphFloatingWindowStackTop;
+  return Number.isFinite(current) && current >= Math.max(nodeGraphFloatingWindowStackTop, nodeGraphFloatingWindowStackFloor());
 }
 
 function raiseNodeGraphFloatingWindow(element) {
@@ -351,12 +358,13 @@ function raiseNodeGraphFloatingWindow(element) {
     return false;
   }
   markNodeGraphFloatingWindowSurface(element);
-  if (nodeGraphFloatingWindowIsFrontmost(element)) {
-    return true;
+  if (!nodeGraphFloatingWindowIsFrontmost(element)) {
+    nodeGraphFloatingWindowStackTop = Math.max(nodeGraphFloatingWindowStackTop + 1, nodeGraphFloatingWindowStackFloor());
+    element.style.zIndex = String(nodeGraphFloatingWindowStackTop);
+    element.dataset.floatingWindowStack = String(nodeGraphFloatingWindowStackTop);
   }
-  nodeGraphFloatingWindowStackTop += 1;
-  element.style.zIndex = String(nodeGraphFloatingWindowStackTop);
-  element.dataset.floatingWindowStack = String(nodeGraphFloatingWindowStackTop);
+  const dock = element.closest("#nodeCommandCenterDock");
+  if (dock) dock.style.zIndex = String(nodeGraphFloatingWindowStackTop);
   return true;
 }
 

@@ -821,10 +821,6 @@ function openNodeGraphUnifiedWindowPage(page = "", options = {}) {
   if (!config) {
     return false;
   }
-  if (document.getElementById("nodePresetsPage")?.hidden === false) {
-    setNodeGraphPresetsPageOpen(false);
-  }
-
   const previous = String(nodeGraphMvp?.unifiedWindowPage || "").trim();
 
   // Same page already open → attention only. Re-applying the seat is what
@@ -1260,6 +1256,7 @@ function applyNodeGraphUnifiedWindowPresentation(options = {}) {
   if (embed && dock && element) {
     dock.hidden = false;
     dock.append(element);
+    raiseNodeGraphFloatingWindow(element);
     element.hidden = false;
     element.classList.add("is-embedded-dock");
     markNodeGraphUnifiedWindowChrome(element);
@@ -1340,12 +1337,6 @@ function setNodeGraphCommandCenterPresentation(mode, options = {}) {
 }
 
 function cycleNodeGraphCommandCenterPresentation(options = {}) {
-  if (document.getElementById("nodePresetsPage")?.hidden === false) {
-    setNodeGraphPresetsPageOpen(false);
-    if (nodeGraphUnifiedWindowIsShowing()) return String(nodeGraphMvp.unifiedWindowPresentation || "open");
-    setNodeGraphCommandCenterPresentation("open", options);
-    return "open";
-  }
   if (!nodeGraphUnifiedWindowIsShowing()) {
     setNodeGraphCommandCenterPresentation("open", options);
     return "open";

@@ -580,3 +580,34 @@ missing-files limitation for the local Python server's configured patch roots.
   WIP excluded. Cache tags append `circuit-split1`; backups are under
   TEMP/sandbox-circuit-explorer-split-backup.
 
+## Circuit Explorer Overlay Layer And Height
+
+### Floating Command Center
+
+- Per Argi's clarification, opening a shared floating page no longer dismisses
+  Circuit Explorer. Rocket/C keeps its normal open/dock/float cycle while
+  Explorer stays open. This supersedes the earlier dismissal behavior.
+- Shared popup raising now uses the visible Explorer's computed layer as a
+  minimum stack floor. Existing windows are raised when Explorer opens; docked
+  windows also raise their parent stacking context. No one-off Command Center
+  z-index override, new floating registry entry or polling loop.
+
+### First Toolbar Row
+
+- Explorer's top inset now measures `.node-view-tabs` (the first toolbar row),
+  not the entire two-row toolbar. It therefore covers row two and is flush
+  beneath row one. One helper serves initial opening and existing ResizeObserver
+  events, keeping the book/rocket row available as its dimensions change.
+
+### Verification
+
+- Updated `test_preset_window_independence.mjs` passed stale-state recovery,
+  independent book/Escape, exact first-row top alignment, floating and docked
+  hit testing above Explorer, actual 120px Command Center dragging, shared page
+  switching while Explorer remains open, and no page errors.
+- Inspected TEMP/preset-command-center-restored.png with Command Center visibly
+  above Explorer and row two covered. Targeted JS syntax and whitespace checks
+  passed. No engine/patch changes, native/plugin builds, server stops or push.
+  Cache tags append `explorerlayer1`; unrelated WIP excluded. Backups are under
+  TEMP/sandbox-explorer-layer-backup.
+

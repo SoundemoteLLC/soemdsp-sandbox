@@ -44,21 +44,44 @@ try {
   assert.equal(await center.isVisible(), true);
   assert.deepEqual(await seat(), before);
   await book.click();
+  const overlayBox = await explorer.boundingBox();
+  const rows = await page.evaluate(() => ({ first: document.querySelector('.node-view-tabs').getBoundingClientRect().bottom,
+    toolbar: document.querySelector('.node-view-toolbar').getBoundingClientRect().bottom }));
+  assert.ok(Math.abs(overlayBox.y - rows.first) < 1);
+  assert.ok(overlayBox.y < rows.toolbar, 'Explorer covers second toolbar row');
+  await page.evaluate(() => setNodeGraphCommandCenterPresentation('closed'));
+  assert.equal(await explorer.isVisible(), true);
   await rocket.click();
-  assert.equal(await explorer.isVisible(), false, 'rocket reveals the floating window, rather than operating on Explorer');
+  assert.equal(await explorer.isVisible(), true, 'rocket opens Command Center without dismissing Explorer');
   assert.equal(await center.isVisible(), true);
-  assert.deepEqual(await seat(), before);
-  await book.click();
+  const onTop = () => page.evaluate(() => {
+    const el = document.getElementById('nodeSceneContextMenu');
+    const r = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.x + Math.min(100, r.width / 2), r.y + 60));
+  });
+  assert.equal(await onTop(), true, 'Command Center receives hits above Explorer');
+  await page.evaluate(() => setNodeGraphCommandCenterPresentation('embedLeft'));
+  assert.equal(await onTop(), true, 'docked parent stacking also clears Explorer');
+  await page.evaluate(() => setNodeGraphCommandCenterPresentation('float'));
+  assert.equal(await onTop(), true);
+  const drag = await center.locator('.scene-context-drag-handle').first().boundingBox();
+  const oldBox = await center.boundingBox();
+  await page.mouse.move(drag.x + drag.width / 2, drag.y + drag.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(drag.x + drag.width / 2 + 120, drag.y + drag.height / 2 + 40, { steps: 8 });
+  await page.mouse.up();
+  assert.ok((await center.boundingBox()).x > oldBox.x + 80, 'floating Command Center drags across Explorer');
+  assert.equal(await explorer.isVisible(), true);
   await page.locator('#nodePresetsPageClose').click();
-  assert.deepEqual(await seat(), before);
+  assert.equal(await center.isVisible(), true);
   await book.click();
   await page.evaluate(() => openNodeGraphUnifiedWindowPage('moduleBrowser'));
-  assert.equal(await explorer.isVisible(), false, 'other floating-window actions dismiss fullscreen overlay');
+  assert.equal(await explorer.isVisible(), true, 'shared floating pages also preserve Explorer');
   await page.evaluate(() => openNodeGraphUnifiedWindowPage('commandCenter'));
   assert.equal(await center.isVisible(), true);
   await page.screenshot({ path: path.join(process.env.TEMP, 'preset-command-center-restored.png') });
   assert.deepEqual(errors, []);
-  console.log('PASS stale last-page recovery; independent book/close/Escape; Command Center page, seat and dock state unchanged; rocket reveals Command Center; other unified pages dismiss overlay; no page errors');
+  console.log('PASS stale-state recovery; independent book/Escape; first-row alignment; floating/docked hit testing above Explorer; actual Command Center drag; simultaneous shared pages; no page errors');
 } finally {
   await browser.close();
 }
