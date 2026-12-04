@@ -79,7 +79,7 @@ try{
  await page.waitForFunction(()=>nodeGraphMvp.currentSavedPatchFilename==='demo_patches/dsf.json');
  await page.locator('#nodePresetExplorerCircuitTab').click();await page.waitForFunction(()=>document.getElementById('nodePresetExplorerCircuitCanvas')._circuitDraws>0);
  await page.locator('#nodePresetExplorerEditMode').click();
- await page.locator('[data-explorer-action="save-preset"]').click();await page.locator('[data-explorer-action="save-preset"]').click();
+ await page.locator('[data-explorer-action="save-preset"]').click();
  await page.waitForFunction(()=>!nodeGraphPresetExplorerState.loading);
  assert.equal(overwrites,1);
  assert.equal(await page.evaluate(()=>nodeGraphMvp.loadedPatchSlug),'demo_patches/dsf');

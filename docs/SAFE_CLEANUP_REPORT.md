@@ -896,3 +896,42 @@ missing-files limitation for the local Python server's configured patch roots.
   Both states show the grid first, no title row, pager after Save, a flexible
   circuit frame and bottom-aligned Volume. Testing stopped within 15 minutes.
 
+### Part 5 Follow-up: Pending Edits And One Overwrite
+
+- Supersedes the preceding immediate tag-save design. Removed its tag editor,
+  footer Tags button, tags-only endpoint and separate behavior Save. Name edits
+  now change the patch's display name on Overwrite, not its original file path;
+  the separate filename Rename action is removed from this Explorer.
+- The former editable row pills consumed clicks instead of selecting a preset.
+  Row name/pills now select together in either mode. Tags-pane chips alone edit
+  tags, with immediate pending row pills and outlines, without disk writes.
+- Selection membership has an outline in both modes; active filters have a
+  separate filled style. Overwrite highlights while dirty, with Unsaved changes.
+  Switching preset or turning Edit off presents Overwrite / Discard / Cancel.
+- One Overwrite writes the whole pending patch to its original Factory/User
+  path and updates matching index aliases for tags, name and behavior. Live node
+  edits are preserved alongside pending metadata; concurrent duplicate saves
+  are blocked, and failed saves retain the draft. No automatic User copies.
+- Name input uses the folder-pane width. Grid/frame/Volume layout is unchanged.
+  Removed obsolete tag-editor styles and unused metadata/baseline helpers.
+- Restarted the verified Python server on 9331. Protected servers were untouched.
+  Cache suffix: pendingedit2, appended without replacing earlier suffixes.
+- PASS: actual browser selection/name/pill targets, pending tags/name/behavior,
+  all three transition decisions, one-click Overwrite, real reload persistence,
+  distinct filter/membership styles. Actual overwrite HTTP requests targeted
+  only a TEMP copy of the real bass1; its nodes/connections stayed unchanged,
+  and both index aliases received the saved tags/name/behavior.
+- PASS: concurrent-save/failure/live-edits unit proof, independent tag-schema
+  tests, original-path overwrite proof, column geometry/icons, JS/Python syntax.
+  No full suites or engine/plugin builds; tests ran once within the time box.
+- Library test stopped at its existing path check: the working tree currently
+  deletes patches/acoustic/bass3.json, still referenced by the Factory manifest.
+  Left that manifest and all concurrent patch changes alone for Architect.
+- Replaced obsolete immediate-tag-save browser/disk tests with the pending-edit
+  browser + TEMP backend proof and the loaded-patch/concurrent-save unit test.
+  Removed files were backed up under TEMP/explorer-pending-fixes-backup.
+- Inspected TEMP/explorer-pending-bass1.png at 1280x900: real bass1 loaded,
+  Bass remains outlined after saving/reload, no clipped chips/controls, compact
+  Name input and bottom-aligned Volume. No real patch files were test fixtures.
+- One local checkpoint; no push. keyedge1 and all unrelated work remain unstaged.
+

@@ -191,9 +191,12 @@ refer to that same existing tab. The new Controls-view discussion is separate.
 
 This supersedes Part 4's Factory read-only save policy: originals can be
 overwritten directly, with no automatic User copy. Library contents are unchanged.
-Tag-only writes preserve every other patch field and refresh deployment-index
-aliases; live catalog scans read the patch files. Edit mode is persistent and
-off by default, guards all Explorer disk mutations, and makes tag pills/chips
-editable when enabled. The variation title row is removed; paging follows
-Behavior Save. The grid remains first and Volume remains bottom-aligned.
+Edit mode is persistent and off by default. The follow-up supersedes tag-only
+writes: tags, display name and behavior edit one pending draft. One Overwrite
+saves the original and updates deployment-index aliases; live catalogs scan
+the files. Tags are edited only in the Tags pane. Row pills remain flat and
+select the row. Selected tags are outlined in both modes; filters remain filled.
+Switching presets or disabling Edit prompts Overwrite / Discard / Cancel.
+The variation title row and separate metadata Save controls are removed;
+paging follows Behavior. The grid remains first and Volume stays at the bottom.
 See SAFE_CLEANUP_REPORT.md for bounded test results and screenshot locations.
