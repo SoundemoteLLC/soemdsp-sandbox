@@ -58,7 +58,6 @@ function nodeGraphPresetExplorerPersistView() {
       selectedId: state.selectedId, query: state.query, name: state.name,
       tab: state.tab, favoritesOnly: state.favoritesOnly,
       variationPages: state.variationPages, previewVolume: state.previewVolume,
-      starLeft: state.starLeft, playLeft: state.playLeft, textLeft: state.textLeft,
       scrollTop: document.getElementById("nodePresetExplorerList")?.scrollTop || 0,
       folderScrollTop: document.getElementById("nodePresetExplorerFolders")?.scrollTop || 0,
     }));
@@ -157,9 +156,6 @@ const nodeGraphPresetExplorerState = {
   folderWidth: nodeGraphPresetExplorerStoredFolderWidth(),
   variationPages: Object.create(null),
   previewVolume: 1,
-  starLeft: 0,
-  playLeft: 12,
-  textLeft: 0,
   folder: "",
   openIds: Object.create(null),
   selectedId: "",
@@ -175,7 +171,7 @@ const nodeGraphPresetExplorerState = {
   autoplay: nodeGraphPresetExplorerStoredAutoplay(),
   favorites: nodeGraphPresetExplorerStoredFavorites(),
   favoritesOnly: false,
-  tab: "performance",
+  tab: "text",
   detailId: "",
   details: new Map(),
   performanceStage: null,
@@ -716,34 +712,6 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '<p id="nodePresetExplorerStatus" class="node-preset-explorer-status" role="status"></p>',
   ].join("");
   body.append(root);
-  const iconTuning = document.createElement("div");
-  iconTuning.className = "node-preset-explorer-icon-tuning";
-  const addIconTuning = (key, caption, min, max, property) => {
-    const label = document.createElement("label");
-    label.append(`${caption} `);
-    const input = document.createElement("input");
-    input.type = "range";
-    input.min = String(min);
-    input.max = String(max);
-    input.step = "1";
-    input.value = String(nodeGraphPresetExplorerState[key]);
-    input.dataset.explorerIconTuning = key;
-    const output = document.createElement("output");
-    const update = () => {
-      const value = Number(input.value);
-      nodeGraphPresetExplorerState[key] = value;
-      root.style.setProperty(property, `${value}px`);
-      output.value = `${value}px`;
-    };
-    update();
-    input.addEventListener("input", update);
-    label.append(input, output);
-    iconTuning.append(label);
-  };
-  addIconTuning("starLeft", "Star Left", -12, 16, "--preset-star-left");
-  addIconTuning("playLeft", "Play Left", 0, 200, "--preset-play-left");
-  addIconTuning("textLeft", "Text Left", -16, 40, "--preset-text-left");
-  root.querySelector(".node-preset-explorer-toolbar-controls").append(iconTuning);
   root.addEventListener("input", nodeGraphPresetExplorerPersistView);
   root.addEventListener("click", nodeGraphPresetExplorerPersistView);
   root.addEventListener("keyup", nodeGraphPresetExplorerPersistView);
@@ -2045,7 +2013,7 @@ function bindNodeGraphPresetsPageEvents() {
   for (const key of ["folder", "selectedId", "query", "name"]) {
     if (typeof saved[key] === "string") state[key] = saved[key];
   }
-  if (saved.tab === "text" || saved.tab === "performance") state.tab = saved.tab;
+  state.tab = "text";
   state.favoritesOnly = saved.favoritesOnly === true;
   if (saved.variationPages && typeof saved.variationPages === "object") {
     for (const [key, page] of Object.entries(saved.variationPages)) {
@@ -2053,9 +2021,6 @@ function bindNodeGraphPresetsPageEvents() {
     }
   }
   if (Number.isFinite(saved.previewVolume)) state.previewVolume = Math.max(0, Math.min(1, saved.previewVolume));
-  if (Number.isFinite(saved.starLeft)) state.starLeft = Math.max(-12, Math.min(16, saved.starLeft));
-  if (Number.isFinite(saved.playLeft)) state.playLeft = Math.max(0, Math.min(200, saved.playLeft));
-  if (Number.isFinite(saved.textLeft)) state.textLeft = Math.max(-16, Math.min(40, saved.textLeft));
   window.addEventListener("pagehide", nodeGraphPresetExplorerPersistView);
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || document.getElementById("nodePresetsPage")?.hidden) return;

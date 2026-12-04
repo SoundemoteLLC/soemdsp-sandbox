@@ -53,7 +53,7 @@ try {
   await page.locator('#nodeSettingsViewButton').click();
   await page.waitForFunction(() => !nodeGraphPresetExplorerState.loading);
   assert.equal(await page.locator('[data-explorer-tab]').first().getAttribute('data-explorer-tab'), 'performance');
-  assert.equal(await page.locator('#nodePresetExplorerPerformanceTab').getAttribute('aria-selected'), 'true');
+  assert.equal(await page.locator('#nodePresetExplorerTextTab').getAttribute('aria-selected'), 'true');
   await page.locator('#nodePresetExplorerFolders').getByRole('button', { name: '📁 Test', exact: true }).click();
   const row = page.locator('.node-preset-explorer-row[data-id="factory:test/autorun"]');
   await row.click();
@@ -83,6 +83,17 @@ try {
   console.log(JSON.stringify(audio));
   assert.ok(audio.peak > 0.00001, `Preview must produce actual audio: ${JSON.stringify(audio)}`);
   assert.ok(Number.isFinite(audio.rms));
+  const scopeBox = await page.locator('#nodePresetExplorerScope').boundingBox();
+  const previewBox = await page.locator('.node-preset-explorer-preview').boundingBox();
+  assert.ok(Math.abs(scopeBox.height - previewBox.height) < 1, 'scope fills preview height');
+  assert.ok(Math.abs(scopeBox.y + scopeBox.height / 2 - previewBox.y - previewBox.height / 2) < 1, 'zero line is centered in preview');
+  await page.evaluate(() => {
+    window.previewScopeRead = nodeGraphPresetExplorerPreview.analyser.getFloatTimeDomainData;
+    nodeGraphPresetExplorerPreview.analyser.getFloatTimeDomainData = (buffer) => buffer.fill(0);
+    return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  await page.locator('.node-preset-explorer-preview').screenshot({path: path.join(process.env.TEMP, 'explorer-scope-zero-centered.png')});
+  await page.evaluate(() => { nodeGraphPresetExplorerPreview.analyser.getFloatTimeDomainData = window.previewScopeRead; });
   assert.equal(await row.evaluate((element) => element.classList.contains('is-preview')), true);
   if (checkGradient) {
     const proof = await page.evaluate(() => window.previewGradientProof);

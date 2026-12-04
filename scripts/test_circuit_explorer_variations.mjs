@@ -24,31 +24,21 @@ try {
       { slug: 'other/three', name: 'Three', folder: 'Other', url: '/fixture.json' }];
     state.user = []; state.query = ''; state.source = 'both'; state.favoritesOnly = false;
     state.variationMap = {}; state.selectedId = ''; state.folder = '';
-    nodeGraphPresetExplorerReadDetail = async () => ({tags: []});
+    nodeGraphPresetExplorerReadDetail = async (item) => {
+      const detail = {tags: [], text: '{}'};
+      state.details.set(item.id, detail);
+      return detail;
+    };
     renderNodeGraphPresetExplorer();
     return JSON.stringify(nodeGraphMvp.patch);
   });
   const strip = page.getByRole('group', {name: 'One variations', exact: true});
-  const playBeforeTuning = await page.locator('.node-preset-explorer-play').first().boundingBox();
-  const tune = async (key, value) => page.locator(`[data-explorer-icon-tuning="${key}"]`).evaluate((input, value) => {
-    input.value = String(value); input.dispatchEvent(new Event('input', {bubbles: true}));
-  }, value);
-  await tune('playLeft', 72);
-  assert.ok(Math.abs((await page.locator('.node-preset-explorer-play').first().boundingBox()).x - playBeforeTuning.x + 60) < 1);
-  await tune('playLeft', 20);
-  const playAfterTuning = await page.locator('.node-preset-explorer-play').first().boundingBox();
-  assert.ok(Math.abs(playAfterTuning.x - playBeforeTuning.x + 8) < 1);
-  assert.equal(await page.locator('[data-explorer-icon-tuning="starSize"]').count(), 0);
-  const starBefore = await page.locator('.node-preset-explorer-star').first().boundingBox();
-  const textBefore = await page.locator('.node-preset-explorer-name').first().boundingBox();
-  await tune('starLeft', 6);
-  await tune('textLeft', 8);
-  assert.ok(Math.abs((await page.locator('.node-preset-explorer-star').first().boundingBox()).x - starBefore.x + 6) < 1);
-  assert.ok(Math.abs((await page.locator('.node-preset-explorer-name').first().boundingBox()).x - textBefore.x + 8) < 1);
+  assert.equal(await page.locator('[data-explorer-icon-tuning]').count(), 0);
+  assert.equal(await page.locator('#nodePresetExplorerTextTab').getAttribute('aria-selected'), 'true');
+  const offsets = await page.evaluate(() => ['star', 'play', 'name'].map((part) =>
+    new DOMMatrix(getComputedStyle(document.querySelector(`.node-preset-explorer-${part}`)).transform).m41));
+  assert.deepEqual(offsets, [-6, -13, 12]);
   assert.equal(await page.locator('.node-preset-explorer-star').first().evaluate((button) => getComputedStyle(button).fontSize), '24px');
-  assert.deepEqual(await page.evaluate(() => {
-    const saved = nodeGraphPresetExplorerStoredView(); return [saved.starLeft, saved.playLeft, saved.textLeft];
-  }), [6, 20, 8]);
   const autoplay = page.locator('#nodePresetExplorerAutoplay');
   const idleDepth = await autoplay.evaluate((button) => getComputedStyle(button).boxShadow);
   const idleRect = await autoplay.boundingBox();

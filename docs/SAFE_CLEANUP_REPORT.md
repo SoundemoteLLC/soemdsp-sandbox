@@ -741,3 +741,16 @@ missing-files limitation for the local Python server's configured patch roots.
 - Browser assertions exercise a 72px offset and Star filtering on/off.
   Cache: playrange1.
 
+### Final Explorer Icon Positions And Scope Fit
+
+- Locked Star Left to 6px, Play Left to 13px and Text Left to -12px (12px right).
+  Removed temporary sliders, their styling and saved tuning fields. Star is 24px.
+- Explorer now initially selects Text, including when a prior session saved
+  Performance, while preview Performance controls are not available.
+- Scope canvas fills its entire preview strip instead of occupying only 48px
+  of an 84px box (32px of 64px on mobile). Its existing GL zero line at canvas
+  half-height is therefore centered in the actual strip and uses its full height.
+- Targeted checks cover fixed offsets, no tuning controls, Text selection,
+  preview audio, scope bounds and a rendered zero-signal screenshot.
+  Cache: scopefit1.
+
