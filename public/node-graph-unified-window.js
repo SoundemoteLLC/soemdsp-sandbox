@@ -344,7 +344,7 @@ function nodeGraphUnifiedWindowActivePage() {
 // per nav click.
 
 function nodeGraphUnifiedWindowSeatFromElement(element) {
-  if (!element || element.hidden) {
+  if (!element || element.hidden || element.classList.contains("node-preset-explorer-fullscreen")) {
     return null;
   }
   const rect = element.getBoundingClientRect();

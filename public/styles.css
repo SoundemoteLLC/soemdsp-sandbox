@@ -26793,3 +26793,100 @@ body[data-io-view="B"] .node-io-compact-label {
 .node-preset-explorer-status.is-error {
   color: #f0a0a0;
 }
+
+/* Fullscreen library keeps its own viewport, not the shared floating seat. */
+#nodePresetsPage.node-preset-explorer-fullscreen {
+  position: fixed !important;
+  inset: var(--preset-explorer-top, 40px) 0 0 !important;
+  width: auto !important;
+  height: auto !important;
+  max-width: none !important;
+  max-height: none !important;
+  transform: none !important;
+  z-index: 200010 !important;
+  border-radius: 0;
+  background: #090d0f;
+}
+.node-preset-explorer-fullscreen > .node-unified-window-nav-host,
+.node-preset-explorer-fullscreen #nodePresetsPageDragHandle,
+.node-preset-explorer-fullscreen #nodePresetsPageResizeHandle { display: none !important; }
+.node-preset-explorer-fullscreen .node-presets-page-body { overflow: hidden; padding: 8px; }
+.node-preset-explorer-fullscreen .scene-context-heading { flex: 0 0 28px; }
+.node-preset-explorer-content {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 10px;
+  flex: 1 1 0;
+  min-height: 0;
+}
+.node-preset-explorer-content > .node-preset-explorer-list { min-height: 0; }
+.node-preset-explorer-row {
+  grid-template-columns: 28px 32px minmax(0, 1fr) 64px 44px;
+  height: 56px;
+  min-height: 56px;
+  box-sizing: border-box;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+.node-preset-explorer-row .node-preset-explorer-twist,
+.node-preset-explorer-row .node-preset-explorer-twist-spacer { width: 28px; min-width: 28px; }
+.node-preset-explorer-star {
+  width: 32px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 23px;
+}
+.node-preset-explorer-star[aria-pressed="true"] { color: #e6b65d; }
+.node-preset-explorer-tags {
+  display: block;
+  color: rgba(255,255,255,0.5);
+  font: inherit;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-height: 1.3em;
+}
+.node-preset-explorer-detail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 8px;
+}
+.node-preset-explorer-preview { flex: 0 0 84px; position: relative; padding: 8px 10px; box-sizing: border-box; }
+.node-preset-explorer-preview span { color: rgba(255,255,255,0.65); }
+#nodePresetExplorerScope { display: block; width: 100%; height: 48px; }
+#nodePresetExplorerScope[hidden] { display: none; }
+.node-preset-explorer-tabs { display: flex; gap: 4px; padding: 4px 8px; border-block: 1px solid rgba(255,255,255,0.12); }
+.node-preset-explorer-tabs button {
+  flex: 1;
+  min-height: 36px;
+  border: 1px solid rgba(255,255,255,0.18);
+  border-radius: 6px;
+  background: rgba(255,255,255,0.04);
+  color: inherit;
+  font: inherit;
+}
+.node-preset-explorer-tabs button[aria-selected="true"] { background: rgba(127,199,217,0.18); border-color: #638f99; }
+#nodePresetExplorerText { margin: 0; padding: 10px; flex: 1 1 0; min-height: 0; overflow: auto; user-select: text; font: 13px/1.55 ui-monospace, monospace; white-space: pre; }
+#nodePresetExplorerPerformance { position: relative; isolation: isolate; flex: 1 1 0; min-height: 0; overflow: hidden; padding: 10px; }
+#nodePresetExplorerPerformance > #nodeScreenSoloStage { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; z-index: 1; }
+#nodePresetExplorerText[hidden], #nodePresetExplorerPerformance[hidden] { display: none !important; }
+.node-preset-explorer-footer { display: flex; flex-wrap: wrap; gap: 8px; }
+.node-preset-explorer-footer .node-preset-explorer-name-field { flex: 1 1 240px; }
+.node-preset-explorer-footer .node-preset-explorer-buttons { flex: 1 1 auto; }
+.node-preset-explorer-footer .node-preset-explorer-buttons button { flex: 1 1 auto; min-width: 0; padding: 0 12px; }
+@media (max-width: 700px) {
+  .node-preset-explorer-content { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(120px, 1fr) minmax(120px, 1fr); }
+  .node-preset-explorer-row { grid-template-columns: 24px 28px minmax(0, 1fr) 48px 40px; padding-left: calc(2px + var(--preset-explorer-depth, 0) * 10px); padding-right: 2px; }
+  .node-preset-explorer-search, .node-preset-explorer-name-field { grid-template-columns: 44px minmax(0,1fr); }
+  .node-preset-explorer-field-label { min-width: 0; }
+  .node-preset-explorer-preview { flex-basis: 64px; }
+  #nodePresetExplorerScope { height: 32px; }
+  .node-preset-explorer-footer .node-preset-explorer-buttons { width: 100%; }
+  .node-preset-explorer-footer .node-preset-explorer-buttons button { padding: 0 5px; font-size: 11px; }
+}

@@ -1,13 +1,11 @@
-// Preset Explorer: the 📄 Command Center page.
+// Preset Explorer: fullscreen library, using the existing audition and Canvas paths.
 // Search, Both/Factory/User, one folder list, Save Preset / Save Variation /
 // Load / Remove / Rename, and first-iteration audition (▶).
 // Confirm steps clear on events, never a timer. Hosted / static sites are load-only.
 // ▶ previews the chosen preset in a separate live engine. It never replaces
 // the live patch, undo stack, canvas, selection or live mark. Load is the only
 // action that replaces the live patch. No test note, no offline render.
-// Lazy placeholder thumbnails until peak data exists.
 // Autoplay and up/down move through visible presets without replacing the live patch.
-// No WebGL, no title=.
 
 const NODE_GRAPH_PRESET_EXPLORER_SOURCE = Object.freeze({
   both: "both",
@@ -39,6 +37,16 @@ function nodeGraphPresetExplorerPersistSource(key) {
 }
 
 const NODE_GRAPH_PRESET_EXPLORER_AUTOPLAY_KEY = "soemdsp-sandbox.presetExplorer.autoplay";
+const NODE_GRAPH_PRESET_EXPLORER_FAVORITES_KEY = "soemdsp-sandbox.presetExplorer.favorites";
+
+function nodeGraphPresetExplorerStoredFavorites() {
+  try {
+    const ids = JSON.parse(localStorage.getItem(NODE_GRAPH_PRESET_EXPLORER_FAVORITES_KEY) || "[]");
+    return new Set(Array.isArray(ids) ? ids.filter((id) => typeof id === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
 
 function nodeGraphPresetExplorerStoredAutoplay() {
   try {
@@ -80,6 +88,15 @@ const nodeGraphPresetExplorerState = {
   loading: false,
   previewId: "",
   autoplay: nodeGraphPresetExplorerStoredAutoplay(),
+  favorites: nodeGraphPresetExplorerStoredFavorites(),
+  favoritesOnly: false,
+  tab: "text",
+  detailId: "",
+  details: new Map(),
+  performanceStage: null,
+  performanceHome: null,
+  previousCanvasMode: "off",
+  scopeFrame: 0,
 };
 
 const nodeGraphPresetExplorerPreview = {
@@ -89,6 +106,8 @@ const nodeGraphPresetExplorerPreview = {
   node: null,
   outputGain: null,
   onStatus: null,
+  analyser: null,
+  samples: null,
 };
 
 function nodeGraphPresetExplorerNaturalKey(name) {
@@ -135,6 +154,7 @@ function nodeGraphPresetExplorerMatchesQuery(entry, query) {
     entry?.slug,
     entry?.filename,
     entry?.stem,
+    ...(Array.isArray(entry?.tags) ? entry.tags : []),
   ]
     .map((value) => String(value || "").toLowerCase())
     .join(" ");
@@ -153,6 +173,7 @@ function nodeGraphPresetExplorerBuildItems(factoryPatches, userPatches) {
       name: nodeGraphPresetExplorerDisplayName(entry),
       folder: entry.folder || "",
       author: entry.author || "",
+      tags: Array.isArray(entry.tags) ? entry.tags : [],
       url: entry.url || "",
       stem: String(entry.slug || "").split("/").pop() || String(entry.label || ""),
       variations: Array.isArray(entry.variations) ? entry.variations.slice() : [],
@@ -176,6 +197,7 @@ function nodeGraphPresetExplorerBuildItems(factoryPatches, userPatches) {
       stem,
       name: String(entry.name || stem),
       author: entry.author || "",
+      tags: Array.isArray(entry.tags) ? entry.tags : [],
       folder: "",
       bytes: entry.bytes,
       modifiedUtc: entry.modifiedUtc,
@@ -209,13 +231,17 @@ function nodeGraphPresetExplorerFilterItems(items, query, source) {
       const folderHits = nodeGraphPresetExplorerMatchesQuery(item, query);
       const sourceFiltered = nodeGraphPresetExplorerFilterItems(item.children, "", want);
       const children = nodeGraphPresetExplorerFilterItems(item.children, query, want);
-      if (folderHits) out.push({ ...item, children: sourceFiltered });
+      if (folderHits && sourceFiltered.length) out.push({ ...item, children: sourceFiltered });
       else if (children.length) out.push({ ...item, children });
       continue;
     }
     if (want !== NODE_GRAPH_PRESET_EXPLORER_SOURCE.both && item.source !== want) continue;
-    if (!nodeGraphPresetExplorerMatchesQuery(item, query)) continue;
-    out.push(item);
+    const detail = nodeGraphPresetExplorerState.details.get(item.id);
+    const matches = nodeGraphPresetExplorerMatchesQuery(detail?.tags ? { ...item, tags: detail.tags } : item, query)
+      && (!nodeGraphPresetExplorerState.favoritesOnly || nodeGraphPresetExplorerState.favorites.has(item.id));
+    const variations = nodeGraphPresetExplorerFilterItems(item.variationItems || [], matches ? "" : query, want);
+    if (!matches && !variations.length) continue;
+    out.push(item.variationItems ? { ...item, variationItems: variations } : item);
   }
   return out;
 }
@@ -320,41 +346,6 @@ function nodeGraphPresetExplorerLiveSlug() {
   return String(nodeGraphMvp?.loadedPatchSlug || "").trim().replace(/\.json$/i, "");
 }
 
-function nodeGraphPresetExplorerNormalizePeaks(peaks) {
-  if (!peaks) return [];
-  const raw = Array.isArray(peaks) ? peaks : (peaks.minMax || peaks.pairs || []);
-  if (!Array.isArray(raw) || raw.length < 2) return [];
-  const out = [];
-  for (const item of raw) {
-    if (Array.isArray(item) && item.length >= 2) {
-      const min = Number(item[0]);
-      const max = Number(item[1]);
-      if (Number.isFinite(min) && Number.isFinite(max)) out.push([min, max]);
-    } else if (item && Number.isFinite(Number(item.min)) && Number.isFinite(Number(item.max))) {
-      out.push([Number(item.min), Number(item.max)]);
-    }
-  }
-  return out;
-}
-
-function nodeGraphPresetExplorerThumbPath(peaks) {
-  const pairs = nodeGraphPresetExplorerNormalizePeaks(peaks);
-  if (!pairs.length) return "M2 12 H94";
-  const mid = 12;
-  const amp = 10;
-  const last = Math.max(1, pairs.length - 1);
-  const top = [];
-  const bot = [];
-  for (let i = 0; i < pairs.length; i += 1) {
-    const x = 2 + (i / last) * 92;
-    const maxY = mid - (pairs[i][1] * amp);
-    const minY = mid - (pairs[i][0] * amp);
-    top.push(`${x.toFixed(2)} ${maxY.toFixed(2)}`);
-    bot.push(`${x.toFixed(2)} ${minY.toFixed(2)}`);
-  }
-  return `M${top[0]} L${top.slice(1).join(" L")} L${bot.reverse().join(" L")} Z`;
-}
-
 function nodeGraphPresetExplorerItemIsLoadable(item) {
   return item?.type === "preset" || item?.type === "variation";
 }
@@ -428,16 +419,16 @@ function nodeGraphPresetExplorerFactoryUrls(selected) {
 
 
 function nodeGraphPresetExplorerAllItems() {
-  return nodeGraphPresetExplorerAttachVariations(
-    nodeGraphPresetExplorerFilterItems(
+  return nodeGraphPresetExplorerFilterItems(
+    nodeGraphPresetExplorerAttachVariations(
       nodeGraphPresetExplorerBuildItems(
         nodeGraphPresetExplorerState.factory,
         nodeGraphPresetExplorerState.user,
       ),
-      nodeGraphPresetExplorerState.query,
-      nodeGraphPresetExplorerState.source,
+      nodeGraphPresetExplorerState.variationMap,
     ),
-    nodeGraphPresetExplorerState.variationMap,
+    nodeGraphPresetExplorerState.query,
+    nodeGraphPresetExplorerState.source,
   );
 }
 
@@ -483,28 +474,6 @@ function nodeGraphPresetExplorerHasSaveParent(items) {
   if (nodeGraphPresetExplorerLiveFilename()) return true;
   if (nodeGraphPresetExplorerLiveInfoName()) return true;
   return false;
-}
-
-function nodeGraphPresetExplorerThumbSvg(peaks) {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("class", "node-preset-explorer-thumb");
-  svg.setAttribute("viewBox", "0 0 96 24");
-  svg.setAttribute("aria-hidden", "true");
-  const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  const pairs = nodeGraphPresetExplorerNormalizePeaks(peaks);
-  line.setAttribute("d", nodeGraphPresetExplorerThumbPath(peaks));
-  if (pairs.length) {
-    line.setAttribute("fill", "currentColor");
-    line.setAttribute("fill-opacity", "0.55");
-    line.setAttribute("stroke", "none");
-  } else {
-    line.setAttribute("fill", "none");
-    line.setAttribute("stroke", "currentColor");
-    line.setAttribute("stroke-width", "1.5");
-    line.setAttribute("stroke-linecap", "round");
-  }
-  svg.append(line);
-  return svg;
 }
 
 function nodeGraphPresetExplorerVisibleRows(items) {
@@ -555,6 +524,12 @@ function nodeGraphPresetExplorerPreviewIsActive() {
 
 function nodeGraphPresetExplorerScrollSelectedIntoView() {
   const list = document.getElementById("nodePresetExplorerList");
+  const index = nodeGraphPresetExplorerVisibleRows().findIndex((item) => item.id === nodeGraphPresetExplorerState.selectedId);
+  if (list && index >= 0) {
+    if (index * 56 < list.scrollTop) list.scrollTop = index * 56;
+    else if ((index + 1) * 56 > list.scrollTop + list.clientHeight) list.scrollTop = (index + 1) * 56 - list.clientHeight;
+    nodeGraphPresetExplorerRenderList();
+  }
   const row = list && list.querySelector(".node-preset-explorer-row.is-selected");
   if (!row) return;
   row.scrollIntoView({ block: "nearest" });
@@ -621,12 +596,24 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '<button type="button" data-source="user" aria-pressed="false">User</button>',
     "</div>",
     '<div class="node-preset-explorer-transport">',
+    '<button type="button" id="nodePresetExplorerFavorites" aria-pressed="false" aria-label="Favorites only">★</button>',
     '<button type="button" id="nodePresetExplorerAutoplay" aria-pressed="false" aria-label="Autoplay">Autoplay</button>',
     '<button type="button" id="nodePresetExplorerUp" aria-label="Previous preset">\u25b2</button>',
     '<button type="button" id="nodePresetExplorerDown" aria-label="Next preset">\u25bc</button>',
     "</div>",
     "</div>",
+    '<div class="node-preset-explorer-content">',
     '<div id="nodePresetExplorerList" class="node-preset-explorer-list" role="listbox" aria-label="Presets" tabindex="0"></div>',
+    '<section class="node-preset-explorer-detail" aria-label="Selected preset">',
+    '<div class="node-preset-explorer-preview"><span id="nodePresetExplorerPreviewLabel">Preview stopped</span><canvas id="nodePresetExplorerScope" aria-label="Preview waveform" hidden></canvas></div>',
+    '<div class="node-preset-explorer-tabs" role="tablist" aria-label="Preset view">',
+    '<button id="nodePresetExplorerTextTab" type="button" role="tab" data-explorer-tab="text" aria-controls="nodePresetExplorerText" aria-selected="true">Text</button>',
+    '<button id="nodePresetExplorerPerformanceTab" type="button" role="tab" data-explorer-tab="performance" aria-controls="nodePresetExplorerPerformance" aria-selected="false">Performance</button>',
+    '</div>',
+    '<pre id="nodePresetExplorerText" role="tabpanel" aria-labelledby="nodePresetExplorerTextTab" tabindex="0">Select a preset.</pre>',
+    '<div id="nodePresetExplorerPerformance" role="tabpanel" aria-labelledby="nodePresetExplorerPerformanceTab" hidden></div>',
+    '</section></div>',
+    '<div class="node-preset-explorer-footer">',
     '<label class="node-preset-explorer-name-field">',
     '<span class="node-preset-explorer-field-label">Name</span>',
     '<input id="nodePresetExplorerName" type="text" autocomplete="off" spellcheck="false">',
@@ -637,10 +624,45 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '<button type="button" data-explorer-action="load" class="node-preset-explorer-load">Load</button>',
     '<button type="button" data-explorer-action="remove" class="node-preset-explorer-remove">Remove</button>',
     '<button type="button" data-explorer-action="rename" class="node-preset-explorer-rename">Rename</button>',
-    "</div>",
+    "</div></div>",
     '<p id="nodePresetExplorerStatus" class="node-preset-explorer-status" role="status"></p>',
   ].join("");
   body.append(root);
+  root.querySelector("#nodePresetExplorerFavorites").addEventListener("click", () => {
+    nodeGraphPresetExplorerState.favoritesOnly = !nodeGraphPresetExplorerState.favoritesOnly;
+    renderNodeGraphPresetExplorer();
+  });
+  root.querySelectorAll("[data-explorer-tab]").forEach((button) => {
+    button.addEventListener("click", () => {
+      nodeGraphPresetExplorerState.tab = button.dataset.explorerTab;
+      nodeGraphPresetExplorerRenderDetail();
+    });
+    button.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      const next = button.dataset.explorerTab === "text" ? "performance" : "text";
+      stateTab(next);
+    });
+  });
+  const stateTab = (key) => {
+    nodeGraphPresetExplorerState.tab = key;
+    nodeGraphPresetExplorerRenderDetail();
+    root.querySelector(`[data-explorer-tab="${key}"]`).focus();
+  };
+  const list = root.querySelector("#nodePresetExplorerList");
+  list.addEventListener("scroll", nodeGraphPresetExplorerRenderList, { passive: true });
+  const resize = new ResizeObserver(() => {
+    const panel = document.getElementById("nodePresetsPage");
+    if (panel && !panel.hidden) {
+      panel.style.setProperty("--preset-explorer-top", `${Math.max(0, document.querySelector(".node-view-toolbar")?.getBoundingClientRect().bottom || 0)}px`);
+      nodeGraphPresetExplorerRenderList();
+      if (nodeGraphPresetExplorerState.performanceStage) nodeGraphLayoutCanvasReapplyTileRects();
+    }
+  });
+  resize.observe(list);
+  resize.observe(root.querySelector("#nodePresetExplorerPerformance"));
+  const toolbar = document.querySelector(".node-view-toolbar");
+  if (toolbar) resize.observe(toolbar);
 
   const search = root.querySelector("#nodePresetExplorerSearch");
   search.addEventListener("input", () => {
@@ -688,6 +710,164 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     event.preventDefault();
     nodeGraphPresetExplorerMoveSelection(event.key === "ArrowDown" ? 1 : -1);
   });
+}
+
+function nodeGraphPresetExplorerRenderList(items) {
+  const list = document.getElementById("nodePresetExplorerList");
+  if (!list || document.getElementById("nodePresetsPage")?.hidden) return;
+  const rows = [];
+  const walk = (entries, depth) => {
+    for (const item of entries) {
+      rows.push({ item, depth });
+      if (nodeGraphPresetExplorerState.openIds[item.id]) walk(item.children || item.variationItems || [], depth + 1);
+    }
+  };
+  walk(Array.isArray(items) ? items : nodeGraphPresetExplorerAllItems(), 0);
+  const rowHeight = 56;
+  const maxScroll = Math.max(0, rows.length * rowHeight - list.clientHeight);
+  const scroll = Math.min(list.scrollTop, maxScroll);
+  const start = Math.max(0, Math.floor(scroll / rowHeight) - 4);
+  const end = Math.min(rows.length, Math.ceil((scroll + list.clientHeight) / rowHeight) + 4);
+  list.replaceChildren();
+  const spacer = (height) => {
+    const el = document.createElement("div");
+    el.style.height = `${height}px`;
+    el.setAttribute("aria-hidden", "true");
+    list.append(el);
+  };
+  spacer(start * rowHeight);
+  for (let i = start; i < end; i++) {
+    nodeGraphPresetExplorerRenderRow(rows[i].item, rows[i].depth, list);
+  }
+  spacer((rows.length - end) * rowHeight);
+  if (!rows.length) {
+    const empty = document.createElement("p");
+    empty.className = "node-preset-explorer-empty";
+    empty.textContent = nodeGraphPresetExplorerState.loading ? "Loading…" : "No presets match.";
+    list.append(empty);
+  }
+  list.scrollTop = scroll;
+}
+
+async function nodeGraphPresetExplorerReadDetail(item) {
+  const cache = nodeGraphPresetExplorerState.details;
+  let detail = cache.get(item.id);
+  if (!detail) {
+    detail = {};
+    cache.set(item.id, detail);
+    detail.pending = nodeGraphPresetExplorerFetchItem(item).then((payload) => {
+      const patch = payload.patch || JSON.parse(payload.text);
+      const tags = patch.info?.tags ?? patch.tags;
+      detail.tags = Array.isArray(tags) ? tags.filter((tag) => typeof tag === "string") : [];
+      detail.text = JSON.stringify(patch, null, 2);
+      return detail;
+    }).catch((error) => {
+      detail.error = `Could not read ${item.name}: ${error.message || error}`;
+      return detail;
+    });
+  }
+  return detail.pending;
+}
+
+function nodeGraphPresetExplorerReleasePerformance() {
+  const state = nodeGraphPresetExplorerState;
+  if (!state.performanceStage) return;
+  const stage = state.performanceStage;
+  state.performanceHome.replaceWith(stage);
+  state.performanceStage = null;
+  state.performanceHome = null;
+  nodeGraphLayoutCanvasClose({ silent: true });
+  if (state.previousCanvasMode !== "off") nodeGraphLayoutCanvasOpen(state.previousCanvasMode, { silent: true });
+}
+
+function nodeGraphPresetExplorerRenderDetail() {
+  const state = nodeGraphPresetExplorerState;
+  const text = document.getElementById("nodePresetExplorerText");
+  const performance = document.getElementById("nodePresetExplorerPerformance");
+  if (!text || document.getElementById("nodePresetsPage")?.hidden) return;
+  const item = nodeGraphPresetExplorerSelected(nodeGraphPresetExplorerAllItems());
+  const id = nodeGraphPresetExplorerItemIsLoadable(item) ? item.id : "";
+  if (state.detailId !== id || state.tab !== "performance") nodeGraphPresetExplorerReleasePerformance();
+  state.detailId = id;
+  text.hidden = state.tab !== "text";
+  performance.hidden = state.tab !== "performance";
+  document.querySelectorAll("[data-explorer-tab]").forEach((tab) => {
+    tab.setAttribute("aria-selected", String(tab.dataset.explorerTab === state.tab));
+    tab.tabIndex = tab.dataset.explorerTab === state.tab ? 0 : -1;
+  });
+  if (state.tab === "text") {
+    const detail = state.details.get(id);
+    text.textContent = id ? (detail?.error || detail?.text || "Loading patch text…") : "Select a preset.";
+    if (id && !detail?.text && !detail?.error) {
+      void nodeGraphPresetExplorerReadDetail(item).then(() => {
+        if (state.detailId === id && state.tab === "text") nodeGraphPresetExplorerRenderDetail();
+      });
+    }
+    return;
+  }
+  if (state.performanceStage) return;
+  if (!id || !nodeGraphPresetExplorerItemMatchesLive(item)) {
+    performance.textContent = "Load this preset to play its Performance view. Preview does not replace the loaded patch.";
+    return;
+  }
+  // These are the loaded circuit's controls, not controls for the audition copy.
+  if (nodeGraphPresetExplorerPreviewIsActive()) {
+    void nodeGraphPresetExplorerStopPreview({ silent: true }).then(() => renderNodeGraphPresetExplorer());
+  }
+  performance.replaceChildren();
+  state.previousCanvasMode = nodeGraphLayoutCanvasMode();
+  if (!nodeGraphLayoutCanvasOpen("perform", { silent: true })) {
+    performance.textContent = "This preset has no controls pinned to Performance view.";
+    return;
+  }
+  const stage = document.getElementById("nodeScreenSoloStage");
+  const home = document.createComment("Preset Explorer Performance stage home");
+  stage.replaceWith(home);
+  performance.append(stage);
+  state.performanceStage = stage;
+  state.performanceHome = home;
+  nodeGraphLayoutCanvasReapplyTileRects();
+  nodeGraphScreenSoloRefreshPaint();
+}
+
+function nodeGraphPresetExplorerSyncScope() {
+  const state = nodeGraphPresetExplorerState;
+  const preview = nodeGraphPresetExplorerPreview;
+  const canvas = document.getElementById("nodePresetExplorerScope");
+  if (!canvas) return;
+  const playing = Boolean(preview.analyser && preview.context?.state === "running"
+    && !document.getElementById("nodePresetsPage")?.hidden && !document.hidden);
+  document.getElementById("nodePresetExplorerPreviewLabel").textContent = playing ? "Preview playing" : "Preview stopped";
+  canvas.hidden = !playing;
+  if (!playing) {
+    cancelAnimationFrame(state.scopeFrame);
+    state.scopeFrame = 0;
+    return;
+  }
+  if (state.scopeFrame) return;
+  const draw = () => {
+    state.scopeFrame = 0;
+    if (!preview.analyser || document.getElementById("nodePresetsPage")?.hidden || document.hidden) return;
+    const ratio = window.devicePixelRatio || 1;
+    const width = Math.max(2, Math.round(canvas.clientWidth * ratio));
+    const height = Math.max(1, Math.round(canvas.clientHeight * ratio));
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    const batch = nodeGraphGlLinesBegin(canvas, [0, 0, 0, 0], { transparent: true });
+    if (batch) {
+      preview.analyser.getFloatTimeDomainData(preview.samples);
+      const points = [];
+      const count = Math.min(preview.samples.length, canvas.width);
+      for (let i = 0; i < count; i++) {
+        points.push(i / (count - 1) * canvas.width,
+          canvas.height * (0.5 - 0.45 * preview.samples[Math.floor(i / count * preview.samples.length)]));
+      }
+      nodeGraphGlLinesPolyline(batch, points, ratio * 0.6, ratio, [0.5, 0.78, 0.85, 1]);
+      nodeGraphGlLinesEnd(batch);
+    }
+    state.scopeFrame = requestAnimationFrame(draw);
+  };
+  state.scopeFrame = requestAnimationFrame(draw);
 }
 
 function nodeGraphPresetExplorerRenderRow(item, depth, list) {
@@ -741,10 +921,38 @@ function nodeGraphPresetExplorerRenderRow(item, depth, list) {
     spacer.setAttribute("aria-hidden", "true");
     row.append(spacer);
   }
-  row.append(nodeGraphPresetExplorerThumbSvg(item.peaks));
+  const favorite = document.createElement(item.type === "folder" ? "span" : "button");
+  favorite.className = "node-preset-explorer-star";
+  if (item.type !== "folder") {
+    favorite.type = "button";
+    const on = nodeGraphPresetExplorerState.favorites.has(item.id);
+    favorite.textContent = on ? "★" : "☆";
+    favorite.setAttribute("aria-label", `Favorite ${item.name}`);
+    favorite.setAttribute("aria-pressed", String(on));
+    favorite.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const ids = nodeGraphPresetExplorerState.favorites;
+      if (ids.has(item.id)) ids.delete(item.id); else ids.add(item.id);
+      try { localStorage.setItem(NODE_GRAPH_PRESET_EXPLORER_FAVORITES_KEY, JSON.stringify([...ids])); }
+      catch { nodeGraphPresetExplorerSetStatus("Favorites could not be saved in this browser.", false); }
+      renderNodeGraphPresetExplorer();
+    });
+  } else {
+    favorite.textContent = "📁";
+  }
+  row.append(favorite);
   const name = document.createElement("span");
   name.className = "node-preset-explorer-name";
   name.textContent = item.name;
+  if (item.type !== "folder") {
+    const tags = document.createElement("small");
+    tags.className = "node-preset-explorer-tags";
+    tags.textContent = (nodeGraphPresetExplorerState.details.get(item.id)?.tags || item.tags || []).join(" · ");
+    name.append(tags);
+    void nodeGraphPresetExplorerReadDetail(item).then((detail) => {
+      if (row.isConnected && detail.tags) tags.textContent = detail.tags.join(" · ");
+    });
+  }
   row.append(name);
   const source = document.createElement("span");
   source.className = "node-preset-explorer-source";
@@ -782,12 +990,6 @@ function nodeGraphPresetExplorerRenderRow(item, depth, list) {
     row.append(spacer);
   }
   list.append(row);
-  if (hasKids && nodeGraphPresetExplorerState.openIds[item.id]) {
-    const kids = item.type === "folder" ? item.children : item.variationItems;
-    for (const child of kids || []) {
-      nodeGraphPresetExplorerRenderRow(child, depth + 1, list);
-    }
-  }
 }
 
 function renderNodeGraphPresetExplorer() {
@@ -796,18 +998,10 @@ function renderNodeGraphPresetExplorer() {
   nodeGraphPresetExplorerEnsureDom(body);
   const items = nodeGraphPresetExplorerAllItems();
   nodeGraphPresetExplorerSyncLiveId(items);
-  const list = document.getElementById("nodePresetExplorerList");
-  list.innerHTML = "";
-  if (!items.length) {
-    const empty = document.createElement("p");
-    empty.className = "node-preset-explorer-empty";
-    empty.textContent = nodeGraphPresetExplorerState.loading ? "Loading…" : "No presets match.";
-    list.append(empty);
-  } else {
-    for (const item of items) {
-      nodeGraphPresetExplorerRenderRow(item, 0, list);
-    }
-  }
+  nodeGraphPresetExplorerRenderList(items);
+  body.querySelector("#nodePresetExplorerFavorites").setAttribute("aria-pressed", String(nodeGraphPresetExplorerState.favoritesOnly));
+  nodeGraphPresetExplorerRenderDetail();
+  nodeGraphPresetExplorerSyncScope();
   const selected = nodeGraphPresetExplorerSelected(items);
   const buttons = nodeGraphPresetExplorerButtonState({
     selected,
@@ -867,6 +1061,7 @@ async function nodeGraphPresetExplorerLoadCatalog() {
 }
 
 async function nodeGraphPresetExplorerRefresh() {
+  nodeGraphPresetExplorerState.details.clear();
   nodeGraphPresetExplorerState.loading = true;
   renderNodeGraphPresetExplorer();
   const factory = await nodeGraphPresetExplorerLoadCatalog();
@@ -1018,6 +1213,7 @@ async function nodeGraphPresetExplorerFetchItem(selected) {
 }
 
 async function nodeGraphPresetExplorerLoad(selected) {
+  nodeGraphPresetExplorerReleasePerformance();
   await nodeGraphPresetExplorerStopPreview({ silent: true });
   if (typeof nodeGraphScriptReadyForGraphAction === "function"
     && !nodeGraphScriptReadyForGraphAction("load preset")) {
@@ -1104,11 +1300,16 @@ async function nodeGraphPresetExplorerStopPreview(options = {}) {
   const node = preview.node;
   const context = preview.context;
   const gain = preview.outputGain;
+  preview.analyser?.disconnect();
+  preview.analyser = null;
+  preview.samples = null;
+  if (!options.keepId) preview.serial += 1;
   preview.node = null;
   preview.context = null;
   preview.outputGain = null;
   preview.onStatus = null;
   preview.starting = false;
+  nodeGraphPresetExplorerSyncScope();
   if (!options.keepId) nodeGraphPresetExplorerState.previewId = "";
   try { node?.port?.postMessage({ type: "setSpeed", speed: 0 }); } catch { /* already gone */ }
   try { node?.disconnect(); } catch { /* already disconnected */ }
@@ -1221,6 +1422,11 @@ async function nodeGraphPresetExplorerStartPreviewEngine(item, patch, serial) {
   nodeGraphPresetExplorerPreview.context = context;
   nodeGraphPresetExplorerPreview.node = workletNode;
   nodeGraphPresetExplorerPreview.outputGain = outputGain;
+  const analyser = context.createAnalyser();
+  analyser.fftSize = 2048;
+  outputGain.connect(analyser);
+  nodeGraphPresetExplorerPreview.analyser = analyser;
+  nodeGraphPresetExplorerPreview.samples = new Float32Array(analyser.fftSize);
   nodeGraphPresetExplorerPreview.starting = false;
   nodeGraphPresetExplorerState.previewId = item.id;
   nodeGraphPresetExplorerSetStatus(`Previewing ${item.name}.`, true);
@@ -1465,16 +1671,23 @@ function setNodeGraphPresetsPageOpen(open) {
     return;
   }
   panel.hidden = !open;
+  document.body.classList.toggle("node-preset-explorer-open", Boolean(open));
+  const book = document.getElementById("nodeSettingsViewButton");
+  book?.setAttribute("aria-pressed", String(Boolean(open)));
+  book?.classList.toggle("active", Boolean(open));
   if (open) {
     panel.classList.add("node-unified-window");
-    if (typeof markNodeGraphFloatingWindowSurface === "function") {
-      markNodeGraphFloatingWindowSurface(panel);
-    }
+    const toolbar = document.querySelector(".node-view-toolbar");
+    panel.style.setProperty("--preset-explorer-top", `${Math.max(0, toolbar?.getBoundingClientRect().bottom || 0)}px`);
+    panel.classList.add("node-preset-explorer-fullscreen");
+    panel.querySelector(".scene-context-heading span").textContent = "Preset Explorer";
     if (typeof noteNodeGraphUnifiedWindowOpened === "function") {
       noteNodeGraphUnifiedWindowOpened("presets", panel);
     }
     void nodeGraphPresetExplorerRefresh();
+    document.getElementById("nodePresetExplorerSearch")?.focus();
   } else {
+    nodeGraphPresetExplorerReleasePerformance();
     nodeGraphPresetExplorerClearConfirm();
     void nodeGraphPresetExplorerStopPreview({ silent: true });
     renderNodeGraphPresetExplorer();
@@ -1486,6 +1699,14 @@ function bindNodeGraphPresetsPageEvents() {
     return;
   }
   document.documentElement.dataset.presetsPageBound = "true";
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || document.getElementById("nodePresetsPage")?.hidden) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    closeNodeGraphUnifiedWindowPage("presets");
+    document.getElementById("nodeSettingsViewButton")?.focus();
+  }, true);
+  document.addEventListener("visibilitychange", nodeGraphPresetExplorerSyncScope);
   const body = document.getElementById("nodePresetsPageBody");
   if (body) nodeGraphPresetExplorerEnsureDom(body);
   renderNodeGraphPresetExplorer();
@@ -1500,6 +1721,7 @@ function bindNodeGraphPresetsPageEvents() {
   document
     .querySelector("#nodePresetsPage .scene-context-heading")
     ?.addEventListener("pointerdown", (event) => {
+      if (document.getElementById("nodePresetsPage")?.classList.contains("node-preset-explorer-fullscreen")) return;
       if (typeof beginNodeGraphRegisteredFloatingWindowDrag === "function") {
         beginNodeGraphRegisteredFloatingWindowDrag(event, "presets");
       }
@@ -1507,6 +1729,7 @@ function bindNodeGraphPresetsPageEvents() {
   document
     .getElementById("nodePresetsPageResizeHandle")
     ?.addEventListener("pointerdown", (event) => {
+      if (document.getElementById("nodePresetsPage")?.classList.contains("node-preset-explorer-fullscreen")) return;
       if (typeof beginNodeGraphRegisteredFloatingWindowResize === "function") {
         beginNodeGraphRegisteredFloatingWindowResize(event, "presets");
       }

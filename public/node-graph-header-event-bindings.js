@@ -320,8 +320,8 @@ function bindNodeGraphHeaderControlEvents() {
   document
     .getElementById("nodeSettingsViewButton")
     .addEventListener("click", () => {
-      const settingsVisible = !document.getElementById("nodeSettingsView").hidden;
-      setNodeGraphViewMode(settingsVisible ? "modular" : "settings");
+      if (document.getElementById("nodePresetsPage")?.hidden) setNodeGraphPresetsPageOpen(true);
+      else closeNodeGraphUnifiedWindowPage("presets");
     });
   document
     .getElementById("nodeSettingsBackButton")

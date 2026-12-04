@@ -4691,8 +4691,9 @@ function setNodeGraphViewMode(mode) {
   renderNodeGraphKeyboardControllerModules();
   renderNodeGraphVideoViewToggle();
   const settingsBtn = document.getElementById("nodeSettingsViewButton");
-  settingsBtn?.classList.toggle("active", settingsMode);
-  settingsBtn?.setAttribute("aria-pressed", String(settingsMode));
+  const explorerOpen = document.getElementById("nodePresetsPage")?.hidden === false;
+  settingsBtn?.classList.toggle("active", explorerOpen);
+  settingsBtn?.setAttribute("aria-pressed", String(explorerOpen));
   document.getElementById("nodeMappingViewButton")?.classList.toggle("active", mappingMode);
   document.getElementById("nodeCodeScreenViewButton")?.classList.toggle("active", codeMode);
   document.getElementById("nodeMappingViewButton")?.setAttribute("aria-pressed", String(mappingMode));

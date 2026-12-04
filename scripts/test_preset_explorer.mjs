@@ -89,11 +89,7 @@ const overwrite = context.nodeGraphPresetExplorerButtonState({
 });
 assert.equal(overwrite.labels.savePreset, "Confirm Overwrite");
 
-assert.equal(context.nodeGraphPresetExplorerThumbPath(null), "M2 12 H94");
-const peaked = context.nodeGraphPresetExplorerThumbPath([[-0.5, 0.5], [-1, 1], [0, 0.25], [-0.2, 0.8]]);
-assert.ok(peaked.startsWith("M"), peaked);
-assert.ok(peaked.endsWith("Z"));
-assert.notEqual(peaked, "M2 12 H94");
+assert.equal(typeof context.nodeGraphPresetExplorerThumbSvg, "undefined", "Explorer v2 does not render thumbnails");
 
 const encoded = context.nodeGraphPresetExplorerFactoryUrls({
   type: "variation",
