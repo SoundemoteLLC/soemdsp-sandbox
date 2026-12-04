@@ -611,3 +611,24 @@ missing-files limitation for the local Python server's configured patch roots.
   Cache tags append `explorerlayer1`; unrelated WIP excluded. Backups are under
   TEMP/sandbox-explorer-layer-backup.
 
+## Circuit Explorer Reference Layout
+
+- Added a folder sidebar, compact search/control toolbar and footer, larger
+  circuit names, and restrained cyan/amber selection styling from the approved
+  reference. Existing Performance/Text and isolated preview paths are unchanged.
+- Variations appear beneath every circuit that has them, including unselected
+  circuits. Pages contain indices 0–9, 10–19, etc.; arrows disable at the ends.
+  Up/down navigation still visits variations and reveals their page.
+- List virtualization and selection scrolling use actual 48/78px row heights.
+  No invented circuit drawing, badges, Bias slider, tooltips or polling.
+- Per Argi's correction, removed per-row play buttons. One shared preview
+  play/stop button sits beside Volume beneath the right panel. Volume changes
+  only the preview GainNode with a short ramp and carries across auditions;
+  it does not edit the patch or main output. List spacing is tighter and bold.
+- Targeted variation browser test passed pagination, selection, folder filtering,
+  desktop/mobile bounds and unchanged authoring patch. Existing splitter browser
+  test passed drag, persistence, keyboard bounds/reset and mobile layout. The
+  text/tag/favorites contract, JS syntax and diff whitespace checks passed.
+- Cache tags append librarylayout1. No engine/patch edits, plugin build or push.
+  Backups: TEMP/circuit-explorer-layout-backup. Existing unrelated WIP preserved.
+

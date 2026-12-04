@@ -106,6 +106,9 @@ const nodeGraphPresetExplorerState = {
   factory: [],
   user: [],
   variationMap: {},
+  variationPages: Object.create(null),
+  previewVolume: 1,
+  folder: "",
   openIds: Object.create(null),
   selectedId: "",
   liveId: "",
@@ -496,13 +499,9 @@ function nodeGraphPresetExplorerVisibleRows(items) {
   const out = [];
   const walk = (rows) => {
     for (const row of rows || []) {
-      out.push(row);
-      if (row.type === "folder" && nodeGraphPresetExplorerState.openIds[row.id]) {
-        walk(row.children);
-      }
-      if (row.type === "preset" && nodeGraphPresetExplorerState.openIds[row.id]) {
-        walk(row.variationItems);
-      }
+      if (row.type === "folder") {
+        if (!nodeGraphPresetExplorerState.folder || row.folder === nodeGraphPresetExplorerState.folder) walk(row.children);
+      } else if (!nodeGraphPresetExplorerState.folder || row.folder === nodeGraphPresetExplorerState.folder) out.push(row);
     }
   };
   walk(items || nodeGraphPresetExplorerAllItems());
@@ -510,7 +509,7 @@ function nodeGraphPresetExplorerVisibleRows(items) {
 }
 
 function nodeGraphPresetExplorerNeighbor(direction, items) {
-  const visible = nodeGraphPresetExplorerVisibleRows(items);
+  const visible = nodeGraphPresetExplorerVisibleRows(items).flatMap((item) => [item, ...(item.variationItems || [])]);
   if (!visible.length) return null;
   const step = direction < 0 ? -1 : 1;
   const selectedId = nodeGraphPresetExplorerState.selectedId;
@@ -540,10 +539,14 @@ function nodeGraphPresetExplorerPreviewIsActive() {
 
 function nodeGraphPresetExplorerScrollSelectedIntoView() {
   const list = document.getElementById("nodePresetExplorerList");
-  const index = nodeGraphPresetExplorerVisibleRows().findIndex((item) => item.id === nodeGraphPresetExplorerState.selectedId);
+  const rows = nodeGraphPresetExplorerVisibleRows();
+  const index = rows.findIndex((item) => item.id === nodeGraphPresetExplorerState.selectedId
+    || item.variationItems?.some((variation) => variation.id === nodeGraphPresetExplorerState.selectedId));
   if (list && index >= 0) {
-    if (index * 56 < list.scrollTop) list.scrollTop = index * 56;
-    else if ((index + 1) * 56 > list.scrollTop + list.clientHeight) list.scrollTop = (index + 1) * 56 - list.clientHeight;
+    const top = rows.slice(0, index).reduce((sum, item) => sum + nodeGraphPresetExplorerRowHeight(item), 0);
+    const bottom = top + nodeGraphPresetExplorerRowHeight(rows[index]);
+    if (top < list.scrollTop) list.scrollTop = top;
+    else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
     nodeGraphPresetExplorerRenderList();
   }
   const row = list && list.querySelector(".node-preset-explorer-row.is-selected");
@@ -554,6 +557,12 @@ function nodeGraphPresetExplorerScrollSelectedIntoView() {
 function nodeGraphPresetExplorerApplySelection(item) {
   if (!item) return;
   nodeGraphPresetExplorerState.selectedId = item.id;
+  if (item.type === "variation") {
+    for (const parent of nodeGraphPresetExplorerVisibleRows()) {
+      const index = parent.variationItems?.findIndex((variation) => variation.id === item.id) ?? -1;
+      if (index >= 0) nodeGraphPresetExplorerState.variationPages[parent.id] = Math.floor(index / 10);
+    }
+  }
   if (item.type === "preset" || item.type === "variation") {
     const field = document.getElementById("nodePresetExplorerName");
     if (field && !nodeGraphPresetExplorerState.confirm) {
@@ -601,9 +610,10 @@ function nodeGraphPresetExplorerEnsureDom(body) {
   const root = document.createElement("div");
   root.className = "node-preset-explorer";
   root.innerHTML = [
+    '<div class="node-preset-explorer-toolbar"><strong>Circuit Explorer</strong>',
     '<label class="node-preset-explorer-search">',
     '<span class="node-preset-explorer-field-label">Search</span>',
-    '<input id="nodePresetExplorerSearch" type="search" autocomplete="off" spellcheck="false">',
+    '<input id="nodePresetExplorerSearch" type="search" placeholder="Search" aria-label="Search circuits" autocomplete="off" spellcheck="false">',
     "</label>",
     '<div class="node-preset-explorer-header">',
     '<div class="node-preset-explorer-switch" role="radiogroup" aria-label="Preset source">',
@@ -616,10 +626,10 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '<button type="button" id="nodePresetExplorerAutoplay" aria-pressed="false" aria-label="Autoplay">Autoplay</button>',
     '<button type="button" id="nodePresetExplorerUp" aria-label="Previous preset">\u25b2</button>',
     '<button type="button" id="nodePresetExplorerDown" aria-label="Next preset">\u25bc</button>',
-    '<button type="button" id="nodePresetExplorerRefresh">Refresh presets</button>',
+    '<button type="button" id="nodePresetExplorerRefresh">Refresh</button>',
     "</div>",
-    "</div>",
-    '<div class="node-preset-explorer-content">',
+    "</div></div>",
+    '<div class="node-preset-explorer-workspace"><nav id="nodePresetExplorerFolders" aria-label="Circuit folders"></nav><div class="node-preset-explorer-content">',
     '<div id="nodePresetExplorerList" class="node-preset-explorer-list" role="listbox" aria-label="Presets" tabindex="0"></div>',
     '<div id="nodePresetExplorerSplit" class="node-preset-explorer-split" role="separator" aria-label="Circuit list and preview width" aria-orientation="vertical" aria-valuemin="15" aria-valuemax="85" tabindex="0"></div>',
     '<section class="node-preset-explorer-detail" aria-label="Selected preset">',
@@ -630,11 +640,11 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '</div>',
     '<pre id="nodePresetExplorerText" role="tabpanel" aria-labelledby="nodePresetExplorerTextTab" tabindex="0" hidden>Select a preset.</pre>',
     '<div id="nodePresetExplorerPerformance" role="tabpanel" aria-labelledby="nodePresetExplorerPerformanceTab"></div>',
-    '</section></div>',
+    '</section></div></div>',
     '<div class="node-preset-explorer-footer">',
     '<label class="node-preset-explorer-name-field">',
     '<span class="node-preset-explorer-field-label">Name</span>',
-    '<input id="nodePresetExplorerName" type="text" autocomplete="off" spellcheck="false">',
+    '<input id="nodePresetExplorerName" type="text" placeholder="Name" aria-label="Circuit name" autocomplete="off" spellcheck="false">',
     "</label>",
     '<div class="node-preset-explorer-buttons">',
     '<button type="button" data-explorer-action="save-preset" class="node-preset-explorer-save-preset">Save Preset</button>',
@@ -646,6 +656,39 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '<p id="nodePresetExplorerStatus" class="node-preset-explorer-status" role="status"></p>',
   ].join("");
   body.append(root);
+  const previewControls = document.createElement("div");
+  previewControls.className = "node-preset-explorer-preview-controls";
+  const volumeLabel = document.createElement("label");
+  volumeLabel.textContent = "Volume";
+  const volume = document.createElement("input");
+  volume.id = "nodePresetExplorerPreviewVolume";
+  volume.type = "range";
+  volume.min = "0";
+  volume.max = "1";
+  volume.step = "0.01";
+  volume.value = String(nodeGraphPresetExplorerState.previewVolume);
+  volume.addEventListener("input", () => {
+    const value = Number(volume.value);
+    nodeGraphPresetExplorerState.previewVolume = value;
+    const preview = nodeGraphPresetExplorerPreview;
+    if (preview.outputGain && preview.context) {
+      preview.outputGain.gain.setTargetAtTime(value, preview.context.currentTime, 0.01);
+    }
+  });
+  volumeLabel.append(volume);
+  const previewPlay = document.createElement("button");
+  previewPlay.id = "nodePresetExplorerPreviewPlay";
+  previewPlay.type = "button";
+  previewPlay.addEventListener("click", () => {
+    if (nodeGraphPresetExplorerPreviewIsActive()) {
+      void nodeGraphPresetExplorerStopPreview({ message: "Preview stopped." });
+    } else {
+      const selected = nodeGraphPresetExplorerSelected(nodeGraphPresetExplorerAllItems());
+      if (nodeGraphPresetExplorerItemIsLoadable(selected)) void nodeGraphPresetExplorerAudition(selected);
+    }
+  });
+  previewControls.append(volumeLabel, previewPlay);
+  root.querySelector(".node-preset-explorer-detail").append(previewControls);
   nodeGraphPresetExplorerSetSplit(nodeGraphPresetExplorerState.split);
   const split = root.querySelector("#nodePresetExplorerSplit");
   split.addEventListener("pointerdown", (event) => {
@@ -760,22 +803,43 @@ function nodeGraphPresetExplorerEnsureDom(body) {
   });
 }
 
+function nodeGraphPresetExplorerRowHeight(item) {
+  return item.variationItems?.length ? 78 : 48;
+}
+
+function nodeGraphPresetExplorerRenderFolders(items) {
+  const nav = document.getElementById("nodePresetExplorerFolders");
+  if (!nav) return;
+  nav.replaceChildren();
+  const add = (folder, label) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.setAttribute("aria-pressed", String(nodeGraphPresetExplorerState.folder === folder));
+    button.addEventListener("click", () => {
+      nodeGraphPresetExplorerState.folder = folder;
+      document.getElementById("nodePresetExplorerList").scrollTop = 0;
+      renderNodeGraphPresetExplorer();
+    });
+    nav.append(button);
+  };
+  add("", "📂 Top Level");
+  for (const item of items) if (item.type === "folder") add(item.folder, `📁 ${item.name}`);
+}
+
 function nodeGraphPresetExplorerRenderList(items) {
   const list = document.getElementById("nodePresetExplorerList");
   if (!list || document.getElementById("nodePresetsPage")?.hidden) return;
-  const rows = [];
-  const walk = (entries, depth) => {
-    for (const item of entries) {
-      rows.push({ item, depth });
-      if (nodeGraphPresetExplorerState.openIds[item.id]) walk(item.children || item.variationItems || [], depth + 1);
-    }
-  };
-  walk(Array.isArray(items) ? items : nodeGraphPresetExplorerAllItems(), 0);
-  const rowHeight = 56;
-  const maxScroll = Math.max(0, rows.length * rowHeight - list.clientHeight);
+  const all = Array.isArray(items) ? items : nodeGraphPresetExplorerAllItems();
+  const rows = nodeGraphPresetExplorerVisibleRows(all);
+  const offsets = [0];
+  for (const item of rows) offsets.push(offsets.at(-1) + nodeGraphPresetExplorerRowHeight(item));
+  const maxScroll = Math.max(0, offsets.at(-1) - list.clientHeight);
   const scroll = Math.min(list.scrollTop, maxScroll);
-  const start = Math.max(0, Math.floor(scroll / rowHeight) - 4);
-  const end = Math.min(rows.length, Math.ceil((scroll + list.clientHeight) / rowHeight) + 4);
+  const first = offsets.findIndex((offset, index) => index < rows.length && offsets[index + 1] > scroll);
+  const start = Math.max(0, first - 4);
+  let end = start;
+  while (end < rows.length && offsets[end] < scroll + list.clientHeight + 376) end++;
   list.replaceChildren();
   const spacer = (height) => {
     const el = document.createElement("div");
@@ -783,11 +847,11 @@ function nodeGraphPresetExplorerRenderList(items) {
     el.setAttribute("aria-hidden", "true");
     list.append(el);
   };
-  spacer(start * rowHeight);
+  spacer(offsets[start]);
   for (let i = start; i < end; i++) {
-    nodeGraphPresetExplorerRenderRow(rows[i].item, rows[i].depth, list);
+    nodeGraphPresetExplorerRenderRow(rows[i], 0, list);
   }
-  spacer((rows.length - end) * rowHeight);
+  spacer(offsets.at(-1) - offsets[end]);
   if (!rows.length) {
     const empty = document.createElement("p");
     empty.className = "node-preset-explorer-empty";
@@ -957,8 +1021,7 @@ function nodeGraphPresetExplorerRenderRow(item, depth, list) {
   if (nodeGraphPresetExplorerState.previewId === item.id) {
     row.classList.add("is-preview");
   }
-  const hasKids = (item.type === "folder" && (item.children || []).length)
-    || (item.type === "preset" && (item.variationItems || []).length);
+  const hasKids = item.type === "folder" && (item.children || []).length;
   if (hasKids) {
     const twist = document.createElement("button");
     twist.type = "button";
@@ -1038,24 +1101,43 @@ function nodeGraphPresetExplorerRenderRow(item, depth, list) {
       }
     }
   });
-  if (nodeGraphPresetExplorerItemIsLoadable(item)) {
-    const play = document.createElement("button");
-    play.type = "button";
-    play.className = "node-preset-explorer-play";
-    const previewing = nodeGraphPresetExplorerState.previewId === item.id;
-    play.setAttribute("aria-label", previewing ? "Stop preview" : "Preview");
-    play.setAttribute("aria-pressed", previewing ? "true" : "false");
-    play.textContent = previewing ? "\u25A0" : "\u25b6";
-    play.addEventListener("click", (event) => {
-      event.stopPropagation();
-      void nodeGraphPresetExplorerAudition(item);
+  if (item.variationItems?.length) {
+    row.classList.add("has-variations");
+    const strip = document.createElement("div");
+    strip.className = "node-preset-explorer-variations";
+    strip.setAttribute("role", "group");
+    strip.setAttribute("aria-label", `${item.name} variations`);
+    const count = item.variationItems.length;
+    const page = Math.min(nodeGraphPresetExplorerState.variationPages[item.id] || 0, Math.floor((count - 1) / 10));
+    const add = (label, action, disabled, aria, selected = false) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.disabled = disabled;
+      button.setAttribute("aria-label", aria);
+      button.setAttribute("aria-pressed", String(selected));
+      button.addEventListener("click", (event) => { event.stopPropagation(); action(); });
+      strip.append(button);
+    };
+    if (count > 10) add("‹", () => {
+      nodeGraphPresetExplorerState.variationPages[item.id] = page - 1;
+      nodeGraphPresetExplorerRenderList();
+    }, page === 0, "Previous variation page");
+    item.variationItems.slice(page * 10, page * 10 + 10).forEach((variation, index) => {
+      add(String(page * 10 + index), () => {
+        nodeGraphPresetExplorerApplySelection(variation);
+        if (nodeGraphPresetExplorerState.autoplay) void nodeGraphPresetExplorerAudition(variation);
+      }, false, `Variation ${page * 10 + index}: ${variation.name}`, nodeGraphPresetExplorerState.selectedId === variation.id);
     });
-    row.append(play);
-  } else {
-    const spacer = document.createElement("span");
-    spacer.className = "node-preset-explorer-play-spacer";
-    spacer.setAttribute("aria-hidden", "true");
-    row.append(spacer);
+    if (count > 10) add("›", () => {
+      nodeGraphPresetExplorerState.variationPages[item.id] = page + 1;
+      nodeGraphPresetExplorerRenderList();
+    }, (page + 1) * 10 >= count, "Next variation page");
+    row.append(strip);
+    if (item.variationItems.some((variation) => variation.id === nodeGraphPresetExplorerState.selectedId)) {
+      row.classList.add("is-selected");
+      row.setAttribute("aria-selected", "true");
+    }
   }
   list.append(row);
 }
@@ -1065,12 +1147,19 @@ function renderNodeGraphPresetExplorer() {
   if (!body) return;
   nodeGraphPresetExplorerEnsureDom(body);
   const items = nodeGraphPresetExplorerAllItems();
+  nodeGraphPresetExplorerRenderFolders(items);
   nodeGraphPresetExplorerSyncLiveId(items);
   nodeGraphPresetExplorerRenderList(items);
   body.querySelector("#nodePresetExplorerFavorites").setAttribute("aria-pressed", String(nodeGraphPresetExplorerState.favoritesOnly));
   nodeGraphPresetExplorerRenderDetail();
   nodeGraphPresetExplorerSyncScope();
   const selected = nodeGraphPresetExplorerSelected(items);
+  const previewPlay = body.querySelector("#nodePresetExplorerPreviewPlay");
+  const previewActive = nodeGraphPresetExplorerPreviewIsActive();
+  previewPlay.disabled = !previewActive && !nodeGraphPresetExplorerItemIsLoadable(selected);
+  previewPlay.textContent = previewActive ? "■" : "▶";
+  previewPlay.setAttribute("aria-label", previewActive ? "Stop preview" : "Preview selected circuit");
+  previewPlay.setAttribute("aria-pressed", String(previewActive));
   const buttons = nodeGraphPresetExplorerButtonState({
     selected,
     confirm: nodeGraphPresetExplorerState.confirm,
@@ -1474,7 +1563,7 @@ async function nodeGraphPresetExplorerStartPreviewEngine(item, patch, serial) {
   const outputGain = context.createGain();
   nodeGraphPresetExplorerPreview.node = workletNode;
   nodeGraphPresetExplorerPreview.outputGain = outputGain;
-  outputGain.gain.value = 1;
+  outputGain.gain.value = nodeGraphPresetExplorerState.previewVolume;
   workletNode.connect(outputGain);
   outputGain.connect(context.destination);
   const audio = typeof nodeGraphAudioDerivation === "function"

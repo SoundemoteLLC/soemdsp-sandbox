@@ -54,10 +54,10 @@ try {
   await page.waitForFunction(() => !nodeGraphPresetExplorerState.loading);
   assert.equal(await page.locator('[data-explorer-tab]').first().getAttribute('data-explorer-tab'), 'performance');
   assert.equal(await page.locator('#nodePresetExplorerPerformanceTab').getAttribute('aria-selected'), 'true');
-  await page.locator('.node-preset-explorer-row[data-id="folder:Test"]').click();
+  await page.locator('#nodePresetExplorerFolders').getByRole('button', { name: '📁 Test', exact: true }).click();
   const row = page.locator('.node-preset-explorer-row[data-id="factory:test/autorun"]');
   await row.click();
-  await row.locator('.node-preset-explorer-play').click();
+  await page.locator('#nodePresetExplorerPreviewPlay').click();
   await page.waitForFunction(() => nodeGraphPresetExplorerPreview.analyser || !nodeGraphPresetExplorerState.statusOk,
     null, { timeout: 45000 });
   const audio = await page.evaluate(async () => {
@@ -95,7 +95,7 @@ try {
   }
   const after = await page.evaluate(() => ({ patch: JSON.stringify(nodeGraphMvp.patch), history: nodeGraphMvp.historyIndex }));
   assert.deepEqual(after, before, 'audition must not replace or edit the live patch/history');
-  await row.locator('.node-preset-explorer-play').click();
+  await page.locator('#nodePresetExplorerPreviewPlay').click();
   await page.waitForFunction(() => !nodeGraphPresetExplorerPreview.context && !nodeGraphPresetExplorerPreview.node
     && nodeGraphPresetExplorerState.scopeFrame === 0 && !nodeGraphMvp.live.previewDuck);
   assert.deepEqual(errors, []);

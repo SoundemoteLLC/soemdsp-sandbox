@@ -22,11 +22,11 @@ try {
   assert.ok(await page.evaluate(() => ['hyperpluck/starter_pluck2', 'hyperpluck/strange arp pluck', 'hyperpluck/strange arp pluck soft']
     .every((slug) => nodeGraphPresetExplorerState.factory.some((entry) => entry.slug === slug))));
   const serial = await page.evaluate(() => nodeGraphPresetExplorerState.refreshSerial);
-  await page.getByRole('button', { name: 'Refresh presets', exact: true }).click();
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await page.waitForFunction((before) => !nodeGraphPresetExplorerState.loading && nodeGraphPresetExplorerState.refreshSerial > before, serial);
   assert.match(await page.locator('#nodePresetExplorerStatus').innerText(), /Refreshed/);
   await page.locator('#nodePresetExplorerSearch').fill('hyperpluck/strange arp pluck');
-  await page.locator('.node-preset-explorer-row[data-id="folder:hyperpluck"]').click();
+  await page.locator('#nodePresetExplorerFolders').getByRole('button', { name: '📁 hyperpluck', exact: true }).click();
   await page.locator('.node-preset-explorer-row[data-id="factory:hyperpluck/strange arp pluck"]').click();
   await page.locator('#nodePresetExplorerTextTab').click();
   await page.waitForFunction(() => document.querySelector('#nodePresetExplorerText .json-token-key'));

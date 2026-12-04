@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import path from 'node:path';
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const browser = await chromium.launch({ channel: 'chrome', headless: true,
+  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 1440, height: 960 }, serviceWorkers: 'block' });
+const errors = [];
+page.on('pageerror', (error) => errors.push(error.message));
+try {
+  await page.goto('http://127.0.0.1:8767/', { waitUntil: 'domcontentloaded' });
+  const start = page.getByRole('button', { name: 'START SANDBOX', exact: true });
+  if (await start.isVisible()) await start.click();
+  await page.waitForFunction(() => document.body.classList.contains('node-boot-ready'), null, { timeout: 90000 });
+  await page.waitForTimeout(800);
+  await page.locator('#nodeSettingsViewButton').click();
+  await page.waitForFunction(() => !nodeGraphPresetExplorerState.loading);
+  const before = await page.evaluate(() => {
+    saveNodeGraphWorkingPatchToUserSettings = () => {};
+    serializeNodeUiDevSettings = () => {};
+    scheduleNodeGraphWorkspaceAutosave = () => {};
+    const state = nodeGraphPresetExplorerState;
+    state.factory = [{ slug: 'test/one', name: 'One', folder: 'Test', url: '/fixture.json', variations: Array.from({length: 23}, (_, i) => `v${i}`) },
+      { slug: 'test/two', name: 'Two', folder: 'Test', url: '/fixture.json', variations: ['a', 'b'] },
+      { slug: 'other/three', name: 'Three', folder: 'Other', url: '/fixture.json' }];
+    state.user = []; state.query = ''; state.source = 'both'; state.favoritesOnly = false;
+    state.variationMap = {}; state.selectedId = ''; state.folder = '';
+    nodeGraphPresetExplorerReadDetail = async () => ({tags: []});
+    renderNodeGraphPresetExplorer();
+    return JSON.stringify(nodeGraphMvp.patch);
+  });
+  const strip = page.getByRole('group', {name: 'One variations', exact: true});
+  assert.equal(await page.locator('.node-preset-explorer-play').count(), 0);
+  assert.equal(await page.locator('#nodePresetExplorerPreviewPlay').count(), 1);
+  await page.locator('#nodePresetExplorerPreviewVolume').evaluate((input) => {
+    input.value = '0.4'; input.dispatchEvent(new Event('input', {bubbles: true}));
+  });
+  assert.equal(await page.evaluate(() => nodeGraphPresetExplorerState.previewVolume), 0.4);
+  assert.equal(await strip.isVisible(), true);
+  assert.equal(await page.getByRole('group', {name: 'Two variations', exact: true}).isVisible(), true);
+  assert.equal(await strip.getByRole('button', {name: 'Variation 0: v0', exact: true}).isVisible(), true);
+  await strip.getByRole('button', {name: 'Next variation page'}).click();
+  assert.equal(await strip.getByRole('button', {name: 'Variation 10: v10', exact: true}).isVisible(), true);
+  await strip.getByRole('button', {name: 'Next variation page'}).click();
+  assert.equal(await strip.getByRole('button', {name: 'Variation 22: v22', exact: true}).isVisible(), true);
+  assert.equal(await strip.getByRole('button', {name: 'Next variation page'}).isDisabled(), true);
+  await strip.getByRole('button', {name: 'Variation 21: v21', exact: true}).click();
+  assert.equal(await strip.getByRole('button', {name: 'Variation 21: v21', exact: true}).getAttribute('aria-pressed'), 'true');
+  await page.locator('#nodePresetExplorerFolders').getByRole('button', {name: '📁 Other', exact: true}).click();
+  assert.equal(await page.locator('.node-preset-explorer-row').count(), 1);
+  await page.locator('#nodePresetExplorerFolders').getByRole('button', {name: '📂 Top Level', exact: true}).click();
+  assert.equal(await strip.isVisible(), true);
+  await page.screenshot({ path: path.join(process.env.TEMP, 'circuit-explorer-layout-desktop.png') });
+  await page.setViewportSize({width: 390, height: 844});
+  assert.ok(await page.evaluate(() => document.getElementById('nodePresetsPage').scrollWidth <= window.innerWidth));
+  await page.screenshot({ path: path.join(process.env.TEMP, 'circuit-explorer-layout-mobile.png') });
+  assert.equal(await page.evaluate(() => JSON.stringify(nodeGraphMvp.patch)), before);
+  assert.deepEqual(errors, []);
+  console.log('PASS persistent variation strips, zero-based pages, selection, folder filtering, desktop/mobile fit, unchanged circuit');
+} finally { await browser.close(); }

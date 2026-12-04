@@ -128,9 +128,9 @@ const attached = context.nodeGraphPresetExplorerAttachVariations(items, {
 explorerState().openIds["folder:foley"] = true;
 explorerState().openIds["factory:foley/callnow"] = true;
 const visible = Array.from(context.nodeGraphPresetExplorerVisibleRows(attached));
-assert.ok(visible.some((row) => row.name === "foley" && row.type === "folder"));
+assert.ok(!visible.some((row) => row.type === "folder"));
 assert.ok(visible.some((row) => row.name === "Call Now"));
-assert.ok(visible.some((row) => row.name === "Dark" && row.type === "variation"));
+assert.ok(visible.some((row) => row.variationItems?.some((variation) => variation.name === "Dark")));
 explorerState().selectedId = visible.find((row) => row.name === "Init").id;
 const afterInit = context.nodeGraphPresetExplorerNeighbor(1, attached);
 assert.equal(afterInit?.name, "Untitled 1");
