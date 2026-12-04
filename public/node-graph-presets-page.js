@@ -693,9 +693,11 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '<section class="node-preset-explorer-detail" aria-label="Selected preset">',
     '<div class="node-preset-explorer-preview"><canvas id="nodePresetExplorerScope" aria-label="Preview waveform" hidden></canvas></div>',
     '<div class="node-preset-explorer-tabs" role="tablist" aria-label="Preset view">',
+    '<button id="nodePresetExplorerCircuitTab" type="button" role="tab" data-explorer-tab="circuit" aria-controls="nodePresetExplorerCircuit" aria-selected="false">Circuit</button>',
     '<button id="nodePresetExplorerPerformanceTab" type="button" role="tab" data-explorer-tab="performance" aria-controls="nodePresetExplorerPerformance" aria-selected="true">Performance</button>',
     '<button id="nodePresetExplorerTextTab" type="button" role="tab" data-explorer-tab="text" aria-controls="nodePresetExplorerText" aria-selected="false">Text</button>',
     '</div>',
+    '<div id="nodePresetExplorerCircuit" role="tabpanel" aria-labelledby="nodePresetExplorerCircuitTab" hidden></div>',
     '<pre id="nodePresetExplorerText" role="tabpanel" aria-labelledby="nodePresetExplorerTextTab" tabindex="0" hidden>Select a preset.</pre>',
     '<div id="nodePresetExplorerPerformance" role="tabpanel" aria-labelledby="nodePresetExplorerPerformanceTab"></div>',
     '</section></div></div>',
@@ -817,8 +819,10 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     button.addEventListener("keydown", (event) => {
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       event.preventDefault();
-      const next = button.dataset.explorerTab === "text" ? "performance" : "text";
-      stateTab(next);
+      const tabs = [...root.querySelectorAll("[data-explorer-tab]")];
+      const offset = event.key === "ArrowRight" ? 1 : -1;
+      const next = tabs[(tabs.indexOf(button) + offset + tabs.length) % tabs.length];
+      stateTab(next.dataset.explorerTab);
     });
   });
   const stateTab = (key) => {
@@ -986,6 +990,7 @@ function nodeGraphPresetExplorerRenderDetail() {
   const state = nodeGraphPresetExplorerState;
   const text = document.getElementById("nodePresetExplorerText");
   const performance = document.getElementById("nodePresetExplorerPerformance");
+  const circuit = document.getElementById("nodePresetExplorerCircuit");
   if (!text || document.getElementById("nodePresetsPage")?.hidden) return;
   const item = nodeGraphPresetExplorerSelected(nodeGraphPresetExplorerAllItems());
   const id = nodeGraphPresetExplorerItemIsLoadable(item) ? item.id : "";
@@ -993,10 +998,12 @@ function nodeGraphPresetExplorerRenderDetail() {
   state.detailId = id;
   text.hidden = state.tab !== "text";
   performance.hidden = state.tab !== "performance";
+  circuit.hidden = state.tab !== "circuit";
   document.querySelectorAll("[data-explorer-tab]").forEach((tab) => {
     tab.setAttribute("aria-selected", String(tab.dataset.explorerTab === state.tab));
     tab.tabIndex = tab.dataset.explorerTab === state.tab ? 0 : -1;
   });
+  if (state.tab === "circuit") return;
   if (state.tab === "text") {
     const detail = state.details.get(id);
     const source = id ? (detail?.error || detail?.text || "Loading patch text…") : "Select a preset.";

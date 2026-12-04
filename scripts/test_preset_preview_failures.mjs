@@ -38,4 +38,5 @@ assert.equal(vm.runInContext('nodeGraphPresetExplorerPreview.context', context),
 assert.equal(vm.runInContext('nodeGraphPresetExplorerState.statusOk', context), false);
 assert.equal(vm.runInContext('nodeGraphPresetExplorerState.tab', context), 'text');
 assert.ok(source.indexOf('<button id="nodePresetExplorerPerformanceTab"') < source.indexOf('<button id="nodePresetExplorerTextTab"'));
-console.log('PASS failed startup releases context; native process error stops preview visibly; Text is the default tab, Performance remains first in the tablist');
+assert.ok(source.indexOf('<button id="nodePresetExplorerCircuitTab"') < source.indexOf('<button id="nodePresetExplorerPerformanceTab"'));
+console.log('PASS failed startup releases context; native process error stops preview visibly; Text remains default with Circuit before Performance');
