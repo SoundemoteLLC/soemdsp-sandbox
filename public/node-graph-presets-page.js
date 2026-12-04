@@ -860,21 +860,28 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     redrawDiagram();
   }, {passive:false});
   diagram.addEventListener("pointerdown", event => {
-    if (event.button !== 0 || !diagram._circuitView) return;
+    if ((event.button !== 0 && event.button !== 1) || !diagram._circuitView) return;
     event.preventDefault(); event.stopPropagation();
     diagram.setPointerCapture(event.pointerId);
-    diagram._circuitDrag = {x:event.clientX, y:event.clientY};
+    diagram._circuitDrag = {x:event.clientX, y:event.clientY, id:event.pointerId};
   });
   diagram.addEventListener("pointermove", event => {
     const drag = diagram._circuitDrag, view = diagram._circuitView;
-    if (!drag || !view) return;
+    if (!drag || !view || drag.id !== event.pointerId) return;
     view.x -= (event.clientX - drag.x) / view.zoom;
     view.y -= (event.clientY - drag.y) / view.zoom;
     drag.x = event.clientX; drag.y = event.clientY;
     redrawDiagram();
   });
   for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) {
-    diagram.addEventListener(name, () => { diagram._circuitDrag = null; });
+    diagram.addEventListener(name, event => {
+      if (diagram._circuitDrag?.id === event.pointerId) diagram._circuitDrag = null;
+    });
+  }
+  for (const name of ["mousedown", "auxclick"]) {
+    diagram.addEventListener(name, event => {
+      if (event.button === 1) event.preventDefault();
+    });
   }
   diagram.addEventListener("dblclick", () => { diagram._circuitView = null; redrawDiagram(); });
   window.addEventListener("resize", () => {

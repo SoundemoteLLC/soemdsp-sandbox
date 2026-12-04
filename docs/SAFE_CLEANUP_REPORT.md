@@ -847,3 +847,11 @@ missing-files limitation for the local Python server's configured patch roots.
 - Renamed the Explorer Performance tab and its visible status text to Canvas;
   existing stage behavior and internal identifiers are unchanged.
 
+### Circuit Diagram Navigation
+
+- Both left and middle drag pan the local diagram camera. Wheel zoom remains
+  anchored at the cursor. Track the initiating pointer and clear drag state on
+  release/cancel; suppress middle-button autoscroll/auxiliary default actions.
+- Targeted actual-browser input test passed for both drag buttons, cursor-locked
+  wheel zoom, cleanup and autoscroll suppression. JS syntax passed. Cache: circuitnav1.
+
