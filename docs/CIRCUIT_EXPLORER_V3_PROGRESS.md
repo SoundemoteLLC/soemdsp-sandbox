@@ -84,7 +84,64 @@ they are not automatically classified into the five sets or rewritten.
 
 ## Remaining Queue
 
-4. Read-only Factory manifest, User library, flat banks and manifest import.
+No remaining implementation parts. Architect review/shipping is pending.
+
+## Part 4: Libraries And Banks
+
+- Shipped `public/libraries/factory.json`: Factory Library, 18 flat banks,
+  136 tracked patch references. No patch content is copied. Init, bug fixtures,
+  untracked working patches and variation folders are not included as presets.
+- Library navigation shows library, then flat banks, then filters the existing
+  preset list by resolved path. User is an automatically derived JSON manifest
+  over saved User files, so a first Factory-to-User save creates it without
+  duplicating source files or maintaining another directory tree.
+- Import Library accepts a local JSON file; paths are relative to Sandbox's
+  root URL (browsers do not expose a picked file's containing directory).
+  Load Library URL also accepts a served manifest; paths there are relative to
+  that manifest URL. Imported manifests/base URLs persist in local browser
+  storage, never as copied presets. Canonical shape:
+
+```json
+{"name":"Rooms","version":1,"banks":[{"name":"Small","patches":["patches/demo_patches/dsf.json"]}]}
+```
+
+- Only HTTP(S) JSON patch references are accepted. Reserved built-in names,
+  malformed manifests, sub-banks and duplicate bank names are rejected clearly.
+  References outside the catalog get read-only entries and can be loaded without
+  inheriting a writable file target. Cross-origin patch fetches omit credentials.
+- Factory presets are read-only at the overwrite endpoint. Explorer saves and
+  the main Overwrite Original command create a User copy instead, detach the
+  Factory target and adopt the User baseline. Name collisions are never silently
+  overwritten; the existing explicit overwrite confirmation/error path applies.
+- No plugin, zip export, audio-engine changes, patch edits or keyedge1 edits.
+  The existing 9331 Python process must be restarted to activate the new server
+  guard; JS library UI and manifests are served directly from the changed files.
+- Verification passed: manifest/reference validation and persistence, automatic
+  User library, main Overwrite Original retargeting, Factory overwrite rejection,
+  User stale/path isolation, restored browser regressions, file manifest import,
+  bank filtering and Factory-to-User save. JS/Python syntax and scoped whitespace
+  checks passed. No full suite or module/patch sweep.
+- Screenshot inspected at 1280x900 with real DSF loaded from the real catalog:
+  TEMP/explorer-v3-library-real-preset.png. Fixed bank/folder wrapping and resetting
+  the grid to page 0 when selecting an original. Volume is bottom-aligned; no
+  unused panel region sits beneath it. Circuit aspect ratio is preserved.
+
+### Deleted-test Coverage Audit
+
+The Part 3 behavior suite did **not** cover everything in the deleted 108-line
+test. Restored `scripts/test_circuit_explorer_variations.mjs` with its missing:
+icon-tuning absence; Text default; star/play/name offsets and 24px star; button
+hover/press/release and stable geometry; per-row favorite/play controls; obsolete
+source/preview labels absent; Orbitron registration; Text/waveform palette; 16px
+Volume and its value; global play count; favorites filter and visible row order;
+folder navigation; original 0 and paging through 23; selected slot; unchanged
+builder; and desktop/390px button/window fit.
+
+The old expectation that multiple per-row strips are visible simultaneously is
+intentionally retired by the approved Part 3 single-grid design. The restored
+test selects each circuit and verifies its right-panel grid instead. It also
+checks manifest import, bank filtering, automatic User library creation, and
+captures a normal-size screenshot with the real DSF preset loaded.
 
 ## Part 3: Variation Behaviors And Compact Preview
 

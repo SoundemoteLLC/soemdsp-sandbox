@@ -41,6 +41,72 @@ const NODE_GRAPH_PRESET_EXPLORER_FAVORITES_KEY = "soemdsp-sandbox.presetExplorer
 const NODE_GRAPH_PRESET_EXPLORER_SPLIT_KEY = "soemdsp-sandbox.presetExplorer.split";
 const NODE_GRAPH_PRESET_EXPLORER_FOLDER_WIDTH_KEY = "soemdsp-sandbox.presetExplorer.folderWidth";
 const NODE_GRAPH_PRESET_EXPLORER_VIEW_KEY = "soemdsp-sandbox.presetExplorer.view";
+const NODE_GRAPH_EXPLORER_LIBRARIES_KEY="soemdsp-sandbox.explorer.libraries";
+
+function nodeGraphLibraryBaseUrl() { return new URL("./",location.href).href; }
+
+function normalizeNodeGraphLibrary(manifest,baseUrl,id) {
+  if(!manifest||typeof manifest!=="object"||Array.isArray(manifest)||typeof manifest.name!=="string"||!manifest.name.trim()||!Array.isArray(manifest.banks))throw new Error("Library needs a name and a banks array");
+  if(manifest.version!==undefined&&manifest.version!==1)throw new Error("Unsupported library version");
+  const names=new Set();
+  const banks=manifest.banks.map(bank=>{
+    if(!bank||typeof bank.name!=="string"||!bank.name.trim()||!Array.isArray(bank.patches)||bank.banks!==undefined)throw new Error("Banks need a name and patch paths; sub-banks are not supported");
+    if(names.has(bank.name))throw new Error(`Duplicate bank: ${bank.name}`);
+    names.add(bank.name);
+    return {name:bank.name,patches:bank.patches.map(path=>{
+      if(typeof path!=="string"||!path.trim())throw new Error("Patch paths must be nonempty strings");
+      const url=new URL(path,baseUrl);
+      if(!["http:","https:"].includes(url.protocol)||url.username||url.password||!url.pathname.toLowerCase().endsWith(".json"))throw new Error(`Unsupported patch path: ${path}`);
+      return url.href;
+    })};
+  });
+  return {id,name:manifest.name,banks,manifest,baseUrl};
+}
+
+function nodeGraphPresetExplorerStoredLibraries() {
+  try {const data=JSON.parse(localStorage.getItem(NODE_GRAPH_EXPLORER_LIBRARIES_KEY)||"[]");return Array.isArray(data)?data:[];}
+  catch {return [];}
+}
+
+function nodeGraphPresetExplorerLibraries() {
+  const state=nodeGraphPresetExplorerState;
+  const libraries=state.factoryLibrary?[state.factoryLibrary]:[];
+  if(state.user.length)libraries.push(normalizeNodeGraphLibrary({name:"User",version:1,banks:[{name:"Presets",patches:state.user.map(item=>`saved-patches/${encodeURIComponent(item.filename)}`)}]},nodeGraphLibraryBaseUrl(),"user"));
+  return [...libraries,...state.importedLibraries];
+}
+
+function nodeGraphPresetExplorerImportLibrary(manifest,baseUrl=nodeGraphLibraryBaseUrl()) {
+  if(["factory library","user"].includes(String(manifest?.name).trim().toLowerCase()))throw new Error("Factory Library and User are reserved library names");
+  const library=normalizeNodeGraphLibrary(manifest,baseUrl,`import:${manifest.name}`);
+  const state=nodeGraphPresetExplorerState;
+  state.importedLibraries=state.importedLibraries.filter(item=>item.id!==library.id).concat(library);
+  localStorage.setItem(NODE_GRAPH_EXPLORER_LIBRARIES_KEY,JSON.stringify(state.importedLibraries.map(({manifest,baseUrl})=>({manifest,baseUrl}))));
+  state.libraryId=library.id;state.libraryBank=-1;state.leftPane="library";
+  return library;
+}
+
+function nodeGraphPresetExplorerLibraryReferences() {
+  const state=nodeGraphPresetExplorerState;
+  const known=new Set([...state.factory.map(item=>new URL(item.url||`patches/${item.slug}.json`,nodeGraphLibraryBaseUrl()).href),...state.user.map(item=>new URL(`saved-patches/${encodeURIComponent(item.filename)}`,nodeGraphLibraryBaseUrl()).href)]);
+  const entries=[];
+  for(const library of state.importedLibraries)for(const bank of library.banks)for(const url of bank.patches){
+    if(known.has(url))continue;
+    known.add(url);
+    const filename=decodeURIComponent(new URL(url).pathname.split("/").pop());
+    entries.push({id:`library:${url}`,source:"library",slug:filename.replace(/\.json$/i,""),name:filename.replace(/\.json$/i,""),url,folder:"Imported"});
+  }
+  return entries;
+}
+
+function nodeGraphPresetExplorerLibraryContains(item) {
+  const state=nodeGraphPresetExplorerState;
+  if(state.leftPane!=="library"||!state.libraryId)return true;
+  const library=nodeGraphPresetExplorerLibraries().find(entry=>entry.id===state.libraryId);
+  if(!library)return false;
+  const banks=state.libraryBank<0?library.banks:library.banks.slice(state.libraryBank,state.libraryBank+1);
+  const url=new URL(item.source==="user"?`saved-patches/${encodeURIComponent(item.filename)}`:item.url||`patches/${item.slug}.json`,nodeGraphLibraryBaseUrl()).href;
+  return banks.some(bank=>bank.patches.includes(url));
+}
 
 function nodeGraphPresetExplorerStoredView() {
   try {
@@ -58,6 +124,7 @@ function nodeGraphPresetExplorerPersistView() {
       selectedId: state.selectedId, query: state.query, name: state.name,
       tab: state.tab, favoritesOnly: state.favoritesOnly,
       leftPane:state.leftPane, tagFilters:state.tagFilters, closedTagSets:state.closedTagSets,
+      libraryId:state.libraryId,libraryBank:state.libraryBank,
       variationPages: state.variationPages, previewVolume: state.previewVolume,
       scrollTop: document.getElementById("nodePresetExplorerList")?.scrollTop || 0,
       folderScrollTop: document.getElementById("nodePresetExplorerFolders")?.scrollTop || 0,
@@ -162,6 +229,10 @@ const nodeGraphPresetExplorerState = {
   leftPane:"folders",
   tagFilters:[],
   closedTagSets:{},
+  factoryLibrary:null,
+  importedLibraries:[],
+  libraryId:"",
+  libraryBank:-1,
   openIds: Object.create(null),
   selectedId: "",
   liveId: "",
@@ -254,8 +325,8 @@ function nodeGraphPresetExplorerBuildItems(factoryPatches, userPatches) {
   for (const entry of factoryPatches || []) {
     const item = {
       type: "preset",
-      source: "factory",
-      id: `factory:${String(entry.slug || entry.url || nodeGraphPresetExplorerDisplayName(entry))}`,
+      source: entry.source || "factory",
+      id: entry.id || `factory:${String(entry.slug || entry.url || nodeGraphPresetExplorerDisplayName(entry))}`,
       slug: entry.slug || "",
       name: nodeGraphPresetExplorerDisplayName(entry),
       folder: entry.folder || "",
@@ -380,7 +451,7 @@ function nodeGraphPresetExplorerButtonState(options) {
   const hasParent = Boolean(options?.hasParent);
   const isUserPreset = selected?.type === "preset" && selected?.source === "user";
   const isUserVariation = selected?.type === "variation" && selected?.source === "user";
-  const isFactoryPreset = selected?.type === "preset" && selected?.source === "factory";
+  const isFactoryPreset = selected?.type === "preset" && selected?.source !== "user";
   const isLoadable = selected?.type === "preset" || selected?.type === "variation";
   const canMutate = !loadOnly;
   const labels = {
@@ -507,7 +578,7 @@ function nodeGraphPresetExplorerAllItems() {
   return nodeGraphPresetExplorerFilterItems(
     nodeGraphPresetExplorerAttachVariations(
       nodeGraphPresetExplorerBuildItems(
-        nodeGraphPresetExplorerState.factory,
+        [...nodeGraphPresetExplorerState.factory,...(nodeGraphPresetExplorerState.importedLibraries.length?nodeGraphPresetExplorerLibraryReferences():[])],
         nodeGraphPresetExplorerState.user,
       ),
       nodeGraphPresetExplorerState.variationMap,
@@ -522,7 +593,7 @@ function nodeGraphPresetExplorerAttachVariations(items, variationMap) {
     if (item.type === "folder") {
       return { ...item, children: nodeGraphPresetExplorerAttachVariations(item.children, variationMap) };
     }
-    if (item.type !== "preset") return item;
+    if (item.type !== "preset"||item.source==="library") return item;
     const listed = variationMap[item.stem] || variationMap[item.slug] || [];
     const names = listed.length
       ? listed
@@ -569,7 +640,7 @@ function nodeGraphPresetExplorerVisibleRows(items) {
     for (const row of rows || []) {
       if (row.type === "folder") {
         if (!folder || row.folder === folder) walk(row.children);
-      } else if (!folder || row.folder === folder) out.push(row);
+      } else if ((!folder || row.folder === folder)&&nodeGraphPresetExplorerLibraryContains(row)) out.push(row);
     }
   };
   walk(items || nodeGraphPresetExplorerAllItems());
@@ -632,6 +703,7 @@ function nodeGraphPresetExplorerScrollSelectedIntoView() {
 
 function nodeGraphPresetExplorerApplySelection(item) {
   if (!item) return;
+  if(item.type==="preset")nodeGraphPresetExplorerState.variationPages[item.id]=0;
   if (nodeGraphPresetExplorerState.tagEdit?.item.id !== item.id) {
     nodeGraphPresetExplorerState.tagEdit = null;
     const editor = document.getElementById("nodePresetExplorerTagEditor");
@@ -756,7 +828,7 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     const behavior=normalizeNodeGraphPreviewBehavior(root.querySelector("#nodePresetExplorerBehavior").value);
     event.target.disabled=true;
     try {
-      const meta=await nodeGraphPresetStoreJson(`/api/patches/meta${nodeGraphPresetStoreQuery({filename:nodeGraphPresetExplorerFileReference(item),source:item.source})}`);
+      const meta=item.source==="library"?{ok:true}:await nodeGraphPresetStoreJson(`/api/patches/meta${nodeGraphPresetStoreQuery({filename:nodeGraphPresetExplorerFileReference(item),source:item.source})}`);
       if (!meta.ok) throw new Error(meta.error || "Could not read behavior save baseline");
       const payload=await nodeGraphPresetExplorerFetchItem(item);
       await nodeGraphPresetExplorerSaveMetadata({item,patch:payload.patch || JSON.parse(payload.text),baseline:meta},{previewBehavior:behavior},"Behavior");
@@ -1030,8 +1102,34 @@ function nodeGraphPresetExplorerRenderFolders(items) {
   }
   nav.append(views);
   if (state.leftPane === "library") {
-    const empty = document.createElement("p");empty.textContent="No libraries.";
-    empty.className="node-preset-explorer-empty";nav.append(empty);return;
+    const pick=(library,bank)=>{state.libraryId=library.id;state.libraryBank=bank;document.getElementById("nodePresetExplorerList").scrollTop=0;renderNodeGraphPresetExplorer();};
+    for(const library of nodeGraphPresetExplorerLibraries()){
+      const button=document.createElement("button");button.type="button";button.textContent=library.name;
+      button.dataset.library=library.id;button.setAttribute("aria-pressed",String(state.libraryId===library.id&&state.libraryBank<0));
+      button.addEventListener("click",()=>pick(library,-1));nav.append(button);
+      library.banks.forEach((bank,index)=>{
+        const row=document.createElement("button");row.type="button";row.textContent=bank.name;row.className="node-preset-explorer-bank";
+        row.setAttribute("aria-pressed",String(state.libraryId===library.id&&state.libraryBank===index));
+        row.addEventListener("click",()=>pick(library,index));nav.append(row);
+      });
+    }
+    const file=document.createElement("input");file.type="file";file.accept=".json,application/json";file.hidden=true;
+    file.addEventListener("change",async()=>{
+      try{if(file.files?.[0]){nodeGraphPresetExplorerImportLibrary(JSON.parse(await file.files[0].text()));renderNodeGraphPresetExplorer();nodeGraphPresetExplorerPersistView();}}
+      catch(error){nodeGraphPresetExplorerSetStatus(error.message,false);renderNodeGraphPresetExplorer();}
+    });
+    const add=document.createElement("button");add.type="button";add.textContent="Import Library";add.addEventListener("click",()=>file.click());
+    nav.append(add,file);
+    const url=document.createElement("input");url.type="url";url.placeholder="Manifest URL";url.setAttribute("aria-label","Library manifest URL");
+    const load=document.createElement("button");load.type="button";load.textContent="Load Library URL";
+    load.addEventListener("click",async()=>{
+      try{const href=new URL(url.value,nodeGraphLibraryBaseUrl());if(!["http:","https:"].includes(href.protocol))throw new Error("Library URL must use HTTP or HTTPS");
+        const response=await fetch(href,{cache:"no-store",credentials:href.origin===location.origin?"same-origin":"omit"});
+        if(!response.ok)throw new Error(`Library HTTP ${response.status}`);
+        nodeGraphPresetExplorerImportLibrary(await response.json(),href.href);renderNodeGraphPresetExplorer();nodeGraphPresetExplorerPersistView();
+      }catch(error){nodeGraphPresetExplorerSetStatus(error.message,false);renderNodeGraphPresetExplorer();}
+    });
+    nav.append(url,load);return;
   }
   if (state.leftPane === "tags") {
     for (const [key,set] of Object.entries(nodeGraphPatchTagSets)) {
@@ -1212,7 +1310,7 @@ function nodeGraphPresetExplorerRenderVariationGrid() {
   menu.disabled=!group;
   menu.value=state.behaviorDraft && group && state.behaviorDraft.id===group.selected.id ? state.behaviorDraft.value : nodeGraphPresetExplorerItemBehavior(group?.selected);
   save.disabled=!group||state.loadOnly||state.behaviorDraft?.id!==group?.selected.id;
-  save.textContent=group?.selected.source==="factory" ? "Save User Copy" : "Save";
+  save.textContent=group&&group.selected.source!=="user" ? "Save User Copy" : "Save";
 }
 
 function nodeGraphPresetExplorerReleasePerformance() {
@@ -1467,7 +1565,7 @@ async function nodeGraphPresetExplorerEditTags() {
   const item = nodeGraphPresetExplorerSelected(nodeGraphPresetExplorerAllItems());
   if (state.loadOnly || !nodeGraphPresetExplorerItemIsLoadable(item)) return;
   const reference = nodeGraphPresetExplorerFileReference(item);
-  const meta = await nodeGraphPresetStoreJson(`/api/patches/meta${nodeGraphPresetStoreQuery({filename:reference,source:item.source})}`);
+  const meta = item.source==="library" ? {ok:true} : await nodeGraphPresetStoreJson(`/api/patches/meta${nodeGraphPresetStoreQuery({filename:reference,source:item.source})}`);
   if (!meta.ok) throw new Error(meta.error || "Could not read tag save baseline");
   const payload = await nodeGraphPresetExplorerFetchItem(item);
   const patch = payload.patch || JSON.parse(payload.text);
@@ -1493,7 +1591,7 @@ async function nodeGraphPresetExplorerEditTags() {
     editor.append(field);
   }
   const save = document.createElement("button");save.type = "button";
-  save.textContent = item.source === "factory" ? "Save User Copy" : "Save Tags";
+  save.textContent = item.source !== "user" ? "Save User Copy" : "Save Tags";
   const cancel = document.createElement("button");cancel.type = "button";cancel.textContent = "Cancel";
   cancel.addEventListener("click", () => {state.tagEdit = null;editor.hidden = true;});
   save.addEventListener("click", async () => {
@@ -1521,7 +1619,7 @@ async function nodeGraphPresetExplorerSaveMetadata(edit, updates, label) {
   const {item,baseline} = edit;
   const patch = {...edit.patch,...updates};
   let saved;
-  if (item.source === "factory") {
+  if (item.source !== "user") {
     const name = nodeGraphSanitizePresetName(item.type === "variation" ? `${item.base} ${item.name}` : item.stem);
     if (!name) throw new Error("Invalid User copy name");
     saved = await nodeGraphSaveUserPreset(name,patch,{});
@@ -1538,7 +1636,7 @@ async function nodeGraphPresetExplorerSaveMetadata(edit, updates, label) {
     commitNodeGraphPatch(live,{softDom:true,skipLivePlan:true,markPending:false,patchDirtyState:nodeGraphMvp.patchDirtyState});
     await nodeGraphRefreshServerPatchFileBaseline(nodeGraphPresetExplorerFileReference(item),"user");
   }
-  nodeGraphPresetExplorerSetStatus(item.source === "factory" ? `Saved ${label} in User copy ${saved.filename}.` : `Saved ${label} for ${item.name}.`,true);
+  nodeGraphPresetExplorerSetStatus(item.source !== "user" ? `Saved ${label} in User copy ${saved.filename}.` : `Saved ${label} for ${item.name}.`,true);
   await nodeGraphPresetExplorerRefresh();
 }
 
@@ -1838,6 +1936,14 @@ async function nodeGraphPresetExplorerRefresh(options = {}) {
   }
   if (serial !== nodeGraphPresetExplorerState.refreshSerial) return;
   nodeGraphPresetExplorerState.factory = factory;
+  if(!nodeGraphPresetExplorerState.factoryLibrary){
+    try{const response=await fetch(new URL("public/libraries/factory.json",nodeGraphLibraryBaseUrl()),{cache:"no-store"});
+      if(!response.ok)throw new Error(`Factory Library HTTP ${response.status}`);
+      const library=normalizeNodeGraphLibrary(await response.json(),nodeGraphLibraryBaseUrl(),"factory");
+      if(serial!==nodeGraphPresetExplorerState.refreshSerial)return;
+      nodeGraphPresetExplorerState.factoryLibrary=library;
+    }catch(error){nodeGraphPresetExplorerState.catalogWarnings.push(error.message);nodeGraphPresetExplorerSetStatus(error.message,false);}
+  }
   let apiOk = false;
   let user = [];
   try {
@@ -1990,7 +2096,7 @@ async function nodeGraphPresetExplorerFetchItem(selected) {
   let lastError = "preset not found";
   for (const url of urls) {
     try {
-      const response = await fetch(url, { cache: "no-store" });
+      const response = await fetch(url, { cache: "no-store",credentials:selected.source==="library"?"omit":"same-origin" });
       if (!response.ok) {
         lastError = `HTTP ${response.status}`;
         continue;
@@ -2038,7 +2144,7 @@ async function nodeGraphPresetExplorerLoad(selected) {
   nodeGraphMvp.patchRestoredFromSession = false;
   if (typeof setNodeGraphCurrentSavedPatch === "function") setNodeGraphCurrentSavedPatch(reference);
   else if (typeof syncNodeGraphHeaderPatchTitle === "function") syncNodeGraphHeaderPatchTitle();
-  if (typeof nodeGraphRefreshServerPatchFileBaseline === "function") {
+  if (reference && typeof nodeGraphRefreshServerPatchFileBaseline === "function") {
     await nodeGraphRefreshServerPatchFileBaseline(reference, selected.source);
   }
   nodeGraphPresetExplorerMarkLive(selected);
@@ -2049,6 +2155,7 @@ async function nodeGraphPresetExplorerLoad(selected) {
 }
 
 function nodeGraphPresetExplorerFileReference(item) {
+  if(item.source==="library")return "";
   const path = item.type === "variation"
     ? `${item.source === "factory" && item.folder ? `${item.folder}/` : ""}${item.base}__variations/${item.base}__${item.name}`
     : (item.filename || item.slug || item.stem || item.name);
@@ -2322,7 +2429,7 @@ async function nodeGraphPresetExplorerSavePreset(selected) {
     });
     return result;
   }
-  if (selected?.type === "preset" && selected.source === "factory") {
+  if (selected?.type === "preset" && (selected.source === "factory"||selected.source==="library")) {
     const stem = typed || selected.stem;
     const existing = (nodeGraphPresetExplorerState.user || []).find((entry) => {
       return String(entry.filename || "").replace(/\.json$/i, "").toLowerCase() === String(stem).toLowerCase();
@@ -2339,6 +2446,9 @@ async function nodeGraphPresetExplorerSavePreset(selected) {
       if (typeof setNodeGraphCurrentSavedPatch === "function") {
         setNodeGraphCurrentSavedPatch(saved.filename);
       }
+      nodeGraphClearPatchFileTabState();nodeGraphMvp.loadedPatchSlug="";
+      await nodeGraphRefreshServerPatchFileBaseline(saved.filename,"user");
+      setNodeGraphPatchDirtyState("saved");
       nodeGraphPresetExplorerSetStatus(`Saved ${stem} as a user preset.`, true);
       await nodeGraphPresetExplorerRefresh();
     };
@@ -2547,6 +2657,14 @@ function bindNodeGraphPresetsPageEvents() {
     if (typeof saved[key] === "string") state[key] = saved[key];
   }
   state.tab = "text";
+  for(const savedLibrary of nodeGraphPresetExplorerStoredLibraries()){
+    try{
+      const manifest=savedLibrary.manifest;
+      if(!["factory library","user"].includes(String(manifest?.name).trim().toLowerCase()))state.importedLibraries.push(normalizeNodeGraphLibrary(manifest,savedLibrary.baseUrl,`import:${manifest.name}`));
+    }catch(error){nodeGraphPresetExplorerSetStatus(`Library: ${error.message}`,false);}
+  }
+  if(typeof saved.libraryId==="string")state.libraryId=saved.libraryId;
+  if(Number.isInteger(saved.libraryBank)&&saved.libraryBank>=-1)state.libraryBank=saved.libraryBank;
   if (["folders","library","tags"].includes(saved.leftPane)) state.leftPane=saved.leftPane;
   if (Array.isArray(saved.tagFilters)) {
     const seen=new Set();

@@ -40,6 +40,10 @@ with TemporaryDirectory(prefix="explorer-path-proof-") as tmp:
         query.update(expectedMtimeMs=meta.data["mtimeMs"], expectedSize=meta.data["bytes"])
         save = Probe("/api/patches/overwrite?" + urlencode(query), {"nodes": [], "source": source})
         save.overwrite_patch_file()
+        if source == "factory":
+            assert save.status == 403, save.data
+            assert (root / "nested/same.json").read_bytes() == untouched[root / "nested/same.json"]
+            continue
         assert save.status == 200, save.data
         assert json.loads((root / "nested/same.json").read_text())["source"] == source
         for p, original in untouched.items():

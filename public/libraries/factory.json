@@ -1,0 +1,232 @@
+{
+  "name": "Factory Library",
+  "version": 1,
+  "banks": [
+    {
+      "name": "acoustic",
+      "patches": [
+        "patches/acoustic/bass1.json",
+        "patches/acoustic/bass2.json",
+        "patches/acoustic/bass3.json",
+        "patches/acoustic/bass4shader.json",
+        "patches/acoustic/gradient.json",
+        "patches/acoustic/trumpet.json"
+      ]
+    },
+    {
+      "name": "Alarm",
+      "patches": [
+        "patches/Alarm/Analog_Computer.json"
+      ]
+    },
+    {
+      "name": "demo_patches",
+      "patches": [
+        "patches/demo_patches/DSF_brightness_pluck.json",
+        "patches/demo_patches/analogdream.json",
+        "patches/demo_patches/analoghorror.json",
+        "patches/demo_patches/blaster.json",
+        "patches/demo_patches/cinematicreverb.json",
+        "patches/demo_patches/crossover.json",
+        "patches/demo_patches/darkvelvetnoise.json",
+        "patches/demo_patches/deathwhistle.json",
+        "patches/demo_patches/decay_envelope_shootout.json",
+        "patches/demo_patches/dsf.json",
+        "patches/demo_patches/generationloss.json",
+        "patches/demo_patches/impulse_train_melody_and_kick.json",
+        "patches/demo_patches/journey_to_the_hypersaw.json",
+        "patches/demo_patches/kick_and_snare.json",
+        "patches/demo_patches/little_t.json",
+        "patches/demo_patches/music visualization.json",
+        "patches/demo_patches/ping_vs_pluck.json",
+        "patches/demo_patches/ping_vs_power_vs_expo.json",
+        "patches/demo_patches/pulsetrain.json",
+        "patches/demo_patches/rgb.json",
+        "patches/demo_patches/sawtooth_into_resonant_envelope.json",
+        "patches/demo_patches/spectral_cloud.json",
+        "patches/demo_patches/spectral_reverb.json",
+        "patches/demo_patches/spectral_smear.json",
+        "patches/demo_patches/spectral_warble.json",
+        "patches/demo_patches/stepregister.json",
+        "patches/demo_patches/sturmiangridwithreverb.json",
+        "patches/demo_patches/triangle_comparison.json",
+        "patches/demo_patches/tubesaturation.json"
+      ]
+    },
+    {
+      "name": "demonstration",
+      "patches": [
+        "patches/demonstration/karplus-strong-like-envelope.json"
+      ]
+    },
+    {
+      "name": "drums",
+      "patches": [
+        "patches/drums/extreme snare.json",
+        "patches/drums/kick_drum_attempt.json",
+        "patches/drums/kick_drum_attempt_2.json",
+        "patches/drums/kick_using_fcf.json",
+        "patches/drums/light_kick_variation.json",
+        "patches/drums/military beat.json",
+        "patches/drums/sine_kick_attempt.json",
+        "patches/drums/sine_kick_attempt_2.json",
+        "patches/drums/soft_clip_toms.json"
+      ]
+    },
+    {
+      "name": "filter_breadboards",
+      "patches": [
+        "patches/filter_breadboards/superlove_lp18_breadboard.json",
+        "patches/filter_breadboards/superlove_lp24_breadboard.json"
+      ]
+    },
+    {
+      "name": "foley",
+      "patches": [
+        "patches/foley/callnow.json",
+        "patches/foley/gotsound.json"
+      ]
+    },
+    {
+      "name": "game",
+      "patches": [
+        "patches/game/guitar pluck.json",
+        "patches/game/solve the aliasing.json"
+      ]
+    },
+    {
+      "name": "guitar_pedals",
+      "patches": [
+        "patches/guitar_pedals/chorus_vs_ensemble.json",
+        "patches/guitar_pedals/clean.json",
+        "patches/guitar_pedals/clean_chorus.json",
+        "patches/guitar_pedals/damaged_chorus.json",
+        "patches/guitar_pedals/dreamy_delay.json",
+        "patches/guitar_pedals/guitar_controlled_synth.json"
+      ]
+    },
+    {
+      "name": "hyperpluck",
+      "patches": [
+        "patches/hyperpluck/acoustic_dispersion.json",
+        "patches/hyperpluck/starter pluck.json"
+      ]
+    },
+    {
+      "name": "livedemos",
+      "patches": [
+        "patches/livedemos/chaosfly.json",
+        "patches/livedemos/chaosflyjsfx.json",
+        "patches/livedemos/earlyreflections.json",
+        "patches/livedemos/sabrinareverb.json",
+        "patches/livedemos/soemreverb.json",
+        "patches/livedemos/softpop.json",
+        "patches/livedemos/softpop_whistle_and_vibrato.json",
+        "patches/livedemos/superlove.json"
+      ]
+    },
+    {
+      "name": "modulator_breadboards",
+      "patches": [
+        "patches/modulator_breadboards/ping_envelope.json",
+        "patches/modulator_breadboards/pluck_envelope.json",
+        "patches/modulator_breadboards/vibrato_generator.json"
+      ]
+    },
+    {
+      "name": "need_for_speed",
+      "patches": [
+        "patches/need_for_speed/square_super_sync.json"
+      ]
+    },
+    {
+      "name": "Presets",
+      "patches": [
+        "patches/SoEmEnsemble.json",
+        "patches/black_and_white_shader.json",
+        "patches/chaosfly_high_freq.json",
+        "patches/chaosfly_high_freq2.json",
+        "patches/chaosfly_lowfreq.json",
+        "patches/ditheredoscillator.json",
+        "patches/feedbackdetector.json",
+        "patches/filteredsawtooth.json",
+        "patches/flowerchild-breadboard-clean.json",
+        "patches/flowerchild.json",
+        "patches/flowerchildfilter.json",
+        "patches/frequencysweep.json",
+        "patches/input-gain-output.json",
+        "patches/journeytothehypersaw.json",
+        "patches/lcd.json",
+        "patches/led.json",
+        "patches/linear_env_vactrol.json",
+        "patches/lpf.json",
+        "patches/marker.json",
+        "patches/meditation.json",
+        "patches/motm485.json",
+        "patches/musicalplayer.json",
+        "patches/musicaltapeplayer.json",
+        "patches/musicplayer.json",
+        "patches/noisealarm.json",
+        "patches/particle.json",
+        "patches/phonetone.json",
+        "patches/plucky_hypersupersaw.json",
+        "patches/prettyscope.json",
+        "patches/raybouncer.json",
+        "patches/resonator.json",
+        "patches/reverb.json",
+        "patches/reverbinput.json",
+        "patches/ringtone.json",
+        "patches/robot.json",
+        "patches/rubberband.json",
+        "patches/sabrina_realistic_reverb.json",
+        "patches/sabrina_witch_rhythm.json",
+        "patches/sandbox.json",
+        "patches/sawtoothalarm.json",
+        "patches/scanlines.json",
+        "patches/screen_shader_test.json",
+        "patches/shapedresonator.json",
+        "patches/sinc.json",
+        "patches/sinusoidalarm.json",
+        "patches/smoke_test.json",
+        "patches/soundemotecommusicplayer.json",
+        "patches/starwarsalarm.json",
+        "patches/starwarsalarm2.json",
+        "patches/starwarsalarm3.json",
+        "patches/superlove_hp6_breadboard.json",
+        "patches/superlove_lp18_breadboard_1.json",
+        "patches/synthlead.json",
+        "patches/synthlead2_make_filters_track_better.json",
+        "patches/tubesaturation_1.json",
+        "patches/videoscope.json",
+        "patches/wip.json"
+      ]
+    },
+    {
+      "name": "pulsetrain",
+      "patches": [
+        "patches/pulsetrain/pulsetrain_example.json"
+      ]
+    },
+    {
+      "name": "Soundemote_Softwave_prototypes",
+      "patches": [
+        "patches/Soundemote_Softwave_prototypes/Soft_Asymmetrical_Sine.json",
+        "patches/Soundemote_Softwave_prototypes/Soft_Triangle.json"
+      ]
+    },
+    {
+      "name": "visuals",
+      "patches": [
+        "patches/visuals/cool_decaying_screen.json",
+        "patches/visuals/nice_LCD_and_LED.json"
+      ]
+    },
+    {
+      "name": "voice_breadboards",
+      "patches": [
+        "patches/voice_breadboards/hyperpluck_acoustic_diffusion.json",
+        "patches/voice_breadboards/hyperpluck_breadboard.json"
+      ]
+    }
+  ]
+}

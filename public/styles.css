@@ -26994,11 +26994,15 @@ body[data-io-view="B"] .node-io-compact-label {
 .node-preset-explorer ::-webkit-scrollbar-track { background: #182229; }
 .node-preset-explorer ::-webkit-scrollbar-thumb { background: #60717c; border: 2px solid #182229; border-radius: 4px; }
 #nodePresetExplorerFolders button[aria-pressed="true"] { background: #3b4c57; color: #f0eee4; }
+#nodePresetExplorerFolders[data-pane="folders"] > button { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+#nodePresetExplorerFolders[data-pane="library"] > button { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
 #nodePresetExplorerFolders[data-pane="tags"], #nodePresetExplorerFolders[data-pane="library"] { background-image: none; }
 #nodePresetExplorerFolders .node-preset-explorer-pane-switch { display: flex; flex-wrap: wrap; gap: 0; padding: 0 4px 8px; position: sticky; top: -8px; background: #26343c; z-index: 1; }
 #nodePresetExplorerFolders .node-preset-explorer-pane-switch button { width: auto; flex: 1 1 55px; min-width: 0; padding: 5px 2px; min-height: 30px; font-size: 13px; justify-content: center; text-align: center; border: 1px solid #101a20; border-radius: 0; }
 #nodePresetExplorerFolders .node-preset-explorer-pane-switch button + button { margin-left: -1px; }
 #nodePresetExplorerFolders details { padding: 4px 8px 8px; }
+#nodePresetExplorerFolders button.node-preset-explorer-bank { padding-left: 38px; font-size: 14px; }
+#nodePresetExplorerFolders input[type="url"] { display: block; width: calc(100% - 16px); min-width: 0; box-sizing: border-box; margin: 5px 8px; background: #111b20; color: inherit; border: 1px solid #080f13; padding: 4px; }
 #nodePresetExplorerFolders summary { cursor: pointer; padding: 3px 0 7px; font-weight: 600; }
 #nodePresetExplorerFolders .node-preset-explorer-tag-options { display: flex; flex-wrap: wrap; gap: 4px; }
 #nodePresetExplorerFolders .node-preset-explorer-tag-options button { width: auto; min-width: 0; padding: 3px 6px; min-height: 26px; font-size: 12px; border: 1px solid #445762; border-radius: 4px; white-space: normal; overflow-wrap: anywhere; }

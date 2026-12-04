@@ -1054,6 +1054,19 @@ async function overwriteNodeGraphOriginalPatch() {
     : null;
   if (!payload) return false;
   const { text } = payload;
+  if(nodeGraphMvp.patchFileBaseline?.source==="factory"||nodeGraphMvp.loadedPatchSlug){
+    try{
+      const stem=nodeGraphSanitizePresetName(filename.split('/').pop().replace(/\.json$/i,''));
+      const saved=await nodeGraphSaveUserPreset(stem,JSON.parse(text),{});
+      if(!saved?.ok)throw new Error(saved?.error||'User copy save failed');
+      nodeGraphClearPatchFileTabState();nodeGraphMvp.loadedPatchSlug='';
+      setNodeGraphCurrentSavedPatch(saved.filename);
+      await nodeGraphRefreshServerPatchFileBaseline(saved.filename,'user');
+      setNodeGraphPatchDirtyState('saved');
+      setNodeGraphScriptStatus(`Saved User copy: ${saved.filename}`,true);
+      await nodeGraphPresetExplorerRefresh();return true;
+    }catch(error){setNodeGraphScriptStatus(error.message,false);return false;}
+  }
   const refuseStale = (detail = "") => {
     const suffix = detail ? ` (${detail})` : "";
     if (typeof setNodeGraphScriptStatus === "function") {

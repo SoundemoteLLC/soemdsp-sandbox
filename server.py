@@ -965,6 +965,9 @@ class SandboxServer(BaseHTTPRequestHandler):
         if resolved is None:
             return
         filename, target = resolved
+        if target.resolve().is_relative_to(PAGE_PATCHES.resolve()):
+            self.send_json({"ok": False, "error": "Factory presets are read-only; save a User copy"}, status=403)
+            return
         payload = self.read_json_preset_payload("patch")
         if payload is None:
             return
