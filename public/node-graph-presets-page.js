@@ -305,12 +305,11 @@ function nodeGraphPresetExplorerBuildItems(factoryPatches, userPatches) {
   return top;
 }
 
-function nodeGraphPresetExplorerFilterItems(items, query, source) {
+function nodeGraphPresetExplorerFilterItems(items, query, source, includeUnfavorited = false) {
   const want = source || NODE_GRAPH_PRESET_EXPLORER_SOURCE.both;
   const out = [];
   for (const item of items || []) {
     if (item.type === "folder") {
-      if (want === NODE_GRAPH_PRESET_EXPLORER_SOURCE.user) continue;
       const folderHits = nodeGraphPresetExplorerMatchesQuery(item, query);
       const sourceFiltered = nodeGraphPresetExplorerFilterItems(item.children, "", want);
       const children = nodeGraphPresetExplorerFilterItems(item.children, query, want);
@@ -318,11 +317,13 @@ function nodeGraphPresetExplorerFilterItems(items, query, source) {
       else if (children.length) out.push({ ...item, children });
       continue;
     }
-    if (want !== NODE_GRAPH_PRESET_EXPLORER_SOURCE.both && item.source !== want) continue;
+    const sourceMatches = want === NODE_GRAPH_PRESET_EXPLORER_SOURCE.both || item.source === want;
     const detail = nodeGraphPresetExplorerState.details.get(item.id);
-    const matches = nodeGraphPresetExplorerMatchesQuery(detail?.tags ? { ...item, tags: detail.tags } : item, query)
-      && (!nodeGraphPresetExplorerState.favoritesOnly || nodeGraphPresetExplorerState.favorites.has(item.id));
-    const variations = nodeGraphPresetExplorerFilterItems(item.variationItems || [], matches ? "" : query, want);
+    const matches = sourceMatches && nodeGraphPresetExplorerMatchesQuery(detail?.tags ? { ...item, tags: detail.tags } : item, query)
+      && (includeUnfavorited || !nodeGraphPresetExplorerState.favoritesOnly || nodeGraphPresetExplorerState.favorites.has(item.id));
+    // Variations belong to their circuit even when saved in a different library.
+    const variations = nodeGraphPresetExplorerFilterItems(item.variationItems || [], matches ? "" : query,
+      sourceMatches ? NODE_GRAPH_PRESET_EXPLORER_SOURCE.both : want, matches);
     if (!matches && !variations.length) continue;
     out.push(item.variationItems ? { ...item, variationItems: variations } : item);
   }

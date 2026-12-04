@@ -811,3 +811,14 @@ missing-files limitation for the local Python server's configured patch roots.
   after stopping or closing Explorer. Native browser playback, targeted
   startup-failure and identity checks passed. Cache: previewstop1.
 
+### Explorer Variation Visibility
+
+- A favorited circuit retains its entire variation strip without requiring
+  individual variation favorites. Factory circuits also retain user-saved
+  variations in Factory view; User view retains their parent row for access.
+- Verified DSF variations already exist on disk and in the live catalog;
+  no patch files were changed. Added focused filtering regression checks.
+- Filtering contracts and browser check passed: real DSF numbered variations
+  are visible with favorites and Factory filtering enabled together.
+- Cache: varfilter1.
+
