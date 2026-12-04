@@ -724,3 +724,12 @@ missing-files limitation for the local Python server's configured patch roots.
   saved settings. These tuning controls can be removed after Argi chooses values.
   Cache: icontune1.
 
+### Row Position Tuning
+
+- Locked favorite stars to 24px and removed Star Size. Temporary controls are
+  now Star Left, Play Left and Text Left, each applied independently through
+  shared CSS variables and saved with the Explorer view. Negative Star/Text
+  offsets move right. Existing Play Left settings are retained.
+- Updated browser assertions for fixed size, missing size slider, exact star/text
+  displacement and stored positions. Cache: iconpositions1.
+
