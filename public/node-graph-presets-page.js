@@ -39,6 +39,30 @@ function nodeGraphPresetExplorerPersistSource(key) {
 const NODE_GRAPH_PRESET_EXPLORER_AUTOPLAY_KEY = "soemdsp-sandbox.presetExplorer.autoplay";
 const NODE_GRAPH_PRESET_EXPLORER_FAVORITES_KEY = "soemdsp-sandbox.presetExplorer.favorites";
 const NODE_GRAPH_PRESET_EXPLORER_SPLIT_KEY = "soemdsp-sandbox.presetExplorer.split";
+const NODE_GRAPH_PRESET_EXPLORER_FOLDER_WIDTH_KEY = "soemdsp-sandbox.presetExplorer.folderWidth";
+
+function nodeGraphPresetExplorerStoredFolderWidth() {
+  try {
+    const width = Number.parseFloat(localStorage.getItem(NODE_GRAPH_PRESET_EXPLORER_FOLDER_WIDTH_KEY));
+    if (Number.isFinite(width)) return width;
+  } catch { /* browser storage unavailable */ }
+  return 200;
+}
+
+function nodeGraphPresetExplorerSetFolderWidth(value, persist = false) {
+  const workspace = document.querySelector(".node-preset-explorer-workspace");
+  const max = Math.max(80, Math.min(480, (workspace?.clientWidth || window.innerWidth) * 0.4));
+  const width = Math.max(80, Math.min(max, value));
+  nodeGraphPresetExplorerState.folderWidth = width;
+  workspace?.style.setProperty("--preset-folder-width", `${width}px`);
+  const handle = document.getElementById("nodePresetExplorerFolderSplit");
+  handle?.setAttribute("aria-valuenow", String(Math.round(width)));
+  handle?.setAttribute("aria-valuemax", String(Math.round(max)));
+  if (persist) {
+    try { localStorage.setItem(NODE_GRAPH_PRESET_EXPLORER_FOLDER_WIDTH_KEY, String(width)); }
+    catch { /* retain the session width */ }
+  }
+}
 
 function nodeGraphPresetExplorerStoredSplit() {
   try {
@@ -106,6 +130,7 @@ const nodeGraphPresetExplorerState = {
   factory: [],
   user: [],
   variationMap: {},
+  folderWidth: nodeGraphPresetExplorerStoredFolderWidth(),
   variationPages: Object.create(null),
   previewVolume: 1,
   folder: "",
@@ -656,6 +681,38 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '<p id="nodePresetExplorerStatus" class="node-preset-explorer-status" role="status"></p>',
   ].join("");
   body.append(root);
+  const folderSplit = document.createElement("div");
+  folderSplit.id = "nodePresetExplorerFolderSplit";
+  folderSplit.className = "node-preset-explorer-split node-preset-explorer-folder-split";
+  folderSplit.tabIndex = 0;
+  folderSplit.setAttribute("role", "separator");
+  folderSplit.setAttribute("aria-label", "Folder column width");
+  folderSplit.setAttribute("aria-orientation", "vertical");
+  folderSplit.setAttribute("aria-valuemin", "80");
+  root.querySelector("#nodePresetExplorerFolders").after(folderSplit);
+  nodeGraphPresetExplorerSetFolderWidth(nodeGraphPresetExplorerState.folderWidth);
+  folderSplit.addEventListener("pointerdown", (event) => {
+    if (event.button > 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    folderSplit.focus({ preventScroll: true });
+    const startX = event.clientX;
+    const start = nodeGraphPresetExplorerState.folderWidth;
+    watchNodeGraphSectionResizeDrag(event, {
+      handle: folderSplit,
+      onMove: (point) => nodeGraphPresetExplorerSetFolderWidth(start + point.x - startX),
+      onEnd: () => nodeGraphPresetExplorerSetFolderWidth(nodeGraphPresetExplorerState.folderWidth, true),
+    });
+  });
+  folderSplit.addEventListener("dblclick", () => nodeGraphPresetExplorerSetFolderWidth(200, true));
+  folderSplit.addEventListener("keydown", (event) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const next = event.key === "Home" ? 80 : event.key === "End" ? 480
+      : nodeGraphPresetExplorerState.folderWidth + (event.key === "ArrowLeft" ? -1 : 1) * (event.shiftKey ? 20 : 4);
+    nodeGraphPresetExplorerSetFolderWidth(next, true);
+  });
   const previewControls = document.createElement("div");
   previewControls.className = "node-preset-explorer-preview-controls";
   const volumeLabel = document.createElement("label");
@@ -743,6 +800,7 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     const panel = document.getElementById("nodePresetsPage");
     if (panel && !panel.hidden) {
       nodeGraphPresetExplorerSyncTop();
+      nodeGraphPresetExplorerSetFolderWidth(nodeGraphPresetExplorerState.folderWidth);
       nodeGraphPresetExplorerRenderList();
       if (nodeGraphPresetExplorerState.performanceStage) nodeGraphLayoutCanvasReapplyTileRects();
     }

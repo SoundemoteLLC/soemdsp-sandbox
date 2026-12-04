@@ -632,3 +632,12 @@ missing-files limitation for the local Python server's configured patch roots.
 - Cache tags append librarylayout1. No engine/patch edits, plugin build or push.
   Backups: TEMP/circuit-explorer-layout-backup. Existing unrelated WIP preserved.
 
+### Folder Column Resize
+
+- Added an accessible folder/list divider using the existing pointer-resize
+  helper, arrow-key resizing, Home/End bounds and double-click reset to 200px.
+  Width is saved in browser preferences, bounded to keep the other panels usable,
+  and rechecked by the existing ResizeObserver. No polling or patch edits.
+- Extended the targeted split browser test for folder drag geometry, saved width,
+  keyboard changes, reset and mobile divider visibility. Cache: folderwidth1.
+

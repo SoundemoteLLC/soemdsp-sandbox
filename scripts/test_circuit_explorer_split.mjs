@@ -21,6 +21,20 @@ try {
   await page.getByRole('button', { name: 'Circuit Explorer', exact: true }).or(page.getByRole('checkbox', { name: 'Circuit Explorer', exact: true })).click();
   const panel = page.getByRole('dialog', { name: 'Circuit Explorer', exact: true });
   assert.equal(await panel.isVisible(), true);
+  const folderSplit = page.getByRole('separator', { name: 'Folder column width', exact: true });
+  const folders = page.locator('#nodePresetExplorerFolders');
+  const folderBefore = await folders.boundingBox();
+  const folderHandle = await folderSplit.boundingBox();
+  await page.mouse.move(folderHandle.x + folderHandle.width / 2, folderHandle.y + 50);
+  await page.mouse.down();
+  await page.mouse.move(folderHandle.x + folderHandle.width / 2 + 90, folderHandle.y + 50, { steps: 8 });
+  await page.mouse.up();
+  assert.ok(Math.abs((await folders.boundingBox()).width - folderBefore.width - 90) < 2);
+  assert.equal(await page.evaluate(() => nodeGraphPresetExplorerStoredFolderWidth()), 290);
+  await folderSplit.press('ArrowLeft');
+  assert.equal(await folderSplit.getAttribute('aria-valuenow'), '286');
+  await folderSplit.dblclick();
+  assert.equal(await folderSplit.getAttribute('aria-valuenow'), '200');
   const split = page.getByRole('separator', { name: 'Circuit list and preview width', exact: true });
   const list = page.locator('#nodePresetExplorerList');
   const preview = page.locator('.node-preset-explorer-detail');
@@ -46,6 +60,7 @@ try {
   await page.screenshot({ path: path.join(process.env.TEMP, 'circuit-explorer-split-desktop.png') });
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await split.isVisible(), false);
+  assert.equal(await folderSplit.isVisible(), true);
   assert.ok((await preview.boundingBox()).y > (await list.boundingBox()).y);
   assert.equal(await page.evaluate(() => document.getElementById('nodePresetsPage').scrollWidth <= window.innerWidth), true);
   assert.deepEqual(errors, []);
