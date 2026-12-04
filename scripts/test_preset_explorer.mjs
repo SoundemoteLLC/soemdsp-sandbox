@@ -27,6 +27,7 @@ const context = {
   nodeGraphMvp: { currentSavedPatchFilename: "", loadedPatchSlug: "", patch: { info: {} } },
 };
 vm.createContext(context);
+vm.runInContext(read("public/node-graph-patch-normalizers.js"), context, { filename: "node-graph-patch-normalizers.js" });
 vm.runInContext(read("public/node-graph-preset-store.js"), context, { filename: "node-graph-preset-store.js" });
 vm.runInContext(read("public/node-graph-presets-page.js"), context, { filename: "node-graph-presets-page.js" });
 

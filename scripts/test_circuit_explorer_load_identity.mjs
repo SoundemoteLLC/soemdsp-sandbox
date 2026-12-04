@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const context = vm.createContext({console});
+vm.runInContext(fs.readFileSync('public/node-graph-patch-normalizers.js', 'utf8'), context);
 vm.runInContext(fs.readFileSync('public/node-graph-presets-page.js', 'utf8'), context);
 vm.runInContext(`
   globalThis.nodeGraphMvp = {};

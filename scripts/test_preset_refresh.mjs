@@ -5,6 +5,7 @@ import vm from 'node:vm';
 const context = vm.createContext({ console, window: { addEventListener() {}, setTimeout() {} }, location: { hostname: '127.0.0.1', protocol: 'http:' } });
 const read = (name) => fs.readFileSync(new URL(`../public/${name}`, import.meta.url), 'utf8');
 vm.runInContext(read('node-graph-presets-page.js'), context);
+vm.runInContext(read('node-graph-patch-normalizers.js'), context);
 vm.runInContext(`
   renderNodeGraphPresetExplorer = () => {};
   let disk = [{ slug: 'hyperpluck/one', name: 'One', folder: 'hyperpluck' }];

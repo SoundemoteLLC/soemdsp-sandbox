@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-from preset_catalog import scan_patch_catalog
+from preset_catalog import scan_patch_catalog, patch_tags
 
 from preset_variations import (
     find_variation_file,
@@ -842,7 +842,8 @@ class SandboxServer(BaseHTTPRequestHandler):
             ):
                 try:
                     payload = json.loads(path.read_text(encoding="utf-8"))
-                    info = payload.get("info") if isinstance(payload, dict) else {}
+                    info = payload.get("info") if isinstance(payload, dict) else None
+                    info = info if isinstance(info, dict) else {}
                     stat = path.stat()
                 except (OSError, json.JSONDecodeError):
                     continue
@@ -859,7 +860,7 @@ class SandboxServer(BaseHTTPRequestHandler):
                         "bank": bank,
                         "bankName": str(info.get("bankName") or ""),
                         "name": str(info.get("name") or path.stem),
-                        "tags": info.get("tags", []) if isinstance(info.get("tags"), list) else [],
+                        "tags": patch_tags(payload),
                         "program": program,
                         "bytes": stat.st_size,
                         "modifiedUtc": datetime.fromtimestamp(

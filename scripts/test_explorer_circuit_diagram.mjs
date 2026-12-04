@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const context = vm.createContext({console, structuredClone});
+vm.runInContext(fs.readFileSync('public/node-graph-patch-normalizers.js', 'utf8'), context);
 vm.runInContext(fs.readFileSync('public/node-graph-presets-page.js','utf8'), context);
 vm.runInContext(`
   const nodeGraphModuleDefinitions = {osc:{}, output:{}, script:{}, namedPortalIn:{}};

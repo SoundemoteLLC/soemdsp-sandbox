@@ -1206,6 +1206,7 @@ function validateNodeGraphPatch(patch) {
     graphConnections: metaHygiene.graphConnections,
     grid,
     info: normalizeNodeGraphPatchInfo(patch.info),
+    ...(patch.tags !== undefined ? {tags:normalizeNodeGraphPatchTags(patch.tags)} : {}),
     ...(normalizeNodeGraphIoModuleSettings(patch.ioModuleSettings)
       ? { ioModuleSettings: normalizeNodeGraphIoModuleSettings(patch.ioModuleSettings) }
       : {}),

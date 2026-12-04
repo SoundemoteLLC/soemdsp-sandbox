@@ -26908,6 +26908,12 @@ body[data-io-view="B"] .node-io-compact-label {
 #nodePresetExplorerPerformance, #nodePresetExplorerCircuit { position: relative; isolation: isolate; flex: 1 1 0; min-height: 0; overflow: hidden; padding: 10px; }
 #nodePresetExplorerCircuit { padding: 0; }
 #nodePresetExplorerCircuitCanvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.node-preset-explorer-tag-editor { flex: 0 1 auto; max-height: 45vh; overflow: auto; padding: 8px 12px; border-top: 1px solid #111b20; background: #1c252b; }
+.node-preset-explorer-tag-editor[hidden] { display: none; }
+.node-preset-explorer-tag-editor fieldset { display: flex; flex-wrap: wrap; gap: 5px 12px; margin: 6px 0; padding: 4px 0; border: 0; }
+.node-preset-explorer-tag-editor legend { color: #aabac4; padding: 0; }
+.node-preset-explorer-tag-editor label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.node-preset-explorer-tag-editor > button { margin-right: 6px; }
 #nodePresetExplorerPerformance > #nodeScreenSoloStage { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; z-index: 1; }
 #nodePresetExplorerText[hidden], #nodePresetExplorerPerformance[hidden], #nodePresetExplorerCircuit[hidden] { display: none !important; }
 .node-preset-explorer-footer { display: flex; flex-wrap: wrap; gap: 8px; }

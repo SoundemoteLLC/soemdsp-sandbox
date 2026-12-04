@@ -39,6 +39,39 @@ function normalizeNodeGraphPitchPortName(port) {
   return value;
 }
 
+const nodeGraphPatchTagSets = Object.freeze({
+  type: {label:"Type", values:["Drumkit","Percussion","Foley","SFX","Key","Pad","Pluck","Bass","Lead","Organ","Strings","Brass","Woodwind","Tuned Perc"]},
+  nonInstrument: {label:"Non-instrument", values:["Riser","Impact","Downer","Loop","Generative"]},
+  style: {label:"Style", values:["Future","Techno","Synthwave","Ambient","Grunge","Glitch","Lo-fi","Classic"]},
+  character: {label:"Character", values:["Dark","Cinematic","Horror","Dreamy"]},
+  source: {label:"Source", values:["Acoustic","Synthetic","Organic","Mechanical"]},
+});
+
+function normalizeNodeGraphPatchTags(tags) {
+  if (tags === undefined) return undefined;
+  if (!tags || typeof tags !== "object" || Array.isArray(tags)) throw new Error("Patch tags must be an object of tag sets");
+  for (const key of Object.keys(tags)) {
+    if (!Object.hasOwn(nodeGraphPatchTagSets,key)) throw new Error(`Unknown patch tag set: ${key}`);
+  }
+  const result = {};
+  for (const [key,set] of Object.entries(nodeGraphPatchTagSets)) {
+    const values = tags[key] ?? [];
+    if (!Array.isArray(values)) throw new Error(`${set.label} tags must be an array`);
+    for (const value of values) {
+      if (!set.values.includes(value)) throw new Error(`Unknown ${set.label} tag: ${value}`);
+    }
+    result[key] = [...new Set(values)];
+  }
+  return result;
+}
+
+function nodeGraphPatchTagLabels(tags) {
+  // Old free-form info.tags remain readable; structured tags are top-level.
+  if (Array.isArray(tags)) return tags.filter(value => typeof value === "string");
+  if (!tags || typeof tags !== "object") return [];
+  return Object.values(tags).flatMap(values => Array.isArray(values) ? values.filter(value => typeof value === "string") : []);
+}
+
 function normalizeNodeGraphPatchInfo(info = {}) {
   const bank = Math.round(Number(info.bank));
   const program = Math.round(Number(info.program));

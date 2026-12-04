@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 const context = vm.createContext({console});
+vm.runInContext(fs.readFileSync('public/node-graph-patch-normalizers.js', 'utf8'), context);
 vm.runInContext(fs.readFileSync('public/node-graph-presets-page.js', 'utf8'), context);
 vm.runInContext(`
   const elements = Object.fromEntries(['nodePresetExplorerText', 'nodePresetExplorerPerformance',

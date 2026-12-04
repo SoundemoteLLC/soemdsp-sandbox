@@ -236,7 +236,7 @@ function nodeGraphPresetExplorerMatchesQuery(entry, query) {
     entry?.slug,
     entry?.filename,
     entry?.stem,
-    ...(Array.isArray(entry?.tags) ? entry.tags : []),
+    ...nodeGraphPatchTagLabels(entry?.tags),
   ]
     .map((value) => String(value || "").toLowerCase())
     .join(" ");
@@ -255,7 +255,7 @@ function nodeGraphPresetExplorerBuildItems(factoryPatches, userPatches) {
       name: nodeGraphPresetExplorerDisplayName(entry),
       folder: entry.folder || "",
       author: entry.author || "",
-      tags: Array.isArray(entry.tags) ? entry.tags : [],
+      tags: nodeGraphPatchTagLabels(entry.tags),
       url: entry.url || "",
       stem: String(entry.slug || "").split("/").pop() || String(entry.label || ""),
       variations: Array.isArray(entry.variations) ? entry.variations.slice() : [],
@@ -280,7 +280,7 @@ function nodeGraphPresetExplorerBuildItems(factoryPatches, userPatches) {
       stem,
       name: String(entry.name || stem),
       author: entry.author || "",
-      tags: Array.isArray(entry.tags) ? entry.tags : [],
+      tags: nodeGraphPatchTagLabels(entry.tags),
       folder: "",
       bytes: entry.bytes,
       modifiedUtc: entry.modifiedUtc,
@@ -614,6 +614,11 @@ function nodeGraphPresetExplorerScrollSelectedIntoView() {
 
 function nodeGraphPresetExplorerApplySelection(item) {
   if (!item) return;
+  if (nodeGraphPresetExplorerState.tagEdit?.item.id !== item.id) {
+    nodeGraphPresetExplorerState.tagEdit = null;
+    const editor = document.getElementById("nodePresetExplorerTagEditor");
+    if (editor) editor.hidden = true;
+  }
   nodeGraphPresetExplorerState.selectedId = item.id;
   if (item.type === "variation") {
     for (const parent of nodeGraphPresetExplorerVisibleRows()) {
@@ -701,12 +706,14 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '<pre id="nodePresetExplorerText" role="tabpanel" aria-labelledby="nodePresetExplorerTextTab" tabindex="0" hidden>Select a preset.</pre>',
     '<div id="nodePresetExplorerPerformance" role="tabpanel" aria-labelledby="nodePresetExplorerPerformanceTab"></div>',
     '</section></div></div>',
+    '<section id="nodePresetExplorerTagEditor" class="node-preset-explorer-tag-editor" aria-label="Edit circuit tags" hidden></section>',
     '<div class="node-preset-explorer-footer">',
     '<label class="node-preset-explorer-name-field">',
     '<span class="node-preset-explorer-field-label">Name</span>',
     '<input id="nodePresetExplorerName" type="text" placeholder="Name" aria-label="Circuit name" autocomplete="off" spellcheck="false">',
     "</label>",
     '<div class="node-preset-explorer-buttons">',
+    '<button type="button" id="nodePresetExplorerEditTags">Tags</button>',
     '<button type="button" data-explorer-action="save-preset" class="node-preset-explorer-save-preset">Save Preset</button>',
     '<button type="button" data-explorer-action="save-variation" class="node-preset-explorer-save-variation">Save Variation</button>',
     '<button type="button" data-explorer-action="delete-variation">Delete Variation</button>',
@@ -717,6 +724,12 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '<p id="nodePresetExplorerStatus" class="node-preset-explorer-status" role="status"></p>',
   ].join("");
   body.append(root);
+  root.querySelector("#nodePresetExplorerEditTags").addEventListener("click", () => {
+    void nodeGraphPresetExplorerEditTags().catch(error => {
+      nodeGraphPresetExplorerSetStatus(`Tags: ${error.message}`,false);
+      renderNodeGraphPresetExplorer();
+    });
+  });
   root.addEventListener("input", nodeGraphPresetExplorerPersistView);
   root.addEventListener("click", nodeGraphPresetExplorerPersistView);
   root.addEventListener("keyup", nodeGraphPresetExplorerPersistView);
@@ -1007,8 +1020,7 @@ async function nodeGraphPresetExplorerReadDetail(item) {
     cache.set(item.id, detail);
     detail.pending = nodeGraphPresetExplorerFetchItem(item).then((payload) => {
       const patch = payload.patch || JSON.parse(payload.text);
-      const tags = patch.info?.tags ?? patch.tags;
-      detail.tags = Array.isArray(tags) ? tags.filter((tag) => typeof tag === "string") : [];
+      detail.tags = nodeGraphPatchTagLabels(patch.tags ?? patch.info?.tags);
       detail.text = JSON.stringify(patch, null, 2);
       detail.patch = patch;
       return detail;
@@ -1266,6 +1278,83 @@ function nodeGraphPresetExplorerDrawCircuit(detail, id) {
   });
 }
 
+async function nodeGraphPresetExplorerEditTags() {
+  const state = nodeGraphPresetExplorerState;
+  const item = nodeGraphPresetExplorerSelected(nodeGraphPresetExplorerAllItems());
+  if (state.loadOnly || !nodeGraphPresetExplorerItemIsLoadable(item)) return;
+  const reference = nodeGraphPresetExplorerFileReference(item);
+  const meta = await nodeGraphPresetStoreJson(`/api/patches/meta${nodeGraphPresetStoreQuery({filename:reference,source:item.source})}`);
+  if (!meta.ok) throw new Error(meta.error || "Could not read tag save baseline");
+  const payload = await nodeGraphPresetExplorerFetchItem(item);
+  const patch = payload.patch || JSON.parse(payload.text);
+  if (state.selectedId !== item.id) return;
+  const tags = normalizeNodeGraphPatchTags(patch.tags) || normalizeNodeGraphPatchTags({});
+  state.tagEdit = {item,patch,baseline:meta};
+  const editor = document.getElementById("nodePresetExplorerTagEditor");
+  editor.replaceChildren();
+  const heading = document.createElement("strong");
+  heading.textContent = `Tags · ${item.name}`;
+  editor.append(heading);
+  for (const [key,set] of Object.entries(nodeGraphPatchTagSets)) {
+    const field = document.createElement("fieldset");
+    const legend = document.createElement("legend");
+    legend.textContent = set.label; field.append(legend);
+    for (const value of set.values) {
+      const label = document.createElement("label");
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox"; checkbox.dataset.tagSet = key; checkbox.value = value;
+      checkbox.checked = tags[key].includes(value);
+      label.append(checkbox,document.createTextNode(value)); field.append(label);
+    }
+    editor.append(field);
+  }
+  const save = document.createElement("button");save.type = "button";
+  save.textContent = item.source === "factory" ? "Save User Copy" : "Save Tags";
+  const cancel = document.createElement("button");cancel.type = "button";cancel.textContent = "Cancel";
+  cancel.addEventListener("click", () => {state.tagEdit = null;editor.hidden = true;});
+  save.addEventListener("click", async () => {
+    const tags = Object.fromEntries(Object.keys(nodeGraphPatchTagSets).map(key => [key,[]]));
+    for (const input of editor.querySelectorAll("input:checked")) tags[input.dataset.tagSet].push(input.value);
+    save.disabled = true;
+    try {
+      await nodeGraphPresetExplorerSaveTags(state.tagEdit,tags);
+      editor.hidden = true; state.tagEdit = null;
+    } catch (error) {
+      nodeGraphPresetExplorerSetStatus(`Tags: ${error.message}`,false);
+      renderNodeGraphPresetExplorer();
+    } finally {save.disabled = false;}
+  });
+  editor.append(save,cancel);editor.hidden = false;
+  editor.querySelector("input")?.focus();
+}
+
+async function nodeGraphPresetExplorerSaveTags(edit, rawTags) {
+  if (!edit) throw new Error("No circuit selected for tag editing");
+  const {item,baseline} = edit;
+  const tags = normalizeNodeGraphPatchTags(rawTags);
+  const patch = {...edit.patch,tags};
+  let saved;
+  if (item.source === "factory") {
+    const name = nodeGraphSanitizePresetName(item.type === "variation" ? `${item.base} ${item.name}` : item.stem);
+    if (!name) throw new Error("Invalid User copy name");
+    saved = await nodeGraphSaveUserPreset(name,patch,{});
+  } else {
+    saved = await nodeGraphPresetStoreJson(`/api/patches/overwrite${nodeGraphPresetStoreQuery({
+      filename:nodeGraphPresetExplorerFileReference(item),source:"user",
+      expectedMtimeMs:baseline.mtimeMs,expectedSize:baseline.bytes,
+    })}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(patch)});
+  }
+  if (!saved?.ok) throw new Error(saved?.error || "Tag save failed");
+  if (item.source === "user" && nodeGraphPresetExplorerItemMatchesLive(item)) {
+    const live = cloneNodeGraphPatch(nodeGraphMvp.patch);
+    live.tags = tags;
+    commitNodeGraphPatch(live,{softDom:true,skipLivePlan:true,markPending:false,patchDirtyState:nodeGraphMvp.patchDirtyState});
+    await nodeGraphRefreshServerPatchFileBaseline(nodeGraphPresetExplorerFileReference(item),"user");
+  }
+  nodeGraphPresetExplorerSetStatus(item.source === "factory" ? `Saved tags in User copy ${saved.filename}.` : `Saved tags for ${item.name}.`,true);
+  await nodeGraphPresetExplorerRefresh();
+}
+
 function nodeGraphPresetExplorerRenderText(host, source, isPatch) {
   if (host._presetText === source && host._presetIsPatch === isPatch) return;
   host._presetText = source;
@@ -1491,6 +1580,8 @@ function renderNodeGraphPresetExplorer() {
   if (!body) return;
   nodeGraphPresetExplorerEnsureDom(body);
   const items = nodeGraphPresetExplorerAllItems();
+  body.querySelector("#nodePresetExplorerEditTags").disabled = nodeGraphPresetExplorerState.loadOnly
+    || !nodeGraphPresetExplorerItemIsLoadable(nodeGraphPresetExplorerSelected(items));
   nodeGraphPresetExplorerRenderFolders(items);
   nodeGraphPresetExplorerSyncLiveId(items);
   nodeGraphPresetExplorerRenderList(items);

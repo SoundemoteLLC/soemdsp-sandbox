@@ -6,6 +6,7 @@ const store = new Map();
 const context = vm.createContext({ console, localStorage: {
   getItem: (key) => store.get(key), setItem: (key, value) => store.set(key, value),
 } });
+vm.runInContext(fs.readFileSync(new URL('../public/node-graph-patch-normalizers.js', import.meta.url), 'utf8'), context);
 vm.runInContext(fs.readFileSync(new URL('../public/node-graph-presets-page.js', import.meta.url), 'utf8'), context);
 vm.runInContext(`
   nodeGraphPresetExplorerState.factory = [{ slug: 'room', name: 'Room', folder: 'Space', variations: ['Dark'] }];

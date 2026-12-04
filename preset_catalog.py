@@ -9,6 +9,12 @@ from urllib.parse import quote
 from preset_variations import list_variation_names
 
 
+def patch_tags(patch: dict):
+    info = patch.get("info") if isinstance(patch.get("info"), dict) else {}
+    tags = patch.get("tags", info.get("tags", []))
+    return tags if isinstance(tags, (dict, list)) else []
+
+
 def scan_patch_catalog(root: Path) -> dict:
     root = root.resolve()
     entries = []
@@ -36,7 +42,7 @@ def scan_patch_catalog(root: Path) -> dict:
                 if not isinstance(patch, dict) or not isinstance(patch.get("nodes"), list):
                     continue
                 info = patch.get("info") if isinstance(patch.get("info"), dict) else {}
-                tags = info.get("tags", patch.get("tags", []))
+                tags = patch_tags(patch)
                 entry = {
                     "slug": relative.with_suffix("").as_posix(),
                     "label": path.stem,
@@ -44,7 +50,7 @@ def scan_patch_catalog(root: Path) -> dict:
                     "folder": relative.parent.as_posix() if relative.parent != Path(".") else "",
                     "url": "/patches/" + "/".join(quote(part, safe="") for part in relative.parts),
                     "author": str(info.get("author") or ""),
-                    "tags": [tag for tag in tags if isinstance(tag, str)] if isinstance(tags, list) else [],
+                    "tags": tags,
                     "variations": list_variation_names(path.with_name(path.stem + "__variations"), path.stem),
                 }
                 entries.append(entry)
