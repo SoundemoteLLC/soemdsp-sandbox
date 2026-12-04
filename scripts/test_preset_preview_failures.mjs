@@ -35,6 +35,6 @@ await Promise.resolve();
 assert.equal(contexts[1].state, 'closed');
 assert.equal(vm.runInContext('nodeGraphPresetExplorerPreview.context', context), null);
 assert.equal(vm.runInContext('nodeGraphPresetExplorerState.statusOk', context), false);
-assert.equal(vm.runInContext('nodeGraphPresetExplorerState.tab', context), 'performance');
+assert.equal(vm.runInContext('nodeGraphPresetExplorerState.tab', context), 'text');
 assert.ok(source.indexOf('<button id="nodePresetExplorerPerformanceTab"') < source.indexOf('<button id="nodePresetExplorerTextTab"'));
-console.log('PASS failed startup releases context; native process error stops preview visibly; Performance first/default');
+console.log('PASS failed startup releases context; native process error stops preview visibly; Text is the default tab, Performance remains first in the tablist');

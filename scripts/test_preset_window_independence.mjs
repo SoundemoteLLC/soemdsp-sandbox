@@ -72,7 +72,7 @@ try {
   await page.mouse.up();
   assert.ok((await center.boundingBox()).x > oldBox.x + 80, 'floating Command Center drags across Explorer');
   assert.equal(await explorer.isVisible(), true);
-  await page.locator('#nodePresetsPageClose').click();
+  await page.keyboard.press('Escape');
   assert.equal(await center.isVisible(), true);
   await book.click();
   await page.evaluate(() => openNodeGraphUnifiedWindowPage('moduleBrowser'));
