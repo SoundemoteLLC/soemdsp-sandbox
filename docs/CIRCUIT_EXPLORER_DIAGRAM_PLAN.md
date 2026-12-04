@@ -1,22 +1,28 @@
 # Circuit Explorer Diagram
 
-## Decision Proposed
+## Approved Direction
 
 Use a read-only, compact projection of the saved builder layout, not an
 auto-arranged graph. Preserve the author's spatial organization. Render labeled
-boxes, explicit input/output anchors, and actual connections. Omit sliders,
+boxes, collapsed input/output anchors, and actual connections. Omit sliders,
 displays, custom face widgets, and performance controls.
 
-The Circuit tab is placed before Performance and Text. Its panel is empty
-until the diagram implementation is approved. Text remains the current default.
+The Circuit tab is placed before Canvas and Text. Text remains the current
+default. The initial implementation lives in node-graph-presets-page.js.
+
+Argi's implementation refinement: one inlet and one outlet per module, no port
+name lists. Each box has a fixed compact title height; width fits its title but
+does not exceed its saved width. Saved top-left anchors stay unchanged. Parallel
+connections between the same ordered module pair share one visible wire, with
+all real endpoints retained in the cached model. No virtual portal cables.
 
 ## Layout Options
 
 1. Full builder miniature: most faithful, but labels and widgets become too
    small. Do not use as the initial design.
 2. Saved positions with compact boxes: recommended. Keep saved top-left anchors
-   and width initially; calculate height from title and port rows only, as if
-   face controls were hidden. Never alter the saved patch to make this view.
+   anchors; shrink width to the title and height to one title row, as if all
+   face controls and port lists were hidden. Never alter the saved patch.
 3. Auto-arrangement: potentially denser, but disrupts familiar grouping, needs
    feedback-loop handling, and can jump between variations. Defer it.
 
@@ -67,9 +73,8 @@ silently reposition modules or introduce collision resolution in v1.
 - Explicit approval is needed before auto-arrangement or a broad renderer
   extraction. A narrowly scoped diagram adapter is the initial target.
 
-## Questions For Argi
+## Follow-up Decisions
 
-- Approve saved top-left anchors and saved widths with compact title/port-only
-  heights as the first proof?
-- Show port names always, or only when the fitted diagram is large enough?
 - Should Circuit become the default tab once the diagram is working?
+- Saved overlapping anchors are not automatically untangled. Consider explicit
+  compaction only if the title-only boxes still overlap in authored circuits.

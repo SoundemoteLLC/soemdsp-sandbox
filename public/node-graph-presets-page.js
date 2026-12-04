@@ -694,10 +694,10 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '<div class="node-preset-explorer-preview"><canvas id="nodePresetExplorerScope" aria-label="Preview waveform" hidden></canvas></div>',
     '<div class="node-preset-explorer-tabs" role="tablist" aria-label="Preset view">',
     '<button id="nodePresetExplorerCircuitTab" type="button" role="tab" data-explorer-tab="circuit" aria-controls="nodePresetExplorerCircuit" aria-selected="false">Circuit</button>',
-    '<button id="nodePresetExplorerPerformanceTab" type="button" role="tab" data-explorer-tab="performance" aria-controls="nodePresetExplorerPerformance" aria-selected="true">Performance</button>',
+    '<button id="nodePresetExplorerPerformanceTab" type="button" role="tab" data-explorer-tab="performance" aria-controls="nodePresetExplorerPerformance" aria-selected="true">Canvas</button>',
     '<button id="nodePresetExplorerTextTab" type="button" role="tab" data-explorer-tab="text" aria-controls="nodePresetExplorerText" aria-selected="false">Text</button>',
     '</div>',
-    '<div id="nodePresetExplorerCircuit" role="tabpanel" aria-labelledby="nodePresetExplorerCircuitTab" hidden></div>',
+    '<div id="nodePresetExplorerCircuit" role="tabpanel" aria-labelledby="nodePresetExplorerCircuitTab" hidden><canvas id="nodePresetExplorerCircuitCanvas" aria-label="Read-only circuit diagram"></canvas></div>',
     '<pre id="nodePresetExplorerText" role="tabpanel" aria-labelledby="nodePresetExplorerTextTab" tabindex="0" hidden>Select a preset.</pre>',
     '<div id="nodePresetExplorerPerformance" role="tabpanel" aria-labelledby="nodePresetExplorerPerformanceTab"></div>',
     '</section></div></div>',
@@ -839,10 +839,47 @@ function nodeGraphPresetExplorerEnsureDom(body) {
       nodeGraphPresetExplorerSetFolderWidth(nodeGraphPresetExplorerState.folderWidth);
       nodeGraphPresetExplorerRenderList();
       if (nodeGraphPresetExplorerState.performanceStage) nodeGraphLayoutCanvasReapplyTileRects();
+      if (nodeGraphPresetExplorerState.tab === "circuit") nodeGraphPresetExplorerRenderDetail();
     }
   });
   resize.observe(list);
   resize.observe(root.querySelector("#nodePresetExplorerPerformance"));
+  resize.observe(root.querySelector("#nodePresetExplorerCircuit"));
+  const diagram = root.querySelector("#nodePresetExplorerCircuitCanvas");
+  resize.observe(diagram, {box:"device-pixel-content-box"});
+  const redrawDiagram = () => { diagram._circuitKey = null; nodeGraphPresetExplorerRenderDetail(); };
+  diagram.addEventListener("wheel", event => {
+    const view = diagram._circuitView;
+    if (!view) return;
+    event.preventDefault(); event.stopPropagation();
+    const box = diagram.getBoundingClientRect();
+    const x = event.clientX - box.left, y = event.clientY - box.top;
+    const wx = view.x + x / view.zoom, wy = view.y + y / view.zoom;
+    view.zoom = Math.max(0.02, Math.min(16, view.zoom * Math.exp(-event.deltaY * 0.0015)));
+    view.x = wx - x / view.zoom; view.y = wy - y / view.zoom;
+    redrawDiagram();
+  }, {passive:false});
+  diagram.addEventListener("pointerdown", event => {
+    if (event.button !== 0 || !diagram._circuitView) return;
+    event.preventDefault(); event.stopPropagation();
+    diagram.setPointerCapture(event.pointerId);
+    diagram._circuitDrag = {x:event.clientX, y:event.clientY};
+  });
+  diagram.addEventListener("pointermove", event => {
+    const drag = diagram._circuitDrag, view = diagram._circuitView;
+    if (!drag || !view) return;
+    view.x -= (event.clientX - drag.x) / view.zoom;
+    view.y -= (event.clientY - drag.y) / view.zoom;
+    drag.x = event.clientX; drag.y = event.clientY;
+    redrawDiagram();
+  });
+  for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    diagram.addEventListener(name, () => { diagram._circuitDrag = null; });
+  }
+  diagram.addEventListener("dblclick", () => { diagram._circuitView = null; redrawDiagram(); });
+  window.addEventListener("resize", () => {
+    if (nodeGraphPresetExplorerState.tab === "circuit") nodeGraphPresetExplorerRenderDetail();
+  });
   const toolbar = document.querySelector(".node-view-tabs");
   if (toolbar) resize.observe(toolbar);
 
@@ -966,6 +1003,7 @@ async function nodeGraphPresetExplorerReadDetail(item) {
       const tags = patch.info?.tags ?? patch.tags;
       detail.tags = Array.isArray(tags) ? tags.filter((tag) => typeof tag === "string") : [];
       detail.text = JSON.stringify(patch, null, 2);
+      detail.patch = patch;
       return detail;
     }).catch((error) => {
       detail.error = `Could not read ${item.name}: ${error.message || error}`;
@@ -991,6 +1029,7 @@ function nodeGraphPresetExplorerRenderDetail() {
   const text = document.getElementById("nodePresetExplorerText");
   const performance = document.getElementById("nodePresetExplorerPerformance");
   const circuit = document.getElementById("nodePresetExplorerCircuit");
+  if (state.tab !== "circuit") nodeGraphPresetExplorerReleaseCircuit();
   if (!text || document.getElementById("nodePresetsPage")?.hidden) return;
   const item = nodeGraphPresetExplorerSelected(nodeGraphPresetExplorerAllItems());
   const id = nodeGraphPresetExplorerItemIsLoadable(item) ? item.id : "";
@@ -1003,7 +1042,18 @@ function nodeGraphPresetExplorerRenderDetail() {
     tab.setAttribute("aria-selected", String(tab.dataset.explorerTab === state.tab));
     tab.tabIndex = tab.dataset.explorerTab === state.tab ? 0 : -1;
   });
-  if (state.tab === "circuit") return;
+  if (state.tab === "circuit") {
+    const detail = state.details.get(id);
+    if (detail?.patch || !id || detail?.error) {
+      nodeGraphPresetExplorerDrawCircuit(detail, id);
+    } else {
+      nodeGraphPresetExplorerDrawCircuit(null, id);
+      void nodeGraphPresetExplorerReadDetail(item).then(() => {
+        if (state.detailId === id && state.tab === "circuit") nodeGraphPresetExplorerRenderDetail();
+      });
+    }
+    return;
+  }
   if (state.tab === "text") {
     const detail = state.details.get(id);
     const source = id ? (detail?.error || detail?.text || "Loading patch text…") : "Select a preset.";
@@ -1018,15 +1068,15 @@ function nodeGraphPresetExplorerRenderDetail() {
   if (!id || !nodeGraphPresetExplorerItemMatchesLive(item) || nodeGraphPresetExplorerPreviewIsActive()) {
     nodeGraphPresetExplorerReleasePerformance();
     performance.textContent = nodeGraphPresetExplorerPreviewIsActive()
-      ? "Preview plays independently. Performance controls for preview are not available yet."
-      : "Performance controls are currently available only for the loaded preset. Preview does not replace your patch.";
+      ? "Preview plays independently. Canvas controls for preview are not available yet."
+      : "Canvas controls are currently available only for the loaded preset. Preview does not replace your patch.";
     return;
   }
   if (state.performanceStage) return;
   performance.replaceChildren();
   state.previousCanvasMode = nodeGraphLayoutCanvasMode();
   if (!nodeGraphLayoutCanvasOpen("perform", { silent: true })) {
-    performance.textContent = "This preset has no controls pinned to Performance view.";
+    performance.textContent = "This preset has no controls pinned to Canvas view.";
     return;
   }
   const stage = document.getElementById("nodeScreenSoloStage");
@@ -1037,6 +1087,176 @@ function nodeGraphPresetExplorerRenderDetail() {
   state.performanceHome = home;
   nodeGraphLayoutCanvasReapplyTileRects();
   nodeGraphScreenSoloRefreshPaint();
+}
+
+// A projection only: helpers receive copies, never authoring nodes or live DOM.
+function nodeGraphPresetExplorerCircuitModel(patch) {
+  const gx = Number(patch?.grid?.widthPx) || 28;
+  const gy = Number(patch?.grid?.heightPx) || 28;
+  const nodes = new Map();
+  const unresolved = [];
+  for (const original of patch?.nodes || []) {
+    const node = structuredClone(original);
+    const definition = nodeGraphModuleDefinitions[node.type];
+    const shell = typeof nodeGraphIsContainerShellType === "function" && nodeGraphIsContainerShellType(node.type);
+    const ports = (side) => {
+      // Container helpers inspect the live graph. Use declared and incident
+      // ports instead; never resolve a preview shell against the builder.
+      const values = shell
+        ? [...(definition?.[side === "input" ? "dataInputs" : "dataOutputs"] || []), ...(definition?.[side === "input" ? "inputs" : "outputs"] || [])]
+        : (side === "input" ? nodeGraphPatchNodeInputPorts(node) : nodeGraphPatchNodeOutputPorts(node));
+      return [...new Set(values || [])].map(key => ({key, label: nodeGraphPatchNodePortDisplayLabel(node, node.type, key, side)}));
+    };
+    const title = nodeGraphPatchNodeTitle(node);
+    const width = Math.min(nodeGraphPatchNodeGridWidthUnits(node) * gx,
+      Math.max(64, nodeGraphGlLinesMeasureText(title, 14) + 24));
+    nodes.set(node.id, {id: node.id, type: node.type, title,
+      x: Number.isFinite(node.gx) ? node.gx * gx : 0,
+      y: Number.isFinite(node.gy) ? node.gy * gy : 0,
+      w: width, inputs: ports("input"), outputs: ports("output"), unknown: !definition});
+  }
+  const wires = [], pairs = new Map();
+  for (const [kind, entries] of [["signal", patch?.connections], ["graph", patch?.graphConnections], ["modulation", patch?.modulations]]) {
+    for (const edge of entries || []) {
+      const from = nodes.get(edge.sourceNode), to = nodes.get(edge.destinationNode);
+      if (!from || !to) { unresolved.push(edge); continue; }
+      const destination = kind === "modulation" ? edge.destinationParam : edge.destinationPort;
+      if (!edge.sourcePort || !destination) { unresolved.push(edge); continue; }
+      const inputKey = kind === "modulation" ? `@${destination}` : destination;
+      const add = (list, key, label) => {
+        if (!list.some(port => port.key === key)) list.push({key, label});
+      };
+      add(from.outputs, edge.sourcePort, edge.sourcePort);
+      add(to.inputs, inputKey, destination);
+      const css = kind === "modulation" ? "#ba85ff"
+        : nodeGraphJackWireColor(from.type, edge.sourcePort, "output") || "#e8bd80";
+      const pairKey = JSON.stringify([from.id,to.id]);
+      let wire = pairs.get(pairKey);
+      if (!wire) {
+        wire = {from:from.id,to:to.id,kind,css,connections:[]};
+        pairs.set(pairKey,wire); wires.push(wire);
+      }
+      wire.connections.push({kind,output:edge.sourcePort,input:inputKey});
+    }
+  }
+  for (const node of nodes.values()) {
+    node.h = 34;
+    node.inlet = {x:node.x,y:node.y + node.h / 2};
+    node.outlet = {x:node.x + node.w,y:node.y + node.h / 2};
+  }
+  const bounds = {left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity};
+  const include = (x, y) => {
+    bounds.left = Math.min(bounds.left, x); bounds.top = Math.min(bounds.top, y);
+    bounds.right = Math.max(bounds.right, x); bounds.bottom = Math.max(bounds.bottom, y);
+  };
+  for (const node of nodes.values()) { include(node.x - 4, node.y - 4); include(node.x + node.w + 4, node.y + node.h + 4); }
+  for (const wire of wires) {
+    const from = nodes.get(wire.from).outlet;
+    const to = nodes.get(wire.to).inlet;
+    wire.points = nodeGraphGlGraphCubic(from.x, from.y, to.x, to.y, 0.4);
+    for (let i = 0; i < wire.points.length; i += 2) include(wire.points[i], wire.points[i + 1]);
+  }
+  if (!nodes.size) Object.assign(bounds, {left: 0, top: 0, right: 1, bottom: 1});
+  return {nodes: [...nodes.values()], wires, bounds, unresolved};
+}
+
+function nodeGraphPresetExplorerReleaseCircuit() {
+  const canvas = document.getElementById("nodePresetExplorerCircuitCanvas");
+  if (!canvas) return;
+  if (canvas._circuitFrame) cancelAnimationFrame(canvas._circuitFrame);
+  canvas._circuitFrame = 0;
+  canvas._circuitKey = null;
+  canvas._circuitDetail = null;
+  canvas._circuitModel = null;
+  canvas._circuitView = null;
+  canvas._circuitDrag = null;
+  if (canvas._circuitDevice) {
+    canvas._circuitDevice.removeEventListener("webglcontextrestored", canvas._circuitRestore);
+    canvas._circuitDevice = null;
+  }
+  if (canvas._circuitDpr) {
+    canvas._circuitDpr.removeEventListener("change", canvas._circuitRestore);
+    canvas._circuitDpr = null;
+  }
+  canvas.width = canvas.height = 1;
+}
+
+function nodeGraphPresetExplorerDrawCircuit(detail, id) {
+  const canvas = document.getElementById("nodePresetExplorerCircuitCanvas");
+  const panel = document.getElementById("nodePresetExplorerCircuit");
+  if (!canvas || panel.hidden || document.hidden) return;
+  const width = panel.clientWidth, height = panel.clientHeight;
+  if (!(width > 0 && height > 0)) return;
+  const ratio = Math.min(window.devicePixelRatio || 1, 2, 4096 / Math.max(width, height));
+  const key = `${id}|${width}|${height}|${ratio}|${detail?.patch ? "ready" : detail?.error || ""}`;
+  if (canvas._circuitFrame) cancelAnimationFrame(canvas._circuitFrame);
+  canvas._circuitFrame = 0;
+  if (canvas._circuitKey === key && canvas._circuitDetail === detail) return;
+  canvas._circuitFrame = requestAnimationFrame(() => {
+    canvas._circuitFrame = 0;
+    if (panel.hidden || document.getElementById("nodePresetsPage").hidden || document.hidden) return;
+    canvas.width = Math.max(1, Math.round(width * ratio));
+    canvas.height = Math.max(1, Math.round(height * ratio));
+    try {
+      if (detail?.patch && !detail.diagram) detail.diagram = nodeGraphPresetExplorerCircuitModel(detail.patch);
+      const model = detail?.diagram;
+      const b = model?.bounds;
+      const zoom = b ? Math.min(Math.max(1, width - 32) / Math.max(1, b.right - b.left), Math.max(1, height - 32) / Math.max(1, b.bottom - b.top), 1.6) : 1;
+      const fitId = `${id}|${width}|${height}`;
+      if (!canvas._circuitView || canvas._circuitFitId !== fitId || canvas._circuitDetail !== detail) {
+        canvas._circuitView = b ? {x: (b.left + b.right) / 2 - width / (2 * zoom), y: (b.top + b.bottom) / 2 - height / (2 * zoom), zoom} : {x:0, y:0, zoom:1};
+        canvas._circuitFitId = fitId;
+      }
+      const camera = canvas._circuitView;
+      const drawZoom = camera.zoom;
+      const sx = x => (x - camera.x) * drawZoom;
+      const sy = y => (y - camera.y) * drawZoom;
+      const batch = nodeGraphGlLinesBegin(canvas, [0.035, 0.052, 0.063, 1],
+        {scale: ratio, edge: "chrome", textInk: false, publishNodeId: "", exactText:false});
+      if (!batch) throw new Error("WebGL circuit diagram unavailable");
+      if (!model?.nodes.length) {
+        nodeGraphGlLinesText(batch, detail?.error || (id && !detail?.patch ? "Loading circuit…" : "No modules"), width / 2, height / 2,
+          {px: 13, maxWidth: width - 24, rgba: [.65, .75, .8, 1]});
+      }
+      for (const wire of model?.wires || []) {
+        const color = nodeGraphGlLinesCss(wire.css);
+        const points = Float32Array.from(wire.points, (value, i) => i % 2 ? sy(value) : sx(value));
+        nodeGraphGlLinesPolyline(batch, points, Math.max(0.5, 0.8 * drawZoom), 1, color);
+      }
+      for (const node of model?.nodes || []) {
+        const layer = nodeGraphGlLinesLayer(batch);
+        nodeGraphGlLinesRoundRect(layer, sx(node.x), sy(node.y), node.w * drawZoom, node.h * drawZoom, {radius: 3 * drawZoom,
+          fill: [.075,.105,.125,1], strokeRgba: node.unknown ? [.95,.65,.3,1] : [.38,.65,.72,1], stroke: 1, feather: 1});
+        nodeGraphGlLinesText(layer, node.title, sx(node.x + node.w / 2), sy(node.y + 15),
+          {px: 14 * drawZoom, maxWidth: (node.w - 14) * drawZoom, rgba:[.87,.92,.92,1]});
+        for (const [ports,port] of [[node.inputs,node.inlet],[node.outputs,node.outlet]]) {
+          if (ports.length) nodeGraphGlLinesDot(layer, sx(port.x), sy(port.y), Math.max(1.5, 2.5 * drawZoom), 1, [.5,.8,.87,1]);
+        }
+      }
+      if (nodeGraphGlLinesEnd(batch) === false) throw new Error("WebGL circuit diagram presentation failed");
+      canvas._circuitKey = key;
+      canvas._circuitDetail = detail;
+      canvas._circuitDraws = (canvas._circuitDraws || 0) + 1;
+      canvas._circuitModel = model;
+      canvas._circuitError = "";
+      canvas._circuitRestore ||= () => { canvas._circuitKey = null; nodeGraphPresetExplorerRenderDetail(); };
+      const deviceCanvas = nodeGraphPictureDevice()?.canvas;
+      if (canvas._circuitDevice !== deviceCanvas) {
+        canvas._circuitDevice?.removeEventListener("webglcontextrestored", canvas._circuitRestore);
+        canvas._circuitDevice = deviceCanvas;
+        deviceCanvas?.addEventListener("webglcontextrestored", canvas._circuitRestore);
+      }
+      canvas._circuitDpr?.removeEventListener("change", canvas._circuitRestore);
+      canvas._circuitDpr = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+      canvas._circuitDpr.addEventListener("change", canvas._circuitRestore);
+    } catch (error) {
+      if (canvas._circuitError !== error.message) console.error("[circuit explorer diagram]", error);
+      canvas._circuitError = error.message;
+      canvas._circuitKey = key;
+      canvas._circuitDetail = detail;
+      nodeGraphPresetExplorerSetStatus(`Circuit diagram: ${error.message}`, false);
+    }
+  });
 }
 
 function nodeGraphPresetExplorerRenderText(host, source, isPatch) {
@@ -2016,6 +2236,7 @@ function setNodeGraphPresetsPageOpen(open, restoreView = null) {
     document.getElementById("nodePresetExplorerSearch")?.focus();
   } else {
     nodeGraphPresetExplorerReleasePerformance();
+    nodeGraphPresetExplorerReleaseCircuit();
     nodeGraphPresetExplorerClearConfirm();
     void nodeGraphPresetExplorerStopPreview({ silent: true });
     renderNodeGraphPresetExplorer();
@@ -2050,7 +2271,11 @@ function bindNodeGraphPresetsPageEvents() {
     setNodeGraphPresetsPageOpen(false);
     document.getElementById("nodeSettingsViewButton")?.focus();
   }, true);
-  document.addEventListener("visibilitychange", nodeGraphPresetExplorerSyncScope);
+  document.addEventListener("visibilitychange", () => {
+    nodeGraphPresetExplorerSyncScope();
+    if (document.hidden) nodeGraphPresetExplorerReleaseCircuit();
+    else if (state.tab === "circuit") nodeGraphPresetExplorerRenderDetail();
+  });
   const body = document.getElementById("nodePresetsPageBody");
   if (body) nodeGraphPresetExplorerEnsureDom(body);
   renderNodeGraphPresetExplorer();

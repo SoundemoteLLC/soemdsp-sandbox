@@ -1137,6 +1137,8 @@ function preventNodeGraphMiddleMouseDefault(event) {
 }
 
 function preventNodeGraphOuterWheelScroll(event) {
+  // The read-only diagram owns its camera; let its target handle this gesture.
+  if (event.target?.closest?.("#nodePresetExplorerCircuitCanvas")) return;
   const floatingWindow = nodeGraphFloatingWindowFromTarget(event.target);
   if (floatingWindow) {
     // Prefer the dedicated body scrollport (hidden scrollbar) over the shell.

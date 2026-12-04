@@ -822,3 +822,28 @@ missing-files limitation for the local Python server's configured patch roots.
   are visible with favorites and Factory filtering enabled together.
 - Cache: varfilter1.
 
+### Circuit Explorer Diagram
+
+- Implemented the Circuit tab using a cached, read-only projection of the
+  selected patch. Dynamic-port helpers operate on copies; the builder patch,
+  camera, dirty state, history, DSP and audio context are not repurposed.
+- Argi refined the proof to title-only boxes, one inlet/outlet per module,
+  no IO-name lists, and collapsed parallel wires. Saved top-left anchors remain;
+  widths shrink to titles (capped by saved width), heights are 34px. The model
+  retains actual endpoint details; missing-node wires are not fabricated.
+- Drawing uses shared WebGL lines, plates and glyph text. The shared presenter
+  copies the finished GPU picture to the preview canvas, not a 2D drawing or
+  vector fallback. Unknown module types remain visibly represented.
+- Fit on selection/resize, wheel zoom, drag pan, double-click fit. Cached models
+  are per detail/variation; stale frames are canceled. Resize, DPR and context
+  restoration are event-driven. Hidden views cancel frames and release backing.
+- Targeted model tests and JS syntax passed. Cache: circuitdiagram1.
+- Browser proof passed for real Analog Horror/DSF and synthetic dynamic/feedback
+  circuits, empty state, static idle, wheel/pan/fit, mobile sizing, 2x DPR,
+  context recovery, hidden backing cleanup, and unchanged builder state/context.
+  The app-wide outer-wheel guard now yields only to the diagram canvas.
+- Removed Star's special active outline; it now uses the shared pressed-button
+  styling. Browser CSS check confirmed its border stays unchanged when enabled.
+- Renamed the Explorer Performance tab and its visible status text to Canvas;
+  existing stage behavior and internal identifiers are unchanged.
+
