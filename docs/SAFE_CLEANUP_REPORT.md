@@ -395,3 +395,70 @@ Open product decisions: account/shared favorites versus browser-local storage;
 whether to add a tag editor and a complete lightweight catalog tag index.
 Neither blocks the current loaded-preset Performance and text browser.
 
+## Preset Folder Refresh And Numbered Text
+
+Implementation commit: `50636bf4` (local only). This supersedes the v2 report's
+missing-files limitation for the local Python server's configured patch roots.
+
+### Saved Patch Discovery
+
+- Added `preset_catalog.py` and GET `/api/patches/catalog`: enumerate actual
+  `patches/` files recursively on request, including untracked files. Do not
+  read/rewrite `patches/index.json` or require a Git commit. Return one physical
+  file per row, escaped relative URLs, real tags and associated variations.
+  Skip variation directories as independent patches, symlinks and non-patch
+  JSON. Report unreadable/malformed files as scan warnings.
+- Explorer uses this catalog on local opening/refresh and continues reading
+  the existing `saved-patches/` User library. Added actual User tags to that
+  API. The deployed static website retains its generated catalog path.
+- Added Refresh presets beside the navigation controls. It refreshes both
+  lists and detail caches, preserves filters/folder expansion, disables itself
+  while refreshing and reports counts/errors. Request serials prevent older
+  refresh results from overwriting a newer scan. No polling.
+- Native-dialog Save, file-handle/server Overwrite and bank Save now notify
+  Explorer after successful completion. Cancel/download does not pretend that
+  a file has been written into a discoverable folder. Explorer's own Save
+  Preset/Variation already refresh through the same path.
+- Arbitrary locations outside `patches/` and `saved-patches/` are not scanned;
+  a browser download outside those roots is not automatically imported.
+- Browser proof found `hyperpluck/starter_pluck2`, `hyperpluck/strange arp pluck`
+  and `hyperpluck/strange arp pluck soft` from disk, with no patch modifications.
+  Fresh server is running at http://127.0.0.1:8767/ for testing. Existing
+  8765/8766/8080 servers were left untouched. Older processes need a normal
+  restart to acquire the new Python route; manual refresh detects an old
+  server and explicitly reports that requirement rather than claiming a rescan.
+
+### Text Line Numbers And Colors
+
+- Explorer's read-only Text panel now uses the existing
+  `nodeCodeSettingsEditor.jsonHighlightHtml` tokenizer and shared JSON colors,
+  not a second syntax engine. Gutter and code share one scrolling container,
+  identical font/line height and fixed unwrapped lines; the gutter is excluded
+  from text selection and accessibility content.
+- Rebuild text/highlights only when selected source changes. Tab/preview
+  status updates do not re-tokenize the same patch. Inactive Text remains
+  hidden and idle preview still draws nothing.
+
+### Targeted Verification
+
+- `test_preset_catalog.py`: temporary-root HTTP proof of new-file rescans,
+  nested/space-containing paths, real tags, variation exclusion, malformed JSON
+  warnings, User metadata and no index rewrite. The initial run also checked
+  the three recent Hyperpluck files; that optional local check is now exposed
+  with `--check-hyperpluck` so normal test runs need no untracked user files.
+- `test_preset_refresh.mjs`: local API bypasses static index; new disk rows
+  appear after refresh; native Save refreshes after file close, not on cancel.
+  Initial harness runs needed window event/timer stubs; only the harness was
+  corrected before the passing run.
+- `test_preset_refresh_browser.mjs`: real 8767 catalog and Refresh button,
+  all three recent Hyperpluck files, parsed selected JSON with shared token
+  colors, aligned line counts/heights, no editable code surface, no idle
+  preview engine/scope animation, desktop/mobile bounds, Escape and no page
+  errors. This browser reproduction intentionally uses Argi's local patches.
+- Screenshots inspected: TEMP/preset-refresh-code-desktop.png and
+  TEMP/preset-refresh-code-mobile.png. Targeted Python compile, JS syntax,
+  HTML parse-error comparison and diff whitespace checks passed.
+- No full smoke/audio sweeps, C++/WASM changes, plugin build or push. Existing
+  keyboard WIP and user patches were excluded from commits. Cache suffixes
+  append `presetdisk1` without removing existing tags.
+
