@@ -683,3 +683,10 @@ missing-files limitation for the local Python server's configured patch roots.
 - Added exact alignment checks before/after folder resizing and on mobile to
   the targeted split browser test. Cache: headingalign1.
 
+### Explorer Button Typography
+
+- Increased toolbar, action, tab, variation and preview button labels to 16px
+  with a consistent medium-weight sans face. Narrow layouts wrap action/tab
+  groups instead of shrinking labels to 11px. Existing button depth is unchanged.
+- Added desktop/mobile button text-fit assertions. Cache: buttontext1.
+

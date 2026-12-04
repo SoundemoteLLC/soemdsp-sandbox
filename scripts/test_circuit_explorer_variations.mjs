@@ -71,8 +71,13 @@ try {
   await page.locator('#nodePresetExplorerFolders').getByRole('button', {name: '📂 Top Level', exact: true}).click();
   assert.equal(await strip.isVisible(), true);
   await page.screenshot({ path: path.join(process.env.TEMP, 'circuit-explorer-layout-desktop.png') });
+  const buttonsFit = () => [...document.querySelectorAll('.node-preset-explorer button')]
+    .filter((button) => button.getClientRects().length)
+    .every((button) => button.scrollWidth <= button.clientWidth + 1);
+  assert.ok(await page.evaluate(buttonsFit), 'desktop button labels fit');
   await page.setViewportSize({width: 390, height: 844});
   assert.ok(await page.evaluate(() => document.getElementById('nodePresetsPage').scrollWidth <= window.innerWidth));
+  assert.ok(await page.evaluate(buttonsFit), 'mobile button labels fit');
   await page.screenshot({ path: path.join(process.env.TEMP, 'circuit-explorer-layout-mobile.png') });
   assert.equal(await page.evaluate(() => JSON.stringify(nodeGraphMvp.patch)), before);
   assert.deepEqual(errors, []);
