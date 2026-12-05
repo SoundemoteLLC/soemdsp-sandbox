@@ -18,8 +18,11 @@ try {
  const behaviorLabel=page.locator('.node-preset-explorer-behavior label');
  assert.equal(await behaviorLabel.isVisible(),false);
  await page.locator('.node-preset-explorer-variation-panel').screenshot({path:process.env.TEMP+'/explorer-part6-behavior-browse.png'});
+ // Fresh profile (nothing saved): Control is the first tab and the one the Explorer opens on.
+ assert.deepEqual(await page.locator('[data-explorer-tab]').allTextContents(),['Control','Circuit','Canvas','Text']);
+ assert.equal(await page.locator('#nodePresetExplorerControlTab').getAttribute('aria-selected'),'true');
+ assert.equal(await page.locator('#nodePresetExplorerControl').isVisible(),true);
  await page.locator('#nodePresetExplorerControlTab').click();
- assert.deepEqual(await page.locator('[data-explorer-tab]').allTextContents(),['Circuit','Control','Canvas','Text']);
  await page.locator('.node-preset-control-card').first().waitFor();
  assert.equal(await page.locator('.node-preset-control-card').count(),7);
  assert.equal(await page.locator('#nodePresetExplorerControl input').count(),7);

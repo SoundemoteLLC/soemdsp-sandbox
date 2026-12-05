@@ -250,7 +250,8 @@ const nodeGraphPresetExplorerState = {
   autoplay: nodeGraphPresetExplorerStoredAutoplay(),
   favorites: nodeGraphPresetExplorerStoredFavorites(),
   favoritesOnly: false,
-  tab: "text",
+  // Control is the first tab and the default; a tab the user picked is restored on the next open.
+  tab: "control",
   detailId: "",
   details: new Map(),
   performanceStage: null,
@@ -821,9 +822,9 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '<div class="node-preset-explorer-preview"><canvas id="nodePresetExplorerScope" aria-label="Preview waveform"></canvas></div>',
     '</section><section class="node-preset-explorer-view-panel" aria-label="Circuit views">',
     '<div class="node-preset-explorer-tabs" role="tablist" aria-label="Preset view">',
+    '<button id="nodePresetExplorerControlTab" type="button" role="tab" data-explorer-tab="control" aria-controls="nodePresetExplorerControl" aria-selected="true">Control</button>',
     '<button id="nodePresetExplorerCircuitTab" type="button" role="tab" data-explorer-tab="circuit" aria-controls="nodePresetExplorerCircuit" aria-selected="false">Circuit</button>',
-    '<button id="nodePresetExplorerControlTab" type="button" role="tab" data-explorer-tab="control" aria-controls="nodePresetExplorerControl" aria-selected="false">Control</button>',
-    '<button id="nodePresetExplorerPerformanceTab" type="button" role="tab" data-explorer-tab="performance" aria-controls="nodePresetExplorerPerformance" aria-selected="true">Canvas</button>',
+    '<button id="nodePresetExplorerPerformanceTab" type="button" role="tab" data-explorer-tab="performance" aria-controls="nodePresetExplorerPerformance" aria-selected="false">Canvas</button>',
     '<button id="nodePresetExplorerTextTab" type="button" role="tab" data-explorer-tab="text" aria-controls="nodePresetExplorerText" aria-selected="false">Text</button>',
     '</div>',
     '<div id="nodePresetExplorerCircuit" role="tabpanel" aria-labelledby="nodePresetExplorerCircuitTab" hidden><canvas id="nodePresetExplorerCircuitCanvas" aria-label="Read-only circuit diagram"></canvas></div>',
@@ -2974,7 +2975,7 @@ function bindNodeGraphPresetsPageEvents() {
   for (const key of ["folder", "selectedId", "query", "name"]) {
     if (typeof saved[key] === "string") state[key] = saved[key];
   }
-  state.tab = ["circuit","control","performance","text"].includes(saved.tab) ? saved.tab : "text";
+  state.tab = ["control","circuit","performance","text"].includes(saved.tab) ? saved.tab : "control";
   for(const savedLibrary of nodeGraphPresetExplorerStoredLibraries()){
     try{
       const manifest=savedLibrary.manifest;

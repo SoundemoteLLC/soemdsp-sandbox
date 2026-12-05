@@ -65,8 +65,8 @@ try {
   }
   await page.locator('#nodeSettingsViewButton').click();
   await page.waitForFunction(() => !nodeGraphPresetExplorerState.loading);
-  assert.equal(await page.locator('[data-explorer-tab]').first().getAttribute('data-explorer-tab'), 'circuit');
-  assert.equal(await page.locator('#nodePresetExplorerTextTab').getAttribute('aria-selected'), 'true');
+  assert.equal(await page.locator('[data-explorer-tab]').first().getAttribute('data-explorer-tab'), 'control');
+  assert.equal(await page.locator('#nodePresetExplorerControlTab').getAttribute('aria-selected'), 'true');
   await page.locator('#nodePresetExplorerFolders').getByRole('button', { name: '📁 Test', exact: true }).click();
   const row = page.locator('.node-preset-explorer-row[data-id="factory:test/autorun"]');
   await row.click();
