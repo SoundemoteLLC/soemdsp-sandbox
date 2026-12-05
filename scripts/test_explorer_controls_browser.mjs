@@ -55,6 +55,11 @@ try {
  const strip=await page.evaluate(()=>{const n=document.getElementById('nodePresetExplorerName'),st=document.getElementById('nodePresetExplorerStatus');
    st.textContent='Loaded analogdream.';return {title:n.scrollWidth<=n.clientWidth,status:st.scrollWidth<=st.clientWidth};});
  assert.deepEqual(strip,{title:true,status:true},'preset title and status are not cut off');
+ const stripGeometry=()=>page.evaluate(()=>{const box=sel=>document.querySelector(sel).getBoundingClientRect();
+   const panel=box('.node-preset-explorer-preset-panel'),status=box('#nodePresetExplorerStatus'),load=box('[data-explorer-action="load"]'),remove=box('[data-explorer-action="remove"]'),save=document.querySelector('[data-explorer-action="save-preset"]');
+   return {raw:{panel:[panel.left,panel.right],status:[status.left,status.right],load:[load.left,load.right],remove:[remove.left,remove.right]},loadAfterStatus:load.left-status.right>=0&&load.left-status.right<=12,removeAtRight:panel.right-remove.right<=8,apart:remove.left-load.right>24,
+     overwriteAfterLoad:save.hidden||Math.abs(save.getBoundingClientRect().left-load.right-4)<=1};});
+ {const {raw,...flags}=await stripGeometry();assert.deepEqual(flags,{loadAfterStatus:true,removeAtRight:true,apart:true,overwriteAfterLoad:true},'Load beside the name, Delete Preset far right'+' '+JSON.stringify(raw));}
  // Eight visible controls fit Control with no scrollbar, in and out of Edit.
  const fit8=edit=>page.evaluate(edit=>{const s=nodeGraphPresetExplorerState,keep=s.editMode;s.editMode=edit;renderNodeGraphPresetExplorer();
    const nodes=Array.from({length:8},(_,i)=>createNodeGraphPatchNode('knob',{id:'eight-'+i,alias:'Knob '+(i+1),params:{offset:0}},{factory:true}));
@@ -118,6 +123,7 @@ try {
  assert.equal(await behaviorLabel.isVisible(),true);
  assert.deepEqual(await page.locator('.node-preset-explorer-variation-tools button').allTextContents(),['Save Variation','Delete Variation']);
  assert.deepEqual(await page.locator('.node-preset-explorer-preset-buttons button:visible').allTextContents(),['Load','Overwrite','Delete Preset']);
+ {const {raw,...flags}=await stripGeometry();assert.deepEqual(flags,{loadAfterStatus:true,removeAtRight:true,apart:true,overwriteAfterLoad:true},'Edit: Overwrite right after Load'+' '+JSON.stringify(raw));}
  const editFit=await fit();
  assert.deepEqual([editFit.overflow<=0,editFit.cards,editFit.inside,editFit.knob],[true,7,true,62],JSON.stringify(editFit));
  await page.screenshot({path:process.env.TEMP+'/explorer-control-edit-fit.png'});

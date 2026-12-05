@@ -27225,11 +27225,13 @@ body[data-io-view="B"] .node-io-compact-label {
   font: 800 18px/30px ui-sans-serif, system-ui, sans-serif; color: #eef4f6; text-overflow: ellipsis;
 }
 .node-preset-explorer-preset-panel .node-preset-explorer-status {
-  flex: 1 1 0; min-width: 0; margin: 0; padding: 0; background: transparent;
+  flex: 0 1 auto; min-width: 0; margin: 0; padding: 0; background: transparent;
   font: 500 12px/1.2 ui-sans-serif, system-ui, sans-serif; color: #9fb3bb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .node-preset-explorer-preset-panel .node-preset-explorer-status.is-error { color: #ff9b8a; }
-.node-preset-explorer-preset-buttons { display: flex; flex: 0 0 auto; gap: 4px; }
+/* Load (and Overwrite in Edit) sit right after the name and status; Delete Preset stays at the far right, away from Load. */
+.node-preset-explorer-preset-buttons { display: flex; flex: 1 0 auto; gap: 4px; }
+.node-preset-explorer-preset-buttons [data-explorer-action="remove"] { margin-left: auto; }
 .node-preset-explorer-preset-buttons button { flex: 0 0 auto; width: auto; min-width: 0; height: 30px; min-height: 30px; padding: 0 12px; font: 500 15px/1 ui-sans-serif, system-ui, sans-serif; }
 .node-preset-explorer-preset-buttons button[hidden] { display: none; }
 .node-preset-explorer-variation-tools { display: flex; gap: 4px; padding: 3px 3px 0; align-items: center; }
