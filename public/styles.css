@@ -26812,6 +26812,8 @@ body[data-io-view="B"] .node-io-compact-label {
   transform: none !important;
   z-index: 200010 !important;
   border-radius: 0;
+  /* No stroke around the whole Explorer window. */
+  border: 0;
   background: #090d0f;
 }
 .node-preset-explorer-fullscreen .node-presets-page-body { overflow: hidden; padding: 8px; }

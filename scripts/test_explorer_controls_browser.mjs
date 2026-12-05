@@ -37,6 +37,7 @@ try {
      buttons:[...document.querySelectorAll('.node-preset-explorer-preset-buttons button')].filter(b=>!b.hidden).map(b=>b.textContent),
      title:getComputedStyle(document.getElementById('nodePresetExplorerName')).fontWeight,
      tools:document.querySelector('.node-preset-explorer-variation-tools').hidden};});
+ assert.deepEqual(await page.evaluate(()=>{const c=getComputedStyle(document.getElementById('nodePresetsPage'));return [c.borderTopWidth,c.borderRightWidth,c.borderBottomWidth,c.borderLeftWidth,c.outlineStyle];}),['0px','0px','0px','0px','none'],'no stroke around the Explorer window');
  assert.equal(layout.bottomBar,0);assert.equal(new Set(layout.gaps).size,1,JSON.stringify(layout));assert.ok(layout.gaps[0]<=11,JSON.stringify(layout));
  assert.deepEqual([layout.stripAboveGrid,layout.inStrip,layout.buttons,layout.title,layout.tools],[true,true,['Load','Delete Preset'],'800',true]);
  // Scope row reserved: same box idle and playing; idle screenshot, then real preview audio and the playing screenshot.
