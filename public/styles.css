@@ -27165,6 +27165,12 @@ body[data-io-view="B"] .node-io-compact-label {
 /* Slider: 12px track with accent fill, 22px round thumb. */
 .node-preset-control-row.is-slider { align-items: stretch; }
 .node-preset-control-row.is-slider output { align-self: center; }
+/* Live playhead of a cable-driven Gradient module (preview data bus); the thumb stays on the Blend knob. 11px = half the thumb. */
+.node-preset-control-row.is-slider.has-live-playhead { position: relative; }
+.node-preset-control-row.is-slider.has-live-playhead::after {
+  content: ""; position: absolute; top: 3px; width: 2px; height: 20px; margin-left: -1px; border-radius: 1px; pointer-events: none;
+  left: calc(11px + (100% - 22px) * var(--control-live, 0)); background: #ffffff; box-shadow: 0 0 6px var(--accent);
+}
 .node-preset-control-row.is-slider input[type="range"] {
   -webkit-appearance: none; appearance: none; width: 100%; min-width: 0; height: 26px; margin: 0; background: transparent; cursor: default; touch-action: none;
 }

@@ -121,8 +121,9 @@
     for (const gradient of patch.gradients) {
       const module = nodeGraphGradientModuleFor(gradient.id, patch);
       let live = NaN;
-      if (module && typeof root.nodeGraphDataBus !== "undefined" && typeof root.nodeGraphDataBusKey === "function") {
-        const v = root.nodeGraphDataBus.get(root.nodeGraphDataBusKey(module.id, "Playhead"));
+      // nodeGraphDataBus is a top-level const (node-graph-data-bus.js): a global binding, never a window property, so read it by name.
+      if (module && typeof nodeGraphDataBus !== "undefined" && typeof nodeGraphDataBusKey === "function") {
+        const v = nodeGraphDataBus.get(nodeGraphDataBusKey(module.id, "Playhead"));
         if (v && v.length) live = Number(v[0]);
       }
       const before = root.NodeGraphGradients.positionOf(gradient);

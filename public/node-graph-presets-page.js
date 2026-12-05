@@ -1624,6 +1624,11 @@ function nodeGraphPresetExplorerRenderControls(host,item,detail) {
       const fill=()=>row.style.setProperty("--control-fill",`${(Number(input.value)*100).toFixed(2)}%`);
       const readout=value=>{output.textContent=`${formatNodeSliderNumber(value,{maxDigits:metadata.maxDigits,removeTrailingZeros:metadata.removeTrailingZeros})}${metadata.unit ? " " + metadata.unit : ""}`;};
       readout(Number(value));fill();
+      // A Gradient module driven by a cable plays where its signal puts it, not only at its Blend knob: the preview's data bus
+      // moves this marker (signal motion, never written to the patch).
+      if (entry.type === "gradient" && entry.node) input._livePlayhead=live=>{
+        row.classList.add("has-live-playhead");row.style.setProperty("--control-live",String(nodeSliderTravelFromValue(carrier,live)));
+      };
       input.addEventListener("input",()=>{
         fill();
         const value=quantizeNodeSliderDragValue(carrier,nodeSliderValueFromTravel(carrier,Number(input.value)));
@@ -2557,10 +2562,40 @@ function nodeGraphPresetExplorerFileReference(item) {
   return `${String(path || "").replace(/\.json$/i, "")}.json`;
 }
 
+/** Gradient modules whose playhead a cable or modulation moves: only these need the preview's data-bus snapshots. */
+function nodeGraphPresetExplorerDrivenGradients(patch) {
+  const ids = new Set((patch?.nodes || []).filter(node=>node.type === "gradient" && node.gradientId).map(node=>node.id));
+  const driven = new Set();
+  for (const c of patch?.connections || []) if (ids.has(c.destinationNode)) driven.add(c.destinationNode);
+  for (const m of patch?.modulations || []) if (ids.has(m.destinationNode) && m.destinationParam === "playhead") driven.add(m.destinationNode);
+  return driven;
+}
+
+function nodeGraphPresetExplorerPreviewSnapshot(snapshot) {
+  const preview = nodeGraphPresetExplorerPreview;
+  if (!preview.drivenGradients?.size) return;
+  for (const [nodeId, port, value] of snapshot.dataPorts || []) {
+    if (port !== "Playhead" || !preview.drivenGradients.has(String(nodeId))) continue;
+    const live = Number(value?.[0]);
+    if (!Number.isFinite(live)) continue;
+    const input = document.querySelector(`#nodePresetExplorerControl input[data-control-node="${CSS.escape(String(nodeId))}"][data-control-param="playhead"]`);
+    input?._livePlayhead?.(live);
+  }
+  // Flow control: the worklet posts its next snapshot after this ack, so one ack per display frame paces it to the screen. Patches
+  // with no driven Gradient never ack, so they never pay for it.
+  if (preview.snapshotAckFrame) return;
+  preview.snapshotAckFrame = requestAnimationFrame(() => {
+    preview.snapshotAckFrame = 0;
+    try { preview.node?.port?.postMessage({ type: "scopeAck", sessionId: 1 }); } catch { /* worklet gone */ }
+  });
+}
+
 function nodeGraphPresetExplorerPreviewOnMessage(event, serial) {
   const msg = event?.data;
   if (!msg || typeof msg !== "object") return;
   if (serial !== nodeGraphPresetExplorerPreview.serial) return;
+  if (msg.type === "scope") nodeGraphPresetExplorerPreviewSnapshot(msg);
+  else if (msg.type === "frameBatch" && msg.scope) nodeGraphPresetExplorerPreviewSnapshot(msg.scope);
   if (msg.type === "nativeGraphStatus" && typeof nodeGraphPresetExplorerPreview.onStatus === "function") {
     nodeGraphPresetExplorerPreview.onStatus(msg);
   }
@@ -2581,6 +2616,10 @@ function nodeGraphPresetExplorerPreviewPatchFromPayload(payload) {
 }
 
 async function nodeGraphPresetExplorerStopPreview(options = {}) {
+  cancelAnimationFrame(nodeGraphPresetExplorerPreview.snapshotAckFrame || 0);
+  nodeGraphPresetExplorerPreview.snapshotAckFrame = 0;
+  nodeGraphPresetExplorerPreview.drivenGradients = null;
+  document.querySelectorAll('#nodePresetExplorerControl .has-live-playhead').forEach(row=>row.classList.remove('has-live-playhead'));
   clearTimeout(nodeGraphPresetExplorerPreview.noteReleaseTimer);
   nodeGraphPresetExplorerPreview.noteReleaseTimer=0;
   nodeGraphPresetExplorerPreview.notePatch=null;
@@ -2619,6 +2658,7 @@ async function nodeGraphPresetExplorerStartPreviewEngine(item, patch, serial) {
   const plan = nodeGraphBuildLivePlanForPatch(patch);
   nodeGraphPresetExplorerPreview.patchFingerprint = plan.patchFingerprint;
   nodeGraphPresetExplorerPreview.parameterSerial = 1;
+  nodeGraphPresetExplorerPreview.drivenGradients = nodeGraphPresetExplorerDrivenGradients(patch);
   if (typeof nodeGraphEnsureLiveSamplesForPlan === "function") {
     await nodeGraphEnsureLiveSamplesForPlan(plan, patch);
   }

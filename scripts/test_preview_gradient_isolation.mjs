@@ -45,3 +45,14 @@ c.preview.nodes[0].paramMeta.x.mid = 30;
 const second = Array.from(c.nodeGraphGradientLanesForPatch(c.preview)[0].targets[0].lut);
 assert.notDeepEqual(first, second, 'LUT cache distinguishes metadata curves across circuits with identical IDs');
 console.log('PASS preview lanes with main engine off, own gradient shape/base, no live gradient contamination, native base not double-applied, unchanged live default, curve-aware LUT cache');
+
+// Run the real scope-publication block: listeners may not observe the preceding data frame.
+const runtime=fs.readFileSync(new URL('../public/node-graph-live-runtime.js',import.meta.url),'utf8');
+const begin=runtime.indexOf('// Snapshot listeners must see this frame');
+const end=runtime.indexOf('    // After pause',begin);
+const publication=vm.createContext({message:{dataPorts:[['gradient-1','Playhead',[0.33]]],sampleRate:48000},scopeValues:[],scopeFingerprint:'proof',
+ nodeGraphMvp:{live:{}},bus:new Map([['gradient-1.Playhead',[0.31]]])});
+vm.runInContext(`writeNodeGraphDataOutput=(id,port,value)=>bus.set(id+'.'+port,value);pushNodeGraphLiveModuleScopeSnapshot=()=>{globalThis.observed=bus.get('gradient-1.Playhead')[0];};`,publication);
+vm.runInContext(runtime.slice(begin,end),publication);
+assert.equal(publication.observed,0.33,'gradient offset provider/display sees the current frame before scope listeners run');
+console.log('PASS current-frame data ports precede scope listeners (0.31 -> 0.33, no stale gradient provider input)');

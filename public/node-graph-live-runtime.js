@@ -2273,6 +2273,13 @@ function handleNodeGraphLiveWorkletMessage(event) {
     const scopeFingerprint = message.patchFingerprint
       || nodeGraphModuleScopeState?.patchFingerprint
       || "";
+    // Snapshot listeners must see this frame's data, not the preceding playhead.
+    if (Array.isArray(message.dataPorts) && message.dataPorts.length) {
+      for (const [nodeId, port, value] of message.dataPorts) {
+        writeNodeGraphDataOutput(String(nodeId), port, value);
+        if (port === "PlayheadHz" && typeof pitchMutatorPlayheadHeard === "function") pitchMutatorPlayheadHeard(String(nodeId), value);
+      }
+    }
     pushNodeGraphLiveModuleScopeSnapshot(scopeValues, {
       patchFingerprint: scopeFingerprint,
       sampleRate: message.sampleRate || nodeGraphMvp.live.context?.sampleRate || nodeGraphMvp.sampleRate,
@@ -2305,13 +2312,6 @@ function handleNodeGraphLiveWorkletMessage(event) {
       updateNodeGraphPitchDetectorFacesFromScopeValues(scopeValues);
     }
     // RoundShape / BasicShape paint from their own Simulation FPS face pumps.
-    if (Array.isArray(message.dataPorts) && message.dataPorts.length) {
-      for (const [nodeId, port, value] of message.dataPorts) {
-        writeNodeGraphDataOutput(String(nodeId), port, value);
-        // Pitch Mutator: the engine's smoothed playhead, for its knob / chip paint (event: it arrives with the scope message).
-        if (port === "PlayheadHz" && typeof pitchMutatorPlayheadHeard === "function") pitchMutatorPlayheadHeard(String(nodeId), value);
-      }
-    }
     try {
       nodeGraphMvp.live.node?.port?.postMessage({
         type: "scopeAck",

@@ -3,7 +3,9 @@
 //   - dragging a gradient's name from the rainbow page into the circuit places a Gradient module bound to that gradient;
 //   - its Playhead knob and the page playhead are one value (gradient.position);
 //   - live: a knob drag posts one "gradientPlayhead" message per move and no setParams until the release; the engine's Gradient node
-//     publishes the playhead it plays (data bus "Playhead"), and it matches; no lane errors from the worklet.
+//     publishes the playhead it plays (data bus "Playhead"), and it matches; no lane errors from the worklet;
+//   - a Knob cabled into the module's In, dragged with the real mouse: before pointerup the playhead the UI draws (page, face, ghosts:
+//     data bus -> NodeGraphGradients.positionOf) and the pitch heard have both moved.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import net from "node:net";
@@ -14,7 +16,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const freePort = () => new Promise((res, rej) => { const s = net.createServer(); s.unref(); s.on("error", rej); s.listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => res(port)); }); });
 let chromium;
-try { ({ chromium } = await import("playwright")); } catch { ({ chromium } = createRequire(path.join(root, "package.json"))("playwright")); }
+try { ({ chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright")); } catch { ({ chromium } = createRequire(path.join(root, "package.json"))("playwright")); }
 
 let server = null;
 let browser = null;
@@ -33,12 +35,23 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
+  // Never write: any non-GET API call (saves, autosave to files) is refused.
+  await page.route("**/api/**", (route) => route.request().method() === "GET" ? route.fallback() : route.fulfill({ status: 400, json: { ok: false, error: "write blocked in test" } }));
   await page.goto(baseUrl + "?mode=circuitbuilder&v=" + Date.now(), { waitUntil: "domcontentloaded", timeout: 120000 });
   await page.waitForFunction(() => document.body.dataset.nodeBootFinished === "interface-ready", null, { timeout: 180000 });
   await page.waitForTimeout(1500);
 
   // A gradient on the oscillator's Frequency; the page open.
   const setup = await page.evaluate(async () => {
+    // The startup patch changes over time: bring a tone into the output when it has none.
+    if (!nodeGraphMvp.patch.nodes.some((n) => n.type === "polyBlep")) {
+      const patch = cloneNodeGraphPatch(nodeGraphMvp.patch);
+      const out = patch.nodes.find((n) => n.type === "output");
+      patch.nodes.push(createNodeGraphPatchNode("polyBlep", { id: "testTone", gx: out.gx - 12, gy: out.gy }, { factory: true }));
+      patch.connections.push({ sourceNode: "testTone", sourcePort: "Out", destinationNode: out.id, destinationPort: "Left" },
+        { sourceNode: "testTone", sourcePort: "Out", destinationNode: out.id, destinationPort: "Right" });
+      commitNodeGraphPatch(patch, { topologyEdit: true, status: "test tone" });
+    }
     const osc = nodeGraphMvp.patch.nodes.find((n) => n.type === "polyBlep");
     const meta = nodeGraphReadPatchParameterMetadata(osc, "frequency");
     const s0 = nodeGraphParamControlPosition(osc.params.frequency, meta);
@@ -238,9 +251,65 @@ try {
     const at = [];
     for (let i = 1; i < buf.length; i += 1) if (buf[i - 1] < 0 && buf[i] >= 0) at.push(i - 1 + -buf[i - 1] / (buf[i] - buf[i - 1]));
     const hz = at.length > 1 ? (at.length - 1) / ((at[at.length - 1] - at[0]) / ctx.sampleRate) : 0;
-    return { expected: p.frequency, base: osc.params.frequency, hz };
+    const g = nodeGraphMvp.patch.gradients.find(g => g.id === "g1");
+    return { expected: p.frequency, base: osc.params.frequency, hz, livePosition: NodeGraphGradients.positionOf(g), savedPosition: g.position };
   }, setup.osc);
   assert.ok(Math.abs(heard.hz - heard.expected) / heard.expected < 0.03, `the oscillator sounds at the gradient's value ${JSON.stringify(heard)}`);
+  console.log("gradient pitch proof", heard);
+
+  // A Knob cabled into the module's In plays the gradient while it is dragged, not on release: real mouse, measured before pointerup.
+  const knobSetup = await page.evaluate(async (id) => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const mod = nodeGraphPatchNode(id);
+    const patch = cloneNodeGraphPatch(nodeGraphMvp.patch);
+    patch.nodes.push(createNodeGraphPatchNode("knob", { id: "dragKnob", gx: mod.gx, gy: mod.gy + 10 }, { factory: true }));
+    patch.connections.push({ sourceNode: "dragKnob", sourcePort: "Bias", destinationNode: id, destinationPort: "In" });
+    commitNodeGraphPatch(patch, { topologyEdit: true, status: "test knob" });
+    frameNodeGraphPatchViewAfterLoad();
+    document.getElementById("nodeGradientsPage").style.left = "900px";
+    await wait(1200);
+    const face = [...document.querySelectorAll('.dsp-node[data-node="dragKnob"] *')].find((el) => nodeSliderIsDragSurface(el) && el.getBoundingClientRect().width > 4);
+    const r = face?.getBoundingClientRect();
+    const x = r ? r.left + r.width / 2 : 0, y = r ? r.top + r.height / 2 : 0;
+    return { x, y, hit: Boolean(face && face.contains(document.elementFromPoint(x, y))) };
+  }, placed.id);
+  assert.ok(knobSetup.hit, `the test knob is on screen ${JSON.stringify(knobSetup)}`);
+  const sample = () => page.evaluate(async ({ oscId }) => {
+    const ctx = nodeGraphMvp.live.context;
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 8192;
+    nodeGraphMvp.live.node.connect(analyser);
+    await new Promise((r) => setTimeout(r, 400));
+    const buf = new Float32Array(analyser.fftSize);
+    analyser.getFloatTimeDomainData(buf);
+    nodeGraphMvp.live.node.disconnect(analyser);
+    const at = [];
+    for (let i = 1; i < buf.length; i += 1) if (buf[i - 1] < 0 && buf[i] >= 0) at.push(i - 1 + -buf[i - 1] / (buf[i] - buf[i - 1]));
+    const hz = at.length > 1 ? (at.length - 1) / ((at[at.length - 1] - at[0]) / ctx.sampleRate) : 0;
+    const osc = nodeGraphPatchNode(oscId);
+    const p = { ...osc.params };
+    applyNodeGraphParamOffsets(osc, p);
+    const g = nodeGraphMvp.patch.gradients.find((x) => x.id === "g1");
+    return { hz, expected: p.frequency, drawn: NodeGraphGradients.positionOf(g), knob: nodeGraphPatchNode("dragKnob").params.offset, dragging: Boolean(nodeGraphMvp.sliderDragging) };
+  }, { oscId: setup.osc });
+  const beforeKnob = await sample();
+  await page.mouse.move(knobSetup.x, knobSetup.y);
+  await page.mouse.down();
+  await page.mouse.move(knobSetup.x + 4, knobSetup.y - 30, { steps: 6 });
+  const midKnob = await sample();
+  if (process.env.COMS_DIR) await page.screenshot({ path: path.join(process.env.COMS_DIR, "gradient-mid-drag.png") });
+  await page.mouse.up();
+  assert.ok(midKnob.dragging && midKnob.knob > beforeKnob.knob, `still mid-drag with the knob moved ${JSON.stringify({ beforeKnob, midKnob })}`);
+  assert.ok(Math.abs(midKnob.drawn - beforeKnob.drawn) > 0.02, `the drawn playhead follows the knob before pointerup ${JSON.stringify({ beforeKnob, midKnob })}`);
+  assert.ok(Math.abs(midKnob.hz - beforeKnob.hz) / beforeKnob.hz > 0.03 && Math.abs(midKnob.hz - midKnob.expected) / midKnob.expected < 0.03,
+    `the pitch heard follows the knob before pointerup ${JSON.stringify({ beforeKnob, midKnob })}`);
+  await page.evaluate(() => {
+    const patch = cloneNodeGraphPatch(nodeGraphMvp.patch);
+    patch.nodes = patch.nodes.filter((n) => n.id !== "dragKnob");
+    patch.connections = patch.connections.filter((c) => c.sourceNode !== "dragKnob");
+    commitNodeGraphPatch(patch, { topologyEdit: true, status: "test knob removed" });
+  });
+  await page.waitForTimeout(300);
 
   // Page only (no module bound): a hidden Gradient node in the engine plays the page's playhead.
   const hiddenRun = await page.evaluate(async (id) => {
@@ -265,7 +334,7 @@ try {
   assert.ok(hiddenRun.hidden && hiddenRun.source === "__gradient:g1" && Math.abs(hiddenRun.published - 0.7) < 1e-3,
     `page-only gradients play through a hidden engine node ${JSON.stringify(hiddenRun)}`);
   assert.deepEqual(errors, [], "no page errors");
-  console.log(`test_gradient_module_live: ok (drag-in binds, knob = page playhead, drag = ${playheadPosts} playhead posts and no setParams, engine plays ${live.published.toFixed(3)}, heard ${heard.hz.toFixed(1)} Hz for ${heard.expected.toFixed(1)} Hz)`);
+  console.log(`test_gradient_module_live: ok (drag-in binds, knob = page playhead, drag = ${playheadPosts} playhead posts and no setParams, engine plays ${live.published.toFixed(3)}, knob drag moves the drawn playhead ${beforeKnob.drawn.toFixed(3)}->${midKnob.drawn.toFixed(3)} and the pitch ${beforeKnob.hz.toFixed(1)}->${midKnob.hz.toFixed(1)} Hz before pointerup, heard ${heard.hz.toFixed(1)} Hz for ${heard.expected.toFixed(1)} Hz)`);
 } finally {
   await browser?.close();
   server?.kill();
