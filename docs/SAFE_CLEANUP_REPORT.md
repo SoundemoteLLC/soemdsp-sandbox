@@ -935,3 +935,8 @@ missing-files limitation for the local Python server's configured patch roots.
   Name input and bottom-aligned Volume. No real patch files were test fixtures.
 - One local checkpoint; no push. keyedge1 and all unrelated work remain unstaged.
 
+- Preview audio verification (2026-12-04): ran test_preset_preview_audio.mjs once
+  against hyperpluck/strange arp pluck soft2.json with --gradient on port 9331.
+  PASS: native audio peak 0.805866, RMS 0.220946; 589 gradient snapshots with
+  0.556865 travel; builder stops, patch/history unchanged, stop/close never resumes it.
+  No production changes for this verification; full handoff evidence is in coms.
