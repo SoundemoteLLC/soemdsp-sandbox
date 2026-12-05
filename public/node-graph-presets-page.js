@@ -1984,40 +1984,57 @@ function nodeGraphPresetExplorerRenderText(host, source, isPatch) {
   host.scrollLeft = 0;
 }
 
+// The scope row is always reserved: idle it draws a dim flat center line, playing it draws the waveform.
+// Zero is always the center line; the vertical scale is fixed (no re-centering on the signal).
+function nodeGraphPresetExplorerDrawScope(canvas, samples) {
+  const ratio = window.devicePixelRatio || 1;
+  const width = Math.max(2, Math.round(canvas.clientWidth * ratio));
+  const height = Math.max(1, Math.round(canvas.clientHeight * ratio));
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  const batch = nodeGraphGlLinesBegin(canvas, [0, 0, 0, 0], { transparent: true });
+  if (!batch) return;
+  const mid = canvas.height * 0.5;
+  if (!samples) {
+    nodeGraphGlLinesPolyline(batch, [0, mid, canvas.width, mid], ratio * 0.6, ratio, [0.5, 0.78, 0.85, 0.28]);
+  } else {
+    const points = [];
+    const count = Math.min(samples.length, canvas.width);
+    for (let i = 0; i < count; i++) {
+      points.push(i / (count - 1) * canvas.width, mid - canvas.height * 0.45 * samples[Math.floor(i / count * samples.length)]);
+    }
+    nodeGraphGlLinesPolyline(batch, points, ratio * 0.6, ratio, [0.5, 0.78, 0.85, 1]);
+  }
+  nodeGraphGlLinesEnd(batch);
+}
+
 function nodeGraphPresetExplorerSyncScope() {
   const state = nodeGraphPresetExplorerState;
   const preview = nodeGraphPresetExplorerPreview;
   const canvas = document.getElementById("nodePresetExplorerScope");
   if (!canvas) return;
-  const playing = Boolean(preview.analyser && preview.context?.state === "running"
-    && !document.getElementById("nodePresetsPage")?.hidden && !document.hidden);
-  canvas.hidden = !playing;
+  const visible = !document.getElementById("nodePresetsPage")?.hidden && !document.hidden;
+  const playing = Boolean(preview.analyser && preview.context?.state === "running" && visible);
   if (!playing) {
     cancelAnimationFrame(state.scopeFrame);
     state.scopeFrame = 0;
+    state.scopePlaying = false;
+    // One idle frame after layout settles; the canvas keeps its space either way.
+    if (visible && !state.scopeIdleFrame) {
+      state.scopeIdleFrame = requestAnimationFrame(() => {
+        state.scopeIdleFrame = 0;
+        if (!state.scopePlaying && canvas.isConnected) nodeGraphPresetExplorerDrawScope(canvas, null);
+      });
+    }
     return;
   }
+  state.scopePlaying = true;
   if (state.scopeFrame) return;
   const draw = () => {
     state.scopeFrame = 0;
     if (!preview.analyser || document.getElementById("nodePresetsPage")?.hidden || document.hidden) return;
-    const ratio = window.devicePixelRatio || 1;
-    const width = Math.max(2, Math.round(canvas.clientWidth * ratio));
-    const height = Math.max(1, Math.round(canvas.clientHeight * ratio));
-    if (canvas.width !== width) canvas.width = width;
-    if (canvas.height !== height) canvas.height = height;
-    const batch = nodeGraphGlLinesBegin(canvas, [0, 0, 0, 0], { transparent: true });
-    if (batch) {
-      preview.analyser.getFloatTimeDomainData(preview.samples);
-      const points = [];
-      const count = Math.min(preview.samples.length, canvas.width);
-      for (let i = 0; i < count; i++) {
-        points.push(i / (count - 1) * canvas.width,
-          canvas.height * (0.5 - 0.45 * preview.samples[Math.floor(i / count * preview.samples.length)]));
-      }
-      nodeGraphGlLinesPolyline(batch, points, ratio * 0.6, ratio, [0.5, 0.78, 0.85, 1]);
-      nodeGraphGlLinesEnd(batch);
-    }
+    preview.analyser.getFloatTimeDomainData(preview.samples);
+    nodeGraphPresetExplorerDrawScope(canvas, preview.samples);
     state.scopeFrame = requestAnimationFrame(draw);
   };
   state.scopeFrame = requestAnimationFrame(draw);
