@@ -40,19 +40,19 @@
       "folder": "acoustic"
     },
     {
-      "slug": "acoustic/bass3",
-      "label": "bass3",
+      "slug": "acoustic/bass4shader",
+      "label": "bass4shader",
       "name": "",
-      "url": "/soemdsp-sandbox/patches/acoustic/bass3.json",
+      "url": "/soemdsp-sandbox/patches/acoustic/bass4shader.json",
       "author": "",
       "emoji": "",
       "folder": "acoustic"
     },
     {
-      "slug": "acoustic/bass4shader",
-      "label": "bass4shader",
+      "slug": "acoustic/bass5",
+      "label": "bass5",
       "name": "",
-      "url": "/soemdsp-sandbox/patches/acoustic/bass4shader.json",
+      "url": "/soemdsp-sandbox/patches/acoustic/bass5.json",
       "author": "",
       "emoji": "",
       "folder": "acoustic"
@@ -292,6 +292,15 @@
       "folder": "demo_patches"
     },
     {
+      "slug": "demo_patches/early_reflection_delay",
+      "label": "early_reflection_delay",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/demo_patches/early_reflection_delay.json",
+      "author": "",
+      "emoji": "",
+      "folder": "demo_patches"
+    },
+    {
       "slug": "demo_patches/generationloss",
       "label": "generationloss",
       "name": "",
@@ -526,6 +535,15 @@
       "folder": "drums"
     },
     {
+      "slug": "drums/military beat2",
+      "label": "military beat2",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/drums/military%20beat2.json",
+      "author": "",
+      "emoji": "",
+      "folder": "drums"
+    },
+    {
       "slug": "drums/sine_kick_attempt",
       "label": "sine_kick_attempt",
       "name": "",
@@ -656,6 +674,51 @@
       "label": "starter pluck",
       "name": "",
       "url": "/soemdsp-sandbox/patches/hyperpluck/starter%20pluck.json",
+      "author": "",
+      "emoji": "",
+      "folder": "hyperpluck"
+    },
+    {
+      "slug": "hyperpluck/starter_pluck2",
+      "label": "starter_pluck2",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/hyperpluck/starter_pluck2.json",
+      "author": "",
+      "emoji": "",
+      "folder": "hyperpluck"
+    },
+    {
+      "slug": "hyperpluck/strange arp pluck",
+      "label": "strange arp pluck",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/hyperpluck/strange%20arp%20pluck.json",
+      "author": "",
+      "emoji": "",
+      "folder": "hyperpluck"
+    },
+    {
+      "slug": "hyperpluck/strange arp pluck soft",
+      "label": "strange arp pluck soft",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/hyperpluck/strange%20arp%20pluck%20soft.json",
+      "author": "",
+      "emoji": "",
+      "folder": "hyperpluck"
+    },
+    {
+      "slug": "hyperpluck/strange arp pluck soft2",
+      "label": "strange arp pluck soft2",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/hyperpluck/strange%20arp%20pluck%20soft2.json",
+      "author": "",
+      "emoji": "",
+      "folder": "hyperpluck"
+    },
+    {
+      "slug": "hyperpluck/strange arp pluck soft3",
+      "label": "strange arp pluck soft3",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/hyperpluck/strange%20arp%20pluck%20soft3.json",
       "author": "",
       "emoji": "",
       "folder": "hyperpluck"
@@ -888,18 +951,18 @@
       "emoji": ""
     },
     {
-      "slug": "bass3",
-      "label": "bass3",
-      "name": "",
-      "url": "/soemdsp-sandbox/patches/acoustic/bass3.json",
-      "author": "",
-      "emoji": ""
-    },
-    {
       "slug": "bass4shader",
       "label": "bass4shader",
       "name": "",
       "url": "/soemdsp-sandbox/patches/acoustic/bass4shader.json",
+      "author": "",
+      "emoji": ""
+    },
+    {
+      "slug": "bass5",
+      "label": "bass5",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/acoustic/bass5.json",
       "author": "",
       "emoji": ""
     },
@@ -1092,6 +1155,14 @@
       "label": "DSF_brightness_pluck",
       "name": "",
       "url": "/soemdsp-sandbox/patches/demo_patches/DSF_brightness_pluck.json",
+      "author": "",
+      "emoji": ""
+    },
+    {
+      "slug": "early_reflection_delay",
+      "label": "early_reflection_delay",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/demo_patches/early_reflection_delay.json",
       "author": "",
       "emoji": ""
     },
@@ -1380,6 +1451,14 @@
       "label": "military beat",
       "name": "",
       "url": "/soemdsp-sandbox/patches/drums/military%20beat.json",
+      "author": "",
+      "emoji": ""
+    },
+    {
+      "slug": "military beat2",
+      "label": "military beat2",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/drums/military%20beat2.json",
       "author": "",
       "emoji": ""
     },
@@ -1864,6 +1943,14 @@
       "emoji": ""
     },
     {
+      "slug": "starter_pluck2",
+      "label": "starter_pluck2",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/hyperpluck/starter_pluck2.json",
+      "author": "",
+      "emoji": ""
+    },
+    {
       "slug": "starwarsalarm",
       "label": "starwarsalarm",
       "name": "",
@@ -1892,6 +1979,38 @@
       "label": "stepregister",
       "name": "",
       "url": "/soemdsp-sandbox/patches/demo_patches/stepregister.json",
+      "author": "",
+      "emoji": ""
+    },
+    {
+      "slug": "strange arp pluck",
+      "label": "strange arp pluck",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/hyperpluck/strange%20arp%20pluck.json",
+      "author": "",
+      "emoji": ""
+    },
+    {
+      "slug": "strange arp pluck soft",
+      "label": "strange arp pluck soft",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/hyperpluck/strange%20arp%20pluck%20soft.json",
+      "author": "",
+      "emoji": ""
+    },
+    {
+      "slug": "strange arp pluck soft2",
+      "label": "strange arp pluck soft2",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/hyperpluck/strange%20arp%20pluck%20soft2.json",
+      "author": "",
+      "emoji": ""
+    },
+    {
+      "slug": "strange arp pluck soft3",
+      "label": "strange arp pluck soft3",
+      "name": "",
+      "url": "/soemdsp-sandbox/patches/hyperpluck/strange%20arp%20pluck%20soft3.json",
       "author": "",
       "emoji": ""
     },

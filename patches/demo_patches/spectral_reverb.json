@@ -2865,7 +2865,7 @@
   "view": {
     "heightGu": 24,
     "widthGu": 48,
-    "zoom": 1.3704716336295268,
+    "zoom": 1.2876328217237307,
     "gridVisible": true,
     "gridLightVisible": true,
     "wireLengthsVisible": true,
@@ -2876,7 +2876,7 @@
     "moduleSlidersVisible": true,
     "sliderAmountVisible": false,
     "sliderPositionVisible": true,
-    "tooltipEmbedded": true,
+    "tooltipEmbedded": false,
     "locked": false,
     "moduleScopeFramesPerSecond": 60,
     "canvases": {
@@ -2912,7 +2912,7 @@
     "x": -868,
     "y": -420,
     "w": 1232,
-    "h": 532
+    "h": 504
   },
   "gradients": [
     {
@@ -3044,7 +3044,6 @@
               "amplitude": -0.23880597014925373
             }
           },
-          "reversePos": 1,
           "color": "#51c639"
         },
         {
@@ -3061,7 +3060,6 @@
               "amplitude": -0.23880597014925373
             }
           },
-          "reversePos": 0.7366863905325444,
           "color": "#51c639"
         },
         {
@@ -3079,7 +3077,6 @@
               "amplitude": -0.20130167702267932
             }
           },
-          "reversePos": 0.4881656804733728,
           "color": "#c63956"
         },
         {
@@ -3097,7 +3094,6 @@
               "amplitude": -0.1927765840356891
             }
           },
-          "reversePos": 0.26331360946745563,
           "color": "#3956c6"
         },
         {
@@ -3111,7 +3107,6 @@
               "mix": 0.8208955223880597
             }
           },
-          "reversePos": 0,
           "color": "#c68c39"
         }
       ]

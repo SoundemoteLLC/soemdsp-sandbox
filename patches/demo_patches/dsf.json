@@ -162,7 +162,7 @@
           "smoothingSeconds": 0.0333,
           "smoothingType": "linear",
           "step": 0,
-          "tooltip": "Speaker level (−∞…0 dB). 0 dB is unity. Default −3 dB. Old patches that stored 0…1 linear Volume are converted on load. Type a dB value (or −inf).",
+          "tooltip": "Speaker level (\u2212\u221e\u20260 dB). 0 dB is unity. Default \u22123 dB. Old patches that stored 0\u20261 linear Volume are converted on load. Type a dB value (or \u2212inf).",
           "hardClamp": false,
           "modMultiply": false,
           "vca": false,
@@ -196,7 +196,7 @@
           "smoothingSeconds": 0.0333,
           "smoothingType": "linear",
           "step": 0,
-          "tooltip": "Stereo balance after Mono is summed in. 0 = unchanged (Mono to both). −1 = left only. +1 = right only.",
+          "tooltip": "Stereo balance after Mono is summed in. 0 = unchanged (Mono to both). \u22121 = left only. +1 = right only.",
           "hardClamp": false,
           "modMultiply": false,
           "vca": false,
@@ -214,7 +214,7 @@
         "pan": 0
       },
       "type": "output",
-      "alias": "🔊",
+      "alias": "\ud83d\udd0a",
       "widthGu": 7,
       "traceDisplaySettings": {
         "backgroundHue": 0,
@@ -387,7 +387,7 @@
           "smoothingSeconds": 1469,
           "smoothingType": "linear",
           "step": 0,
-          "tooltip": "Default slider 0…20 kHz. Pitch MOD can run down through 0. Thru-zero: enable Bipolar on Frequency (domain-add MOD). Domain min/max are slider guides.",
+          "tooltip": "Default slider 0\u202620 kHz. Pitch MOD can run down through 0. Thru-zero: enable Bipolar on Frequency (domain-add MOD). Domain min/max are slider guides.",
           "hardClamp": false,
           "modMultiply": false,
           "vca": false,
@@ -426,7 +426,7 @@
           "modMultiply": false,
           "vca": false,
           "constraint": "",
-          "unit": "φ",
+          "unit": "\u03c6",
           "wraparound": true,
           "visible": true,
           "linearSmoothing": true,
@@ -1302,7 +1302,7 @@
           "smoothingSeconds": null,
           "smoothingType": "none",
           "step": 0,
-          "tooltip": "Walk the morph lane (0…1). Only knobs that differ between the surrounding stops are written. Seed and Style snap at the midpoint. Empty lane does nothing.",
+          "tooltip": "Walk the morph lane (0\u20261). Only knobs that differ between the surrounding stops are written. Seed and Style snap at the midpoint. Empty lane does nothing.",
           "hardClamp": false,
           "modMultiply": false,
           "vca": false,
@@ -1527,7 +1527,7 @@
           "smoothingSeconds": 1469,
           "smoothingType": "linear",
           "step": 0,
-          "tooltip": "Default slider 0…20 kHz. Pitch MOD can run down through 0. Thru-zero: enable Bipolar on Frequency (domain-add MOD). Domain min/max are slider guides.",
+          "tooltip": "Default slider 0\u202620 kHz. Pitch MOD can run down through 0. Thru-zero: enable Bipolar on Frequency (domain-add MOD). Domain min/max are slider guides.",
           "hardClamp": false,
           "modMultiply": false,
           "vca": false,
@@ -1566,7 +1566,7 @@
           "modMultiply": false,
           "vca": false,
           "constraint": "",
-          "unit": "φ",
+          "unit": "\u03c6",
           "wraparound": true,
           "visible": true,
           "linearSmoothing": true,
@@ -1795,7 +1795,7 @@
           "smoothingSeconds": 0.0333,
           "smoothingType": "linear",
           "step": 0,
-          "tooltip": "Scale and invert. 0 = mute, +1 = unity, −1 = invert. Bipolar rational is finer around 0.",
+          "tooltip": "Scale and invert. 0 = mute, +1 = unity, \u22121 = invert. Bipolar rational is finer around 0.",
           "hardClamp": false,
           "modMultiply": false,
           "vca": false,
@@ -1847,7 +1847,7 @@
         "offset": 0
       },
       "type": "attenuverter",
-      "alias": "Curve → bright",
+      "alias": "Curve \u2192 bright",
       "widthGu": 7,
       "ui": {
         "buttonsHidden": true,
@@ -1894,7 +1894,7 @@
           "smoothingSeconds": 0.0333,
           "smoothingType": "linear",
           "step": 0,
-          "tooltip": "Scale and invert. 0 = mute, +1 = unity, −1 = invert. Bipolar rational is finer around 0.",
+          "tooltip": "Scale and invert. 0 = mute, +1 = unity, \u22121 = invert. Bipolar rational is finer around 0.",
           "hardClamp": false,
           "modMultiply": false,
           "vca": false,
@@ -1946,7 +1946,7 @@
         "offset": 0
       },
       "type": "attenuverter",
-      "alias": "Curve → bright",
+      "alias": "Curve \u2192 bright",
       "widthGu": 7,
       "ui": {
         "buttonsHidden": true,
@@ -2177,7 +2177,7 @@
           "modMultiply": false,
           "vca": false,
           "constraint": "",
-          "unit": "φ",
+          "unit": "\u03c6",
           "wraparound": true,
           "visible": true,
           "linearSmoothing": true,
@@ -2346,7 +2346,7 @@
         "font": "cascadia-mono",
         "horizontalAlign": "center",
         "kind": "textBox",
-        "text": "\n\nLeft-click \nadds ●\n\n\nRight-click\nremoves  ●",
+        "text": "\n\nLeft-click \nadds \u25cf\n\n\nRight-click\nremoves  \u25cf",
         "textColor": "#f3f1ec",
         "textSizePercent": 100,
         "textWeight": 400,
@@ -2495,5 +2495,14 @@
       "left": null,
       "top": null
     }
+  },
+  "tags": {
+    "type": [
+      "Brass"
+    ],
+    "nonInstrument": [],
+    "style": [],
+    "character": [],
+    "source": []
   }
 }
