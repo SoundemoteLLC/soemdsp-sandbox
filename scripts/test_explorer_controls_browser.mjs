@@ -31,13 +31,20 @@ try {
  const layout=await page.evaluate(()=>{const r=q=>document.querySelector(q).getBoundingClientRect();
    const root=r('.node-preset-explorer'),strip=r('.node-preset-explorer-preset-panel'),grid=r('#nodePresetExplorerVariationGrid');
    return {bottomBar:document.querySelectorAll('.node-preset-explorer-bottom-panel,.node-preset-explorer-footer').length,
-     gaps:['#nodePresetExplorerFolders','.node-preset-explorer-list-column','.node-preset-explorer-detail'].map(q=>Math.round(root.bottom-r(q).bottom)),
+     gaps:['.node-preset-explorer-sidebar','.node-preset-explorer-list-column','.node-preset-explorer-detail'].map(q=>Math.round(root.bottom-r(q).bottom)),
      stripAboveGrid:strip.bottom<=grid.top,
      inStrip:['#nodePresetExplorerName','#nodePresetExplorerStatus'].every(q=>document.querySelector(q).closest('.node-preset-explorer-preset-panel')),
      buttons:[...document.querySelectorAll('.node-preset-explorer-preset-buttons button')].filter(b=>!b.hidden).map(b=>b.textContent),
      title:getComputedStyle(document.getElementById('nodePresetExplorerName')).fontWeight,
      tools:document.querySelector('.node-preset-explorer-variation-tools').hidden};});
  assert.deepEqual(await page.evaluate(()=>{const c=getComputedStyle(document.getElementById('nodePresetsPage'));return [c.borderTopWidth,c.borderRightWidth,c.borderBottomWidth,c.borderLeftWidth,c.outlineStyle];}),['0px','0px','0px','0px','none'],'no stroke around the Explorer window');
+ // Split top bar: the title heads the sidebar card above Folders / Library / Tags; the toolbar starts at the list column.
+ const split=await page.evaluate(()=>{const r=q=>document.querySelector(q).getBoundingClientRect();
+   const title=document.querySelector('.node-preset-explorer-title'),sidebar=r('.node-preset-explorer-sidebar'),toolbar=r('.node-preset-explorer-toolbar'),list=r('.node-preset-explorer-list-column'),t=title.getBoundingClientRect(),panes=r('#nodePresetExplorerFolders');
+   return {text:title.textContent,inSidebar:title.parentElement.classList.contains('node-preset-explorer-sidebar')&&title.nextElementSibling?.id==='nodePresetExplorerFolders',
+     titleOnTop:Math.abs(t.top-sidebar.top)<=2&&t.bottom<=panes.top+1,toolbarAtList:Math.abs(toolbar.left-list.left)<=1,toolbarRightOfSidebar:toolbar.left>sidebar.right,
+     sameTop:Math.abs(toolbar.top-sidebar.top)<=1,oneLine:t.height<=50,toolbarHasNoTitle:!document.querySelector('.node-preset-explorer-toolbar strong:not(#nodePresetExplorerEditing)')};});
+ assert.deepEqual(split,{text:'Circuit Explorer',inSidebar:true,titleOnTop:true,toolbarAtList:true,toolbarRightOfSidebar:true,sameTop:true,oneLine:true,toolbarHasNoTitle:true});
  assert.equal(layout.bottomBar,0);assert.equal(new Set(layout.gaps).size,1,JSON.stringify(layout));assert.ok(layout.gaps[0]<=11,JSON.stringify(layout));
  assert.deepEqual([layout.stripAboveGrid,layout.inStrip,layout.buttons,layout.title,layout.tools],[true,true,['Load','Delete Preset'],'800',true]);
  // Scope row reserved: same box idle and playing; idle screenshot, then real preview audio and the playing screenshot.

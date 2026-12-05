@@ -27250,3 +27250,24 @@ body[data-io-view="B"] .node-io-compact-label {
 .node-preset-explorer-variation-panel .node-preset-explorer-preview canvas { display: block; width: 100%; height: 100%; }
 .node-preset-control-group:last-child { margin-bottom: 0; }
 #nodePresetExplorerControl { padding-bottom: 4px; }
+
+/* Split top bar: the title heads the sidebar card (Folders / Library / Tags); the toolbar card starts at the list column. */
+.node-preset-explorer-sidebar {
+  flex: 0 0 var(--preset-folder-width, 200px); min-width: 0; display: flex; flex-direction: column;
+  border: 1px solid #364650; border-radius: 6px; background-color: #26333b; box-shadow: 0 3px 10px #000a, 0 1px 2px #0008; overflow: hidden;
+}
+.node-preset-explorer .node-preset-explorer-sidebar > #nodePresetExplorerFolders {
+  flex: 1 1 0; min-height: 0; border: 0; border-radius: 0; box-shadow: none;
+}
+.node-preset-explorer-title {
+  flex: 0 0 auto; display: flex; align-items: center; box-sizing: border-box; min-height: 49px; padding: 8px 10px;
+  font: 500 18px/1.25 "Orbitron", sans-serif; color: #aabac4; overflow-wrap: anywhere;
+}
+.node-preset-explorer-main { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 9px; }
+.node-preset-explorer-main > .node-preset-explorer-content { flex: 1 1 0; min-height: 0; }
+.node-preset-explorer .node-preset-explorer-toolbar { display: flex; flex: 0 0 auto; }
+.node-preset-explorer-toolbar > .node-preset-explorer-toolbar-controls { flex: 1 1 auto; }
+@media (max-width: 700px) {
+  .node-preset-explorer-sidebar { flex-basis: min(var(--preset-folder-width, 120px), 40vw); }
+  .node-preset-explorer-title { font-size: 16px; padding: 8px; }
+}

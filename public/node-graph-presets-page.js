@@ -770,7 +770,7 @@ function nodeGraphPresetExplorerEnsureDom(body) {
   const root = document.createElement("div");
   root.className = "node-preset-explorer";
   root.innerHTML = [
-    '<div class="node-preset-explorer-toolbar"><strong>Circuit Explorer</strong><div class="node-preset-explorer-toolbar-controls">',
+    '<div class="node-preset-explorer-toolbar"><div class="node-preset-explorer-toolbar-controls">',
     '<label class="node-preset-explorer-search">',
     '<span class="node-preset-explorer-field-label">Search</span>',
     '<input id="nodePresetExplorerSearch" type="search" placeholder="Search" aria-label="Search circuits" autocomplete="off" spellcheck="false">',
@@ -861,6 +861,21 @@ function nodeGraphPresetExplorerEnsureDom(body) {
   root.addEventListener("keyup", nodeGraphPresetExplorerPersistView);
   root.querySelector("#nodePresetExplorerList").addEventListener("scroll", nodeGraphPresetExplorerPersistView, { passive: true });
   root.querySelector("#nodePresetExplorerFolders").addEventListener("scroll", nodeGraphPresetExplorerPersistView, { passive: true });
+  // Split top bar: the title heads the sidebar column (above Folders / Library / Tags) and the toolbar
+  // sits over the list and preview columns, starting at the list column's left edge.
+  const sidebar = document.createElement("div");
+  sidebar.className = "node-preset-explorer-sidebar";
+  const title = document.createElement("strong");
+  title.className = "node-preset-explorer-title";
+  title.textContent = "Circuit Explorer";
+  const main = document.createElement("div");
+  main.className = "node-preset-explorer-main";
+  const folders = root.querySelector("#nodePresetExplorerFolders");
+  folders.before(sidebar);
+  sidebar.append(title, folders);
+  const content = root.querySelector(".node-preset-explorer-content");
+  content.before(main);
+  main.append(root.querySelector(".node-preset-explorer-toolbar"), content);
   const folderSplit = document.createElement("div");
   folderSplit.id = "nodePresetExplorerFolderSplit";
   folderSplit.className = "node-preset-explorer-split node-preset-explorer-folder-split";
@@ -869,7 +884,7 @@ function nodeGraphPresetExplorerEnsureDom(body) {
   folderSplit.setAttribute("aria-label", "Folder column width");
   folderSplit.setAttribute("aria-orientation", "vertical");
   folderSplit.setAttribute("aria-valuemin", "80");
-  root.querySelector("#nodePresetExplorerFolders").after(folderSplit);
+  sidebar.after(folderSplit);
   nodeGraphPresetExplorerSetFolderWidth(nodeGraphPresetExplorerState.folderWidth);
   folderSplit.addEventListener("pointerdown", (event) => {
     if (event.button > 0) return;
