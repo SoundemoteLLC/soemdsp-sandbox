@@ -40,13 +40,21 @@ try {
  const scopeBox=()=>page.locator('#nodePresetExplorerScope').boundingBox();
  await page.waitForTimeout(200);const idleBox=await scopeBox();assert.ok(idleBox.height>=48&&idleBox.height<=64,JSON.stringify(idleBox));
  await page.screenshot({path:process.env.TEMP+'/explorer-strips-idle.png'});
+ // analogdream is near-silent headless (~0.0005 peak), so the playing shot selects a loud factory preset, then comes back.
+ const pick=async(query,id)=>{await page.evaluate(q=>{nodeGraphPresetExplorerState.query=q;renderNodeGraphPresetExplorer();},query);await page.locator(`.node-preset-explorer-row[data-id="${id}"]`).click();};
+ await pick('journeytothehypersaw','factory:journeytothehypersaw');
  assert.equal(await page.evaluate(async()=>nodeGraphPresetExplorerAudition(nodeGraphPresetExplorerSelected(nodeGraphPresetExplorerAllItems()))),true);
  await page.waitForFunction(()=>nodeGraphPresetExplorerState.scopeFrame>0,null,{timeout:30000});await page.waitForTimeout(500);
  assert.deepEqual(await scopeBox(),idleBox);
+ await page.waitForFunction(()=>{const s=nodeGraphPresetExplorerPreview.samples;return nodeGraphPresetExplorerSelected(nodeGraphPresetExplorerAllItems())?.id==='factory:journeytothehypersaw'&&Math.max(...Array.from(s,Math.abs))>0.05;},null,{timeout:15000});
  await page.screenshot({path:process.env.TEMP+'/explorer-strips-playing.png'});
  await page.evaluate(()=>nodeGraphPresetExplorerStopPreview({silent:true}));
  await page.waitForFunction(()=>nodeGraphPresetExplorerState.scopeFrame===0&&!nodeGraphPresetExplorerState.scopePlaying);
  assert.deepEqual(await scopeBox(),idleBox);
+ await pick('analogdream','factory:demo_patches/analogdream');
+ const strip=await page.evaluate(()=>{const n=document.getElementById('nodePresetExplorerName'),st=document.getElementById('nodePresetExplorerStatus');
+   st.textContent='Loaded analogdream.';return {title:n.scrollWidth<=n.clientWidth,status:st.scrollWidth<=st.clientWidth};});
+ assert.deepEqual(strip,{title:true,status:true},'preset title and status are not cut off');
  // Eight visible controls fit Control with no scrollbar, in and out of Edit.
  const fit8=edit=>page.evaluate(edit=>{const s=nodeGraphPresetExplorerState,keep=s.editMode;s.editMode=edit;renderNodeGraphPresetExplorer();
    const nodes=Array.from({length:8},(_,i)=>createNodeGraphPatchNode('knob',{id:'eight-'+i,alias:'Knob '+(i+1),params:{offset:0}},{factory:true}));
