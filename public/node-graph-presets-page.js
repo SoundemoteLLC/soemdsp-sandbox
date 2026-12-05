@@ -2677,12 +2677,15 @@ async function nodeGraphPresetExplorerStartPreviewEngine(item, patch, serial) {
   workletNode.port.postMessage({ type: "setSpeed", speed: 1 });
   // Saved keyboard latches are interface-owned signals, not part of setPlan.
   // Seed this circuit's worklet from its own patch; never read the live UI state.
-  for (const node of normalizeNodeGraphPreviewBehavior(patch.previewBehavior)==="loop" ? patch.nodes || [] : []) {
+  // Every behavior gets the saved arp latch (an arp patch is silent without its keys); only Loop
+  // replays the saved key signal, Pitched / One-shot play their own note below.
+  const loopBehavior = normalizeNodeGraphPreviewBehavior(patch.previewBehavior) === "loop";
+  for (const node of patch.nodes || []) {
     if (node.type !== "keyboard" && node.type !== "gridKeyboard") continue;
     const settings = node.traceDisplaySettings || {};
     const latch = nodeGraphKeyboardArpLatchFromKeys(settings.arpKeys);
     workletNode.port.postMessage({ type: "setKeyboardArpLatch", nodeId: node.id, ...latch });
-    if (settings.lastSignal) {
+    if (loopBehavior && settings.lastSignal) {
       workletNode.port.postMessage({ type: "setKeyboardModuleSignal", nodeId: node.id, signal: settings.lastSignal });
     }
   }
@@ -2720,12 +2723,9 @@ async function nodeGraphPresetExplorerStartPreviewEngine(item, patch, serial) {
   preview.behavior=normalizeNodeGraphPreviewBehavior(patch.previewBehavior);
   preview.notePatch=patch;
   preview.fixedNote=(patch.nodes||[]).find(node=>Number.isFinite(node.traceDisplaySettings?.lastSignal?.midi))?.traceDisplaySettings.lastSignal.midi ?? 60;
-  if(preview.behavior!=="loop") {
-    nodeGraphPresetExplorerPreviewNote(nodeGraphPresetExplorerState.previewNote,true);
-    preview.noteReleaseTimer=setTimeout(()=>{
-      if(serial===preview.serial)nodeGraphPresetExplorerPreviewNote(nodeGraphPresetExplorerState.previewNote,false);
-    },120);
-  }
+  // The audition note is held for as long as the preview plays (a 120 ms tap used to cut sustained
+  // patches and arps to a blip); keys and MIDI played during the preview still send their own on / off.
+  if(preview.behavior!=="loop") nodeGraphPresetExplorerPreviewNote(nodeGraphPresetExplorerState.previewNote,true);
   nodeGraphPresetExplorerState.previewId = item.id;
   nodeGraphPresetExplorerSetStatus(`Previewing ${item.name}.`, true);
   renderNodeGraphPresetExplorer();

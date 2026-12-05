@@ -11,6 +11,8 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true,
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
 const errors = [];
 page.on('pageerror', (error) => errors.push(error.message));
+// Never write: any non-GET API call (saves, overwrite, trash) is refused.
+await page.route('**/api/**', (route) => route.request().method() === 'GET' ? route.fallback() : route.fulfill({ status: 400, json: { ok: false, error: 'write blocked in test' } }));
 await page.route('**/api/patches/catalog', (route) => route.fulfill({ json: { ok: true,
   patches: [{ slug: 'test/autorun', name: 'Autorun proof', folder: 'Test', url: '/patches/test-preview-autorun.json' }] } }));
 await page.route('**/patches/test-preview-autorun.json', (route) => route.fulfill({ json: patch }));
@@ -93,6 +95,27 @@ try {
   });
   console.log(JSON.stringify(audio));
   assert.ok(audio.peak > 0.00001, `Preview must produce actual audio: ${JSON.stringify(audio)}`);
+  if (process.argv.includes('--sustain')) {
+    // Regression: Pitched previews held their note for only 120 ms and dropped the keyboard's saved arp latch, so arp
+    // and sustained patches gave a blip then silence. Every half second for 4 s must still carry real audio (signal
+    // that crosses zero, not a decaying offset).
+    const windows = await page.evaluate(async () => {
+      const analyser = nodeGraphPresetExplorerPreview.analyser, buffer = new Float32Array(analyser.fftSize), out = [];
+      for (let k = 0; k < 8; k++) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        analyser.getFloatTimeDomainData(buffer);
+        let peak = 0, crossings = 0;
+        for (let i = 0; i < buffer.length; i++) {
+          peak = Math.max(peak, Math.abs(buffer[i]));
+          if (i && (buffer[i] >= 0) !== (buffer[i - 1] >= 0)) crossings++;
+        }
+        out.push({ peak: Number(peak.toFixed(4)), crossings });
+      }
+      return out;
+    });
+    console.log(JSON.stringify({ sustain: windows }));
+    assert.ok(windows.every((w) => w.peak > 0.01 && w.crossings > 0), `preview keeps playing: ${JSON.stringify(windows)}`);
+  }
   assert.ok(Number.isFinite(audio.rms));
   assert.ok(await page.evaluate(() => !nodeGraphMvp.live.node && !nodeGraphMvp.live.outputEnabled && !nodeGraphMvp.live.inputActive), 'builder is stopped, not ducked');
   if (process.argv.includes('--builder-playing')) {
