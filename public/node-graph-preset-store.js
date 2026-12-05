@@ -140,6 +140,22 @@ async function nodeGraphRemoveUserPreset(filename) {
   );
 }
 
+// Delete Preset / Delete Variation never hard-delete: the server moves the file into a .trash folder
+// (original relative path plus a timestamp) so it can be recovered.
+async function nodeGraphTrashPreset(filename, source) {
+  return nodeGraphPresetStoreJson(
+    `/api/patches/trash${nodeGraphPresetStoreQuery({ filename, source })}`,
+    { method: "POST" },
+  );
+}
+
+async function nodeGraphTrashVariation(base, name) {
+  return nodeGraphPresetStoreJson(
+    `/api/variations/trash${nodeGraphPresetStoreQuery({ base, name })}`,
+    { method: "POST" },
+  );
+}
+
 async function nodeGraphAllocateUntitledPresetName() {
   const response = await fetch("/api/patches", { cache: "no-store" });
   const result = await response.json().catch(() => ({}));

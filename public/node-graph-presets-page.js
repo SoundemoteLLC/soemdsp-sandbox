@@ -460,20 +460,21 @@ function nodeGraphPresetExplorerButtonState(options) {
     savePreset: isLoadable ? "Overwrite" : "Save Preset",
     saveVariation: "Save Variation",
     load: "Load",
-    remove: "Remove",
+    remove: "Delete Preset",
   };
   if (confirm?.type === "load") labels.load = "Confirm Load";
   if (confirm?.type === "overwrite-preset" || confirm?.type === "overwrite-variation") {
     labels[confirm.type === "overwrite-preset" ? "savePreset" : "saveVariation"] = "Confirm Overwrite";
   }
-  if (confirm?.type === "remove") labels.remove = "Confirm Remove";
+  if (confirm?.type === "remove") labels.remove = "Confirm Delete Preset";
   return {
     labels,
     loadOnly,
     savePresetEnabled: canMutate && isLoadable && selected.source !== "library",
     saveVariationEnabled: canMutate && hasParent,
     loadEnabled: isLoadable,
-    removeEnabled: canMutate && (isUserPreset || isUserVariation),
+    // Delete Preset moves the file to the trash, so factory originals can go too (never library references).
+    removeEnabled: canMutate && selected?.type === "preset" && (selected.source === "user" || selected.source === "factory"),
   };
 }
 
@@ -792,9 +793,32 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '<div class="node-preset-explorer-list-column"><div id="nodePresetExplorerTagFilters" class="node-preset-explorer-tag-filters" aria-label="Active tag filters" hidden></div><div id="nodePresetExplorerList" class="node-preset-explorer-list" role="listbox" aria-label="Presets" tabindex="0"></div></div>',
     '<div id="nodePresetExplorerSplit" class="node-preset-explorer-split" role="separator" aria-label="Circuit list and preview width" aria-orientation="vertical" aria-valuemin="15" aria-valuemax="85" tabindex="0"></div>',
     '<section class="node-preset-explorer-detail" aria-label="Selected preset">',
+    // Preset strip: the name (a title outside Edit), its status, and the preset actions.
+    '<section class="node-preset-explorer-preset-panel" aria-label="Preset">',
+    '<label class="node-preset-explorer-name-field">',
+    '<span class="node-preset-explorer-field-label">Name</span>',
+    '<input id="nodePresetExplorerName" type="text" placeholder="Name" aria-label="Circuit name" autocomplete="off" spellcheck="false">',
+    "</label>",
+    '<p id="nodePresetExplorerStatus" class="node-preset-explorer-status" role="status"></p>',
+    '<div class="node-preset-explorer-buttons node-preset-explorer-preset-buttons">',
+    '<button type="button" data-explorer-action="load" class="node-preset-explorer-load">Load</button>',
+    '<button type="button" data-explorer-action="save-preset" class="node-preset-explorer-save-preset">Overwrite</button>',
+    '<button type="button" data-explorer-action="remove" class="node-preset-explorer-remove">Delete Preset</button>',
+    "</div></section>",
+    // Variation strip: Edit-only tools row, the 0-9 grid with stacked step buttons, the always-reserved scope.
     '<section class="node-preset-explorer-variation-panel" aria-label="Variations">',
+    '<div class="node-preset-explorer-behavior node-preset-explorer-variation-tools">',
+    '<button type="button" data-explorer-action="save-variation" class="node-preset-explorer-save-variation">Save Variation</button>',
+    '<button type="button" data-explorer-action="delete-variation">Delete Variation</button>',
+    '<label>Behavior <select id="nodePresetExplorerBehavior"><option value="loop">Loop</option><option value="pitched">Pitched</option><option value="oneshot">One-shot</option></select></label>',
+    '</div>',
+    '<div class="node-preset-explorer-variation-row">',
     '<div id="nodePresetExplorerVariationGrid" role="group" aria-label="Circuit variations"></div>',
-    '<div class="node-preset-explorer-behavior"><label>Behavior <select id="nodePresetExplorerBehavior"><option value="loop">Loop</option><option value="pitched">Pitched</option><option value="oneshot">One-shot</option></select></label><button type="button" id="nodePresetExplorerVariationPrevious" aria-label="Previous variation page">‹</button><button type="button" id="nodePresetExplorerVariationNext" aria-label="Next variation page">›</button></div>',
+    '<div class="node-preset-explorer-variation-step" role="group" aria-label="Step variation">',
+    '<button type="button" id="nodePresetExplorerVariationPrevious" aria-label="Previous variation">▲</button>',
+    '<button type="button" id="nodePresetExplorerVariationNext" aria-label="Next variation">▼</button>',
+    '</div></div>',
+    '<div class="node-preset-explorer-preview"><canvas id="nodePresetExplorerScope" aria-label="Preview waveform"></canvas></div>',
     '</section><section class="node-preset-explorer-view-panel" aria-label="Circuit views">',
     '<div class="node-preset-explorer-tabs" role="tablist" aria-label="Preset view">',
     '<button id="nodePresetExplorerCircuitTab" type="button" role="tab" data-explorer-tab="circuit" aria-controls="nodePresetExplorerCircuit" aria-selected="false">Circuit</button>',
@@ -806,24 +830,8 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     '<div id="nodePresetExplorerControl" role="tabpanel" aria-labelledby="nodePresetExplorerControlTab" hidden></div>',
     '<pre id="nodePresetExplorerText" role="tabpanel" aria-labelledby="nodePresetExplorerTextTab" tabindex="0" hidden>Select a preset.</pre>',
     '<div id="nodePresetExplorerPerformance" role="tabpanel" aria-labelledby="nodePresetExplorerPerformanceTab"></div>',
-    '<div class="node-preset-explorer-preview"><canvas id="nodePresetExplorerScope" aria-label="Preview waveform" hidden></canvas></div>',
     '</section></section></div></div>',
     '<dialog id="nodePresetExplorerUnsaved" aria-label="Unsaved circuit changes"></dialog>',
-    '<section class="node-preset-explorer-bottom-panel">',
-    '<div class="node-preset-explorer-footer">',
-    '<label class="node-preset-explorer-name-field">',
-    '<span class="node-preset-explorer-field-label">Name</span>',
-    '<input id="nodePresetExplorerName" type="text" placeholder="Name" aria-label="Circuit name" autocomplete="off" spellcheck="false">',
-    "</label>",
-    '<div class="node-preset-explorer-buttons">',
-    '<button type="button" data-explorer-action="save-preset" class="node-preset-explorer-save-preset">Save Preset</button>',
-    '<button type="button" data-explorer-action="save-variation" class="node-preset-explorer-save-variation">Save Variation</button>',
-    '<button type="button" data-explorer-action="delete-variation">Delete Variation</button>',
-    '<button type="button" data-explorer-action="load" class="node-preset-explorer-load">Load</button>',
-    '<button type="button" data-explorer-action="remove" class="node-preset-explorer-remove">Remove</button>',
-    "</div></div>",
-    '<p id="nodePresetExplorerStatus" class="node-preset-explorer-status" role="status"></p>',
-    '</section>',
   ].join("");
   body.append(root);
   root.querySelector("#nodePresetExplorerEditMode").addEventListener("click", () => {
@@ -845,12 +853,7 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     nodeGraphPresetExplorerDraftChanged();
   });
   for (const [id,delta] of [["nodePresetExplorerVariationPrevious",-1],["nodePresetExplorerVariationNext",1]]) {
-    root.querySelector(`#${id}`).addEventListener("click",()=>{
-      const group=nodeGraphPresetExplorerVariationGroup();
-      if(!group)return;
-      nodeGraphPresetExplorerState.variationPages[group.parent.id]=(nodeGraphPresetExplorerState.variationPages[group.parent.id]||0)+delta;
-      nodeGraphPresetExplorerRenderVariationGrid();
-    });
+    root.querySelector(`#${id}`).addEventListener("click",()=>nodeGraphPresetExplorerStepVariation(delta));
   }
   root.addEventListener("input", nodeGraphPresetExplorerPersistView);
   root.addEventListener("click", nodeGraphPresetExplorerPersistView);
@@ -1314,9 +1317,11 @@ function nodeGraphPresetExplorerRenderVariationGrid() {
   const state=nodeGraphPresetExplorerState,group=nodeGraphPresetExplorerVariationGroup();
   grid.replaceChildren();
   const slots=group?.slots || [],parent=group?.parent;
-  const page=Math.min(state.variationPages[parent?.id]||0,Math.max(0,Math.ceil(slots.length/10)-1));
-  document.getElementById("nodePresetExplorerVariationPrevious").disabled=page===0;
-  document.getElementById("nodePresetExplorerVariationNext").disabled=(page+1)*10>=slots.length;
+  const selectedIndex=slots.findIndex(slot=>slot.id===group?.selected.id);
+  // The page is the one holding the selected slot; the step buttons walk slot by slot across pages.
+  const page=Math.max(0,Math.floor(selectedIndex/10));
+  document.getElementById("nodePresetExplorerVariationPrevious").disabled=!(selectedIndex>0);
+  document.getElementById("nodePresetExplorerVariationNext").disabled=!(selectedIndex>=0&&selectedIndex<slots.length-1);
   for(let i=0;i<10;i++) {
     const index=page*10+i,item=slots[index];
     const button=document.createElement("button");button.type="button";button.disabled=!item;
@@ -1341,6 +1346,15 @@ function nodeGraphPresetExplorerRenderVariationGrid() {
   // Behavior is chosen in Edit; browsing reads it from the slot stroke and icon.
   menu.closest("label").hidden=!state.editMode;
   menu.value=nodeGraphPresetExplorerItemBehavior(group?.selected);
+}
+
+function nodeGraphPresetExplorerStepVariation(delta) {
+  const group=nodeGraphPresetExplorerVariationGroup();
+  if(!group)return;
+  const index=group.slots.findIndex(slot=>slot.id===group.selected.id);
+  const item=group.slots[index+delta];
+  if(!item)return;
+  if(nodeGraphPresetExplorerApplySelection(item)!==false && nodeGraphPresetExplorerState.autoplay)void nodeGraphPresetExplorerAudition(item);
 }
 
 function nodeGraphPresetExplorerReleasePerformance() {
@@ -2164,13 +2178,15 @@ function renderNodeGraphPresetExplorer() {
     if (!button) return;
     button.textContent = label;
     button.disabled = !enabled;
-    button.hidden = buttons.loadOnly && action !== "load";
+    button.hidden = (buttons.loadOnly && action !== "load")
+      || (action === "save-preset" && nodeGraphPresetExplorerState.editMode !== true);
   };
   setButton("save-preset", buttons.savePresetEnabled, buttons.labels.savePreset);
   setButton("save-variation", buttons.saveVariationEnabled, buttons.labels.saveVariation);
   body.querySelector(".node-preset-explorer").classList.toggle("is-editing", nodeGraphPresetExplorerState.editMode === true);
   body.querySelector("#nodePresetExplorerEditMode").setAttribute("aria-pressed", String(nodeGraphPresetExplorerState.editMode === true));
   body.querySelector("#nodePresetExplorerEditing").hidden = !nodeGraphPresetExplorerState.editMode;
+  body.querySelector(".node-preset-explorer-variation-tools").hidden = !nodeGraphPresetExplorerState.editMode;
   body.querySelector("#nodePresetExplorerEditMode").disabled = nodeGraphPresetExplorerState.saving;
   body.querySelector('[data-explorer-action="save-preset"]').classList.toggle("has-unsaved-changes",Boolean(nodeGraphPresetExplorerState.editDraft));
   setButton("delete-variation", !buttons.loadOnly && nodeGraphPresetExplorerState.editMode && selected?.type === "variation" && selected.source === "user",
@@ -2384,7 +2400,7 @@ async function nodeGraphPresetExplorerHandleAction(action) {
       return;
     }
     if (action === "remove") {
-      if (!selected) return;
+      if (selected?.type !== "preset") return;
       await nodeGraphPresetExplorerConfirmOrRun("remove", selected.id, () => nodeGraphPresetExplorerRemove(selected));
       return;
     }
@@ -2839,8 +2855,8 @@ async function nodeGraphPresetExplorerSaveVariation(selected, items) {
 async function nodeGraphPresetExplorerRemove(selected) {
   if (!nodeGraphPresetExplorerState.editMode || nodeGraphPresetExplorerState.loadOnly) return;
   if (selected.type === "variation") {
-    const result = await nodeGraphRemoveVariation(selected.base, selected.name);
-    if (!result?.ok) throw new Error(result?.error || "remove failed");
+    const result = await nodeGraphTrashVariation(selected.base, selected.name);
+    if (!result?.ok) throw new Error(result?.error || "delete failed");
     if (nodeGraphPresetExplorerState.liveId === selected.id) {
       nodeGraphPresetExplorerState.liveId = "";
       nodeGraphClearPatchFileTabState();
@@ -2850,15 +2866,17 @@ async function nodeGraphPresetExplorerRemove(selected) {
       setNodeGraphPatchDirtyState("edited");
     }
     nodeGraphPresetExplorerState.selectedId = "";
-    nodeGraphPresetExplorerSetStatus(`Removed ${selected.name}.`, true);
+    nodeGraphPresetExplorerSetStatus(`Moved ${selected.name} to the trash.`, true);
     await nodeGraphPresetExplorerRefresh();
     return;
   }
-  const result = await nodeGraphRemoveUserPreset(selected.filename);
-  if (!result?.ok) throw new Error(result?.error || "remove failed");
+  const reference = nodeGraphPresetExplorerFileReference(selected);
+  if (!reference) throw new Error("Select a circuit with a deletable original file");
+  const result = await nodeGraphTrashPreset(reference, selected.source);
+  if (!result?.ok) throw new Error(result?.error || "delete failed");
   if (nodeGraphPresetExplorerState.liveId === selected.id) nodeGraphPresetExplorerState.liveId = "";
   nodeGraphPresetExplorerState.selectedId = "";
-  nodeGraphPresetExplorerSetStatus(`Removed ${selected.name}.`, true);
+  nodeGraphPresetExplorerSetStatus(`Moved ${selected.name} to the trash (${result.trash}).`, true);
   await nodeGraphPresetExplorerRefresh();
 }
 

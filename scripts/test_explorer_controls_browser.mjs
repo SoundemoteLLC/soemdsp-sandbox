@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
-const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});
 try {
  const page=await browser.newPage({viewport:{width:1440,height:960},serviceWorkers:'block'}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
@@ -24,6 +24,38 @@ try {
  assert.equal(await page.locator('.node-preset-control-card').count(),7);
  assert.equal(await page.locator('#nodePresetExplorerControl input').count(),7);
  assert.equal(await page.locator('#nodePresetExplorerControl [title]').count(),0);
+ // No bottom bar: name, status and preset actions live in the preset strip; every column runs to the window bottom.
+ const layout=await page.evaluate(()=>{const r=q=>document.querySelector(q).getBoundingClientRect();
+   const root=r('.node-preset-explorer'),strip=r('.node-preset-explorer-preset-panel'),grid=r('#nodePresetExplorerVariationGrid');
+   return {bottomBar:document.querySelectorAll('.node-preset-explorer-bottom-panel,.node-preset-explorer-footer').length,
+     gaps:['#nodePresetExplorerFolders','.node-preset-explorer-list-column','.node-preset-explorer-detail'].map(q=>Math.round(root.bottom-r(q).bottom)),
+     stripAboveGrid:strip.bottom<=grid.top,
+     inStrip:['#nodePresetExplorerName','#nodePresetExplorerStatus'].every(q=>document.querySelector(q).closest('.node-preset-explorer-preset-panel')),
+     buttons:[...document.querySelectorAll('.node-preset-explorer-preset-buttons button')].filter(b=>!b.hidden).map(b=>b.textContent),
+     title:getComputedStyle(document.getElementById('nodePresetExplorerName')).fontWeight,
+     tools:document.querySelector('.node-preset-explorer-variation-tools').hidden};});
+ assert.equal(layout.bottomBar,0);assert.equal(new Set(layout.gaps).size,1,JSON.stringify(layout));assert.ok(layout.gaps[0]<=11,JSON.stringify(layout));
+ assert.deepEqual([layout.stripAboveGrid,layout.inStrip,layout.buttons,layout.title,layout.tools],[true,true,['Load','Delete Preset'],'800',true]);
+ // Scope row reserved: same box idle and playing; idle screenshot, then real preview audio and the playing screenshot.
+ const scopeBox=()=>page.locator('#nodePresetExplorerScope').boundingBox();
+ await page.waitForTimeout(200);const idleBox=await scopeBox();assert.ok(idleBox.height>=48&&idleBox.height<=64,JSON.stringify(idleBox));
+ await page.screenshot({path:process.env.TEMP+'/explorer-strips-idle.png'});
+ assert.equal(await page.evaluate(async()=>nodeGraphPresetExplorerAudition(nodeGraphPresetExplorerSelected(nodeGraphPresetExplorerAllItems()))),true);
+ await page.waitForFunction(()=>nodeGraphPresetExplorerState.scopeFrame>0,null,{timeout:30000});await page.waitForTimeout(500);
+ assert.deepEqual(await scopeBox(),idleBox);
+ await page.screenshot({path:process.env.TEMP+'/explorer-strips-playing.png'});
+ await page.evaluate(()=>nodeGraphPresetExplorerStopPreview({silent:true}));
+ await page.waitForFunction(()=>nodeGraphPresetExplorerState.scopeFrame===0&&!nodeGraphPresetExplorerState.scopePlaying);
+ assert.deepEqual(await scopeBox(),idleBox);
+ // Eight visible controls fit Control with no scrollbar, in and out of Edit.
+ const fit8=edit=>page.evaluate(edit=>{const s=nodeGraphPresetExplorerState,keep=s.editMode;s.editMode=edit;renderNodeGraphPresetExplorer();
+   const nodes=Array.from({length:8},(_,i)=>createNodeGraphPatchNode('knob',{id:'eight-'+i,alias:'Knob '+(i+1),params:{offset:0}},{factory:true}));
+   const host=document.getElementById('nodePresetExplorerControl');nodeGraphPresetExplorerRenderControls(host,{id:'eight'},{patch:{nodes,gradients:[]}});
+   const r=host.getBoundingClientRect(),cards=[...host.querySelectorAll('.node-preset-control-card')];
+   const out={cards:cards.length,scroll:host.scrollHeight>host.clientHeight,inside:cards.every(c=>{const b=c.getBoundingClientRect();return b.top>=r.top-0.5&&b.bottom<=r.bottom+0.5;}),note:Boolean(host.querySelector('.node-preset-control-note'))};
+   s.editMode=keep;s.controlWorking=null;host._controlPatch=null;renderNodeGraphPresetExplorer();return out;},edit);
+ for(const edit of [false,true]){const f=await fit8(edit);assert.deepEqual(f,{cards:8,scroll:false,inside:true,note:false},`edit=${edit}`);}
+ await page.locator('.node-preset-control-card').nth(6).waitFor();
  const look=await page.evaluate(()=>{
    const host=document.getElementById('nodePresetExplorerControl');
    const knob=host.querySelector('.node-preset-control-knob'),slider=host.querySelector('.is-slider input');
@@ -76,6 +108,8 @@ try {
  assert.equal(await page.evaluate(()=>controlMessages.at(-1).type),'setParams');
  await page.locator('#nodePresetExplorerEditMode').click();
  assert.equal(await behaviorLabel.isVisible(),true);
+ assert.deepEqual(await page.locator('.node-preset-explorer-variation-tools button').allTextContents(),['Save Variation','Delete Variation']);
+ assert.deepEqual(await page.locator('.node-preset-explorer-preset-buttons button:visible').allTextContents(),['Load','Overwrite','Delete Preset']);
  const editFit=await fit();
  assert.deepEqual([editFit.overflow<=0,editFit.cards,editFit.inside,editFit.knob],[true,7,true,62],JSON.stringify(editFit));
  await page.screenshot({path:process.env.TEMP+'/explorer-control-edit-fit.png'});
@@ -117,5 +151,5 @@ try {
  await page.evaluate(()=>nodeGraphPresetExplorerRenderControls(document.getElementById('nodePresetExplorerControl'),{id:'empty'},nodeGraphPresetExplorerState.details.get('empty')));
  assert.match(await page.locator('#nodePresetExplorerControl').textContent(),/No gradients/);
  assert.deepEqual(errors,[]);
- console.log('PASS real Analog Dream loaded, Control card/parameter metadata, preview-port isolation, Edit pending, tab order, bold knobs/sliders, drag+dblclick reset, Edit-only behavior menu, slot strokes, Edit eye toggle/hidden dim/browse removal/8 limit note, Control fits with no scroll in/out of Edit, solid gutters, hover-only resize handles, no clipping, empty state; screenshot');
+ console.log('PASS real Analog Dream loaded, Control card/parameter metadata, preview-port isolation, Edit pending, tab order, bold knobs/sliders, drag+dblclick reset, Edit-only behavior menu, slot strokes, Edit eye toggle/hidden dim/browse removal/8 limit note, Control fits with no scroll in/out of Edit, solid gutters, hover-only resize handles, no bottom bar/preset strip/edit-only tools, reserved scope idle+playing, 8 controls fit in/out of Edit, no clipping, empty state; screenshot');
 }finally{await browser.close();}

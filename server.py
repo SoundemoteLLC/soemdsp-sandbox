@@ -461,6 +461,12 @@ class SandboxServer(BaseHTTPRequestHandler):
         if parsed.path == "/api/patches/remove":
             self.remove_user_preset()
             return
+        if parsed.path == "/api/patches/trash":
+            self.trash_patch_file()
+            return
+        if parsed.path == "/api/variations/trash":
+            self.trash_variation()
+            return
         if parsed.path == "/api/patches/save-named":
             self.save_named_user_preset()
             return
@@ -1468,6 +1474,76 @@ class SandboxServer(BaseHTTPRequestHandler):
                 "oldFilename": filename,
             }
         )
+
+    @staticmethod
+    def move_to_trash(root: Path, path: Path, stamp: str) -> Path:
+        """Move path into <root>/.trash keeping its relative path, with a timestamp before the suffix. Never unlinks."""
+        root = root.resolve()
+        relative = path.resolve().relative_to(root)
+        name = f"{relative.stem}.{stamp}{relative.suffix}" if path.is_file() else f"{relative.name}.{stamp}"
+        destination = root / ".trash" / relative.parent / name
+        if destination.exists():
+            raise OSError(f"trash entry already exists: {destination}")
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(path), str(destination))
+        return destination
+
+    def trash_patch_file(self) -> None:
+        """Delete Preset: move the original file (and its __variations folder) to <root>/.trash."""
+        parsed = urlparse(self.path)
+        params = parse_qs(parsed.query)
+        source = str(params.get("source", [""])[0] or "")
+        if source not in {"factory", "user"}:
+            self.send_json({"ok": False, "error": "source must be factory or user"}, status=400)
+            return
+        resolved = self.resolve_original_patch(params)
+        if resolved is None:
+            return
+        filename, target = resolved
+        root = (PAGE_PATCHES if source == "factory" else SAVED_PATCHES).resolve()
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+        folder = variations_dir(target.parent, target.stem)
+        try:
+            trashed = self.move_to_trash(root, target, stamp)
+            trashed_variations = None
+            if folder.is_dir() and folder.resolve().is_relative_to(root):
+                trashed_variations = self.move_to_trash(root, folder, stamp)
+        except OSError as exc:
+            self.send_json({"ok": False, "error": f"move to trash failed: {exc}"}, status=500)
+            return
+        self.send_json({
+            "ok": True,
+            "filename": filename,
+            "trash": trashed.relative_to(root).as_posix(),
+            "variationsTrash": trashed_variations.relative_to(root).as_posix() if trashed_variations else "",
+        })
+
+    def trash_variation(self) -> None:
+        """Delete Variation: move a user variation file to saved-patches/.trash."""
+        parsed = urlparse(self.path)
+        params = parse_qs(parsed.query)
+        stem = self.require_variation_base(params.get("base", [""])[0])
+        if not stem:
+            return
+        name = self.require_variation_name(params.get("name", [""])[0])
+        if name is None:
+            return
+        folder = variations_dir(SAVED_PATCHES, stem)
+        source = find_variation_file(folder, stem, name)
+        if source is None:
+            self.send_json({"ok": False, "error": "variation not found in the user folder"}, status=404)
+            return
+        try:
+            trashed = self.move_to_trash(SAVED_PATCHES, source, datetime.now().strftime("%Y%m%d-%H%M%S"))
+        except OSError as exc:
+            self.send_json({"ok": False, "error": f"move to trash failed: {exc}"}, status=500)
+            return
+        try:
+            if folder.is_dir() and not any(folder.iterdir()):
+                folder.rmdir()
+        except OSError:
+            pass
+        self.send_json({"ok": True, "base": stem, "name": name, "trash": trashed.relative_to(SAVED_PATCHES.resolve()).as_posix()})
 
     def remove_user_preset(self) -> None:
         parsed = urlparse(self.path)

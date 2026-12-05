@@ -51,3 +51,7 @@ CMakeUserPresets.json
 *~
 scripts/out/
 patches/bugs/
+
+# Delete Preset / Delete Variation move files here (recoverable), never into git.
+patches/.trash/
+saved-patches/.trash/

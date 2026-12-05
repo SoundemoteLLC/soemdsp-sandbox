@@ -69,10 +69,14 @@ const labels = context.nodeGraphPresetExplorerButtonState({
   loadOnly: false,
   hasParent: true,
 });
-assert.equal(labels.labels.savePreset, "Save as user preset");
-assert.equal(labels.removeEnabled, false);
-assert.equal(labels.renameEnabled, false);
+assert.equal(labels.labels.savePreset, "Overwrite");
+assert.equal(labels.labels.remove, "Delete Preset");
+assert.equal(labels.removeEnabled, false, "nothing mutates outside Edit");
 assert.equal(labels.loadEnabled, true);
+// Delete Preset moves to the trash, so in Edit it is offered for factory and user presets, never library refs or variations.
+const editRemove = (selected) => context.nodeGraphPresetExplorerButtonState({ selected, confirm: null, loadOnly: false, hasParent: true, editMode: true }).removeEnabled;
+assert.deepEqual([editRemove({ type: "preset", source: "factory" }), editRemove({ type: "preset", source: "user" }), editRemove({ type: "preset", source: "library" }), editRemove({ type: "variation", source: "user" })], [true, true, false, false]);
+assert.equal(context.nodeGraphPresetExplorerButtonState({ selected: { type: "preset", source: "user" }, confirm: { type: "remove", id: "user:x" }, loadOnly: false, hasParent: true, editMode: true }).labels.remove, "Confirm Delete Preset");
 const loadOnly = context.nodeGraphPresetExplorerButtonState({
   selected: { type: "preset", source: "user" },
   confirm: { type: "load", id: "user:x" },
@@ -258,7 +262,66 @@ try {
   assert.ok(!fs.existsSync(path.join(saved, "Walkthrough Renamed.json")));
   assert.ok(!fs.existsSync(path.join(saved, "Walkthrough Renamed__variations")));
 
-  console.log(`ok  store endpoints on port ${port}`);
+  // Delete Preset / Delete Variation never hard-delete: files move into <root>/.trash, original relative path + timestamp.
+  const stamp = String.raw`\d{8}-\d{6}`;
+  response = await json(`${baseUrl}/api/patches/save-named?name=Trashme`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(miniPatch("Trashme")),
+  });
+  assert.equal(response.data.ok, true);
+  for (let i = 0; i < 2; i += 1) {
+    response = await json(`${baseUrl}/api/variations/save?base=Trashme`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(miniPatch("Trashme")),
+    });
+    assert.equal(response.data.ok, true);
+  }
+  response = await json(`${baseUrl}/api/variations/trash?base=Trashme&name=2`, { method: "POST" });
+  assert.equal(response.data.ok, true, JSON.stringify(response.data));
+  assert.match(response.data.trash, new RegExp(String.raw`^\.trash/Trashme__variations/Trashme__2\.${stamp}\.json$`));
+  assert.ok(!fs.existsSync(path.join(saved, "Trashme__variations", "Trashme__2.json")));
+  assert.ok(fs.existsSync(path.join(saved, response.data.trash)));
+  response = await json(`${baseUrl}/api/patches/trash?filename=Trashme.json&source=user`, { method: "POST" });
+  assert.equal(response.data.ok, true, JSON.stringify(response.data));
+  assert.match(response.data.trash, new RegExp(String.raw`^\.trash/Trashme\.${stamp}\.json$`));
+  assert.match(response.data.variationsTrash, new RegExp(String.raw`^\.trash/Trashme__variations\.${stamp}$`));
+  assert.ok(!fs.existsSync(path.join(saved, "Trashme.json")));
+  assert.ok(!fs.existsSync(path.join(saved, "Trashme__variations")));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(saved, response.data.trash), "utf8")).info.name, "Trashme");
+  assert.ok(fs.existsSync(path.join(saved, response.data.variationsTrash, "Trashme__1.json")));
+  response = await json(`${baseUrl}/api/patches`);
+  assert.ok(!JSON.stringify(response.data).includes("Trashme"));
+  response = await json(`${baseUrl}/api/patches/trash?filename=Trashme.json&source=library`, { method: "POST" });
+  assert.equal(response.status, 400);
+  response = await json(`${baseUrl}/api/patches/trash?filename=..%2Fescape.json&source=user`, { method: "POST" });
+  assert.equal(response.status, 400);
+
+  // Factory originals trash inside a temp page-patches copy (a second server; never the real patches folder).
+  const factoryRoot = path.join(tmp, "page-patches");
+  fs.mkdirSync(path.join(factoryRoot, "drums", "kick__variations"), { recursive: true });
+  fs.writeFileSync(path.join(factoryRoot, "drums", "kick.json"), JSON.stringify(miniPatch("Kick")));
+  fs.writeFileSync(path.join(factoryRoot, "drums", "kick__variations", "kick__soft.json"), JSON.stringify(miniPatch("Kick")));
+  const factoryPort = await pickPort();
+  const factoryServer = spawn(process.platform === "win32" ? "python" : "python3", [path.join(root, "server.py"), "--host", "127.0.0.1", "--port", String(factoryPort)],
+    { cwd: root, env: { ...env, SOEMDSP_PAGE_PATCHES: factoryRoot }, stdio: "ignore" });
+  try {
+    const factoryUrl = `http://127.0.0.1:${factoryPort}`;
+    for (let i = 0; i < 80; i += 1) {
+      try { if ((await fetch(factoryUrl)).ok) break; } catch { /* starting */ }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    response = await json(`${factoryUrl}/api/patches/trash?filename=drums%2Fkick.json&source=factory`, { method: "POST" });
+    assert.equal(response.data.ok, true, JSON.stringify(response.data));
+    assert.match(response.data.trash, new RegExp(String.raw`^\.trash/drums/kick\.${stamp}\.json$`));
+    assert.ok(!fs.existsSync(path.join(factoryRoot, "drums", "kick.json")));
+    assert.ok(fs.existsSync(path.join(factoryRoot, response.data.trash)));
+    assert.ok(fs.existsSync(path.join(factoryRoot, response.data.variationsTrash, "kick__soft.json")));
+    response = await json(`${factoryUrl}/api/patches/catalog`);
+    assert.equal(response.data.ok, true);
+    assert.ok(!JSON.stringify(response.data.patches).includes("kick"), "trash stays out of the catalog");
+  } finally {
+    factoryServer.kill();
+  }
+
+  console.log(`ok  store endpoints on port ${port} (incl. trash: user preset + variations, variation, factory, catalog skip)`);
   const loadPlaywright = () => {
     const candidates = [
       path.join(root, "package.json"),

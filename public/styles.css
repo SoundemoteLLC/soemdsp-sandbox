@@ -27187,10 +27187,10 @@ body[data-io-view="B"] .node-io-compact-label {
 }
 
 /* Control visibility: eye toggle in Edit, hidden cards dimmed, 8-card note. */
-.node-preset-control-card-header { display: flex; align-items: flex-start; gap: 6px; margin: 0 0 4px; min-height: 26px; }
+.node-preset-control-card-header { display: flex; align-items: flex-start; gap: 6px; margin: 0 0 4px; min-height: 22px; }
 .node-preset-control-card-header h4 { flex: 1; min-width: 0; margin: 0; }
 .node-preset-control-eye {
-  flex: 0 0 auto; width: 30px; height: 26px; padding: 0; display: grid; place-items: center; border-radius: 13px;
+  flex: 0 0 auto; width: 28px; height: 22px; padding: 0; display: grid; place-items: center; border-radius: 11px;
   background: #0e161a; border: 2px solid color-mix(in srgb, var(--accent) 60%, #2c3b43); color: var(--accent);
 }
 .node-preset-control-eye svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
@@ -27214,3 +27214,35 @@ body[data-io-view="B"] .node-io-compact-label {
 .metadata-make-menu.is-input-make button { min-height: 30px; }
 .metadata-make-menu.is-input-make button[hidden] { display: none; }
 .metadata-make-menu-heading { padding: 4px 0.55rem 6px; font-weight: 700; color: color-mix(in srgb, var(--accent, #7fc7d9) 70%, #fff); }
+
+/* No bottom bar: the preset strip tops the preview column, variation tools sit on the grid, scope row is always reserved. */
+.node-preset-explorer-preset-panel { display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 10px; min-height: 40px; box-sizing: border-box; }
+.node-preset-explorer-preset-panel .node-preset-explorer-name-field { display: block; flex: 0 1 auto; min-width: 60px; max-width: 55%; }
+.node-preset-explorer-preset-panel .node-preset-explorer-field-label { display: none; }
+.node-preset-explorer-preset-panel #nodePresetExplorerName { width: 100%; box-sizing: border-box; height: 30px; min-height: 30px; }
+.node-preset-explorer-preset-panel #nodePresetExplorerName:disabled {
+  background: transparent; box-shadow: none; border: 0; padding: 0; opacity: 1;
+  font: 800 18px/30px ui-sans-serif, system-ui, sans-serif; color: #eef4f6; text-overflow: ellipsis;
+}
+.node-preset-explorer-preset-panel .node-preset-explorer-status {
+  flex: 1 1 0; min-width: 0; margin: 0; padding: 0; background: transparent;
+  font: 500 12px/1.2 ui-sans-serif, system-ui, sans-serif; color: #9fb3bb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.node-preset-explorer-preset-panel .node-preset-explorer-status.is-error { color: #ff9b8a; }
+.node-preset-explorer-preset-buttons { display: flex; flex: 0 0 auto; gap: 4px; }
+.node-preset-explorer-preset-buttons button { height: 30px; min-height: 30px; padding: 0 10px; font: 500 15px/1 ui-sans-serif, system-ui, sans-serif; }
+.node-preset-explorer-preset-buttons button[hidden] { display: none; }
+.node-preset-explorer-variation-tools { display: flex; gap: 4px; padding: 3px 3px 0; align-items: center; }
+.node-preset-explorer-variation-tools[hidden] { display: none; }
+.node-preset-explorer-variation-tools button { height: 26px; min-height: 26px; padding: 0 8px; font: 500 13px/1 ui-sans-serif, system-ui, sans-serif; }
+.node-preset-explorer-variation-tools label { flex: 1 1 0; font-size: 13px; }
+.node-preset-explorer-variation-row { display: flex; gap: 4px; padding-right: 3px; align-items: stretch; }
+.node-preset-explorer-variation-row #nodePresetExplorerVariationGrid { flex: 1 1 0; min-width: 0; grid-template-rows: repeat(2, 38px); }
+.node-preset-explorer-variation-step { display: grid; grid-template-rows: 1fr 1fr; gap: 4px; padding: 3px 0; flex: 0 0 34px; }
+.node-preset-explorer-variation-step button { min-height: 0; padding: 0; font-size: 14px; }
+.node-preset-explorer-variation-panel .node-preset-explorer-preview {
+  flex: 0 0 48px; height: 48px; min-height: 48px; margin: 0 3px 3px; border-radius: 4px; overflow: hidden; background: #05090b;
+}
+.node-preset-explorer-variation-panel .node-preset-explorer-preview canvas { display: block; width: 100%; height: 100%; }
+.node-preset-control-group:last-child { margin-bottom: 0; }
+#nodePresetExplorerControl { padding-bottom: 4px; }
