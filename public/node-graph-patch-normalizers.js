@@ -869,8 +869,9 @@ function normalizeNodeGraphCamera(camera = {}, index = 0) {
     resolutionHeight,
     resolutionWidth,
     width: Math.min(4000, Math.round(Math.min(4000, safeHeight) * aspectRatio)),
-    x: Number.isFinite(x) ? Math.max(0, Math.min(10000, x)) : nodeGraphDefaultCameraFrame.x,
-    y: Number.isFinite(y) ? Math.max(0, Math.min(10000, y)) : nodeGraphDefaultCameraFrame.y,
+    // World position, no range: patches are centred on the origin, so frames sit at negative X / Y too.
+    x: Number.isFinite(x) ? x : nodeGraphDefaultCameraFrame.x,
+    y: Number.isFinite(y) ? y : nodeGraphDefaultCameraFrame.y,
   };
 }
 

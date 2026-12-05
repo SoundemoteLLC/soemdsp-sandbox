@@ -61,6 +61,13 @@ function nodeGraphPresetStoreQuery(params) {
   return text ? `?${text}` : "";
 }
 
+// Saved patches sit centred on the origin (nodeGraphCenterPatchOnOrigin); the caller's object is untouched.
+function nodeGraphPresetStoreCenteredBody(patch) {
+  const copy = JSON.parse(JSON.stringify(patch));
+  if (typeof nodeGraphCenterPatchOnOrigin === "function") nodeGraphCenterPatchOnOrigin(copy);
+  return JSON.stringify(copy);
+}
+
 async function nodeGraphPresetStoreJson(url, options) {
   const response = await fetch(url, { cache: "no-store", ...options });
   const result = await response.json().catch(() => ({}));
@@ -108,7 +115,7 @@ async function nodeGraphSaveVariation(base, patch, options) {
   return nodeGraphPresetStoreJson(`/api/variations/save${query}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(patch),
+    body: nodeGraphPresetStoreCenteredBody(patch),
   });
 }
 
@@ -188,6 +195,6 @@ async function nodeGraphSaveUserPreset(name, patch, options) {
   return nodeGraphPresetStoreJson(`/api/patches/save-named${query}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(patch),
+    body: nodeGraphPresetStoreCenteredBody(patch),
   });
 }

@@ -461,12 +461,19 @@ function handleNodeGraphKeydown(event) {
     }
     return;
   }
-  // Home / End = the transport's first and last buttons (restart, forward), the same as clicking them.
-  if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && (event.key === "Home" || event.key === "End")
+  // Home = back to the centre (X 0, Y 0): the Explorer's circuit diagram when that is showing, else the builder view.
+  if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && event.key === "Home") {
+    event.preventDefault();
+    if (typeof nodeGraphPresetExplorerCenterCircuit === "function" && nodeGraphPresetExplorerCenterCircuit()) return;
+    if (typeof returnNodeGraphViewToCenter === "function") returnNodeGraphViewToCenter();
+    return;
+  }
+  // End = the transport's last button (forward), the same as clicking it.
+  if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && event.key === "End"
     && typeof nodeGraphTransportHandleAction === "function"
     && !(typeof window !== "undefined" && window.soemdspPluginHost)) {
     event.preventDefault();
-    nodeGraphTransportHandleAction(event.key === "Home" ? "restart" : "forward");
+    nodeGraphTransportHandleAction("forward");
     return;
   }
   // Space toggles simulation play/pause when not typing.

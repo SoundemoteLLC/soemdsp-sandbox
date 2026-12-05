@@ -998,6 +998,11 @@ function nodeGraphPresetExplorerEnsureDom(body) {
     redrawDiagram();
   }, {passive:false});
   diagram.addEventListener("pointerdown", event => {
+    if (diagram._circuitView && typeof nodeGraphMiddleDoublePress === "function" && nodeGraphMiddleDoublePress(event, diagram)) {
+      event.preventDefault(); event.stopPropagation();
+      nodeGraphPresetExplorerCenterCircuit();
+      return;
+    }
     if ((event.button !== 0 && event.button !== 1) || !diagram._circuitView) return;
     event.preventDefault(); event.stopPropagation();
     diagram.setPointerCapture(event.pointerId);
@@ -1713,6 +1718,11 @@ function nodeGraphPresetExplorerRenderDetail() {
 
 // A projection only: helpers receive copies, never authoring nodes or live DOM.
 function nodeGraphPresetExplorerCircuitModel(patch) {
+  // Same space as a saved patch: modules centred on the origin, so the diagram opens on X 0, Y 0.
+  if (patch && typeof nodeGraphCenterPatchOnOrigin === "function") {
+    patch = JSON.parse(JSON.stringify(patch));
+    nodeGraphCenterPatchOnOrigin(patch);
+  }
   const gx = Number(patch?.grid?.widthPx) || 28;
   const gy = Number(patch?.grid?.heightPx) || 28;
   const nodes = new Map();
@@ -1782,6 +1792,20 @@ function nodeGraphPresetExplorerCircuitModel(patch) {
   return {nodes: [...nodes.values()], wires, bounds, unresolved};
 }
 
+/** Home / middle double-click on the circuit diagram: X 0, Y 0 back in the middle at the current zoom. */
+function nodeGraphPresetExplorerCenterCircuit() {
+  const canvas = document.getElementById("nodePresetExplorerCircuitCanvas");
+  const panel = document.getElementById("nodePresetExplorerCircuit");
+  const page = document.getElementById("nodePresetsPage");
+  const view = canvas?._circuitView;
+  if (!view || !panel || panel.hidden || !page || page.hidden) return false;
+  view.x = -panel.clientWidth / (2 * view.zoom);
+  view.y = -panel.clientHeight / (2 * view.zoom);
+  canvas._circuitKey = null;
+  nodeGraphPresetExplorerRenderDetail();
+  return true;
+}
+
 function nodeGraphPresetExplorerReleaseCircuit() {
   const canvas = document.getElementById("nodePresetExplorerCircuitCanvas");
   if (!canvas) return;
@@ -1823,10 +1847,13 @@ function nodeGraphPresetExplorerDrawCircuit(detail, id) {
       if (detail?.patch && !detail.diagram) detail.diagram = nodeGraphPresetExplorerCircuitModel(detail.patch);
       const model = detail?.diagram;
       const b = model?.bounds;
-      const zoom = b ? Math.min(Math.max(1, width - 32) / Math.max(1, b.right - b.left), Math.max(1, height - 32) / Math.max(1, b.bottom - b.top), 1.6) : 1;
+      // Fit around the origin (X 0, Y 0 in the middle), wide enough for the farther edge on each axis.
+      const spanX = b ? 2 * Math.max(Math.abs(b.left), Math.abs(b.right)) : 1;
+      const spanY = b ? 2 * Math.max(Math.abs(b.top), Math.abs(b.bottom)) : 1;
+      const zoom = b ? Math.min(Math.max(1, width - 32) / Math.max(1, spanX), Math.max(1, height - 32) / Math.max(1, spanY), 1.6) : 1;
       const fitId = `${id}|${width}|${height}`;
       if (!canvas._circuitView || canvas._circuitFitId !== fitId || canvas._circuitDetail !== detail) {
-        canvas._circuitView = b ? {x: (b.left + b.right) / 2 - width / (2 * zoom), y: (b.top + b.bottom) / 2 - height / (2 * zoom), zoom} : {x:0, y:0, zoom:1};
+        canvas._circuitView = {x: -width / (2 * zoom), y: -height / (2 * zoom), zoom};
         canvas._circuitFitId = fitId;
       }
       const camera = canvas._circuitView;
@@ -2480,8 +2507,8 @@ async function nodeGraphPresetExplorerLoad(selected) {
       : JSON.parse(payload.text);
   }
   const kind = selected.type === "variation" ? "variation" : "preset";
-  if (typeof commitNodeGraphPatch === "function") {
-    commitNodeGraphPatch(patch, {
+  if (typeof commitNodeGraphLoadedPatchAtOrigin === "function") {
+    commitNodeGraphLoadedPatchAtOrigin(patch, {
       patchDirtyState: "saved",
       status: `${kind} loaded: ${selected.name}`,
     });
@@ -2805,7 +2832,7 @@ async function nodeGraphPresetExplorerSavePreset(selected) {
     if (!state.editMode) return;
     const saved = await nodeGraphPresetStoreJson(`/api/patches/overwrite${nodeGraphPresetStoreQuery({
       filename:reference,source:selected.source,expectedMtimeMs:baseline.mtimeMs,expectedSize:baseline.bytes,
-    })}`, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(patch)});
+    })}`, {method:"POST",headers:{"Content-Type":"application/json"},body:nodeGraphPresetStoreCenteredBody(patch)});
     if (!saved?.ok) throw new Error(saved?.error || "Overwrite failed");
     if (loaded) {
       commitNodeGraphPatch(patch,{softDom:true,skipLivePlan:true,markPending:false,patchDirtyState:"saved"});

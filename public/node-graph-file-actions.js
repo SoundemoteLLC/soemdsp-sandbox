@@ -455,6 +455,18 @@ function downloadNodeGraphStaticPagePatch() {
 }
 
 /**
+ * A loaded patch opens centred: its modules are shifted onto the origin in memory (an old off-centre file is
+ * normalised on its next save, never rewritten here) and the view opens at X 0, Y 0 at the current zoom.
+ */
+function commitNodeGraphLoadedPatchAtOrigin(patch, options) {
+  const centered = typeof cloneNodeGraphPatch === "function" ? cloneNodeGraphPatch(patch) : JSON.parse(JSON.stringify(patch));
+  nodeGraphCenterPatchOnOrigin(centered);
+  const result = commitNodeGraphPatch(centered, options);
+  setNodeGraphPan(0, 0);
+  return result;
+}
+
+/**
  * Build current patch JSON for export (header fields + live patch).
  * Returns { text, filename, patch } or null if not ready.
  */
@@ -481,7 +493,7 @@ function nodeGraphPatchExportPayload() {
     nodeGraphAssignKnobPortalIndexes(patchToSave);
   }
   const patchText = typeof serializeNodeGraphPatch === "function"
-    ? serializeNodeGraphPatch(patchToSave)
+    ? serializeNodeGraphPatch(patchToSave, { centerOnOrigin: true })
     : JSON.stringify(patchToSave, null, 2);
   const filename = typeof nodeGraphPatchFileName === "function"
     ? nodeGraphPatchFileName(patchToSave)
@@ -942,7 +954,7 @@ async function saveNodeGraphPatchWithNativeDialog() {
       }
       const savedName = nodeGraphApplySavedPatchIdentity(patch, result.name || filename);
       const namedText = typeof serializeNodeGraphPatch === "function"
-        ? serializeNodeGraphPatch(patch)
+        ? serializeNodeGraphPatch(patch, { centerOnOrigin: true })
         : JSON.stringify(patch, null, 2);
       rememberNodeGraphFilePickerMeta({ lastPatchName: savedName });
       if (result.handle && typeof result.handle.createWritable === "function") {
@@ -972,7 +984,7 @@ async function saveNodeGraphPatchWithNativeDialog() {
     // No File System Access API — download (browser chooses location).
     const savedName = nodeGraphApplySavedPatchIdentity(patch, filename);
     const namedText = typeof serializeNodeGraphPatch === "function"
-      ? serializeNodeGraphPatch(patch)
+      ? serializeNodeGraphPatch(patch, { centerOnOrigin: true })
       : JSON.stringify(patch, null, 2);
     nodeGraphDownloadPatchTextFile(namedText, savedName || filename);
     if (typeof commitNodeGraphPatch === "function") {
@@ -1256,7 +1268,7 @@ async function saveNodeGraphScript() {
     if (typeof nodeGraphAssignKnobPortalIndexes === "function") {
       nodeGraphAssignKnobPortalIndexes(patchToSave);
     }
-    const patchText = serializeNodeGraphPatch(patchToSave);
+    const patchText = serializeNodeGraphPatch(patchToSave, { centerOnOrigin: true });
     const info = normalizeNodeGraphPatchInfo(patchToSave.info);
     const response = await fetch(
       `/api/patches/save?bank=${encodeURIComponent(info.bank)}&program=${encodeURIComponent(info.program)}`,
@@ -1334,7 +1346,7 @@ async function loadNodeGraphScript() {
     } else {
       nodeGraphClearPatchFileTabState();
     }
-    commitNodeGraphPatch(loadNodeGraphPatchFromScript(result.text), {
+    commitNodeGraphLoadedPatchAtOrigin(loadNodeGraphPatchFromScript(result.text), {
       patchDirtyState: "saved",
       status: "script loaded",
     });
@@ -1364,7 +1376,9 @@ async function loadSelectedNodeGraphSavedPatch() {
 }
 
 function handleNodeGraphScriptFileLoad(event) {
-  const [file] = event.currentTarget.files || [];
+  // currentTarget is null by the time the reader calls back, so keep the input itself.
+  const input = event.currentTarget;
+  const [file] = input.files || [];
   if (!file) {
     return;
   }
@@ -1372,7 +1386,7 @@ function handleNodeGraphScriptFileLoad(event) {
   reader.addEventListener("load", () => {
     const scriptText = String(reader.result || "");
     try {
-      commitNodeGraphPatch(loadNodeGraphPatchFromScript(scriptText), {
+      commitNodeGraphLoadedPatchAtOrigin(loadNodeGraphPatchFromScript(scriptText), {
         patchDirtyState: "saved",
         status: "script loaded",
       });
@@ -1389,12 +1403,12 @@ function handleNodeGraphScriptFileLoad(event) {
         setNodeGraphScriptStatus(message, false);
       }
     } finally {
-      event.currentTarget.value = "";
+      input.value = "";
     }
   });
   reader.addEventListener("error", () => {
     setNodeGraphScriptStatus("script file read failed", false);
-    event.currentTarget.value = "";
+    input.value = "";
   });
   reader.readAsText(file);
 }
@@ -1668,7 +1682,7 @@ async function loadNodeGraphDemoPatch(filename) {
       lastModified: Number.isFinite(parsedMtime) ? parsedMtime : 0,
       size: Number.isFinite(headerSize) ? headerSize : scriptText.length,
     });
-    commitNodeGraphPatch(loadNodeGraphPatchFromScript(scriptText), {
+    commitNodeGraphLoadedPatchAtOrigin(loadNodeGraphPatchFromScript(scriptText), {
       patchDirtyState: "saved",
       status: `patch loaded: ${safeFilename}`,
     });
@@ -1733,7 +1747,7 @@ async function updateDefaultNodeGraphPreset() {
     nodeGraphAssignKnobPortalIndexes(initPatch);
   }
   const text = typeof serializeNodeGraphPatch === "function"
-    ? serializeNodeGraphPatch(initPatch)
+    ? serializeNodeGraphPatch(initPatch, { centerOnOrigin: true })
     : JSON.stringify(initPatch, null, 2);
   try {
     const response = await fetch("/api/presets/default", {

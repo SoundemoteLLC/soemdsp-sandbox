@@ -209,6 +209,29 @@ function recenterNodeGraphViewAtWorldOrigin(event) {
   setNodeInteractionHelp("View centered at X 0, Y 0.");
 }
 
+/** Back to the centre: world X 0, Y 0 in the middle of the workspace, at the current zoom (Home, middle double-click). */
+function returnNodeGraphViewToCenter() {
+  setNodeGraphPan(0, 0);
+  setNodeInteractionHelp("View back at X 0, Y 0.");
+}
+
+/** True on the second of two middle-button presses close in time and place. `holder` keeps the last press. */
+function nodeGraphMiddleDoublePress(event, holder) {
+  if (event.button !== 1 || event.pointerType === "touch") return false;
+  const last = holder._middlePress;
+  holder._middlePress = { t: event.timeStamp, x: event.clientX, y: event.clientY };
+  if (!last || event.timeStamp - last.t > 400 || Math.hypot(event.clientX - last.x, event.clientY - last.y) > 6) return false;
+  holder._middlePress = null;
+  return true;
+}
+
+function returnNodeGraphViewToCenterOnMiddleDoubleClick(event) {
+  if (!nodeGraphMiddleDoublePress(event, returnNodeGraphViewToCenterOnMiddleDoubleClick)) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  returnNodeGraphViewToCenter();
+}
+
 function nodeGraphLogModularViewPan() {
   // Pan is a hot path — never log it (debug-log performance).
 }

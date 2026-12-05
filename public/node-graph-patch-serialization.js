@@ -42,6 +42,47 @@ function nodeGraphPruneViewCanvasesToExistingNodes(view, nodes) {
   };
 }
 
+/**
+ * Saved patches sit centred on the origin: shift every root module by one whole-grid offset so their
+ * bounding box is centred on X 0, Y 0, and move the world-space things drawn with them (wire trace
+ * points, drawings, camera frames, the Patch View box) by the same pixels. Relative positions, wires and
+ * groups are untouched; modules inside a metamodule keep their own view's space. Mutates `patch`;
+ * returns the offset in grid units.
+ */
+function nodeGraphCenterPatchOnOrigin(patch) {
+  const roots = (patch?.nodes || []).filter((node) => node
+    && !String(node.ownerMetamoduleId || "").trim()
+    && Number.isFinite(Number(node.gx)) && Number.isFinite(Number(node.gy)));
+  if (!roots.length) return { dx: 0, dy: 0 };
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+  for (const node of roots) {
+    const rect = nodeGraphPatchNodeGridRect({ ...node, gx: Number(node.gx), gy: Number(node.gy) });
+    left = Math.min(left, rect.left); top = Math.min(top, rect.top);
+    right = Math.max(right, rect.right); bottom = Math.max(bottom, rect.bottom);
+  }
+  const dx = -Math.round((left + right) / 2) || 0;
+  const dy = -Math.round((top + bottom) / 2) || 0;
+  if (!dx && !dy) return { dx, dy };
+  const grid = normalizeNodeGraphPatchGrid(patch.grid);
+  const px = dx * grid.widthPx, py = dy * grid.heightPx;
+  const move = (point) => {
+    if (point && Number.isFinite(Number(point.x)) && Number.isFinite(Number(point.y))) {
+      point.x = Number(point.x) + px; point.y = Number(point.y) + py;
+    }
+  };
+  const rootIds = new Set(roots.map((node) => String(node.id)));
+  for (const node of roots) { node.gx = Number(node.gx) + dx; node.gy = Number(node.gy) + dy; }
+  for (const edges of [patch.connections, patch.modulations, patch.graphConnections]) {
+    for (const edge of edges || []) {
+      if (rootIds.has(String(edge?.sourceNode)) && Array.isArray(edge.tracePoints)) edge.tracePoints.forEach(move);
+    }
+  }
+  for (const drawing of patch.drawings || []) (drawing?.points || []).forEach(move);
+  for (const camera of patch.cameras || []) move(camera);
+  move(patch.patchView);
+  return { dx, dy };
+}
+
 function serializeNodeGraphPatch(patch = nodeGraphMvp.patch, options = {}) {
   const cameraState = normalizeNodeGraphPatchCameras(patch.cameras, patch.activeCameraId);
   // Prefer live header FPS when serializing the active patch so save/share
@@ -121,9 +162,12 @@ function serializeNodeGraphPatch(patch = nodeGraphMvp.patch, options = {}) {
       ? { gradients: nodeGraphNormalizeGradients(patch.gradients) }
       : {}),
   };
+  // Saves (not history, the script view or copies) ask for the patch centred on the origin.
+  const out = options.centerOnOrigin ? JSON.parse(JSON.stringify(payload)) : payload;
+  if (options.centerOnOrigin) nodeGraphCenterPatchOnOrigin(out);
   return options.pretty === false
-    ? JSON.stringify(payload)
-    : JSON.stringify(payload, null, 2);
+    ? JSON.stringify(out)
+    : JSON.stringify(out, null, 2);
 }
 
 function nodeGraphShareProjectData(patch = nodeGraphMvp.patch) {

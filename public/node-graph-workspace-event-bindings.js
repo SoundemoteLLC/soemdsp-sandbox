@@ -5,6 +5,9 @@ function bindNodeGraphWorkspaceInteractionEvents() {
   document.addEventListener("contextmenu", openNodeSceneContextMenu);
   document
     .getElementById("nodeGraphWorkspace")
+    .addEventListener("pointerdown", returnNodeGraphViewToCenterOnMiddleDoubleClick, true);
+  document
+    .getElementById("nodeGraphWorkspace")
     .addEventListener("pointerdown", beginNodeSliderDrag, true);
   document
     .getElementById("nodeGraphWorkspace")
